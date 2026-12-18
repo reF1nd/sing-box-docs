@@ -3,25 +3,32 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { browserLanguage } from "../lib/browser-language";
 import { direction, i18n } from "../lib/i18n";
-import { appName, docsRoute, site } from "../lib/shared";
+import {
+  absoluteUrl,
+  appName,
+  basePath,
+  docsRoute,
+  publicPath,
+} from "../lib/shared";
 import locales from "../lib/locales.json";
 import anchors from "./legacy-anchors.json";
 import { translations } from "./translations";
 
 export async function writeRedirects(out: string, pages: Set<string>) {
   const redirects = new Map<string, string>();
+  const englishHome = publicPath(`/${i18n.defaultLanguage}${docsRoute}/`);
   await writeFile(
     join(out, "index.html"),
     `<!doctype html>
 <meta charset="utf-8">
-<title>sing-box</title>
+<title>${appName}</title>
 <script>
 ${browserLanguage}
 const lang = ["#home", "#license"].includes(location.hash) ? "en" : preferred;
-location.replace("/" + lang + "${docsRoute}/" + location.search + location.hash);
+location.replace(${JSON.stringify(basePath)} + "/" + lang + "${docsRoute}/" + location.search + location.hash);
 </script>
-<noscript><meta http-equiv="refresh" content="0;url=/en/docs/"></noscript>
-<a href="/en/docs/">sing-box</a>
+<noscript><meta http-equiv="refresh" content="0;url=${englishHome}"></noscript>
+<a href="${englishHome}">${appName}</a>
 `,
   );
 
@@ -31,10 +38,14 @@ location.replace("/" + lang + "${docsRoute}/" + location.search + location.hash)
   }
 
   const prefix = "/en" + docsRoute + "/";
+  const englishSlugs: string[] = [];
   for (const page of pages) {
     if (!page.startsWith(prefix)) continue;
     const slug = page.slice(prefix.length);
-    if (slug) redirects.set(slug, resolve("en", slug));
+    if (slug) {
+      englishSlugs.push(slug);
+      redirects.set(slug, resolve("en", slug));
+    }
     redirects.set("zh/" + slug, resolve("zh-Hans", slug));
   }
 
@@ -54,7 +65,8 @@ location.replace("/" + lang + "${docsRoute}/" + location.search + location.hash)
   }
 
   for (const lang of locales) {
-    for (const slug of ["changelog/", "configuration/"]) {
+    if (lang === i18n.defaultLanguage) continue;
+    for (const slug of englishSlugs) {
       const path = lang + docsRoute + "/" + slug;
       const to = resolve(lang, slug);
       if (to !== path) redirects.set(path, to);
@@ -63,14 +75,23 @@ location.replace("/" + lang + "${docsRoute}/" + location.search + location.hash)
 
   for (const [from, to] of redirects) {
     const target = "/" + to;
+    const publicTarget = publicPath(target);
     const aliases = anchors[("/" + from) as keyof typeof anchors];
+    const publicAliases = aliases
+      ? Object.fromEntries(
+          Object.entries(aliases).map(([key, alias]) => [
+            key,
+            alias.startsWith("/") ? publicPath(alias) : alias,
+          ]),
+        )
+      : undefined;
     for (const alias of Object.values(aliases ?? {})) {
       if (alias.startsWith("/") && !pages.has(alias)) {
         throw new Error(`Missing redirect destination ${alias}`);
       }
     }
-    const rewrite = aliases
-      ? `const aliases = ${JSON.stringify(aliases)};
+    const rewrite = publicAliases
+      ? `const aliases = ${JSON.stringify(publicAliases)};
 try {
   const key = decodeURIComponent(hash.slice(1));
   if (Object.hasOwn(aliases, key)) {
@@ -92,16 +113,16 @@ try {
       join(out, from, "index.html"),
       `<!doctype html>
 <meta charset="utf-8">
-<title>sing-box</title>
-<link rel="canonical" href="${site}${target}">
+<title>${appName}</title>
+<link rel="canonical" href="${absoluteUrl(target)}">
 <script>
-let target = ${JSON.stringify(target)};
+let target = ${JSON.stringify(publicTarget)};
 let hash = location.hash;
 ${rewrite}
 location.replace(target + location.search + hash);
 </script>
-<noscript><meta http-equiv="refresh" content="0;url=${target}"></noscript>
-<a href="${target}">sing-box</a>
+<noscript><meta http-equiv="refresh" content="0;url=${publicTarget}"></noscript>
+<a href="${publicTarget}">${appName}</a>
 `,
     );
   }
@@ -139,11 +160,13 @@ main { max-width: 30rem; text-align: center; padding: 1.5rem; }
   <h1>404</h1>
   <h2>${title}</h2>
   <p>${description}</p>
-  <a href="/${i18n.defaultLanguage}${docsRoute}/">${home}</a>
+  <a href="${englishHome}">${home}</a>
 </main>
 <script>
 ${browserLanguage}
-const prefix = location.pathname.split("/")[1];
+const base = ${JSON.stringify(basePath)};
+const pathname = location.pathname === base ? "/" : location.pathname.startsWith(base + "/") ? location.pathname.slice(base.length) : location.pathname;
+const prefix = pathname.split("/")[1];
 const lang = supported.includes(prefix) ? prefix : prefix === "zh" ? "zh-Hans" : preferred;
 const message = ${JSON.stringify(messages).replaceAll("<", "\\u003c")}[lang];
 document.documentElement.lang = lang;
@@ -153,7 +176,7 @@ document.querySelector("h2").textContent = message.title;
 document.querySelector("p").textContent = message.description;
 const link = document.querySelector("a");
 link.textContent = message.home;
-link.href = "/" + lang + "${docsRoute}/";
+link.href = base + "/" + lang + "${docsRoute}/";
 </script>
 </html>
 `;

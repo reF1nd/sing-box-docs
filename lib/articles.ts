@@ -6,6 +6,7 @@ export interface ArticleData {
   title: string;
   description?: string;
   full?: boolean;
+  sourcePath?: string;
   html: string;
 }
 

@@ -1,7 +1,7 @@
 import { decodeHTML } from "entities";
 import Slugger, { slug } from "github-slugger";
 import { pageUrl } from "../lib/navigation";
-import { site } from "../lib/shared";
+import { publicPath, site, stripBasePath, upstreamSite } from "../lib/shared";
 
 function text(markup: string) {
   const value = markup.replace(/<[^>]+>/g, "").trim();
@@ -51,37 +51,81 @@ function components(markdown: string, diagrams: string[]) {
   );
 }
 
+function rewriteSiteUrl(
+  href: string,
+  lang: string,
+  aliases: Map<string, string>,
+): { url: string; download?: boolean } | null {
+  let normalized = href;
+  if (normalized === site || normalized.startsWith(site + "/")) {
+    normalized = normalized.slice(site.length) || "/";
+  } else if (
+    normalized === upstreamSite ||
+    normalized.startsWith(upstreamSite + "/")
+  ) {
+    normalized = normalized.slice(upstreamSite.length) || "/";
+  }
+  if (!normalized.startsWith("/") || normalized.startsWith("//")) return null;
+  normalized = stripBasePath(normalized);
+  const [, path, suffix] = /^([^?#]*)(.*)$/.exec(normalized)!;
+  if (
+    path.startsWith("/installation/tools/") ||
+    path.startsWith("/assets/") ||
+    path === "/schema.json" ||
+    path === "/icon.svg"
+  ) {
+    return {
+      url: publicPath(path) + suffix,
+      download: path.startsWith("/assets/observability/") && path.endsWith(".json"),
+    };
+  }
+  if (
+    !/^\/(?:zh\/)?(?:$|(?:configuration|installation|manual|clients|migration|deprecated|changelog|support|sponsors)(?:\/|$))/.test(
+      path,
+    )
+  ) {
+    return null;
+  }
+  const slugs = path
+    .replace(/^\/zh\//, "/")
+    .split("/")
+    .filter(Boolean);
+  const url = pageUrl(slugs, lang);
+  const alias =
+    suffix.startsWith("#") && aliases.get(url + decodeURIComponent(suffix));
+  return {
+    url:
+      publicPath(url + "/") +
+      (alias ? "#" + Bun.escapeHTML(alias) : suffix),
+  };
+}
+
 export function resolveLinks(
   html: string,
   lang: string,
   aliases: Map<string, string>,
 ) {
-  return html.replace(/<a href="([^"]*)"/g, (tag, href: string) => {
-    if (href.startsWith(site + "/")) href = href.slice(site.length);
-    if (!href.startsWith("/") || href.startsWith("/installation/tools/"))
-      return tag;
-    const [, path, suffix] = /^([^?#]*)(.*)$/.exec(href)!;
-    if (
-      !/^\/(?:zh\/)?(?:$|(?:configuration|installation|manual|clients|migration|deprecated|changelog|support|sponsors)(?:\/|$))/.test(
-        path,
-      )
+  return html
+    .replace(
+      /<a\b([^>]*?)\bhref="([^"]*)"([^>]*)>/g,
+      (tag, before: string, href: string, after: string) => {
+        const rewritten = rewriteSiteUrl(href, lang, aliases);
+        if (!rewritten) return tag;
+        const downloadAttr =
+          rewritten.download && !/\bdownload\b/.test(before + after)
+            ? " download"
+            : "";
+        return `<a${before}href="${rewritten.url}"${after}${downloadAttr}>`;
+      },
     )
-      return tag;
-    const slugs = path
-      .replace(/^\/zh\//, "/")
-      .split("/")
-      .filter(Boolean);
-    const url = pageUrl(slugs, lang);
-    const alias =
-      suffix.startsWith("#") && aliases.get(url + decodeURIComponent(suffix));
-    return (
-      '<a href="' +
-      url +
-      "/" +
-      (alias ? "#" + Bun.escapeHTML(alias) : suffix) +
-      '"'
+    .replace(
+      /<(img|source)\b([^>]*?)\bsrc="([^"]*)"([^>]*)>/g,
+      (tag, name: string, before: string, src: string, after: string) => {
+        const rewritten = rewriteSiteUrl(src, lang, aliases);
+        if (!rewritten) return tag;
+        return `<${name}${before}src="${rewritten.url}"${after}>`;
+      },
     );
-  });
 }
 
 export function renderMarkdown(

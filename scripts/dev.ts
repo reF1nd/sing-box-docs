@@ -1,13 +1,15 @@
 import { watch, watchFile } from "node:fs";
 import { join, normalize } from "node:path";
 import { parseArgs } from "node:util";
+import { basePath } from "../lib/shared";
 import { schema } from "./content";
 
 const { values } = parseArgs({
   options: { port: { type: "string", short: "p" } },
 });
+const reloadPath = basePath + "/_reload";
 const reload = `<script>
-new WebSocket("ws://" + location.host + "/_reload").onmessage = () => location.reload();
+new WebSocket("ws://" + location.host + ${JSON.stringify(reloadPath)}).onmessage = () => location.reload();
 </script>`;
 
 const server = Bun.serve({
@@ -20,14 +22,30 @@ const server = Bun.serve({
   },
   async fetch(request, server) {
     const url = new URL(request.url);
-    if (url.pathname === "/_reload" && server.upgrade(request)) return;
+    if (url.pathname === reloadPath && server.upgrade(request)) return;
+    if (url.pathname === "/") {
+      url.pathname = basePath + "/";
+      return Response.redirect(url, 308);
+    }
+    if (url.pathname === basePath) {
+      url.pathname = basePath + "/";
+      return Response.redirect(url, 308);
+    }
     if (pending) {
       server.timeout(request, 0);
       await pending;
     }
-    const path = join("out", normalize(decodeURIComponent(url.pathname)));
+    if (!url.pathname.startsWith(basePath + "/")) {
+      const notFound = Bun.file("out/404.html");
+      return new Response((await notFound.text()) + reload, {
+        status: 404,
+        headers: { "Content-Type": notFound.type, "Cache-Control": "no-store" },
+      });
+    }
+    const stripped = url.pathname.slice(basePath.length);
+    const path = join("out", normalize(decodeURIComponent(stripped)));
     let file = Bun.file(
-      url.pathname.endsWith("/") ? join(path, "index.html") : path,
+      stripped.endsWith("/") ? join(path, "index.html") : path,
     );
     let status = 200;
     if (!(await file.exists())) {
@@ -95,4 +113,4 @@ for (const path of [
   });
 }
 await (pending = build());
-console.log(server.url.href);
+console.log(new URL(basePath + "/", server.url).href);

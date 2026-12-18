@@ -7,6 +7,8 @@ import {
   redirectDocument,
   ScrollRestoration,
   useLoaderData,
+  useLocation,
+  useNavigate,
 } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { DocsLayout } from "fumadocs-ui/layouts/notebook";
@@ -15,9 +17,15 @@ import type { SharedProps } from "fumadocs-ui/components/dialog/search";
 import { Article } from "@/components/article";
 import SearchDialog from "@/components/search";
 import { direction, i18n } from "@/lib/i18n";
-import { hasTranslation, locales } from "@/lib/navigation";
+import { hasTranslation, locales, pageUrl } from "@/lib/navigation";
 import { baseOptions, getSectionTabs } from "@/lib/layout.shared";
-import { appName, docsRoute, site } from "@/lib/shared";
+import {
+  absoluteUrl,
+  appName,
+  basePath,
+  docsRoute,
+  stripBasePath,
+} from "@/lib/shared";
 import { excerpt } from "@/lib/articles";
 import { loadPage } from "@/lib/source";
 
@@ -42,6 +50,8 @@ function scrollKey({ key, pathname, search, hash }: Location) {
 
 function Documentation() {
   const { locale, article, slug } = useLoaderData<typeof loader>();
+  const navigate = useNavigate();
+  const routerLocation = useLocation();
   const { tree, lang, label, ui } = locale;
   const slugs = slug ? slug.split("/") : [];
   const base = baseOptions(lang);
@@ -52,15 +62,36 @@ function Documentation() {
   );
 
   useLayoutEffect(() => {
+    const canonical = absoluteUrl(
+      stripBasePath(location.pathname).replace(/\/?$/, "/"),
+    );
     document.documentElement.lang = lang;
     document.documentElement.dir = direction(lang);
     document.title = `${article.title} · ${appName}`;
     document.querySelector<HTMLLinkElement>('link[rel="canonical"]')!.href =
-      site + location.pathname.replace(/\/?$/, "/");
+      canonical;
+    const ogUrl = document.querySelector<HTMLMetaElement>(
+      'meta[property="og:url"]',
+    );
+    if (ogUrl) ogUrl.content = canonical;
     document.querySelector<HTMLMetaElement>(
       'meta[name="description"]',
     )!.content = excerpt(article);
-  }, [lang, article]);
+    const state = routerLocation.state as { fromLocaleSwitch?: boolean } | null;
+    if (state?.fromLocaleSwitch && routerLocation.hash) {
+      let decoded = routerLocation.hash.slice(1);
+      try {
+        decoded = decodeURIComponent(decoded);
+      } catch {
+        // keep raw fragment
+      }
+      if (!document.getElementById(decoded)) {
+        void navigate(routerLocation.pathname + routerLocation.search, {
+          replace: true,
+        });
+      }
+    }
+  }, [lang, article, navigate, routerLocation]);
 
   return (
     <RootProvider
@@ -71,6 +102,12 @@ function Documentation() {
         defaultLanguage: i18n.defaultLanguage,
         translations: ui,
         locales: locales.filter(({ locale }) => hasTranslation(slugs, locale)),
+        onLocaleChange: (target) => {
+          void navigate(
+            pageUrl(slugs, target) + "/" + location.search + location.hash,
+            { state: { fromLocaleSwitch: true } },
+          );
+        },
       }}
     >
       <DocsLayout
@@ -86,6 +123,7 @@ function Documentation() {
           slug={slugs}
           article={article}
           label={label}
+          editLabel={ui["Edit on GitHub(edit page)"] ?? "Edit on GitHub"}
         />
       </DocsLayout>
       <ScrollRestoration getKey={scrollKey} />
@@ -93,13 +131,18 @@ function Documentation() {
   );
 }
 
-const router = createBrowserRouter([
+const router = createBrowserRouter(
+  [
+    {
+      path: "/:lang" + docsRoute + "/*",
+      loader,
+      Component: Documentation,
+    },
+  ],
   {
-    path: "/:lang" + docsRoute + "/*",
-    loader,
-    Component: Documentation,
+    basename: basePath,
   },
-]);
+);
 // Keep the static document in place until the enhanced layout is ready.
 const unsubscribe = router.subscribe(({ initialized, errors }) => {
   if (!initialized) return;

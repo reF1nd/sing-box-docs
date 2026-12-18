@@ -1,7 +1,7 @@
 import { slug } from "github-slugger";
 import { direction } from "../lib/i18n";
 import { excerpt, type ArticleData } from "../lib/articles";
-import { appName, assetUrl, site } from "../lib/shared";
+import { absoluteUrl, appName, assetUrl } from "../lib/shared";
 
 export function pageHTML(
   lang: string,
@@ -18,14 +18,19 @@ export function pageHTML(
   const description = article.description
     ? `<p>${Bun.escapeHTML(article.description)}</p>`
     : "";
+  const canonical = absoluteUrl(url + "/");
+  const sourceAttr = article.sourcePath
+    ? ` data-source="${Bun.escapeHTML(article.sourcePath)}"`
+    : "";
   return `<!doctype html>
 <html lang="${lang}" dir="${direction(lang)}">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · ${appName}</title>
 <meta name="description" content="${Bun.escapeHTML(excerpt(article))}">
-<link rel="canonical" href="${site}${url}/">
-<link rel="icon" href="/icon.svg">
+<link rel="canonical" href="${canonical}">
+<meta property="og:url" content="${canonical}">
+<link rel="icon" href="${assetUrl("/icon.svg")}">
 <link rel="stylesheet" href="${assetUrl("/assets/app.css")}">
 <script type="module" src="${assetUrl("/assets/app.js")}"></script>
 <body class="flex flex-col min-h-screen">
@@ -33,7 +38,7 @@ ${navigation}
 <!--email_off-->
 <main>
 ${home ? "" : heading + description}
-<article class="prose"${article.full ? " data-full" : ""}>${article.html}</article>
+<article class="prose"${article.full ? " data-full" : ""}${sourceAttr}>${article.html}</article>
 </main>
 <!--/email_off-->
 </body>
