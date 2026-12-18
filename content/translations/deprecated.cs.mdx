@@ -37,10 +37,12 @@ Místo ní použijte `connection_receive_window`. Viz [Migrace](/migration/#migr
 
 #### Volba `allowed_ips` protějšků WireGuard [#wireguard-allowed_ips-peer-option]
 
-Volba `allowed_ips` v protějšcích koncového bodu WireGuard je zastaralá,
-viz [Migrace](/migration/#migrate-wireguard-allowed-ips).
+<Callout type="info" title="Ponecháno ve forku reF1nd">
 
-Staré pole bude odstraněno v sing-box 1.17.0.
+Upstream sing-box 1.15.0 označil `peers[].allowed_ips` v koncových bodech WireGuard jako zastaralé pro odstranění ve verzi 1.17.0.
+Fork reF1nd trvale ponechává `peers[].allowed_ips` (bez varování o zastaralosti) a umožňuje jeho kombinování s `peers[].tag`; viz [Povolené IP adresy WireGuard a výběr protějšku](/migration/#migrate-wireguard-allowed-ips).
+
+</Callout>
 
 ## 1.14.10
 

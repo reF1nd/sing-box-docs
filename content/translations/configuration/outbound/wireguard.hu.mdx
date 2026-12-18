@@ -2,9 +2,9 @@
 title: WireGuard
 ---
 
-<Callout type="error" title="Elavulttá vált a sing-box 1.11.0 verziójában">
+<Callout type="error" title="Eltávolítva a sing-box 1.13.0 verziójában">
 
-A WireGuard outbound elavult, és a sing-box 1.13.0 verziójában eltávolításra kerül; lásd: [Migráció](/migration/#migrate-wireguard-outbound-to-endpoint).
+A WireGuard kimenő elavulttá vált a sing-box 1.11.0 verziójában, és eltávolításra került a sing-box 1.13.0 verziójában. Használja helyette a [WireGuard végpontot](/configuration/endpoint/wireguard/) (amely támogatja az olyan opciókat, mint a `gso`), és tekintse meg a következőt: [Migráció](/migration/#migrate-wireguard-outbound-to-endpoint).
 
 </Callout>
 
@@ -90,7 +90,7 @@ Egyéni interfésznév a rendszerinterfészhez.
 
 <Callout type="error" title="Elavulttá vált a sing-box 1.11.0 verziójában">
 
-A GSO automatikusan engedélyezésre kerül, ha elérhető.
+A GSO automatikusan engedélyezve van, ha elérhető. A WireGuard kimenő eltávolításra került a sing-box 1.13.0 verziójában; konfigurálja inkább a `gso` opciót a [WireGuard végponton](/configuration/endpoint/wireguard/).
 
 </Callout>
 

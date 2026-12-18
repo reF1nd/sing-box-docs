@@ -33,6 +33,8 @@ Tag của [Điểm cuối máy khách SSTP](/configuration/endpoint/sstp-client/
 
 Truy vấn DNS được gửi qua điểm cuối đến các máy chủ DNS do máy chủ SSTP quảng bá.
 
+Khi điểm cuối được tham chiếu sử dụng `on_demand`, các truy vấn DNS đang hoạt động sẽ đánh thức điểm cuối và nhiều máy chủ DNS `sstp` tham chiếu cùng một điểm cuối sẽ độc lập duy trì trạng thái hoạt động trong khi các truy vấn đang diễn ra.
+
 #### accept_default_resolvers
 
 Sử dụng các máy chủ DNS của VPN cho các truy vấn nằm ngoài các tên miền tìm kiếm được quảng bá.

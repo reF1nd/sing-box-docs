@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // または {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // または {}
 
   ... // ダイヤルフィールド
 }
@@ -204,6 +207,10 @@ DERPサーバへの接続に使用する[ダイヤルフィールド](/configura
 
 ほかのノードへの直接接続に使用する[ダイヤルフィールド](/configuration/shared/dial/)。
 
+`wireguard_dialer.udp_gso` は、トップレベルのダイヤルフィールドとは独立して、直接ピアソケット（および `wireguard_dialer.detour` UDPソケット）のUDP GSOを制御します。
+
+`wireguard_dialer.detour` は `listen_port` および `relay_server_port` と競合します。
+
 #### listen_port
 
 <Callout type="info" title="sing-box 1.14.0以降" />
@@ -220,6 +227,18 @@ WireGuardおよびピアツーピアのトラフィックをリッスンするUD
 
 リレーサーバ用にアドバタイズする静的エンドポイント。
 
+#### tcp_congestion_control
+
+このエンドポイントの内部Go TCPスタックにおける、ローカル送信側の輻輳制御アルゴリズムを選択します。
+
+指定可能な値: `reno`、`cubic`、`bbr`。このフィールドを省略すると、デフォルトの BBR が使用されます（このフォークの場合）。空の値および `none` はサポートされていません。
+
+このエンドポイントの内部Go TCPスタックによって終端または開始されるTCP接続にのみ影響します。カーネルTCP、L3で転送されるTCP、UDP、および内部QUICには影響しません。ピアごとに異なるアルゴリズムを選択できます。この設定はこのエンドポイントが送信するデータにのみ影響します。たとえば、このエンドポイントが出口ノードやサブネットルーターとして動作する場合、内部スタックからtailnetピアへ返送されるTCPデータを制御します。
+
+`system_interface: false` と `system_interface: true` のいずれでも指定できますが、内部Go TCPスタックで処理される接続にのみ適用されます。システムインターフェースを有効にしても、この設定がカーネルTCPに影響することはありません。
+
+アルゴリズムを変更してもスループットが向上するとは限りません。実際のネットワーク経路でテストしてください。
+
 #### system_interface
 
 Tailscale用のシステムTUNインターフェイスを作成します。
@@ -227,6 +246,22 @@ Tailscale用のシステムTUNインターフェイスを作成します。
 #### system_interface_name
 
 カスタムTUNインターフェイス名。デフォルトでは`tailscale`（macOSでは`utun`）が使用されます。
+
+#### system_interface_gso
+
+<Callout type="info">
+
+Linuxでのみサポートされます。
+
+</Callout>
+
+システムインターフェースのGeneric Segmentation Offload（GSO）の有効化を試みます。
+
+`system_interface` が `true` の場合、デフォルトで有効です。無効にするには `false` に設定してください。
+
+`system_interface` が `false` の場合、このオプションは効果がありません。
+
+このオプションはシステムインターフェースを制御します。ピアへの接続に使用されるUDPソケットについては、`wireguard_dialer.udp_gso`（[ダイヤルフィールド](/configuration/shared/dial/#udp_gso)）を参照してください。
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ tailnetのピアから受信したファイルを保存するディレクトリ�
 
 必要に応じてエンドポイントの切断を許可します。
 
+アクティブなアウトバウンド接続（`exit_node` タグオプションから派生したアウトバウンドを含む）、このエンドポイントを参照する [Tailscale DNSサーバー](/configuration/dns/server/tailscale/) からの実行中クエリ、および [Tailscale証明書プロバイダー](/configuration/shared/certificate-provider/tailscale/) からの実行中リクエストは、オンデマンドのアクティブ状態を維持し、アイドル状態になるまで一時停止を延期します。`ssh_server` および `taildrop_directory` は、アイドル時に永続的なリースを保持しません。
+
+#### inner_domain_resolver
+
+Tailscaleトンネルを通過する接続の宛先ドメイン名の解決に使用するDNSリゾルバーを設定します。
+
+このエンドポイントがL3転送用に選択された場合、未解決のドメイン宛先の解決にも使用されます。
+
+このオプションは [domain_resolver](/configuration/shared/dial/#domain_resolver) と同じ形式を使用します。
+
+未設定の場合、既存のDNSルーティングルールおよびデフォルトDNSが適用されます。
+
+このオプションはコントロールプレーンアドレスの解決には影響せず、引き続きダイヤルフィールドの `domain_resolver` が使用されます。
+
 ### ダイヤルフィールド
 
 <Callout type="info">
 
-Tailscaleエンドポイントのダイヤルフィールドは、コントロールプレーンへの接続方法のみを制御し、実際の接続とは関係ありません。
+Tailscaleエンドポイントのダイヤルフィールドは、コントロールプレーンへの接続方法のみを制御し、実際の接続とは関係ありません。直接ピアのUDP接続（`udp_gso` を含む）は [wireguard_dialer](#wireguard_dialer) で設定します。
 
 </Callout>
 

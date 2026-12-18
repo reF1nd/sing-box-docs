@@ -53,6 +53,8 @@ Windows-এ ডিফল্টভাবে `C:\Windows\System32\Drivers\etc\host
 
 পূর্বনির্ধারিত হোস্ট।
 
+প্রতিটি এন্ট্রি একটি ডোমেইন নামকে এক বা একাধিক IP ঠিকানা, অথবা অন্য একটি ডোমেইন নামের (অ্যালিয়াস) সাথে ম্যাপ করে।
+
 উদাহরণ:
 
 ```json
@@ -62,7 +64,8 @@ Windows-এ ডিফল্টভাবে `C:\Windows\System32\Drivers\etc\host
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

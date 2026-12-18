@@ -29,7 +29,7 @@ title: התאמה מוקדמת (Pre-match)
 
 #### reject
 
-דחייה באמצעות TCP RST / ICMP unreachable.
+דחייה באמצעות TCP RST / ICMP unreachable. כללי `drop` סטטיים של TC שהודרו על ידי ה-[eBPF inbound](/configuration/inbound/ebpf/#static-pre-match) משליכים מנות בשקט מבלי לייצר TCP RST או שגיאות ICMP.
 
 לפרטים ראו [reject](/configuration/route/rule_action/#reject).
 
@@ -50,11 +50,10 @@ title: התאמה מוקדמת (Pre-match)
 - חיבורי ICMP: ‏Outbounds מסוג Direct ו-Bridge, ו-Endpoints.
 - חיבורי TCP ו-UDP: ‏Outbounds מסוג Bridge, ו-Endpoints.
 
-העברה ב-L3 חלה גם כאשר אף כלל אינו תואם ו-Outbound ברירת המחדל הוא יעד נתמך;
-עבור קבוצות Outbound, נעשה שימוש ב-Outbound הנבחר כרגע.
+העברה בשכבה 3 (L3) חלה גם כאשר אף כלל אינו תואם ויוצא ברירת המחדל הוא יעד
+נתמך; עבור קבוצות יוצאים, נעשה שימוש ביוצא הנבחר כרגע.
 
-יעדי FakeIP דורשים פעולת `resolve` המתבצעת בהתאמה המוקדמת,
-אחרת החיבורים יידחו.
+עבור יעדי דומיין שטרם נפתרו אשר שוחזרו מ-FakeIP או נדרסו על ידי זיהוי פרוטוקול (sniffing), נעשה שימוש במפענח הדומיינים של ה-outbound שנבחר: WireGuard,‏ Tailscale,‏ OpenConnect,‏ OpenVPN,‏ MASQUE,‏ IKEv2 ו-SSTP משתמשים ב-`inner_domain_resolver`,‏ NetBird משתמש באיתור הזרימות הטבעי (native flow lookup) שלו המגובה ב-`inner_domain_resolver`, בעוד ש-Direct ו-Bridge משתמשים ב-`domain_resolver`. פעולת `resolve` מוקדמת יותר ללא `route_only` מקבלת עדיפות ויכולה לעקוף התנהגות זו. תעבורה המכוונת לכתובת המנהרה המקומית הפעילה של נקודת קצה עצמה מטופלת מקומית במקום לחזור בלולאה להעברת L3 (למעט מעביר ה-DNS של NetBird, הממשיך דרך מחסנית ההתקן של NetBird).
 
 לפרטים ראו [route](/configuration/route/rule_action/#route).
 
@@ -74,14 +73,13 @@ title: התאמה מוקדמת (Pre-match)
 
 <Callout type="info">
 
-נתמך רק ב-Linux כאשר `auto_redirect` מופעל.
+‏TUN ב-Linux תומך בעקיפה בליבה (kernel bypass) כאשר `auto_redirect` מופעל. גם ה-[eBPF inbound](/configuration/inbound/ebpf/) ב-Linux וב-Android יכול להחיל קבוצה מוגבלת של כללי עקיפה סטטיים לפני היירוט (המהודרים בעת ההפעלה ומהודרים מחדש דינמית בעדכוני כללים או rule-set ב-fork זה).
 
 </Callout>
 
 עקיפת sing-box והתחברות ישירה ברמת הליבה (kernel).
 
-אם `outbound` אינו מצוין, הכלל תואם רק בהתאמה מוקדמת מתוך auto redirect,
-ומדולג בהקשרים אחרים.
+ללא `outbound`, הכלל חל רק במהלך התאמה מוקדמת (pre-match) של auto redirect או כאשר ה-eBPF inbound יכול להתקין אותו בליבה.
 
 בכל שאר ההקשרים, bypass עם `outbound` מתנהג כמו פעולת `route`.
 

@@ -24,6 +24,12 @@ title: Fejléc nélküli szabály
 
 </Callout>
 
+### domain_match_strategy
+
+A forrásformátumú alapértelmezett és logikai szabályok támogatják a `domain_match_strategy` beállítást. A logikai szabályok továbbadják stratégiájukat azoknak a gyermekszabályoknak, amelyek nem adnak meg sajátot; ellenkező esetben az útválasztási szintű alapértelmezés érvényesül.
+
+A jelenlegi bináris szabálykészlet-formátum nem képes megőrizni a kifejezett stratégiát. Az ilyen szabályok fordítása hibát ad vissza; használja a forrásformátumot. iOS rendszeren ezek a forrásszabályok a memóriában maradnak az mmap-tárhelyre konvertálás helyett.
+
 ### Szerkezet [#structure]
 
 ```json
@@ -251,7 +257,7 @@ Android csomagnév illesztése reguláris kifejezéssel.
 
 <Callout type="info">
 
-Csak Android és Apple-platformok grafikus klienseiben támogatott.
+Csak az Android és Apple platformok grafikus klienseiben, valamint az Android-magban támogatott.
 
 </Callout>
 

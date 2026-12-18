@@ -42,6 +42,7 @@ title: Utgående
 | `selector`     | [Selector](/configuration/outbound/selector/)        |
 | `urltest`      | [URLTest](/configuration/outbound/urltest/)          |
 | `naive`        | [NaiveProxy](/configuration/outbound/naive/)         |
+| `loadbalance`  | [LoadBalance](/configuration/outbound/loadbalance/)   |
 
 #### tag
 
@@ -51,4 +52,4 @@ Tagg för den utgående anslutningen.
 
 #### Utgående anslutningstyper med stöd för IP [#outbounds-that-support-ip-connection]
 
-* `WireGuard`
+* `WireGuard` (föråldrat i sing-box 1.11.0 och borttaget i sing-box 1.13.0; använd [WireGuard-slutpunkt](/configuration/endpoint/wireguard/) i stället)

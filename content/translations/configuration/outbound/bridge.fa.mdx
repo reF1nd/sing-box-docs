@@ -36,7 +36,8 @@ Helper Service نیاز دارد؛ در Android به دسترسی root نیاز 
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -77,3 +78,11 @@ Helper Service نیاز دارد؛ در Android به دسترسی root نیاز 
 شاخص شروع قوانین iproute2 در Linux.
 
 به‌طور پیش‌فرض از `100` استفاده می‌شود.
+
+#### domain_resolver
+
+تحلیل‌گر دامنه استفاده‌شده برای تحلیل مقاصد دامنه تحلیل‌نشده را هنگام انتخاب این خروجی برای هدایت L3 تنظیم می‌کند.
+
+این گزینه از همان قالب [domain_resolver](/configuration/shared/dial/#domain_resolver) استفاده می‌کند.
+
+در صورت تنظیم نشدن، از DNS پیش‌فرض استفاده می‌شود.

@@ -21,14 +21,24 @@ Krajnja točka `masque-client` je klijent za IP proxy preko HTTP-a ([RFC 9484](h
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
   "http2_connect_mode": "extended",
   "disable_capsule_context_id": false,
   "tls": {},
   "address": [],
+  // "address_mode": "static",
   "advertise_routes": [],
+  "warp": {
+    "enabled": false,
+    "private_key": "",
+    "peer_public_key": ""
+  },
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // ili {}
   "name": "",
   "mtu": 1280,
   "on_demand": false,
@@ -97,6 +107,24 @@ Kada je `2`, [polja za QUIC](#quic-fields) zamjenjuju se [poljima za HTTP2](#htt
 
 Onemogućuje automatski povratak na nižu verziju HTTP-a.
 
+Kada je omogućeno prebacivanje na nižu verziju, HTTP/3 izračunava jedan rok za otvaranje toka po pokušaju otvaranja tunela (ograničen vrijednošću `TCPConnectTimeout` i polovicom eventualnog preostalog roka pozivatelja). Dopušteni interni ponovni pokušaji unutar tog pokušaja otvaranja dijele taj rok umjesto da ponovno postavljaju cijelo vanjsko vremensko ograničenje; taj se proračun vremena odnosi samo na otvaranje toka HTTP/3 tunela, a ne na trajanje uspostavljene sesije ili čitanje odgovora. Ako HTTP/3 nije dostupan (uključujući slučaj kada QUIC putanja ne može prenijeti minimalni MTU veze od 1280 bajtova) ili uspostavljena sesija ne uspije uz pogrešku nedostupnosti protokola HTTP/3 izvan namjernih gašenja i promjena mreže, sljedeći pokušaj povezivanja prebacuje se na nižu HTTP verziju.
+
+#### h3_congestion_control
+
+Odabire kontroler zagušenja za lokalnog pošiljatelja na HTTP/3 vezama. Primjenjuje se samo na HTTP/3.
+
+Dostupne vrijednosti: `new_reno`, `cubic`, `bbr`, `none`.
+
+Izostavljanjem polja zadana vrijednost je BBR i na klijentu i na poslužitelju (u ovom forku). BBR koristi profil Standard; parametri profila i propusnosti nisu izloženi. Postavka utječe samo na lokalno slanje, pa dva ravnopravna čvora mogu odabrati različite algoritme.
+
+Kada je postavljeno, polje `version` mora biti `3` ili izostavljeno; `0` se razrješava na zadanu verziju `3`. Izgradnje bez podrške za QUIC odbijaju ovu postavku.
+
+Ovo polje ne mijenja prebacivanje na nižu verziju. Prebacivanjem na klijentu i dalje upravlja `disable_version_fallback`; postavka nema učinka nakon prebacivanja na HTTP/1 ili HTTP/2.
+
+`none` zaobilazi vanjski prozor zagušenja i regulaciju brzine (pacing) samo za QUIC DATAGRAM pakete koji prenose IP promet. Kontrolni tokovi, rukovanje (handshake) i pouzdane kapsule zadržavaju uobičajenu kontrolu zagušenja. Prebacivanje na kapsule ostaje dostupno kada DATAGRAM nije podržan. Izuzeti paketi zadržavaju praćenje ACK-a i gubitaka, ograničenja MTU-a putanje i resursa te koriste Not-ECT.
+
+Prije upotrebe vrijednosti `none` provjerite ima li tunelirani promet odgovarajuću kontrolu zagušenja ili osigurava li okruženje prikladno upravljanje prometom. Sama upotreba UDP-a ili KCP-a to ne dokazuje. Niža latencija nije zajamčena. Konfigurirajte obje strane kako biste izuzeli oba smjera slanja.
+
 #### connection_rotation_interval
 
 Za rotaciju HTTP/2 i HTTP/3 veza pogledajte [HTTP klijent](/configuration/shared/http-client/#connection_rotation_interval).
@@ -122,7 +150,37 @@ Potrebno za HTTP/3.
 
 Popis IP prefiksa koji se dodjeljuju sučelju.
 
-Ako je prazno, zahtijeva se od poslužitelja.
+Ako je prazno, klijent traži adrese od poslužitelja putem standardnog zamjenskog pregovaranja `ADDRESS_REQUEST` (primajući dinamičke adrese ili adrese glavnih računala rezervirane na poslužitelju), pokreće lokalni tunelski uređaj čim se adrese dodijele i dinamički ažurira konfiguraciju tunela kada se dodjele promijene.
+Kada je konfigurirano u načinu `static` (zadano kada je polje `address_mode` izostavljeno) ili u načinu Cloudflare WARP (`warp.enabled` je `true`), lokalni tunelski uređaj inicijalizira se i pokreće s ovim adresama tijekom pokretanja krajnje točke (što lokalnim dolaznim konfiguracijama omogućuje da se vežu na te adrese kada je polje `system` postavljeno na `true` prije nego što se tunel poveže).
+Kada je polje `address_mode` postavljeno na `request`, pokretanje uređaja odgađa se dok početno pregovaranje o adresama ne utvrdi važeću adresu ili adrese. Automatski generirani nazivi sučelja ostaju rezervirani tijekom ponovne konfiguracije tunela i ponovne izgradnje uređaja.
+
+Način korištenja konfiguriranih adresa na standardnim vezama kontrolira [address_mode](#address_mode) (po zadanom `static` ako je izostavljeno, u skladu s izvornim ponašanjem).
+U načinu Cloudflare WARP (`warp.enabled` je `true`), polje `address` uvijek je isključivo statičko: nakon uspostave WARP tunela klijent koristi ove adrese za promet kroz tunel, preskače `ADDRESS_REQUEST` i zanemaruje poslužiteljske kapsule adresa.
+
+#### address_mode
+
+Odabire način obrade konfiguriranih unosa [address](#address) na standardnim vezama (izvan načina WARP). Zahtijeva da polje `address` ne bude prazno i ne može se postaviti kada je `warp.enabled` postavljeno na `true`.
+
+Dostupne vrijednosti:
+
+- `static` (zadano kada je izostavljeno): strogi način rada s fiksnom adresom u skladu sa službenim ponašanjem sing-boxa. Izravno koristi konfigurirane prefikse na svakoj vezi, preskače `ADDRESS_REQUEST`, zanemaruje poslužiteljski `ADDRESS_ASSIGN`, prihvaća pakete namijenjene tim prefiksima uz [advertise_routes](#advertise_routes), dopušta više prefiksa po IP obitelji te unaprijed pokreće lokalni tunelski uređaj tijekom pokretanja krajnje točke kako bi lokalne dolazne konfiguracije mogle vezati te adrese prije povezivanja tunela. Koristite `static` (zajedno s odgovarajućom rezervacijom na poslužitelju ili statičkom postavkom poslužitelja) kada klijent nikada ne smije prihvatiti zamjensku adresu.
+- `request`: pregovaranje o željenoj adresi prema RFC 9484 s rezervnim prebacivanjem (najviše jedan IPv4 i jedan IPv6 prefiks, bez IPv6 adresa s preslikanim IPv4). Zahtijevaju se i lokalno omogućuju samo IP obitelji prisutne u polju `address` (adrese, rute i paketi nekonfiguriranih obitelji se filtriraju). Lokalni tunelski uređaj ne pokreće se dok početno pregovaranje ne utvrdi barem jednu važeću adresu. Ako poslužitelj potvrdi zatraženi IP glavnog računala, klijent zadržava konfiguriranu duljinu prefiksa sučelja (primjerice `10.80.1.8/24`); ako poslužitelj dodijeli zamjenski IP ili mrežni prefiks (primjerice kada je zatraženi IP zauzet, račun ima drukčiju rezervaciju na poslužitelju ili je druga strana službeni poslužitelj koji zanemaruje izričite zahtjeve), klijent bilježi upozorenje i strogo usvaja adresu i duljinu prefiksa koje je dodijelio poslužitelj. Ako je zatražena obitelj izričito odbijena bez upotrebljive rezervne dodjele, klijent ponavlja pokušaj za tu obitelj jednom uz zamjenski `ADDRESS_REQUEST` (`0.0.0.0/32` ili `::/128`). Konfiguracije s dvojnim stogom (dual-stack) postaju spremne uz upozorenje ako barem jedna konfigurirana obitelj primi valjanu adresu; po isteku vremena za pregovaranje klijent se oslanja na bilo koju već primljenu valjanu adresu koju je dodijelio poslužitelj i prekida vezu radi ponovnog pokušaja samo ako nijedna nije dostupna. Nakon uspostave, naknadna ažuriranja `ADDRESS_ASSIGN` dinamički primjenjuju promjene adresa ili pauziraju spremnost kod potpunog povlačenja bez prekida sesije.
+
+Primjeri:
+
+```json
+{
+  "address": ["10.80.1.8/24"],
+  "address_mode": "static"
+}
+```
+
+```json
+{
+  "address": ["10.80.1.8/24", "fd80::8/64"],
+  "address_mode": "request"
+}
+```
 
 #### advertise_routes
 
@@ -132,11 +190,119 @@ Poslužitelj usmjerava promet za prihvaćene prefikse u ovu krajnju točku, gdje
 
 sing-box poslužitelji prihvaćaju samo prefikse koje dopušta [users.allowed_routes](/configuration/endpoint/masque-server/#usersallowed_routes).
 
+U načinu `address_mode: "request"` rute se oglašavaju nakon uspješnog početnog pregovaranja o adresama i filtriraju prema trenutačno aktivnim IP obiteljima (automatski se ažuriraju ili povlače ako se aktivne obitelji promijene ili se sve adrese povuku).
+U načinu Cloudflare WARP, polje `advertise_routes` odbija se kada je `version` izričito postavljeno na `2`. Kada je `version` izostavljeno/`0` ili postavljeno na `3`, rute se oglašavaju u HTTP/3 sesijama te se preskaču uz upozorenje ako se sesija prebaci na WARP HTTP/2 (ili se bez podrške za QUIC pokrene na njemu).
+
+#### warp
+
+Način kompatibilnosti Cloudflare WARP MASQUE (`cf-connect-ip` preko HTTP/3 ili HTTP/2).
+
+Kada je `warp.enabled` postavljeno na `true`:
+
+- Polja `address` i `warp.private_key` su obvezna. Polje `warp.peer_public_key` je obvezno osim ako je `tls.insecure` postavljeno na `true` ili je konfigurirano `tls.certificate_public_key_sha256` / `tls.certificate_sha256`.
+- Podržane su samo vrijednosti `version` `0` (izostavljeno, po zadanom `3`), `3` i `2`; WARP se nikada ne prebacuje na HTTP/1 ni na standardni RFC 9484 HTTP/2.
+- Kada je `version` izostavljeno/`0` ili postavljeno na `3`, a `disable_version_fallback` je `false` (zadano), nedostupnost protokola HTTP/3 uzrokuje prebacivanje na WARP HTTP/2 na istoj krajnjoj točki (`server`/`server_port` moraju prihvaćati i QUIC/UDP i WARP HTTP/2/TCP, primjerice Cloudflareove krajnje točke `.2:443` s dva protokola). Aktivne HTTP/2 sesije ostaju uspostavljene i ponovno ispituju HTTP/3 pri sljedećem ponovnom povezivanju nakon isteka vremena odgode (backoff) ili promjene mreže. Postavite `disable_version_fallback` na `true` za zaključavanje isključivo na HTTP/3; izričito postavljeno `version: 2` zaključano je isključivo na WARP HTTP/2.
+- U izgradnjama bez podrške za QUIC (`!with_quic`), izostavljanje polja `version` (ili postavljanje na `0`) automatski koristi WARP HTTP/2 neovisno o `disable_version_fallback`, dok izričito `version: 3` ne uspijeva s pogreškom da QUIC nije uključen.
+- TLS se omogućuje automatski sa zadanim SNI-jem `consumer-masque.cloudflareclient.com` (može se prebrisati putem `tls.server_name`, primjerice `zt-masque.cloudflareclient.com` za Zero Trust). Zadani HTTP autoritet je `cloudflareaccess.com` (`cloudflareaccess.com:443` za HTTP/2), a zadana HTTP/3 putanja je `/`.
+- Nisu podržani `username`, `password`, `protocol`, `http2_connect_mode`, `disable_capsule_context_id`, `address_mode`, sustavni TLS mehanizmi (`apple` / `windows`), `tls.reality`, `tls.utls` kada je `version` izostavljeno/`0` ili `3`, ni `advertise_routes` s izričitim `version: 2`.
+
+#### warp.enabled
+
+Omogućuje način kompatibilnosti Cloudflare WARP MASQUE.
+
+#### warp.private_key
+
+Registrirani privatni ključ klijenta ECDSA P-256 (base64 SEC1/PKCS#8 DER ili PEM).
+
+Privremeni samopotpisani certifikat klijenta generira se na zahtjev i automatski rotira prije isteka. U sukobu je sa statičkim opcijama `tls.client_certificate` / `tls.client_key`.
+
+#### warp.peer_public_key
+
+Javni ključ krajnje točke Cloudflare WARP za prikvačivanje javnog ključa certifikata (PEM `PUBLIC KEY` ili base64 PKIX SPKI DER). U sukobu je s prilagođenim `tls.certificate` ili drugim opcijama prikvačivanja certifikata.
+
+#### Generiranje konfiguracije WARP MASQUE
+
+Putem CLI-ja možete registrirati uređaj i ispisati JSON isječak krajnje točke `masque-client` spreman za upotrebu:
+
+```bash
+sing-box generate warp-masque --accept-tos
+```
+
+Za HTTP/2 (`--version 2`), vanjsku IPv6 krajnju točku (`--ipv6`), licencu WARP+ (`--license <key>`) ili Cloudflare Zero Trust (`--jwt <token>`, međusobno isključivo s `--license`):
+
+```bash
+sing-box generate warp-masque --version 2 --accept-tos
+sing-box generate warp-masque --license <warp-plus-license> --accept-tos
+sing-box generate warp-masque --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Po zadanom je registracija bez pohrane stanja. Proslijedite `--account-file <path>` (sprema se s dozvolama `0600` na sustavu Unix i zaštićenim DACL-om samo za vlasnika na sustavu Windows) za trajno spremanje polja `device_id`, upravljačkog `token` i privatnog ključa klijenta kako biste kasnije mogli ponovno koristiti isti uređaj bez stvaranja nove registracije:
+
+```bash
+# Registracija i spremanje vjerodajnica
+sing-box generate warp-masque --account-file warp.json --accept-tos
+
+# Ponovna upotreba spremljenog računa za prebacivanje na HTTP/2, IPv6, povezivanje/promjenu licence WARP+ ili preimenovanje
+sing-box generate warp-masque --account-file warp.json --version 2
+sing-box generate warp-masque --account-file warp.json --ipv6
+sing-box generate warp-masque --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Rotacija ključa uređaja (ili prebacivanje postojeće datoteke WireGuard računa na MASQUE)
+sing-box generate warp-masque --account-file warp.json --re-enroll
+
+# Odjava uređaja s Cloudflarea i brisanje lokalne datoteke računa
+sing-box generate warp-masque --account-file warp.json --delete
+```
+
+`stdout` ispisuje konfiguraciju krajnje točke koja sadrži privatni ključ klijenta; opcionalni `--account-file` dodatno pohranjuje upravljački bearer token Cloudflarea — oba čuvajte u tajnosti. Ako nova registracija ne uspije tijekom MASQUE upisa nakon stvaranja početnog uređaja, spremljena datoteka računa zadržava valjanu početnu WireGuard kontrolnu točku i može se dovršiti naredbom `sing-box generate warp-masque --account-file <path> --re-enroll`.
+
+Generirane konfiguracije `--version 3` izričito ispisuju `"version": 3` i HTTP/3 krajnju točku iz API-ja za registraciju (obično `.1`). Kako biste omogućili prebacivanje HTTP/3 → HTTP/2 na istoj krajnjoj točki, postavite `server` i `server_port` na krajnju točku koja podržava i QUIC/UDP i WARP HTTP/2/TCP (primjerice `162.159.198.2` / `443` za Consumer ili `162.159.197.2` / `443` za Zero Trust, što se ispisuje na `stderr`); kako biste omogućili i da izgradnje bez podrške za QUIC rade preko WARP HTTP/2, izostavite `version` ili ga postavite na `0`.
+
+#### tcp_congestion_control
+
+Odabire kontroler zagušenja za lokalnog pošiljatelja u internom Go TCP stogu ove krajnje točke.
+
+Dostupne vrijednosti: `reno`, `cubic`, `bbr`. Izostavljanjem polja koristi se zadana vrijednost, BBR (u ovom forku). Prazne vrijednosti i `none` nisu podržani.
+
+Utječe samo na TCP veze koje završava ili pokreće interni Go TCP stog ove krajnje točke. Ne utječe na TCP jezgre, TCP proslijeđen na razini L3, UDP ni unutarnji QUIC. Druge strane mogu odabrati različite algoritme; primjerice, konfigurirajte ovo polje na poslužitelju kako biste kontrolirali TCP podatke preuzimanja koje njegov interni stog šalje klijentu.
+
+Dopušteno i uz `system: false` i uz `system: true`, ali se primjenjuje samo na veze kojima upravlja interni Go TCP stog. Omogućivanje sučelja sustava ne uzrokuje da ova postavka utječe na TCP jezgre.
+
+Primjenjuje se na HTTP/1, HTTP/2 i HTTP/3, uključujući i nakon prebacivanja na nižu verziju. Ne zahtijeva izgradnju s podrškom za QUIC. Ovo polje neovisno je o polju `h3_congestion_control`, koje kontrolira vanjsko zagušenje za HTTP/3, i može se kombinirati s njegovom vrijednošću `none`.
+
+Promjena algoritma ne jamči veću propusnost; testirajte na stvarnoj mrežnoj putanji.
+
 #### system
 
 Koristi sustavsko sučelje.
 
 Zahtijeva privilegije i ne smije biti u sukobu s postojećim sustavskim sučeljima.
+
+#### gso
+
+<Callout type="info">
+
+Podržano samo na Linuxu.
+
+</Callout>
+
+Pokušava omogućiti generičko rasterećenje segmentacije (GSO) za sučelje sustava.
+
+Omogućeno po zadanom kada je polje `system` postavljeno na `true`. Postavite na `false` za onemogućivanje.
+
+Ova opcija nema učinka kada je polje `system` postavljeno na `false`.
+
+#### inner_domain_resolver
+
+Postavlja DNS razrješivač koji se koristi za odredišne nazive domena kada je ova krajnja točka odabrana kao odlazna. Primjenjuje se na TCP i UDP.
+
+Također se koristi za razrješavanje nerazriješenih domenskih odredišta kada je ova krajnja točka odabrana za L3 prosljeđivanje.
+
+Ova opcija koristi isti format kao [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kada nije postavljeno, primjenjuju se postojeća pravila DNS usmjeravanja i zadani DNS. IP odredišta ne zahtijevaju razrješavanje domena.
+
+Ova opcija ne utječe na razrješavanje adrese MASQUE poslužitelja, za što se i dalje koristi `domain_resolver` iz polja za povezivanje.
 
 #### name
 
@@ -173,3 +339,11 @@ Pojedinosti potražite u [Polja za UDP NAT](/configuration/shared/udp-nat/).
 ### Polja za povezivanje
 
 Pojedinosti potražite u [Polja za povezivanje](/configuration/shared/dial/).
+
+## Usmjeravanje (`preferred_by`)
+
+Kada se na nju referencira pravilo usmjeravanja [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Podudara se s rutama koje oglašava poslužitelj samo kada je klijent konfiguriran i spreman (ne vraća podudaranje prije uspostave veze ili dok je obustavljen).
+- Poštuje ograničenja protokola na oglašenim rasponima ruta za TCP, UDP i ICMP (ICMP upravljački promet podudara se s rutama ograničenim po protokolu; zahtjevi s nepoznatom ili nenavedenom mrežom podudaraju se samo s rutama sa zamjenskim protokolom).
+- Ne podudara se s nazivima domena.

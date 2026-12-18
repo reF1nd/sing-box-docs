@@ -46,7 +46,10 @@ O endpoint `ikev2-client` é um cliente IKEv2/IPsec ([RFC 7296](https://datatrac
   "dpd_interval": "2m",
   "ike_lifetime": "4h",
   "child_lifetime": "2h",
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // ou {}
   "name": "",
   "mtu": 0,
   "on_demand": false,
@@ -254,11 +257,49 @@ Tempo de vida máximo de uma Child SA.
 
 `2h` é usado por padrão.
 
+#### tcp_congestion_control
+
+Seleciona o controlador de congestionamento para o remetente local na pilha TCP Go interna deste endpoint.
+
+Valores disponíveis: `reno`, `cubic`, `bbr`. Omitir o campo usa o padrão BBR (neste fork). Valores vazios e `none` não são suportados.
+
+Afeta apenas conexões TCP encerradas ou iniciadas pela pilha TCP Go interna deste endpoint. Não afeta o TCP do kernel, o TCP encaminhado na L3, UDP nem o QUIC interno. Os pares podem selecionar algoritmos diferentes; por exemplo, configure este campo no servidor para controlar os dados TCP de download enviados por sua pilha interna ao cliente.
+
+Permitido tanto com `system: false` quanto com `system: true`, mas se aplica apenas às conexões tratadas pela pilha TCP Go interna. Ativar a interface do sistema não faz com que essa configuração afete o TCP do kernel.
+
+Alterar o algoritmo não garante maior taxa de transferência; teste no caminho de rede real.
+
 #### system
 
 Usa a interface do sistema.
 
 Requer privilégios e não pode conflitar com interfaces do sistema existentes.
+
+#### gso
+
+<Callout type="info">
+
+Compatível apenas com Linux.
+
+</Callout>
+
+Tenta ativar o descarregamento genérico de segmentação (GSO) para a interface do sistema.
+
+Ativado por padrão quando `system` é `true`. Defina como `false` para desativar.
+
+Esta opção não tem efeito quando `system` é `false`.
+
+#### inner_domain_resolver
+
+Define o resolvedor DNS usado para nomes de domínio de destino quando este endpoint é selecionado como saída. Aplica-se a TCP e UDP.
+
+Também é usado para resolver destinos de domínio não resolvidos quando este endpoint é selecionado para encaminhamento L3.
+
+Esta opção usa o mesmo formato que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Quando não definida, aplicam-se as regras de roteamento DNS existentes e o DNS padrão. Destinos IP não exigem resolução de domínio.
+
+Esta opção não afeta a resolução do endereço do servidor VPN, que continua usando `domain_resolver` dos campos de discagem.
 
 #### name
 

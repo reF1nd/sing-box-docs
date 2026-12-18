@@ -12,6 +12,7 @@ title: লিসেন ফিল্ড
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: লিসেন ফিল্ড
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ TCP কিপ অ্যালাইভের বিরতি।
 
 ডিফল্টভাবে `75s` ব্যবহার করা হবে।
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="sing-box 1.13.0 থেকে" />
+
+TCP keep-alive প্রোব সংখ্যা।
+
+সেট না থাকলে বা `0` সেট করা থাকলে সিস্টেম ডিফল্ট ব্যবহৃত হয়।
+
+#### udp_gso
+
+quic-go ভিত্তিক QUIC ট্রান্সপোর্টসহ এই ইনবাউন্ডে ক্লায়েন্টদের উদ্দেশ্যে UDP উত্তরের জন্য জেনেরিক সেগমেন্টেশন অফলোড (Generic Segmentation Offload) অনুমোদন করুন।
+
+এই ফিল্ডটি বাদ দিলে বা `true` সেট করলে স্বয়ংক্রিয় শনাক্তকরণ বজায় থাকে। `false` সেট করলে সাধারণ UDP ব্যাচ পাঠানো ও গ্রহণ অক্ষুণ্ণ রেখে সেন্ড সেগমেন্টেশন নিষ্ক্রিয় হয়।
+এটি রিসিভ-সাইড GRO বা TUN `gso` অপশন নিয়ন্ত্রণ করে না। অন্য নেটওয়ার্কিং ইঞ্জিন ব্যবহারকারী প্রোটোকলগুলো এই অপশন দ্বারা নিয়ন্ত্রিত হয় না।
+
+`SING_BOX_DISABLE_GSO=true`, যা প্রসেস শুরু হওয়ার সময় পড়া হয়, sing UDP, quic-go, WireGuard, Tailscale এবং NetBird-এর জন্য বিশ্বব্যাপী GSO নিষ্ক্রিয় করে।
+`QUIC_GO_DISABLE_GSO=true` শুধুমাত্র quic-go-তে GSO নিষ্ক্রিয় রাখা অব্যাহত রাখে। `udp_gso: true` এই নিষেধাজ্ঞাগুলো বা প্ল্যাটফর্মের সীমাবদ্ধতা ওভাররাইড করতে পারে না।
+
 #### udp_fragment
 
 UDP ফ্র্যাগমেন্টেশন চালু করে।
@@ -222,3 +243,11 @@ UDP NAT মেয়াদোত্তীর্ণের সময়।
 
 এই অপশনটি এমন ক্লায়েন্টদের সাথে সামঞ্জস্যতার জন্য ব্যবহৃত হয়
 যেগুলি ডোমেইন অ্যাড্রেসযুক্ত UDP প্যাকেট গ্রহণ সমর্থন করে না, যেমন Surge।
+
+#### proxy_protocol
+
+সংযোগ হেডারে [প্রক্সি প্রোটোকল](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) পার্স করুন।
+
+#### proxy_protocol_accept_no_header
+
+প্রক্সি প্রোটোকল হেডার ছাড়া সংযোগগুলো গ্রহণ করুন।

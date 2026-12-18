@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // lub {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // lub {}
 
   ... // Pola wybierania
 }
@@ -204,6 +207,10 @@ Ignoruje regiony DERP dostarczane przez serwer koordynacji.
 
 [Pola wybierania](/configuration/shared/dial/) używane do bezpośrednich połączeń z innymi węzłami.
 
+`wireguard_dialer.udp_gso` kontroluje UDP GSO dla bezpośrednich gniazd węzłów (oraz gniazd UDP `wireguard_dialer.detour`), niezależnie od pól wybierania najwyższego poziomu.
+
+`wireguard_dialer.detour` wchodzi w konflikt z `listen_port` oraz `relay_server_port`.
+
 #### listen_port
 
 <Callout type="info" title="Od sing-box 1.14.0" />
@@ -220,6 +227,18 @@ Port do nasłuchiwania przychodzących połączeń przekaźnikowych od innych w�
 
 Statyczne punkty końcowe rozgłaszane dla serwera przekaźnikowego.
 
+#### tcp_congestion_control
+
+Wybiera algorytm kontroli przeciążenia dla lokalnego nadawcy w wewnętrznym stosie Go TCP tego punktu końcowego.
+
+Dostępne wartości: `reno`, `cubic`, `bbr`. Pominięcie pola powoduje użycie wartości domyślnej BBR (w tym forku). Puste wartości oraz `none` nie są obsługiwane.
+
+Wpływa wyłącznie na połączenia TCP kończone lub inicjowane przez wewnętrzny stos Go TCP tego punktu końcowego. Nie wpływa na stos TCP jądra systemu, ruch TCP przekazywany w warstwie L3, UDP ani wewnętrzny QUIC. Węzły mogą wybierać różne algorytmy. Ustawienie wpływa wyłącznie na dane wysyłane przez ten punkt końcowy; na przykład gdy pełni on rolę węzła wyjściowego lub routera podsieci, kontroluje dane TCP wysyłane z powrotem przez jego wewnętrzny stos do węzłów w sieci tailnet.
+
+Dozwolone zarówno przy `system_interface: false`, jak i `system_interface: true`, ale ma zastosowanie wyłącznie do połączeń obsługiwanych przez wewnętrzny stos Go TCP. Włączenie interfejsu systemowego nie sprawia, że to ustawienie wpływa na stos TCP jądra systemu.
+
+Zmiana algorytmu nie gwarantuje większej przepustowości; przetestuj ją na rzeczywistej ścieżce sieciowej.
+
 #### system_interface
 
 Tworzy systemowy interfejs TUN dla Tailscale.
@@ -227,6 +246,22 @@ Tworzy systemowy interfejs TUN dla Tailscale.
 #### system_interface_name
 
 Niestandardowa nazwa interfejsu TUN. Domyślnie używana jest nazwa `tailscale` (lub `utun` w systemie macOS).
+
+#### system_interface_gso
+
+<Callout type="info">
+
+Obsługiwane tylko w systemie Linux.
+
+</Callout>
+
+Próbuje włączyć generyczne odciążanie segmentacji (GSO) dla interfejsu systemowego.
+
+Domyślnie włączone, gdy `system_interface` ma wartość `true`. Ustaw na `false`, aby wyłączyć.
+
+Ta opcja nie ma wpływu, gdy `system_interface` ma wartość `false`.
+
+Opcja ta kontroluje interfejs systemowy. W przypadku gniazd UDP używanych do łączenia się z węzłami zobacz `wireguard_dialer.udp_gso` ([Pola wybierania](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ Domyślnie używane jest `Taildrop`.
 
 Pozwala na rozłączenie punktu końcowego w razie potrzeby.
 
+Aktywne połączenia wychodzące (w tym pochodne połączenia wychodzące opcji tagu `exit_node`), przetwarzane zapytania z [serwera DNS Tailscale](/configuration/dns/server/tailscale/) odwołującego się do tego punktu końcowego oraz przetwarzane żądania z [dostawcy certyfikatów Tailscale](/configuration/shared/certificate-provider/tailscale/) podtrzymują aktywność na żądanie i odraczają wstrzymanie do momentu przejścia w stan bezczynności. `ssh_server` i `taildrop_directory` nie utrzymują stałych dzierżaw w stanie bezczynności.
+
+#### inner_domain_resolver
+
+Ustawia resolver DNS używany do rozwiązywania docelowych nazw domen połączeń przechodzących przez tunel Tailscale.
+
+Jest również używany do rozwiązywania nierozwiązanych domen docelowych, gdy ten punkt końcowy jest wybrany do przekazywania w warstwie L3.
+
+Ta opcja używa tego samego formatu co [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Gdy opcja nie jest ustawiona, obowiązują istniejące reguły routingu DNS oraz domyślny DNS.
+
+Ta opcja nie wpływa na rozwiązywanie adresu płaszczyzny sterowania, które nadal korzysta z `domain_resolver` z pól wybierania.
+
 ### Pola wybierania [#dial-fields]
 
 <Callout type="info">
 
-Pola wybierania w punktach końcowych Tailscale kontrolują wyłącznie sposób łączenia z płaszczyzną sterowania (control plane) i nie mają wpływu na faktyczne połączenia.
+Pola wybierania w punktach końcowych Tailscale kontrolują wyłącznie sposób łączenia z płaszczyzną sterowania i nie mają związku z rzeczywistymi połączeniami. Bezpośrednie połączenia UDP z węzłami (w tym `udp_gso`) konfiguruje się przez [wireguard_dialer](#wireguard_dialer).
 
 </Callout>
 

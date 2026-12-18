@@ -29,7 +29,7 @@ Kun sääntö täsmää toimintoon, joka vaatii enemmän yhteystietoja kuin on s
 
 #### reject
 
-Hylkää TCP RST- / ICMP unreachable -vastauksella.
+Hylkää TCP RST- / ICMP unreachable -vastauksella. [eBPF-sisääntulon](/configuration/inbound/ebpf/#static-pre-match) kääntämät staattiset TC-`drop`-säännöt pudottavat paketit äänettömästi generoimatta TCP RST -paketteja tai ICMP-virheitä.
 
 Katso lisätietoja kohdasta [reject](/configuration/route/rule_action/#reject).
 
@@ -50,11 +50,10 @@ Tuetut kohteet:
 - ICMP-yhteydet: Direct- ja Bridge-outboundit sekä endpointit.
 - TCP- ja UDP-yhteydet: Bridge-outboundit sekä endpointit.
 
-L3-välitystä sovelletaan myös, kun mikään sääntö ei täsmää ja oletus-outbound on tuettu
-kohde; outbound-ryhmissä käytetään parhaillaan valittua outboundia.
+L3-edelleenlähetys pätee myös silloin, kun yksikään sääntö ei täsmää ja oletuslähtevä on tuettu
+kohde; lähteville ryhmille käytetään kulloinkin valittua lähtevää.
 
-FakeIP-kohteet vaativat esitäsmäyksessä suoritettavan `resolve`-toiminnon,
-muuten yhteydet hylätään.
+FakeIP:stä palautetuille tai protokollanuuskinnan korvaamille selvittämättömille verkkotunnuskohteille käytetään valitun lähdön verkkotunnusselvittimen asetusta: WireGuard, Tailscale, OpenConnect, OpenVPN, MASQUE, IKEv2 ja SSTP käyttävät asetusta `inner_domain_resolver`, NetBird käyttää natiivia vuohakuaan `inner_domain_resolver`-tuella, kun taas Direct ja Bridge käyttävät asetusta `domain_resolver`. Aiempi `resolve`-toiminto ilman `route_only`-asetusta on etusijalla ja voi kumota tämän toiminnan. Päätepisteen omaan aktiiviseen paikalliseen tunneliosoitteeseen kohdistuva liikenne käsitellään paikallisesti sen sijaan, että se palautettaisiin L3-välitykseen (paitsi NetBirdin DNS-välittäjä, joka jatkaa NetBird-laitepinon läpi).
 
 Katso lisätietoja kohdasta [route](/configuration/route/rule_action/#route).
 
@@ -74,14 +73,13 @@ Katso lisätietoja kohdasta [sniff](/configuration/route/rule_action/#sniff).
 
 <Callout type="info">
 
-Tuettu vain Linuxissa, kun `auto_redirect` on käytössä.
+Linux TUN tukee ytimen ohitusta, kun `auto_redirect` on käytössä. Linuxissa ja Androidissa [eBPF-sisääntulo](/configuration/inbound/ebpf/) voi myös soveltaa rajattua joukkoa staattisia ohitussääntöjä ennen sieppausta (käännetty käynnistyksessä ja käännetty uudelleen dynaamisesti sääntöjen tai sääntöjoukkojen päivitysten yhteydessä tässä haarassa).
 
 </Callout>
 
 Ohita sing-box ja muodosta yhteys suoraan ytimen tasolla.
 
-Jos `outbound`-kenttää ei ole määritetty, sääntö täsmää vain auto redirectin esitäsmäyksessä,
-ja se ohitetaan muissa yhteyksissä.
+Ilman `outbound`-asetusta sääntö pätee vain automaattisen uudelleenohjauksen esitäsmäytyksen aikana tai kun eBPF-sisääntulo voi asentaa sen ytimeen.
 
 Kaikissa muissa yhteyksissä bypass ja `outbound` toimivat kuten `route`-toiminto.
 

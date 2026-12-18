@@ -2,9 +2,9 @@
 title: WireGuard
 ---
 
-<Callout type="error" title="Застаріло в sing-box 1.11.0">
+<Callout type="error" title="Видалено в sing-box 1.13.0">
 
-Вихідний WireGuard застарів і буде видалений у sing-box 1.13.0, див. [Міграція](/migration/#migrate-wireguard-outbound-to-endpoint).
+Вихідний маршрут WireGuard застарів у sing-box 1.11.0 і був видалений у sing-box 1.13.0. Натомість використовуйте [Кінцеву точку WireGuard](/configuration/endpoint/wireguard/) (де підтримуються такі параметри, як `gso`) і перегляньте [Міграція](/migration/#migrate-wireguard-outbound-to-endpoint).
 
 </Callout>
 
@@ -90,7 +90,7 @@ title: WireGuard
 
 <Callout type="error" title="Застаріло в sing-box 1.11.0">
 
-GSO вмикається автоматично, коли це можливо.
+GSO вмикається автоматично, коли доступно. Вихідний маршрут WireGuard було видалено в sing-box 1.13.0; натомість налаштовуйте `gso` у [Кінцевій точці WireGuard](/configuration/endpoint/wireguard/).
 
 </Callout>
 

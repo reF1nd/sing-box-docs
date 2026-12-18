@@ -33,6 +33,8 @@ Tag [punktu końcowego klienta SSTP](/configuration/endpoint/sstp-client/).
 
 Zapytania DNS są wysyłane przez ten punkt końcowy do serwerów DNS ogłaszanych przez serwer SSTP.
 
+Gdy wskazany punkt końcowy korzysta z `on_demand`, aktywne zapytania DNS wybudzają punkt końcowy, a wiele serwerów DNS typu `sstp` odwołujących się do tego samego punktu końcowego niezależnie podtrzymuje jego aktywność w trakcie przetwarzania zapytań.
+
 #### accept_default_resolvers
 
 Używa serwerów DNS sieci VPN dla zapytań spoza ogłaszanych domen wyszukiwania.

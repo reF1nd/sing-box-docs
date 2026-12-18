@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ TLS പ്രവർത്തനക്ഷമമാക്കുക.
 പിന്തുണയ്ക്കുന്ന ഫീൽഡുകൾ:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ TLS പ്രവർത്തനക്ഷമമാക്കുക.
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 പിന്തുണയ്ക്കാത്ത ഫീൽഡുകൾ:
@@ -277,9 +282,21 @@ ClientHello-യിൽ സെർവർ നാമം അയയ്ക്കരു�
 
 #### server_name
 
-insecure നൽകിയിട്ടില്ലെങ്കിൽ തിരികെ ലഭിക്കുന്ന സർട്ടിഫിക്കറ്റുകളിലെ ഹോസ്റ്റ്നെയിം പരിശോധിക്കാൻ ഉപയോഗിക്കുന്നു.
+`certificate_server_name` അല്ലെങ്കിൽ `insecure` നൽകിയിട്ടില്ലെങ്കിൽ, ലഭിക്കുന്ന സർട്ടിഫിക്കറ്റുകളിലെ ഹോസ്റ്റ്നാമം പരിശോധിക്കാൻ ഉപയോഗിക്കുന്നു.
 
 ഇതൊരു IP വിലാസമല്ലെങ്കിൽ വെർച്വൽ ഹോസ്റ്റിംഗിനെ പിന്തുണയ്ക്കുന്നതിനായി ക്ലയന്റിന്റെ ഹാൻഡ്‌ഷെയ്ക്കിലും ഇത് ഉൾപ്പെടുത്തുന്നു.
+
+#### certificate_server_name
+
+<Callout type="info" title="sing-box 1.14.0 മുതൽ" />
+
+**ക്ലയന്റ് മാത്രം**
+
+ലഭിക്കുന്ന സർട്ടിഫിക്കറ്റുകളിലെ ഹോസ്റ്റ്നാമം പരിശോധിക്കാൻ ഉപയോഗിക്കുന്ന സെർവർ നാമത്തെ ഓവർറൈഡ് ചെയ്യുന്നു.
+
+`server_name`-ൽ നിന്ന് വ്യത്യസ്തമായി, ClientHello (SNI)-ൽ ഉൾപ്പെടുത്തിയിട്ടുള്ള സെർവർ നാമത്തെ ഈ ഓപ്ഷൻ ബാധിക്കില്ല.
+
+ശൂന്യമാണെങ്കിൽ, സർട്ടിഫിക്കറ്റ് ഹോസ്റ്റ്നാമ പരിശോധനയ്ക്കായി `server_name` ഉപയോഗിക്കും.
 
 #### insecure
 
@@ -362,6 +379,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # റിമോട്ട് സെർവറിൽ നിന്നുള്ള സർട്ടിഫിക്കറ്റിന്
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**ക്ലയന്റ് മാത്രം**
+
+ഹെക്സാഡെസിമൽ ഫോർമാറ്റിൽ, DER-എൻകോഡ് ചെയ്ത മുഴുവൻ സർട്ടിഫിക്കറ്റിന്റെയും ഒരൊറ്റ SHA-256 ഫിംഗർപ്രിന്റ്.
+വലിയക്ഷരം, ചെറിയക്ഷരം, കോളൻ സെപ്പറേറ്ററുകൾ, ചുറ്റുമുള്ള വൈറ്റ്‌സ്പേസ് എന്നിവ സ്വീകരിക്കുന്നു.
+
+പൊരുത്തപ്പെടുന്ന ഒരു ലീഫ് സർട്ടിഫിക്കറ്റിനെ അതിന്റെ ഹോസ്റ്റ്നാമം, സാധുതാ കാലയളവ്, സിസ്റ്റം ട്രസ്റ്റ് ചെയിൻ എന്നിവ പരിശോധിക്കാതെ സ്വീകരിക്കും.
+ചെയിനിൽ പൊരുത്തപ്പെടുന്ന ഒരു CA സർട്ടിഫിക്കറ്റ് ട്രസ്റ്റ് ആങ്കറായി ഉപയോഗിക്കുന്നു; തുടർന്ന് ലീഫിന്റെ ചെയിൻ, ഹോസ്റ്റ്നാമം, സാധുതാ കാലയളവ്, server-auth ഉപയോഗം എന്നിവ പരിശോധിക്കുന്നു.
+പിൻ ചെയ്ത CA എഞ്ചിൻ ലഭിച്ച ചെയിനിൽ ഉണ്ടായിരിക്കണം; സിസ്റ്റം എഞ്ചിനുകൾ ഓപ്പറേറ്റിംഗ് സിസ്റ്റം നിർമ്മിച്ച ഒരു ചെയിൻ നൽകിയേക്കാം.
+
+`certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path`, പ്രവർത്തനക്ഷമമാക്കിയ `reality` എന്നിവയുമായി ഇത് പരസ്പരവിരുദ്ധമാണ്; ഇവ ഒരുമിച്ച് ക്രമീകരിക്കുന്നത് പിശകാണ്.
+`insecure: true`-നൊപ്പം ഇത് സംയോജിപ്പിക്കാം, എന്നാൽ അത് പിൻ പരിശോധന ഒഴിവാക്കില്ല.
+Go TLS, uTLS, Apple/Windows TLS, Apple HTTP എഞ്ചിൻ എന്നിവ ഇത് പിന്തുണയ്ക്കുന്നു.
+Go TLS, uTLS എന്നിവ `disable_sni`-ഉം അനുവദിക്കുന്നു; CA പിനുകൾ തുടർന്നും ലക്ഷ്യസ്ഥാന ഹോസ്റ്റ്നാമം പരിശോധിക്കുന്നു.
+
+ഇനിപ്പറയുന്നത് ഉപയോഗിച്ച് ഫിംഗർപ്രിന്റ് സൃഷ്ടിക്കുക:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

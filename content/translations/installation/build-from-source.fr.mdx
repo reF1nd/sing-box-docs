@@ -49,6 +49,8 @@ ou
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+Sous Windows, `make` et `make install` placent automatiquement le fichier `wintun.dll` correspondant à côté de `sing-box.exe`. Si vous exécutez `go build` directement et activez Windows TUN, placez le fichier `wintun.dll` correspondant à votre architecture cible (`amd64`, `arm64` ou `386`) dans le même répertoire que `sing-box.exe` (par exemple via `go run ./cmd/internal/stage_wintun <arch> <output_dir>`).
+
 ## Build tags [#build-tags]
 
 | Build tag                          | Activé par défaut    | Description                                                                                                                                                                                                                                                                                                                    |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api`                   | ✅     | Compile avec la prise en charge de l’API Clash ; voir [API Clash](/configuration/experimental/clash-api/).                                                                                                                                                                                                                                         |
 | `with_v2ray_api`                   | ❌    | Compile avec la prise en charge de l’API V2Ray ; voir [API V2Ray](/configuration/experimental/v2ray-api/).                                                                                                                                                                                                                                         |
 | `with_gvisor`                      | ❌     | Compile avec la prise en charge de gVisor, requise par les [piles Tun](/configuration/inbound/tun/#stack) obsolètes `gvisor` / `mixed`.                                                                                                                                                                   |
+| `with_ebpf`                        | ❌     | Compile l'environnement d'exécution en pur Go pour l'entrant expérimental eBPF sur Linux ou Android. Consultez [entrant eBPF](/configuration/inbound/ebpf/). |
 | `with_tailscale`                   | ✅     | Compile avec la prise en charge de Tailscale ; voir [point de terminaison Tailscale](/configuration/endpoint/tailscale/), [serveur DNS Tailscale](/configuration/dns/server/tailscale/), [fournisseur de certificats Tailscale](/configuration/shared/certificate-provider/tailscale/), [entrant Tailcat](/configuration/inbound/tailcat/), [sortant Tailcat](/configuration/outbound/tailcat/) et [service DERP](/configuration/service/derp/). |
 | `with_netbird`                     | ✅     | Compile avec la prise en charge de NetBird ; voir [point de terminaison NetBird](/configuration/endpoint/netbird/) et [serveur DNS NetBird](/configuration/dns/server/netbird/). |
 | `with_naive_outbound`              | ✅     | Compile avec la prise en charge du sortant NaiveProxy ; voir [sortant NaiveProxy](/configuration/outbound/naive/).                                                                                                                                                                                                                             |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0`             | ✅     | Indique que la compilation utilise l’option d’éditeur de liens `-checklinkname=0`. Requis avec `badlinkname`.                                                                                                                                                                                                                            |
 
 Il est déconseillé de modifier la liste des build tags par défaut, à moins de savoir exactement ce que vous ajoutez.
+
+### eBPF
+
+Le tag de compilation `with_ebpf` active l'entrant eBPF sur Linux et Android.
+Les objets intégrés sont fournis par sing-ebpf ; les compilations normales ne nécessitent ni cgo,
+ni Android NDK, ni clang, ni libbpf.
+Les builds de packaging Linux pour le bureau SFL ajoutent automatiquement `with_ebpf` via `cmd/internal/build_boxdd`.
+
+Les sources natives, la génération d'objets et la maintenance de l'ABI relèvent de
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md).
+Consultez [Prérequis du noyau](/manual/misc/ebpf-kernel-requirements/) pour le déploiement.
 
 ## Options de l’éditeur de liens [#linker-flags]
 
@@ -91,7 +105,7 @@ Les listes de build tags par défaut et les options de l’éditeur de liens son
 | Fichier | Description |
 |------|-------------|
 | `release/DEFAULT_BUILD_TAGS` | Par défaut pour Linux (architectures courantes), Darwin et Android. |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Par défaut pour Windows (inclut `with_purego`). |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Par défaut pour Windows `amd64` et `arm64` (inclut `with_purego`). Les builds Windows `386` normaux et les builds hérités Windows 7 n'incluent pas `with_naive_outbound`/`with_purego` et utilisent `release/DEFAULT_BUILD_TAGS_OTHERS` (Windows 7 supprime en plus `with_usbip`). |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | Par défaut pour les autres plateformes (sans `with_naive_outbound`). |
 | `release/LDFLAGS` | Options de l’éditeur de liens requises (voir ci-dessus). |
 

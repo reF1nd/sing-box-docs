@@ -58,6 +58,7 @@ title: Маршрутизиране
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // или {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ title: Маршрутизиране
 
 Търсенето на пътя на процеса се активира автоматично, когато съществуват правила `process_name`, `process_path` или `process_path_regex`.
 
+В Android CLI UID на сокета идентифицират първо пакетите на приложенията. Записването в дневници и правилата за пакет/потребител
+използват тази идентичност, без да налагат сканиране на файловите дескриптори в procfs за идентифицирани приложения;
+пътищата до изпълнимите файлове може да липсват. Правилата, използващи `process_name`, `process_path` или `process_path_regex`,
+все пак разрешават пълните пътища, когато е необходимо за съпоставяне. Нативните процеси без съответствие с пакет
+използват краткотрайни моментни снимки за приблизителна информация за пътя.
+
 #### find_neighbor
 
 <Callout type="info" title="От sing-box 1.14.0" />
@@ -187,7 +194,7 @@ title: Маршрутизиране
 
 <Callout type="info" title="От sing-box 1.14.0" />
 
-Етикет на [HTTP клиента](/configuration/shared/http-client/) по подразбиране, използван от отдалечените набори от правила.
+Етикет на [HTTP клиента](/configuration/shared/http-client/) по подразбиране, използван за изтегляне на ресурси.
 
 Ако е празно и е дефинирано `http_clients`, се използва първият HTTP клиент.
 
@@ -196,6 +203,17 @@ title: Маршрутизиране
 Вижте [Полета за свързване](/configuration/shared/dial/#domain_resolver) за подробности.
 
 Може да бъде презаписано от `outbound.domain_resolver`.
+
+#### default_domain_match_strategy
+
+Стратегия по подразбиране за избор на име на хост, съпоставяно от правилата за маршрутизация по домейн (и наборите от правила в изходен формат), когато правилото не задава [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy).
+
+Налични стойности:
+
+- `as_is` / `prefer_sniffhost` (по подразбиране): Предпочита разпознатото (sniffed) име на хост, като при липса се връща към оригиналния целеви домейн.
+- `prefer_fqdn`: Предпочита оригиналния целеви домейн, като при липса се връща към разпознатото (sniffed) име на хост.
+
+`fqdn_only` и `sniffhost_only` са позволени само в отделни правила и не могат да се използват като `default_domain_match_strategy`.
 
 #### default_network_strategy
 

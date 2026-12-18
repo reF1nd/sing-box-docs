@@ -31,13 +31,15 @@ title: NetBird
 
 [NetBird 端點](/configuration/endpoint/netbird/)的標籤。
 
+此 DNS 伺服器正在處理的查詢會在所參照的端點上持有 `on_demand` 活動租約，在需要時喚醒它（除非裝置已暫停），並推遲休眠暫停直到活動查詢完成。
+
 #### accept_default_resolvers
 
 將未設定匹配域名的名稱伺服器用於其他查詢。
 
 #### accept_search_domain
 
-解析單標籤名稱時，逐一嘗試每個搜尋域名。
+解析單標籤名稱時，依照 NetBird 通告的活動搜尋網域鏈，按順序嘗試每個搜尋網域。
 
 ### 範例
 

@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // Trường Dial
@@ -58,6 +59,12 @@ Trong quá trình kiểm tra, giữ mở ít nhất `n` phiên nhàn rỗi đầ
 
 Xem [Siêu dữ liệu ứng dụng khách AnyTLS](/manual/misc/anytls-client-metadata/).
 
+Khi bỏ qua, gửi `sing-anytls/0.0.13 sing-box/<version>` để tương thích. Đây là định danh cũ được giữ lại, không phải phiên bản của thư viện đã viết lại. Một chuỗi rỗng tường minh sẽ gửi thiết lập `client=` rỗng mà không có thông tin định danh máy khách.
+
+#### disable_reuse
+
+Tắt tái sử dụng kết nối TLS. Mặc định: false.
+
 #### tls
 
 **Bắt buộc**
@@ -67,3 +74,5 @@ Cấu hình TLS, xem [TLS](/configuration/shared/tls/#outbound).
 ### Trường Dial [#dial-fields]
 
 Xem [Trường Dial](/configuration/shared/dial/) để biết chi tiết.
+
+Hỗ trợ `tcp_fast_open`.

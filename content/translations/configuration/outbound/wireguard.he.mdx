@@ -2,9 +2,9 @@
 title: WireGuard
 ---
 
-<Callout type="error" title="הוצא משימוש ב-sing-box 1.11.0">
+<Callout type="error" title="הוסר ב-sing-box 1.13.0">
 
-ה-Outbound של WireGuard הוצא משימוש ויוסר ב-sing-box 1.13.0; ראו [הגירה](/migration/#migrate-wireguard-outbound-to-endpoint).
+היוצא WireGuard הוצא משימוש ב-sing-box 1.11.0 והוסר ב-sing-box 1.13.0. השתמשו ב-[נקודת קצה של WireGuard](/configuration/endpoint/wireguard/) במקום זאת (שבה נתמכות אפשרויות כגון `gso`), ועיינו ב-[הגירה](/migration/#migrate-wireguard-outbound-to-endpoint).
 
 </Callout>
 
@@ -90,7 +90,7 @@ title: WireGuard
 
 <Callout type="error" title="הוצא משימוש ב-sing-box 1.11.0">
 
-‏GSO יופעל אוטומטית כשהוא זמין.
+GSO מופעל אוטומטית כאשר הוא זמין. היוצא WireGuard הוסר ב-sing-box 1.13.0; הגדירו `gso` על [נקודת קצה של WireGuard](/configuration/endpoint/wireguard/) במקום זאת.
 
 </Callout>
 

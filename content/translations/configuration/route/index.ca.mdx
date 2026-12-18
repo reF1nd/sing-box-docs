@@ -58,6 +58,7 @@ title: Encaminament
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // o {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ Activa la cerca del camí del procés per al registre.
 
 La cerca del camí del procés s’activa automàticament quan existeixen regles `process_name`, `process_path` o `process_path_regex`.
 
+A la CLI d’Android, els UID dels sòcols identifiquen primer els paquets d’aplicació. Els registres i les regles de paquet/usuari
+utilitzen aquesta identitat sense forçar una exploració dels descriptors de fitxer de procfs per a les aplicacions identificades;
+les rutes dels executables poden faltar. Les regles que utilitzen `process_name`, `process_path` o `process_path_regex`
+continuen resolent les rutes completes quan cal per fer la coincidència. Els processos natius sense assignació de paquet
+utilitzen instantànies de curta durada per obtenir informació de ruta de la millor manera possible.
+
 #### find_neighbor
 
 <Callout type="info" title="Des de sing-box 1.14.0" />
@@ -187,7 +194,7 @@ Si és buit, es detecta automàticament dels servidors DHCP habituals (dnsmasq, 
 
 <Callout type="info" title="Des de sing-box 1.14.0" />
 
-Etiqueta del [Client HTTP](/configuration/shared/http-client/) per defecte utilitzat pels conjunts de regles remots.
+Etiqueta del [Client HTTP](/configuration/shared/http-client/) per defecte utilitzat per a les descàrregues de recursos.
 
 Si és buit i `http_clients` està definit, s’utilitza el primer client HTTP.
 
@@ -196,6 +203,17 @@ Si és buit i `http_clients` està definit, s’utilitza el primer client HTTP.
 Consulta [Camps de connexió](/configuration/shared/dial/#domain_resolver) per obtenir més detalls.
 
 Es pot substituir mitjançant `outbound.domain_resolver`.
+
+#### default_domain_match_strategy
+
+Estratègia per defecte per seleccionar el nom d’amfitrió comparat per les regles d’encaminament de domini (i els conjunts de regles en format font) quan una regla no estableix [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy).
+
+Valors disponibles:
+
+- `as_is` / `prefer_sniffhost` (per defecte): prefereix el nom d’amfitrió detectat (sniffed), recorrent al domini de destinació original si no està disponible.
+- `prefer_fqdn`: prefereix el domini de destinació original, recorrent al nom d’amfitrió detectat si no està disponible.
+
+`fqdn_only` i `sniffhost_only` només es permeten en regles individuals i no es poden utilitzar com a `default_domain_match_strategy`.
 
 #### default_network_strategy
 

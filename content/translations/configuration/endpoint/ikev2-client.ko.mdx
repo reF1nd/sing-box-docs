@@ -46,7 +46,10 @@ title: IKEv2 클라이언트
   "dpd_interval": "2m",
   "ike_lifetime": "4h",
   "child_lifetime": "2h",
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // 또는 {}
   "name": "",
   "mtu": 0,
   "on_demand": false,
@@ -254,11 +257,49 @@ Child SA의 최대 수명입니다.
 
 기본적으로 `2h`가 사용됩니다.
 
+#### tcp_congestion_control
+
+이 엔드포인트의 내부 Go TCP 스택에서 로컬 송신 측에 사용할 혼잡 제어 알고리즘을 선택합니다.
+
+사용 가능한 값: `reno`, `cubic`, `bbr`. 필드를 생략하면 기본값인 BBR이 사용됩니다(이 포크 기준). 빈 값과 `none`은 지원되지 않습니다.
+
+이 엔드포인트의 내부 Go TCP 스택에서 종료되거나 시작되는 TCP 연결에만 영향을 미칩니다. 커널 TCP, L3에서 포워딩되는 TCP, UDP 또는 내부 QUIC에는 영향을 미치지 않습니다. 피어마다 서로 다른 알고리즘을 선택할 수 있습니다. 예를 들어 서버의 내부 스택이 클라이언트로 보내는 TCP 다운로드 데이터를 제어하려면 서버에서 이 필드를 구성하세요.
+
+`system: false`와 `system: true` 모두에서 허용되지만, 내부 Go TCP 스택이 처리하는 연결에만 적용됩니다. 시스템 인터페이스를 활성화하더라도 이 설정이 커널 TCP에 영향을 미치지는 않습니다.
+
+알고리즘을 변경한다고 해서 더 높은 처리량이 보장되지는 않습니다. 실제 네트워크 경로에서 테스트하세요.
+
 #### system
 
 시스템 인터페이스를 사용합니다.
 
 권한이 필요하며 기존 시스템 인터페이스와 충돌하지 않아야 합니다.
+
+#### gso
+
+<Callout type="info">
+
+Linux에서만 지원됩니다.
+
+</Callout>
+
+시스템 인터페이스에 대해 일반 세그멘테이션 오프로드(GSO) 활성화를 시도합니다.
+
+`system`이 `true`일 때 기본적으로 활성화됩니다. 비활성화하려면 `false`로 설정하세요.
+
+`system`이 `false`일 때는 이 옵션이 적용되지 않습니다.
+
+#### inner_domain_resolver
+
+이 엔드포인트가 아웃바운드로 선택될 때 대상 도메인 이름을 해석하는 데 사용할 DNS 리졸버를 설정합니다. TCP와 UDP에 적용됩니다.
+
+이 엔드포인트가 L3 포워딩용으로 선택될 때 해석되지 않은 도메인 대상을 해석하는 데에도 사용됩니다.
+
+이 옵션은 [domain_resolver](/configuration/shared/dial/#domain_resolver)와 동일한 형식을 사용합니다.
+
+설정하지 않으면 기존 DNS 라우팅 규칙과 기본 DNS가 적용됩니다. IP 대상은 도메인 해석이 필요하지 않습니다.
+
+이 옵션은 VPN 서버 주소 해석에는 영향을 미치지 않으며, VPN 서버 주소는 계속 다이얼 필드의 `domain_resolver`를 사용합니다.
 
 #### name
 

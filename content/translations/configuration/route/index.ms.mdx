@@ -58,6 +58,7 @@ title: Penghalaan
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // atau {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ Dayakan carian laluan proses untuk pengelogan.
 
 Carian laluan proses didayakan secara automatik apabila peraturan `process_name`, `process_path` atau `process_path_regex` wujud.
 
+Pada Android CLI, UID soket mengenal pasti pakej aplikasi terlebih dahulu. Pengelogan dan peraturan pakej/pengguna
+menggunakan identiti ini tanpa memaksa imbasan deskriptor fail procfs bagi aplikasi yang telah dikenal pasti;
+laluan boleh laku mungkin tiada. Peraturan yang menggunakan `process_name`, `process_path`, atau `process_path_regex`
+masih menyelesaikan laluan penuh apabila diperlukan untuk pemadanan. Proses asli tanpa pemetaan pakej
+menggunakan petikan jangka pendek untuk maklumat laluan usaha terbaik.
+
 #### find_neighbor
 
 <Callout type="info" title="Sejak sing-box 1.14.0" />
@@ -187,7 +194,7 @@ Dikesan secara automatik daripada pelayan DHCP biasa (dnsmasq, odhcpd, ISC dhcpd
 
 <Callout type="info" title="Sejak sing-box 1.14.0" />
 
-Tag [Klien HTTP](/configuration/shared/http-client/) lalai yang digunakan oleh set peraturan jauh.
+Tag [Klien HTTP](/configuration/shared/http-client/) lalai yang digunakan untuk muat turun sumber.
 
 Jika kosong dan `http_clients` ditakrifkan, klien HTTP pertama digunakan.
 
@@ -196,6 +203,17 @@ Jika kosong dan `http_clients` ditakrifkan, klien HTTP pertama digunakan.
 Lihat [Medan Dail](/configuration/shared/dial/#domain_resolver) untuk butiran.
 
 Boleh ditulis ganti oleh `outbound.domain_resolver`.
+
+#### default_domain_match_strategy
+
+Strategi lalai untuk memilih nama hos yang dipadankan oleh peraturan penghalaan domain (dan set peraturan sumber) apabila peraturan tidak menetapkan [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy).
+
+Nilai yang tersedia:
+
+- `as_is` / `prefer_sniffhost` (lalai): Utamakan nama hos yang dikesan, kembali kepada domain destinasi asal.
+- `prefer_fqdn`: Utamakan domain destinasi asal, kembali kepada nama hos yang dikesan.
+
+`fqdn_only` dan `sniffhost_only` hanya dibenarkan pada peraturan individu dan tidak boleh digunakan sebagai `default_domain_match_strategy`.
 
 #### default_network_strategy
 

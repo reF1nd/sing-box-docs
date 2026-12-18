@@ -37,10 +37,12 @@ Folosiți în schimb `connection_receive_window`. Consultați [Migrare](/migrati
 
 #### Opțiunea `allowed_ips` pentru peer-ii WireGuard [#wireguard-allowed_ips-peer-option]
 
-Opțiunea `allowed_ips` din peer-ii punctelor finale WireGuard este învechită;
-consultați [Migrare](/migration/#migrate-wireguard-allowed-ips).
+<Callout type="info" title="Păstrat în fork-ul reF1nd">
 
-Câmpul vechi va fi eliminat în sing-box 1.17.0.
+sing-box 1.15.0 upstream a învechit `peers[].allowed_ips` în punctele finale WireGuard pentru eliminare în 1.17.0.
+Fork-ul reF1nd păstrează permanent `peers[].allowed_ips` (fără avertisment de învechire) și permite combinarea acestuia cu `peers[].tag`; consultați [IP-urile permise și selectarea partenerilor WireGuard](/migration/#migrate-wireguard-allowed-ips).
+
+</Callout>
 
 ## 1.14.10
 

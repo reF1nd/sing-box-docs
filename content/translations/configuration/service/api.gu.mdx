@@ -12,6 +12,14 @@ sing-box API સેવા ચાલુ sing-box ઇન્સ્ટન્સન�
 
 સર્વર [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md) વિનંતીઓ પણ સ્વીકારે છે.
 
+બંડલ કરેલ `sing-box api` ક્લાયન્ટ આ સેવાની ક્વેરી કરી શકે છે. eBPF રનટાઇમ
+ડાયગ્નોસ્ટિક્સ માટે, `sing-box api ebpf` નો ઉપયોગ કરો; માલિકીના પ્રોગ્રામ્સ અને મેપ્સની ઓન-ડિમાન્ડ તપાસ માટે
+`--deep` ઉમેરો. [eBPF સમસ્યાનિવારણ](/manual/misc/ebpf-troubleshooting/) જુઓ.
+
+જ્યારે [પ્રાયોગિક અવલોકનક્ષમતા](/configuration/experimental/observability/) સક્ષમ હોય,
+ત્યારે સમર્પિત `/observability/v1` HTTP API પણ આ લિસનર પર માઉન્ટ થાય છે અને
+એ જ `secret` અને TLS ગોઠવણીનો ઉપયોગ કરે છે.
+
 ### માળખું [#structure]
 
 ```json

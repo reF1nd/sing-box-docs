@@ -12,6 +12,7 @@ title: Listen-fält
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Listen-fält
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ Intervall för TCP keep alive.
 
 `75s` används som standard.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="Sedan sing-box 1.13.0" />
+
+Antal TCP keep-alive-sonderingar.
+
+Använder systemets standardvärde om det inte är angivet eller satt till `0`.
+
+#### udp_gso
+
+Tillåt generell segmenteringsavlastning (GSO) för UDP-svar till klienter på denna inkommande, inklusive quic-go-baserade QUIC-transporter.
+
+Om detta fält utelämnas eller sätts till `true` behålls automatisk detektering. Om det sätts till `false` inaktiveras sändningssegmentering samtidigt som vanliga batchsändningar och -mottagningar för UDP bevaras.
+Detta styr inte GRO på mottagningssidan eller TUN-alternativet `gso`. Protokoll som använder andra nätverksmotorer styrs inte av detta alternativ.
+
+`SING_BOX_DISABLE_GSO=true`, som läses vid processens start, inaktiverar GSO globalt för sing UDP, quic-go, WireGuard, Tailscale och NetBird.
+`QUIC_GO_DISABLE_GSO=true` fortsätter att inaktivera GSO endast i quic-go. `udp_gso: true` kan inte åsidosätta dessa förbud eller plattformsbegränsningar.
+
 #### udp_fragment
 
 Aktivera UDP-fragmentering.
@@ -222,3 +243,11 @@ den ursprungliga paketadressen i svaret i stället för den mappade domänen.
 
 Alternativet används för kompatibilitet med klienter som
 inte har stöd för att ta emot UDP-paket med domänadresser, t.ex. Surge.
+
+#### proxy_protocol
+
+Tolka [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) i anslutningshuvudet.
+
+#### proxy_protocol_accept_no_header
+
+Acceptera anslutningar utan Proxy Protocol-huvud.

@@ -100,6 +100,7 @@ title: 라우팅 규칙
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: 라우팅 규칙
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: 라우팅 규칙
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ title: 라우팅 규칙
 #### domain_regex
 
 정규 표현식으로 도메인을 매칭합니다.
+
+#### domain_match_strategy
+
+이 규칙의 도메인 조건(`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` 및 `preferred_by` 도메인 일치)에서 어떤 호스트 이름을 일치시킬지 선택합니다. 논리 규칙은 전략을 지정하지 않은 하위 규칙에 자신의 전략을 전달합니다.
+
+사용 가능한 값:
+
+- `as_is`(기본값): [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy)(또는 상위 논리 규칙의 전략)를 상속합니다.
+- `prefer_sniffhost`: 스니핑된 호스트 이름을 우선 사용하고, 없을 경우 원래 대상 도메인으로 폴백합니다.
+- `prefer_fqdn`: 원래 대상 도메인을 우선 사용하고, 없을 경우 스니핑된 호스트 이름으로 폴백합니다.
+- `fqdn_only`: 원래 대상 도메인만 일치시킵니다.
+- `sniffhost_only`: 스니핑된 호스트 이름만 일치시킵니다.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Clash 모드를 매칭합니다.
 
 <Callout type="info">
 
-Android 및 Apple 플랫폼의 그래픽 클라이언트에서만 지원됩니다.
+Android 및 Apple 플랫폼의 그래픽 클라이언트와 Android 코어에서만 지원됩니다.
 
 </Callout>
 

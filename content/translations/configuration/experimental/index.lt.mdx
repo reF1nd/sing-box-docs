@@ -16,7 +16,9 @@ title: Eksperimentinės funkcijos
   "experimental": {
     "cache_file": {},
     "clash_api": {},
-    "v2ray_api": {}
+    "observability": {},
+    "v2ray_api": {},
+    "urltest_unified_delay": false
   }
 }
 ```
@@ -27,4 +29,9 @@ title: Eksperimentinės funkcijos
 |--------------|------------------------------|
 | `cache_file` | [Podėlio failas](/configuration/experimental/cache-file/) |
 | `clash_api`  | [Clash API](/configuration/experimental/clash-api/)   |
+| `observability` | [Stebimumas](/configuration/experimental/observability/) |
 | `v2ray_api`  | [V2Ray API](/configuration/experimental/v2ray-api/)   |
+
+#### urltest_unified_delay
+
+Kai įjungta, URL testai siunčia antrą HTTP užklausą per tą patį užmegztą ryšį ir pateikia jos delsą, užuot įtraukę TCP/TLS pasisveikinimo (handshake) nustatymo laiką.

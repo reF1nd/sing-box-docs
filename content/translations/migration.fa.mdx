@@ -126,16 +126,18 @@ title: مهاجرت
 - برای HTTP/2، مقدار `stream_receive_window` را در `connection_receive_window` کپی کنید، سپس `stream_receive_window` را نصف کنید.
 - برای QUIC، نام `quic_session_receive_window` را به `connection_receive_window` تغییر دهید.
 
-### مهاجرت IPهای مجاز WireGuard [#migrate-wireguard-allowed-ips]
+### آدرس‌های IP مجاز WireGuard و انتخاب همتا [#migrate-wireguard-allowed-ips]
 
-از sing-box 1.15.0، همتایان WireGuard به‌جای `allowed_ips` با گزینهٔ برچسب
-[peer](/configuration/endpoint/wireguard/#peer) انتخاب می‌شوند.
+در sing-box 1.15.0 بالادستی، همتاهای WireGuard به گزینه تگ [peer](/configuration/endpoint/wireguard/#peer) تغییر می‌یابند و `allowed_ips` منسوخ می‌شود.
+در شاخه reF1nd، **`peers[].allowed_ips` به‌صورت دائمی و بدون هشدار منسوخ شدن حفظ می‌شود** و می‌تواند در همان نقطه پایانی با `peers[].tag` ترکیب شود:
 
-`allowed_ips` را از همتایان حذف کنید. برای استفاده از همتایانی غیر از نخستین همتا،
-`tag` را روی آن‌ها تنظیم کنید و گزینهٔ برچسب `peer` را مشخص کنید.
+- پیکربندی‌های صریح چندهمتایی فعلی `allowed_ips` بدون نیاز به مهاجرت همچنان کار می‌کنند.
+- حذف `allowed_ips` در همه همتاها با رفتار sing-box 1.15.0 بالادستی مطابقت دارد (اولین همتا `0.0.0.0/0` و `::/0` را دریافت می‌کند؛ سایر همتاها از طریق `tag` انتخاب می‌شوند).
+- برای شبکه‌سازی L3 چندهمتایی با `system: true` (که در آن چند همتا با حفظ IP مبدأ واقعی تونل خود به سرویس‌های متصل به آدرس رابط WireGuard دسترسی دارند)، `allowed_ips` صریح را روی آن همتاها نگه دارید؛ مهاجرت به حالت تگ بدون `allowed_ips` بالادستی باعث می‌شود همتاهای غیرنخست به‌جای رابط سیستم از طریق پشته‌های همتای فضای کاربر مسیریابی شوند.
+- می‌توانید `tag` را مستقیماً به همتاهای دارای `allowed_ips` اضافه کنید (که پشته همتای فضای کاربر آن‌ها فقط خروجی است) و/یا همتاهای خروج صرفاً مبتنی بر تگ با حذف `allowed_ips` را در همان نقطه پایانی اضافه نمایید.
 
-<Tabs items={["منسوخ‌شده", "مهاجرت‌داده‌شده"]}>
-<Tab value="منسوخ‌شده">
+<Tabs items={["مسیرهای صریح", "انتخاب سازگار با نسخه بالادستی", "مسیریابی ترکیبی"]}>
+<Tab value="مسیرهای صریح">
 
 ```json
 {
@@ -143,14 +145,16 @@ title: مهاجرت
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -158,7 +162,7 @@ title: مهاجرت
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -167,7 +171,7 @@ title: مهاجرت
 ```
 
 </Tab>
-<Tab value="مهاجرت‌داده‌شده">
+<Tab value="انتخاب سازگار با نسخه بالادستی">
 
 ```json
 {
@@ -197,6 +201,60 @@ title: مهاجرت
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="مسیریابی ترکیبی">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

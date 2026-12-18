@@ -18,8 +18,10 @@ De `http`-outbound is een HTTP CONNECT-proxyclient.
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // HTTP2-velden / QUIC-velden
@@ -77,11 +79,33 @@ Bij `3` worden de [HTTP2-velden](#http2-fields) vervangen door de [QUIC-velden](
 
 Schakel automatisch terugvallen op een lagere HTTP-versie uit.
 
+#### h3_congestion_control
+
+Selecteert de congestiecontroller voor de lokale zender van HTTP/3-verbindingen. Geldt alleen voor HTTP/3.
+
+Beschikbare waarden: `new_reno`, `cubic`, `bbr`. HTTP-proxy's weigeren `none` bij het opstarten.
+
+Als het veld wordt weggelaten, wordt zowel op de client als op de server standaard BBR gebruikt (in deze fork). BBR gebruikt het Standard-profiel; profiel- en bandbreedteparameters worden niet blootgesteld. De instelling heeft alleen invloed op lokaal verzenden, dus de twee peers kunnen verschillende algoritmen kiezen.
+
+Wanneer dit veld is geconfigureerd, moet `version` expliciet `3` zijn. Builds zonder QUIC-ondersteuning weigeren deze instelling.
+
+Dit veld verandert niets aan versiefallback. De fallback aan clientzijde blijft beheerd door `disable_version_fallback`; de instelling heeft geen effect na fallback naar HTTP/1 of HTTP/2.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="Sinds sing-box 1.15.0" />
 
 Zie [HTTP-client](/configuration/shared/http-client/#connection_rotation_interval) voor verbindingsrotatie bij HTTP/2 en HTTP/3.
+
+#### udp_fast_open
+
+Verzend UDP-pakketten via `connect-udp` zonder te wachten op de respons van de proxy. Standaard uitgeschakeld.
+
+De tunnel is gereed zodra het verzoek is verzonden; de respons wordt op de achtergrond asynchroon geverifieerd binnen de handshaketime-out. Een geweigerd verzoek of een verzoek met time-out (bijvoorbeeld `407` of `405`) sluit de stream en wordt bij volgende lees- of schrijfoperaties gerapporteerd als verbindingsfout in plaats van een fout bij het opzetten van de verbinding. Versiefallback wordt niet beïnvloed.
+
+Voor HTTP/3 wacht de client nog steeds op de SETTINGS van de server, zodat hij weet of QUIC-datagrammen kunnen worden gebruikt. Vroege QUIC-datagrammen kunnen worden verworpen door servers die geen datagrammen bufferen voor verzoekstreams die ze nog niet hebben geaccepteerd.
+
+Alleen `connect-udp` wordt beïnvloed; TCP `CONNECT` wacht altijd op de respons.
 
 #### tls
 

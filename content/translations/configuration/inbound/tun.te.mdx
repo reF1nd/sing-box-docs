@@ -4,6 +4,7 @@ title: Tun
 
 <Callout type="info" title="sing-box 1.15.0 లో మార్పులు">
 
+- ➕ [auto_redirect_disable_mark_mode](#auto_redirect_disable_mark_mode)
 - ➕ [multi_queue](#multi_queue)
 - ⏳ [stack](#stack)
 
@@ -114,6 +115,7 @@ Linux, Windows మరియు macOS లో మాత్రమే మద్ద�
   "iproute2_table_index": 2022,
   "iproute2_rule_index": 9000,
   "auto_redirect": true,
+  "auto_redirect_disable_mark_mode": false,
   "auto_redirect_input_mark": "0x2023",
   "auto_redirect_output_mark": "0x2024",
   "auto_redirect_reset_mark": "0x2025",
@@ -378,6 +380,20 @@ Linux లో `auto_redirect` ఎల్లప్పుడూ సిఫార్�
 `auto_redirect` స్వయంచాలకంగా OpenWrt fw4 టేబుల్‌లో అనుకూలత నియమాలను కూడా చేర్చుతుంది, అంటే అదనపు కాన్ఫిగరేషన్ లేకుండా రౌటర్‌లలో పనిచేస్తుంది.
 
 `route.default_mark` మరియు `[dialOptions].routing_mark` తో విరుద్ధం.
+
+#### auto_redirect_disable_mark_mode
+
+<Callout type="info" title="sing-box 1.15.0 నుండి" />
+
+<Callout type="info">
+
+`auto_route` మరియు `auto_redirect` ప్రారంభించబడిన Linux లో మాత్రమే మద్దతు ఉంది.
+
+</Callout>
+
+`auto_redirect` కోసం కనెక్షన్ మార్క్ ఆధారిత రూటింగ్‌ను నిలిపివేయండి.
+
+`route_address_set` మరియు `route_exclude_address_set` లతో విభేదిస్తుంది.
 
 #### auto_redirect_input_mark
 

@@ -15,6 +15,7 @@ title: Snell
 
   "version": 5,
   "psk": "password",
+  "multi_user_authentication": "userkey",
   "users": [
     {
       "name": "sekai",
@@ -35,7 +36,7 @@ title: Snell
   ... // Listen-kentät
 
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "users": [
     {
       "name": "sekai",
@@ -56,30 +57,35 @@ Katso lisätietoja kohdasta [Listen-kentät](/configuration/shared/listen/).
 
 **Pakollinen**
 
-Snell-protokollan versio, joko `5` tai `6`.
+Snell-protokollan versio, joko `5` `6`.
 
-Versio `5` tukee HTTP-hämäystä (`obfs_mode`); versio `6` korvaa sen
-liikenteen muokkauksella (`mode`) ja vaatii 12–255 tavun pituisen `psk`-avaimen.
+Versio `5` tukee HTTP-häivytystä ja QUIC Proxy Mode -tilaa. Versio `6` korvaa
+häivytyksen liikenteen muotoilulla ja edellyttää 12–255 tavun PSK-avaimia.
 
-<Callout type="info">
-
-Koska emme tarkoituksella tue Snell v5:n QUIC-välityspalvelintilaa, v5:n siirtoprotokolla
-on käytännössä identtinen v4:n kanssa, joten erillistä v4-palvelinta tai v5-asiakasta ei tarjota.
-
-</Callout>
+Surge-yhteensopivuutta varten version `6` saapuva kuuntelee myös UDP:tä Snell-portissa
+ja hyväksyy aiemman v5 QUIC Proxy -protokollamuodon. Tavallinen v6-UDP-liikenne
+jatkaa UDP over TCP -käyttöä.
 
 #### psk
 
-**Pakollinen**
-
-Esijaettu avain.
+Pakollinen yhden käyttäjän tilassa ja `userkey`-monikäyttäjätilassa. Se on jätettävä pois
+`psk`-monikäyttäjätilassa.
 
 #### users
 
 Snell-käyttäjät.
 
-Kun kenttä on asetettu, palvelin toimii monen käyttäjän tilassa: kullakin merkinnällä on `name` (valinnainen, käytetään
-lokeissa) ja `userkey` (käyttäjän avain).
+Asetuksella `multi_user_authentication: userkey` jokaisen käyttäjän on sisällettävä `userkey`,
+eikä se saa sisältää `psk`-kenttää. Asetuksella `multi_user_authentication: psk` jokaisen käyttäjän
+on sisällettävä erillinen `psk`, eikä se saa sisältää `userkey`-kenttää.
+
+#### multi_user_authentication
+
+Monikäyttäjätodennustila, joko `userkey` tai `psk`. Oletuksena
+`userkey`. Tämä asetus on kelvollinen vain, kun `users` on määritetty.
+
+`psk`-tila tukee v5-versiota ja v6-tiloja `default` / `unshaped`. Se hylätään v6:n
+`unsafe-raw`-tilassa, jossa protokolla ei käytä PSK:ta kryptografisesti.
 
 #### obfs_mode
 
@@ -88,6 +94,9 @@ lokeissa) ja `userkey` (käyttäjän avain).
 HTTP-hämäystila, joko `none` tai `http`.
 
 Oletuksena käytetään arvoa `none`.
+
+TLS simple-obfs ei tarkoituksella ole tuettu. Käytä [ShadowTLS](/configuration/inbound/shadowtls/)-saapuvaa
+Snellin edessä, kun TLS-naamiointia tarvitaan.
 
 #### mode
 

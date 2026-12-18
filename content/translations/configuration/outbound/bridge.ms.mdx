@@ -36,7 +36,8 @@ tidak boleh dihalakan.
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -77,3 +78,12 @@ Hanya disokong pada Linux.
 Indeks mula peraturan iproute2 Linux.
 
 `100` digunakan secara lalai.
+
+#### domain_resolver
+
+Tetapkan penyelesai domain yang digunakan untuk menyelesaikan destinasi domain yang belum diselesaikan apabila
+keluar ini dipilih untuk pemajuan L3.
+
+Pilihan ini menggunakan format yang sama seperti [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Apabila tidak ditetapkan, DNS lalai akan digunakan.

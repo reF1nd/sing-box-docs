@@ -29,7 +29,7 @@ Når en regel samsvarer med en handling som krever mer tilkoblingsdata enn tilgj
 
 #### reject
 
-Avvis med TCP RST / ICMP unreachable.
+Avvis med TCP RST / ICMP unreachable. Statiske TC `drop`-regler som kompileres av [eBPF inbound](/configuration/inbound/ebpf/#static-pre-match), forkaster pakker stille uten å generere TCP RST eller ICMP-feil.
 
 Se [reject](/configuration/route/rule_action/#reject) for mer informasjon.
 
@@ -50,11 +50,10 @@ Støttede mål:
 - ICMP-tilkoblinger: Direct- og Bridge-outbounds samt endepunkter.
 - TCP- og UDP-tilkoblinger: Bridge-outbounds samt endepunkter.
 
-L3-videresending gjelder også når ingen regel samsvarer og standard-outbound er et støttet
-mål; for outbound-grupper brukes den gjeldende valgte outbounden.
+L3-videresending gjelder også når ingen regel matcher og standard utgående er et støttet
+mål; for utgående grupper brukes den utgående som er valgt for øyeblikket.
 
-FakeIP-mål krever en `resolve`-handling som utføres i forhåndssamsvaret,
-ellers avvises tilkoblingene.
+For uavklarte domenemål som er gjenopprettet fra FakeIP eller overstyrt av protokollsniffing, brukes den valgte outbound-ens domeneoppslager: WireGuard, Tailscale, OpenConnect, OpenVPN, MASQUE, IKEv2 og SSTP bruker `inner_domain_resolver`, NetBird bruker sitt innebygde flytoppslag støttet av `inner_domain_resolver`, mens Direct og Bridge bruker `domain_resolver`. En tidligere `resolve`-handling uten `route_only` har forrang og kan overstyre denne oppførselen. Trafikk rettet mot et endepunkts egen aktive lokale tunneladresse håndteres lokalt i stedet for å sendes tilbake i løkke til L3-videresending (unntatt NetBirds DNS-videresender, som fortsetter gjennom NetBird-enhetsstakken).
 
 Se [route](/configuration/route/rule_action/#route) for mer informasjon.
 
@@ -74,14 +73,13 @@ Se [sniff](/configuration/route/rule_action/#sniff) for mer informasjon.
 
 <Callout type="info">
 
-Støttes bare på Linux med `auto_redirect` aktivert.
+Linux TUN støtter kjerneomgåelse når `auto_redirect` er aktivert. [eBPF inbound](/configuration/inbound/ebpf/) på Linux og Android kan også bruke et begrenset sett med statiske omgåelsesregler før avskjæring (kompilert ved oppstart og dynamisk rekompilert ved oppdatering av regler eller regelsett i denne forken).
 
 </Callout>
 
 Gå utenom sing-box og koble til direkte på kjernenivå.
 
-Hvis `outbound` ikke er angitt, samsvarer regelen bare i forhåndssamsvar fra auto redirect
-og hoppes over i andre sammenhenger.
+Uten `outbound` gjelder en regel kun under forhåndsmatching av automatisk omdirigering eller når eBPF inbound kan installere den i kjernen.
 
 I alle andre sammenhenger fungerer bypass med `outbound` som handlingen `route`.
 

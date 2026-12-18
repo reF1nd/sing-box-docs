@@ -31,13 +31,15 @@ title: NetBird
 
 Taggen for [NetBird-endepunktet](/configuration/endpoint/netbird/).
 
+Pågående spørringer fra denne DNS-tjeneren holder en `on_demand`-aktivitetsleie på det refererte endepunktet, vekker det ved behov (med mindre enheten er satt på pause) og utsetter suspendering til aktive spørringer er fullført.
+
 #### accept_default_resolvers
 
 Bruk navneservere uten matchdomener for andre forespørsler.
 
 #### accept_search_domain
 
-Prøv hvert søkedomene i rekkefølge ved oppslag av et navn med én etikett.
+Prøv hvert søkedomene i rekkefølge ved oppslag av et enkeltleddsnavn, i tråd med den aktive søkedomenekjeden som annonseres av NetBird.
 
 ### Eksempel [#example]
 

@@ -31,13 +31,15 @@ title: NetBird
 
 [NetBird endpoint](/configuration/endpoint/netbird/) žymė.
 
+Vykdomos šio DNS serverio užklausos išlaiko `on_demand` veiklos nuomą nurodytame galiniame taške, pažadindamos jį prireikus (nebent įrenginys pristabdytas) ir atidėdamos sustabdymą, kol aktyvios užklausos baigsis.
+
 #### accept_default_resolvers
 
 Kitoms užklausoms naudoti vardų serverius be atitikties domenų.
 
 #### accept_search_domain
 
-Sprendžiant vienos žymės vardą, iš eilės bandyti kiekvieną paieškos domeną.
+Išbando kiekvieną paieškos domeną iš eilės sprendžiant vieno žymens vardą, sekant aktyvia NetBird paskelbta paieškos domenų grandine.
 
 ### Pavyzdys [#example]
 

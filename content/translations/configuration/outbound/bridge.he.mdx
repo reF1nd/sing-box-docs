@@ -36,7 +36,8 @@ title: Bridge
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -77,3 +78,12 @@ title: Bridge
 אינדקס ההתחלה של כללי iproute2 ב-Linux.
 
 כברירת מחדל נעשה שימוש ב-`100`.
+
+#### domain_resolver
+
+מגדיר את מפענח הדומיין המשמש לפענוח יעדי דומיין שטרם פוענחו כאשר
+יוצא זה נבחר להעברה בשכבה 3 (L3).
+
+אפשרות זו משתמשת באותו פורמט כמו [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+כאשר אינה מוגדרת, נעשה שימוש ב-DNS המוגדר כברירת מחדל.

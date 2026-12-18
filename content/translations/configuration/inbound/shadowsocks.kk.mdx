@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ title: Shadowsocks
 #### multiplex
 
 Толығырақ: [Multiplex](/configuration/shared/multiplex/#inbound).
+
+#### obfs_mode
+
+TCP қосылымдарына арналған Simple-obfs бүркемелеу (obfuscation) режимі. Түпнұсқалық (native) UDP пакеттері бүркемеленбейді.
+
+`http` не `tls` мәндерінің бірі, немесе өшіру үшін бос қалдырыңыз.
+
+#### obfs_host
+
+Конфигурация үйлесімділігі үшін қабылданады; бұл өріс кіріске әсер етпейді.
+
+Бүркемелеу хост атауын клиент орнатады. Сервер HTTP Host немесе TLS SNI мәнін тексермейді.

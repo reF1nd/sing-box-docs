@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // eller {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // Utgått
@@ -93,11 +97,35 @@ Er i konflikt med `optimistic`.
 
 Gjør hurtigbufferen til hver DNS-server uavhengig for spesielle formål. Hvis det er aktivert, reduseres ytelsen noe.
 
+#### round_robin_cache
+
+Roter rekkefølgen på bufrede svaradresser etter round robin-prinsippet.
+
 #### cache_capacity
 
 Kapasiteten til LRU-hurtigbufferen.
 
 Verdier under 1024 ignoreres.
+
+#### min_cache_ttl
+
+Minimum TTL for DNS-hurtigbuffer i sekunder.
+
+TTL-verdier under denne verdien økes før et svar bufres og returneres.
+
+`0` deaktiverer grensen for minimum TTL.
+
+#### max_cache_ttl
+
+Maksimum TTL for DNS-hurtigbuffer i sekunder.
+
+TTL-verdier over denne verdien reduseres før et svar bufres og returneres.
+
+`0` deaktiverer grensen for maksimum TTL. Hvis begge alternativene utelates, beholdes TTL-en som er hentet fra DNS-svaret.
+
+Hvis `min_cache_ttl` er større enn en `max_cache_ttl` som ikke er null, brukes `min_cache_ttl` som begge grenser.
+
+En `rewrite_ttl`-handling på regelnivå brukes etter disse grensene og har forrang over dem.
 
 #### optimistic
 
@@ -143,6 +171,14 @@ Lagrer en omvendt tilordning av IP-adresser etter at en DNS-forespørsel er besv
 
 Siden dette forutsetter at en app slår opp domenenavn før den sender en forespørsel, kan det være
 problematisk i miljøer som macOS, der DNS sendes via proxy og hurtigbufres av systemet.
+
+#### allow_resolver_discovery
+
+La spørringer for resolver-oppdagelse følge de vanlige DNS-reglene og servervalget.
+
+Deaktivert som standard. Når dette er deaktivert, mottar SVCB-spørringer med navn som starter med `_dns.` (uten hensyn til store og små bokstaver), for eksempel `_dns.resolver.arpa.`, et tomt vellykket svar (`NOERROR`) før DNS-regler eller oppstrømsservere konsulteres.
+
+Sett til `true` for å fjerne denne innebygde avvisningen. DNS-regler kan fortsatt avvise disse spørringene. Andre spørringstyper og navn påvirkes ikke.
 
 #### client_subnet
 

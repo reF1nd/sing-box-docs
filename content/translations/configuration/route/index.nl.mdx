@@ -58,6 +58,7 @@ title: Route
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // of {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ Schakelt zoeken naar procespaden in voor logboekregistratie.
 
 Zoeken naar procespaden wordt automatisch ingeschakeld wanneer er `process_name`-, `process_path`- of `process_path_regex`-regels bestaan.
 
+Op Android CLI identificeren socket-UID's eerst applicatiepakketten. Logging en pakket-/gebruikersregels
+gebruiken deze identiteit zonder een procfs-bestandsdescriptorscan af te dwingen voor geïdentificeerde applicaties;
+paden van uitvoerbare bestanden kunnen ontbreken. Regels met `process_name`, `process_path` of `process_path_regex`
+lossen nog steeds volledige paden op wanneer dat nodig is voor het matchen. Native processen zonder pakketkoppeling
+gebruiken kortlevende snapshots voor best-effort-padinformatie.
+
 #### find_neighbor
 
 <Callout type="info" title="Sinds sing-box 1.14.0" />
@@ -187,7 +194,7 @@ Wordt indien leeg automatisch gedetecteerd bij gangbare DHCP-servers (dnsmasq, o
 
 <Callout type="info" title="Sinds sing-box 1.14.0" />
 
-Tag van de standaard [HTTP-client](/configuration/shared/http-client/) die door externe regelsets wordt gebruikt.
+Tag van de standaard [HTTP-client](/configuration/shared/http-client/) die wordt gebruikt voor het downloaden van bronnen.
 
 Indien leeg en `http_clients` is gedefinieerd, wordt de eerste HTTP-client gebruikt.
 
@@ -196,6 +203,17 @@ Indien leeg en `http_clients` is gedefinieerd, wordt de eerste HTTP-client gebru
 Zie [Verbindingsvelden](/configuration/shared/dial/#domain_resolver) voor details.
 
 Kan worden overschreven door `outbound.domain_resolver`.
+
+#### default_domain_match_strategy
+
+Standaardstrategie voor het selecteren van de hostnaam waarmee domeinrouteringsregels (en bronregelsets) overeenkomen wanneer een regel [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy) niet instelt.
+
+Beschikbare waarden:
+
+- `as_is` / `prefer_sniffhost` (standaard): Geef de voorkeur aan de via sniffing verkregen hostnaam en val terug op het oorspronkelijke bestemmingsdomein.
+- `prefer_fqdn`: Geef de voorkeur aan het oorspronkelijke bestemmingsdomein en val terug op de via sniffing verkregen hostnaam.
+
+`fqdn_only` en `sniffhost_only` zijn alleen toegestaan op afzonderlijke regels en kunnen niet worden gebruikt als `default_domain_match_strategy`.
 
 #### default_network_strategy
 

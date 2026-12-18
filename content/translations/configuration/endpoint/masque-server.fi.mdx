@@ -16,6 +16,7 @@ title: MASQUE-palvelin
   ... // Listen-kentät
 
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "",
@@ -28,7 +29,10 @@ title: MASQUE-palvelin
   "path": "",
   "address": [],
   "advertise_routes": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // tai {}
   "name": "",
   "mtu": 1280,
 
@@ -59,6 +63,22 @@ Oletuksena käytetään kaikkia versioita.
 
 TLS vaaditaan arvolle `3`.
 
+#### h3_congestion_control
+
+Valitsee paikallisen lähettäjän ruuhkanhallinta-algoritmin HTTP/3-yhteyksille. Koskee vain HTTP/3-yhteyksiä.
+
+Käytettävissä olevat arvot: `new_reno`, `cubic`, `bbr`, `none`.
+
+Kentän pois jättäminen käyttää oletuksena BBR-algoritmia sekä asiakkaalla että palvelimella (tässä haarassa). BBR käyttää Standard-profiilia; profiili- ja kaistanleveysparametreja ei ole asetettu saataville. Asetus vaikuttaa vain paikalliseen lähetykseen, joten kaksi vertaisosapuolta voivat valita eri algoritmit.
+
+Kun kenttä on määritetty, `version`-asetuksen on sisällettävä arvo `3`. Oletusarvoinen versiolista sisältää arvon `3`. Käännökset ilman QUIC-tukea hylkäävät tämän asetuksen.
+
+Tämä kenttä ei muuta versiopalautusta. Asiakkaan versiopalautusta ohjaa edelleen `disable_version_fallback`; asetuksella ei ole vaikutusta HTTP/1- tai HTTP/2-versioon palaamisen jälkeen.
+
+`none` ohittaa ulomman ruuhkaikkunan ja tahdistuksen (pacing) vain IP-liikennettä kuljettavilta QUIC DATAGRAM -paketeilta. Ohjausvirroilla, kättelyllä ja luotettavilla kapseleilla säilyy normaali ruuhkanhallinta. Capsule-varatapa (fallback) pysyy käytettävissä, kun DATAGRAM ei ole tuettu. Vapautetuilla paketeilla säilyvät kuittaus- ja häviöseuranta (ACK/loss), polun MTU-raja ja resurssirajoitukset, ja ne käyttävät Not-ECT-merkintää.
+
+Varmista ennen `none`-arvon käyttöä, että tunneloidulla liikenteellä on asianmukainen ruuhkanhallinta tai että ympäristö tarjoaa sopivan liikenteenhallinnan. Pelkkä UDP tai KCP ei yksinään osoita tätä. Pienempää viivettä ei taata. Määritä asetus molemmille osapuolille, jos haluat vapauttaa molemmat lähetyssuunnat.
+
 #### users
 
 HTTP-käyttäjät, jotka tarkistetaan `Authorization`-otsakkeella.
@@ -69,6 +89,62 @@ Todennusta ei vaadita, jos kenttä on tyhjä.
 
 Luettelo [address](#address)-alueeseen kuuluvista IP-etuliitteistä, jotka on varattu käyttäjälle.
 
+`users[].address` käyttää yhtenäistä `VPNServerUser` CIDR -etuliiterakennetta (hyväksyy yksittäisen CIDR-merkkijonon tai luettelon CIDR-etuliitteitä). Käytä etuliitettä `/32` (IPv4) tai `/128` (IPv6) kiinteän isäntäosoitteen varaamiseen tai suurempaa peitettyä CIDR-etuliitettä (kuten `/28`) käyttäjäkohtaisen osoitealueen varaamiseen. `address`-kentän jättäminen pois tai asettaminen arvoon `[]` käyttää jaettua dynaamista osoitealuetta.
+
+- Asetuksen `users[].address` käyttö edellyttää epätyhjää `username`-arvoa. Useat samaa `username`-arvoa käyttävät merkinnät eivät saa määrittää keskenään ristiriitaisia `address`-luetteloita.
+- Jokaisen etuliitteen on oltava kelvollinen peitetty verkkoetuliite (isäntäbitit nollattuna), joka sisältyy saman IP-perheen määritettyyn ylätason `address`-osoitealueeseen, ja sen on sisällettävä vähintään yksi jaettava osoite (lukuun ottamatta palvelimen omaa osoitetta, verkko-osoitetta ja IPv4-yleislähetysosoitetta).
+- Käyttäjien varatut osoitealueet eivät saa mennä päällekkäin eri käyttäjien välillä.
+- Varatut käyttäjäetuliitteet suljetaan pois jaetusta dynaamisesta jakajasta, eivätkä muut istunnot voi ottaa niitä käyttöön tai käyttää niitä lähdeosoitteina (myöskään `advertise_routes`-asetuksen kautta), vaikka omistava käyttäjä ei olisi yhteydessä.
+- Kun käyttäjällä on varattu osoitealue tietylle IP-perheelle, kyseisen käyttäjän istunnot jakavat osoitteita yksinomaan tästä käyttäjän omasta alueesta; jos yhdellekään määritetylle osoiteperheelle ei ole osoitetta vapaana (esimerkiksi `/32`- tai `/128`-varaus on jo aktiivisen istunnon käytössä), uusi istunto hylätään virheellä `503 Service Unavailable`. Kaksoispinomäärityksissä etuliitteiden varaaminen vain yhdelle IP-perheelle säilyttää jaetun dynaamisen osoitteenjaon toiselle perheelle.
+- Kun asiakas lähettää nimenomaisen RFC 9484 `ADDRESS_REQUEST` -pyynnön isäntä-IP:lle (`/32` tai `/128`), palvelin vaihtaa istunnon kyseiseen IP-osoitteeseen, jos se on jaettavissa vastaavasta osoitealueesta, sallittu käyttäjälle (käyttäjän omassa alueessa, jos sellainen on määritetty kyseiselle perheelle, tai muussa tapauksessa kaikkien muiden käyttäjien varattujen alueiden ulkopuolella) eikä toinen istunto käytä sitä parhaillaan; muuten palvelin hylkää pyynnön RFC 9484:n mukaisesti ja säilyttää olemassa olevat osoitemääritykset. Dynaamisten tai anonyymien istuntojen kohdalla asiakkaan pyytämä IP palautetaan osoitealueeseen istunnon sulkeutuessa sen sijaan, että se varattaisiin pysyvästi.
+- Aktiiviset osoitemääritykset pysyvät sidottuina omistavaan istuntoonsa, ja vain kyseinen istunto vapauttaa ne osoitteen vaihtuessa tai yhteyden katketessa.
+
+Esimerkki kenttäkatkelmasta (lisää Listen- ja TLS-kentät toimivaa määritystä varten):
+
+```json
+{
+  "type": "masque-server",
+  "address": [
+    "10.80.1.1/24",
+    "fd00::1/64"
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "password": "<password>",
+      "address": [
+        "10.80.1.8/32",
+        "fd00::8/128"
+      ]
+    },
+    {
+      "username": "bob",
+      "password": "<password>",
+      "address": [
+        "10.80.1.16/28"
+      ]
+    },
+    {
+      "username": "other",
+      "password": "<password>"
+    }
+  ]
+}
+```
+
+<Callout type="warn" title="Siirtyminen aiemmista pelkistä IP-osoitteista">
+
+Pelkkiä IP-merkkijonoja ei enää hyväksytä `users[].address`-kentässä; muunna kiinteät isäntävaraukset `/32`- tai `/128`-CIDR-etuliitteiksi:
+
+| Aiempi arvo | Uusi CIDR-arvo |
+|---|---|
+| `"10.80.1.8"` | `"10.80.1.8/32"` |
+| `"fd00::8"` | `"fd00::8/128"` |
+| `["10.80.1.8", "fd00::8"]` | `["10.80.1.8/32", "fd00::8/128"]` |
+| Usean osoitteen käyttäjäalue | Kelvollinen peitetty CIDR-etuliite (esimerkiksi `"10.80.1.16/28"`) |
+
+</Callout>
+
 #### users.allowed_routes
 
 Luettelo IP-etuliitteistä, joita käyttäjä saa mainostaa palvelimelle.
@@ -76,6 +152,8 @@ Luettelo IP-etuliitteistä, joita käyttäjä saa mainostaa palvelimelle.
 Mainostetut reitit rajataan näihin etuliitteisiin, pois lukien tunneliverkko.
 
 Oletuksena mainostettuja reittejä ei hyväksytä.
+
+Asetuksen `users[].allowed_routes` käyttö edellyttää epätyhjää `username`-arvoa, eivätkä useat samaa `username`-arvoa käyttävät merkinnät saa määrittää keskenään ristiriitaisia epätyhjiä `allowed_routes`-luetteloita. Jokaisen merkinnän on oltava peitetty verkkoetuliite, joka ei sisälly kokonaan palvelimen `address`-osoitealueeseen, eivätkä sallitut reitit saa mennä päällekkäin eri käyttäjien välillä. Tunneliverkon sisältävät supernet-etuliitteet hyväksytään siten, että tunneliverkko vähennetään tosiasiallisesta sallitusta joukosta; istunnolle lopulta hyväksytyt reitit muodostuvat asiakkaan ilmoittamien reittien ja käyttäjän tosiasiallisen sallitun joukon leikkauksesta.
 
 #### tls
 
@@ -105,11 +183,51 @@ Asiakkaiden liikenne muihin kohteisiin hylätään.
 
 Oletuksena kaikki osoitteet mainostetaan.
 
+#### tcp_congestion_control
+
+Valitsee ruuhkanhallinta-algoritmin paikalliselle lähettäjälle tämän päätepisteen sisäisessä Go TCP -pinossa.
+
+Käytettävissä olevat arvot: `reno`, `cubic`, `bbr`. Kentän pois jättäminen käyttää oletusarvoa BBR (tässä haarassa). Tyhjiä arvoja ja arvoa `none` ei tueta.
+
+Vaikuttaa vain tämän päätepisteen sisäisen Go TCP -pinon päättämiin tai käynnistämiin TCP-yhteyksiin. Se ei vaikuta ytimen TCP-liikenteeseen, L3-tasolla välitettyyn TCP-liikenteeseen, UDP-liikenteeseen eikä sisempään QUIC-liikenteeseen. Vastapuolet voivat valita eri algoritmit; määritä tämä kenttä esimerkiksi palvelimella hallitaksesi sen sisäisen pinon asiakkaalle lähettämää TCP-latausdataa.
+
+Sallittu sekä arvolla `system: false` että `system: true`, mutta vaikuttaa vain sisäisen Go TCP -pinon käsittelemiin yhteyksiin. Järjestelmärajapinnan käyttöönotto ei ulota tätä asetusta ytimen TCP-liikenteeseen.
+
+Koskee HTTP/1-, HTTP/2- ja HTTP/3-yhteyksiä, myös versiopalautuksen (fallback) jälkeen. Ei vaadi QUIC-tuella varustettua käännöstä. Tämä kenttä on riippumaton `h3_congestion_control`-kentästä, joka ohjaa ulomman HTTP/3-yhteyden ruuhkanhallintaa, ja sitä voidaan käyttää yhdessä sen `none`-arvon kanssa.
+
+Algoritmin vaihtaminen ei takaa suurempaa siirtonopeutta; testaa varsinaisella verkkoreitillä.
+
 #### system
 
 Käytä järjestelmän liitäntää.
 
 Vaatii käyttöoikeudet, eikä se saa olla ristiriidassa olemassa olevien järjestelmäliitäntöjen kanssa.
+
+#### gso
+
+<Callout type="info">
+
+Tuettu vain Linuxissa.
+
+</Callout>
+
+Yrittää ottaa käyttöön yleisen segmentoinnin purun (GSO, generic segmentation offload) järjestelmärajapinnalle.
+
+Oletuksena käytössä, kun `system` on `true`. Aseta arvoksi `false` poistaaksesi sen käytöstä.
+
+Tällä asetuksella ei ole vaikutusta, kun `system` on `false`.
+
+#### inner_domain_resolver
+
+Määrittää DNS-nimenselvittäjän, jota käytetään kohdeverkkotunnusten selvittämiseen, kun tämä päätepiste valitaan lähteväksi. Koskee TCP- ja UDP-liikennettä.
+
+Sitä käytetään myös selvittämättömien verkkotunnuskohteiden selvittämiseen, kun tämä päätepiste valitaan L3-edelleenlähetykseen.
+
+Tämä asetus käyttää samaa muotoa kuin [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Jos asetusta ei ole määritetty, sovelletaan olemassa olevia DNS-reitityssääntöjä ja oletus-DNS:ää. IP-kohteet eivät vaadi verkkotunnuksen selvittämistä.
+
+Tämä nimenselvittäjä selvittää myös CONNECT-IP-pyyntöpolun `target`-parametrin verkkotunnukset. Selvitetyt osoitteet ovat edelleen `advertise_routes`-asetuksen rajoitusten alaisia.
 
 #### name
 
@@ -138,3 +256,12 @@ Katso lisätietoja kohdasta [QUIC-kentät](/configuration/shared/quic/).
 ### UDP NAT -kentät [#udp-nat-fields]
 
 Katso lisätietoja kohdasta [UDP NAT -kentät](/configuration/shared/udp-nat/).
+
+## Reititys (`preferred_by`)
+
+Kun reitityssäännön [`preferred_by`](/configuration/route/rule/#preferred_by)-kenttä viittaa päätepisteeseen:
+
+- Aktiivinen vasta palvelinpäätepisteen käynnistyttyä.
+- Täsmää parhaillaan yhteydessä oleville asiakasistunnoille jaettuihin IP-osoitteisiin ja yhdistettyjen asiakkaiden ilmoittamiin aktiivisiin reitteihin (noudattaen TCP-, UDP- ja ICMP-protokollasuodattimia; pyynnöt, joiden verkko on tuntematon tai määrittämätön, täsmäävät vain jokerimerkkiprotokollan reitteihin).
+- Ei täsmää palvelimen omiin tunneliosoitteisiin eikä yhteydettömien käyttäjien varattuihin `users[].address`-etuliitteisiin, ja poistaa täsmäykset välittömästi asiakasistunnon sulkeutuessa.
+- Ei täsmää verkkotunnuksiin.

@@ -18,8 +18,10 @@ La sortida `http` és un client de servidor intermediari HTTP CONNECT.
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // Camps HTTP2 / Camps QUIC
@@ -77,11 +79,33 @@ Amb `3`, els [Camps HTTP2](#http2-fields) se substitueixen pels [Camps QUIC](#qu
 
 Desactiva el retorn automàtic a una versió d’HTTP inferior.
 
+#### h3_congestion_control
+
+Selecciona el controlador de congestió de l’emissor local per a les connexions HTTP/3. Només s’aplica a HTTP/3.
+
+Valors disponibles: `new_reno`, `cubic`, `bbr`. Els servidors intermediaris HTTP rebutgen `none` a l’inici.
+
+Ometre el camp utilitza BBR de manera predeterminada tant al client com al servidor (en aquest fork). BBR utilitza el perfil Standard; els paràmetres de perfil i d'amplada de banda no estan exposats. La configuració només afecta l'enviament local, de manera que els dos parells poden seleccionar algoritmes diferents.
+
+Quan està configurat, `version` ha de ser explícitament `3`. Les compilacions sense compatibilitat amb QUIC rebutgen aquesta configuració.
+
+Aquest camp no canvia el retrocés de versió. El retrocés del client continua controlat per `disable_version_fallback`; la configuració no té efecte després del retrocés a HTTP/1 o HTTP/2.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="Des de sing-box 1.15.0" />
 
 Consulta [Client HTTP](/configuration/shared/http-client/#connection_rotation_interval) per a la rotació de connexions HTTP/2 i HTTP/3.
+
+#### udp_fast_open
+
+Envia paquets UDP mitjançant `connect-udp` sense esperar la resposta del servidor intermediari. Desactivat per defecte.
+
+El túnel queda llest un cop enviada la sol·licitud; la resposta es verifica de manera asíncrona en segon pla dins del temps d’espera de l’encaixada de mans. Una sol·licitud rebutjada o que esgoti el temps d’espera (per exemple `407` o `405`) tanca el flux i es notifica com a error de connexió en lectures o escriptures posteriors en lloc d’un error en establir la connexió. El retrocés de versió no es veu afectat.
+
+Per a HTTP/3, el client continua esperant els SETTINGS del servidor per saber si es poden utilitzar datagrames QUIC. Els datagrames QUIC enviats anticipadament poden ser descartats pels servidors que no emmagatzemen en memòria intermèdia els datagrames per a fluxos de sol·licitud que encara no han acceptat.
+
+Només afecta `connect-udp`; el `CONNECT` TCP sempre espera la resposta.
 
 #### tls
 

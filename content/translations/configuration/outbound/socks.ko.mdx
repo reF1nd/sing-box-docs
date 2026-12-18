@@ -17,7 +17,8 @@ title: SOCKS
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // 또는 {}
 
   ... // 다이얼 필드
 }
@@ -64,6 +65,20 @@ SOCKS5 비밀번호입니다.
 UDP over TCP 프로토콜 설정입니다.
 
 자세한 내용은 [UDP Over TCP](/configuration/shared/udp-over-tcp/)를 참조하세요.
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+`version`이 `4`일 때만 적용됩니다. SOCKS4는 도메인 이름 전송을 지원하지 않으므로 연결 전에 로컬에서 도메인을 해석해야 합니다.
+
+</Callout>
+
+SOCKS4를 통해 포워딩되는 연결의 도메인 이름을 해석할 도메인 리졸버를 설정합니다.
+
+이 옵션은 [domain_resolver](/configuration/shared/dial/#domain_resolver)와 동일한 형식을 사용합니다.
+
+설정하지 않으면 기본 DNS가 사용됩니다.
 
 ### 다이얼 필드
 

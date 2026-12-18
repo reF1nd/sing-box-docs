@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ Implicit este `false`. Activați această opțiune atunci când intrarea este ge
 #### multiplex
 
 Consultați [Multiplex](/configuration/shared/multiplex/#inbound) pentru detalii.
+
+#### obfs_mode
+
+Mod de ofuscare Simple-obfs pentru conexiunile TCP. Pachetele UDP native nu sunt ofuscate.
+
+Una dintre `http` `tls`, sau gol pentru dezactivare.
+
+#### obfs_host
+
+Acceptat pentru compatibilitatea configurației; acest câmp nu are niciun efect asupra intrării.
+
+Numele de gazdă pentru camuflare este setat de client. Serverul nu validează HTTP Host sau TLS SNI.

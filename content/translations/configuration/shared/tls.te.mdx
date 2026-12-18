@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ TLS ను ప్రారంభించండి.
 మద్దతు ఉన్న ఫీల్డ్‌లు:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ TLS ను ప్రారంభించండి.
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 మద్దతు లేని ఫీల్డ్‌లు:
@@ -277,9 +282,21 @@ ClientHello లో సర్వర్ పేరును పంపవద్ద�
 
 #### server_name
 
-insecure ఇవ్వబడకపోతే తిరిగి వచ్చిన సర్టిఫికెట్‌లపై హోస్ట్‌నేమ్‌ను ధృవీకరించడానికి ఉపయోగించబడుతుంది.
+`certificate_server_name` లేదా `insecure` ఇవ్వకపోతే తప్ప, తిరిగి వచ్చిన సర్టిఫికెట్‌లపై హోస్ట్‌పేరును ధృవీకరించడానికి ఉపయోగించబడుతుంది.
 
 ఇది IP చిరునామా కానట్లయితే వర్చువల్ హోస్టింగ్‌కు మద్దతు ఇవ్వడానికి క్లయింట్ హ్యాండ్‌షేక్‌లో కూడా చేర్చబడుతుంది.
+
+#### certificate_server_name
+
+<Callout type="info" title="sing-box 1.14.0 నుండి" />
+
+**క్లయెంట్ మాత్రమే**
+
+తిరిగి వచ్చిన సర్టిఫికెట్‌లపై హోస్ట్‌పేరును ధృవీకరించడానికి ఉపయోగించే సర్వర్ పేరును ఓవర్‌రైడ్ చేస్తుంది.
+
+`server_name` మాదిరిగా కాకుండా, ఈ ఎంపిక ClientHello (SNI) లో చేర్చబడిన సర్వర్ పేరును ప్రభావితం చేయదు.
+
+ఖాళీగా ఉంటే, సర్టిఫికెట్ హోస్ట్‌పేరు ధృవీకరణ కోసం `server_name` ఉపయోగించబడుతుంది.
 
 #### insecure
 
@@ -362,6 +379,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # రిమోట్ సర్వర్ నుంచి పొందిన సర్టిఫికెట్ కోసం
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**క్లయెంట్ మాత్రమే**
+
+హెక్సాడెసిమల్ ఫార్మాట్‌లో మొత్తం DER-ఎన్‌కోడ్ చేయబడిన సర్టిఫికెట్ యొక్క ఒకే SHA-256 ఫింగర్‌ప్రింట్.
+పెద్ద అక్షరాలు, చిన్న అక్షరాలు, కోలన్ సెపరేటర్‌లు మరియు చుట్టుపక్కల ఉన్న ఖాళీ స్థలం అంగీకరించబడతాయి.
+
+సరిపోలిన లీఫ్ సర్టిఫికెట్ దాని హోస్ట్‌పేరు, చెల్లుబాటు వ్యవధి లేదా సిస్టమ్ ట్రస్ట్ చైన్‌ను తనిఖీ చేయకుండానే అంగీకరించబడుతుంది.
+చైన్‌లోని సరిపోలిన CA సర్టిఫికెట్ ట్రస్ట్ యాంకర్‌గా ఉపయోగించబడుతుంది; ఆ తర్వాత లీఫ్ యొక్క చైన్, హోస్ట్‌పేరు, చెల్లుబాటు వ్యవధి మరియు సర్వర్-ఆథ్ వినియోగం ధృవీకరించబడతాయి.
+పిన్ చేసిన CA ఇంజిన్ ద్వారా పొందిన చైన్‌లో తప్పనిసరిగా కనిపించాలి; సిస్టమ్ ఇంజిన్‌లు ఆపరేటింగ్ సిస్టమ్ ద్వారా నిర్మించబడిన చైన్‌ను అందించవచ్చు.
+
+`certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` మరియు ప్రారంభించబడిన `reality` లతో కలిపి ఉపయోగించలేరు; వీటిని కలిపి కాన్ఫిగర్ చేయడం లోపం అవుతుంది.
+`insecure: true` తో కలిపి ఉపయోగించవచ్చు, ఇది పిన్ ధృవీకరణను బైపాస్ చేయదు.
+Go TLS, uTLS, Apple/Windows TLS మరియు Apple HTTP ఇంజిన్ ద్వారా మద్దతు ఇవ్వబడుతుంది.
+Go TLS మరియు uTLS `disable_sni` ను కూడా అనుమతిస్తాయి; CA పిన్‌లు ఇప్పటికీ లక్ష్య హోస్ట్‌పేరును ధృవీకరిస్తాయి.
+
+దీనితో ఫింగర్‌ప్రింట్‌ను రూపొందించండి:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

@@ -34,7 +34,10 @@ title: Ứng dụng khách SSTP
     "client_key_path": ""
   },
   "mppe": false,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // hoặc {}
   "name": "",
   "mtu": 1500,
   "on_demand": false,
@@ -101,6 +104,15 @@ Các phương thức xác thực PPP theo thứ tự ưu tiên.
 
 Cấu hình TLS cho EAP-TLS và PEAP.
 
+Khi bỏ qua `eap_tls`, quá trình bắt tay TLS bên trong sẽ kế thừa các cài đặt xác minh chứng chỉ áp dụng được từ cấu hình `tls` bên ngoài (bao gồm `disable_sni`, `certificate_server_name`, `insecure`, `certificate`, `certificate_path`, `certificate_sha256`, `certificate_public_key_sha256` và `certificate_pin_sha256`). Khi `eap_tls` được đặt tường minh, nó sẽ sử dụng cấu hình TLS bên trong độc lập.
+
+| Cấu hình | Hành vi TLS bên trong thực tế |
+|---|---|
+| Bỏ qua `eap_tls` | Kế thừa các cài đặt xác minh chứng chỉ áp dụng được từ `tls` bên ngoài |
+| Đặt `tls.certificate_server_name` bên ngoài, bỏ qua `eap_tls` | Được kế thừa bởi TLS bên trong |
+| Đặt `tls.certificate_pin_sha256` bên ngoài, bỏ qua `eap_tls` | Được kế thừa bởi TLS bên trong |
+| Cấu hình tường minh `eap_tls` | Sử dụng cài đặt `eap_tls` độc lập mà không kế thừa `tls` bên ngoài |
+
 #### eap_tls.server_name
 
 Tên máy chủ để xác minh chứng chỉ máy chủ TLS bên trong.
@@ -143,11 +155,51 @@ Bắt buộc cho EAP-TLS.
 
 Yêu cầu Microsoft Point-to-Point Encryption (MPPE) trong quá trình thương lượng PPP.
 
+#### tcp_congestion_control
+
+Chọn thuật toán kiểm soát tắc nghẽn cho phía gửi cục bộ trong ngăn xếp Go TCP nội bộ của điểm cuối này.
+
+Các giá trị khả dụng: `reno`, `cubic`, `bbr`. Nếu bỏ qua trường này, giá trị mặc định là BBR (trong bản fork này). Các giá trị rỗng và `none` không được hỗ trợ.
+
+Chỉ ảnh hưởng đến các kết nối TCP được kết thúc hoặc khởi tạo bởi ngăn xếp Go TCP nội bộ của điểm cuối này. Không ảnh hưởng đến TCP của nhân hệ điều hành, TCP chuyển tiếp ở tầng L3, UDP hoặc QUIC bên trong. Hai bên có thể chọn thuật toán khác nhau; ví dụ, cấu hình trường này trên máy chủ để kiểm soát dữ liệu tải xuống TCP do ngăn xếp nội bộ của máy chủ gửi tới máy khách.
+
+Được phép sử dụng với cả `system: false` và `system: true`, nhưng chỉ áp dụng cho các kết nối do ngăn xếp Go TCP nội bộ xử lý. Bật giao diện hệ thống không khiến cài đặt này ảnh hưởng đến TCP của nhân hệ điều hành.
+
+Thay đổi thuật toán không đảm bảo tăng thông lượng; hãy kiểm thử trên đường truyền mạng thực tế.
+
 #### system
 
 Sử dụng giao diện hệ thống.
 
 Yêu cầu quyền nâng cao và không thể xung đột với các giao diện hệ thống hiện có.
+
+Lưu lượng nhắm tới địa chỉ đường hầm cục bộ đang hoạt động của chính điểm cuối sẽ được xử lý cục bộ (qua luồng loopback/host) thay vì được gửi ngược qua đường hầm, và các vòng lặp tự kết nối (self-dial) trực tiếp sẽ bị từ chối.
+
+#### gso
+
+<Callout type="info">
+
+Chỉ hỗ trợ trên Linux.
+
+</Callout>
+
+Cố gắng bật giảm tải phân đoạn chung (generic segmentation offload) cho giao diện hệ thống.
+
+Mặc định được bật khi `system` là `true`. Đặt thành `false` để tắt.
+
+Tùy chọn này không có tác dụng khi `system` là `false`.
+
+#### inner_domain_resolver
+
+Đặt trình phân giải DNS được sử dụng cho các tên miền đích khi điểm cuối này được chọn làm đầu ra. Áp dụng cho TCP và UDP.
+
+Tùy chọn này cũng được sử dụng để phân giải các đích tên miền chưa được phân giải khi điểm cuối này được chọn cho chuyển tiếp L3.
+
+Tùy chọn này sử dụng cùng định dạng với [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Khi chưa được thiết lập, các quy tắc định tuyến DNS hiện có và DNS mặc định sẽ được áp dụng. Các đích IP không cần phân giải tên miền.
+
+Tùy chọn này không ảnh hưởng đến việc phân giải địa chỉ máy chủ SSTP; địa chỉ máy chủ vẫn tiếp tục sử dụng `domain_resolver` từ các trường Dial.
 
 #### name
 
@@ -165,6 +217,11 @@ Mặc định sử dụng `1500`.
 
 Cho phép ngắt kết nối điểm cuối khi cần thiết.
 
+- Khởi tạo kết nối đầu ra khi khởi động nguội (và lưu lượng không phải cục bộ được định tuyến) sẽ tự động đánh thức và thiết lập đường hầm SSTP trước khi quay số; các truy vấn thăm dò khả năng có đích rỗng sẽ không đánh thức điểm cuối đang tạm ngừng.
+- Các kết nối TCP và UDP đang hoạt động qua điểm cuối sẽ duy trì trạng thái hoạt động theo yêu cầu và hoãn việc tạm ngừng cho đến khi chúng đóng lại và điểm cuối trở nên nhàn rỗi.
+- Nhiều [máy chủ DNS SSTP](/configuration/dns/server/sstp/) tham chiếu cùng một điểm cuối sẽ độc lập duy trì trạng thái hoạt động trong khi các truy vấn DNS đang diễn ra, và các thay đổi chính sách duy trì nhàn rỗi (keep-idle) sẽ được lan truyền tới tất cả các lớp truyền tải DNS đính kèm.
+- Truy cập tự thân (self-access) nhắm tới địa chỉ đường hầm cục bộ đang hoạt động của chính điểm cuối sẽ được xử lý cục bộ mà không giữ đường hầm từ xa luôn thức.
+
 ### Trường UDP NAT [#udp-nat-fields]
 
 Xem [Trường UDP NAT](/configuration/shared/udp-nat/) để biết chi tiết.
@@ -172,3 +229,15 @@ Xem [Trường UDP NAT](/configuration/shared/udp-nat/) để biết chi tiết.
 ### Trường Dial [#dial-fields]
 
 Xem [Trường Dial](/configuration/shared/dial/) để biết chi tiết.
+
+## Định tuyến (`preferred_by`)
+
+Khi được tham chiếu bởi quy tắc định tuyến [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Khớp các tuyến đường hầm đã thương lượng, địa chỉ nút ngang hàng, địa chỉ máy chủ DNS được quảng bá và các miền tìm kiếm được quảng bá sau khi đã cấu hình.
+- Loại trừ tường minh địa chỉ IP máy chủ VPN lớp nền (underlay) đã phân giải để tránh vòng lặp định tuyến.
+- Xóa toàn bộ mục khớp khi đường hầm đóng.
+
+## Hỗ trợ nhà cung cấp
+
+Khi được tải từ một [Nhà cung cấp](/configuration/provider/), `sstp-client` hỗ trợ [`override_dialer`](/configuration/provider/override_dialer/) và [`override_endpoint.on_demand`](/configuration/provider/override_endpoint/).

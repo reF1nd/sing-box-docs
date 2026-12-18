@@ -20,6 +20,8 @@ Odlazna veza `direct` šalje zahtjeve izravno.
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Polja za povezivanje
 }
@@ -47,6 +49,21 @@ Polja za nadjačavanje odredišta zastarjela su u verziji sing-box 1.11.0 i bit 
 
 Nadjačava odredišni port veze.
 
+#### direct_domain_strategy
+
+Dostupne vrijednosti: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (ili prazno / `as_is` kako bi se adrese zadržale nepromijenjenima).
+
+Kontrolira redoslijed ili filtriranje IP obitelji adresa pri povezivanju putem ove `direct` odlazne konfiguracije. Ako odredišne adrese još nisu razriješene, domenska odredišta najprije se razrješavaju putem `domain_resolver` (ili zadanog DNS-a); `prefer_ipv4` / `prefer_ipv6` stabilno preuređuju adrese prema obitelji, dok `ipv4_only` / `ipv6_only` filtriraju adrese i ne uspijevaju ako nijedna ne odgovara.
+
+#### proxy_protocol
+
+Zapisuje [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) u zaglavlje veze.
+
+Vrijednost protokola može biti `1` ili `2`.
+
 ### Polja za povezivanje [#dial-fields]
+
+Polje `domain_resolver` također se koristi za razrješavanje nerazriješenih domenskih odredišta
+kada je Direct odabran za L3 ICMP prosljeđivanje.
 
 Pojedinosti potražite u [Polja za povezivanje](/configuration/shared/dial/).

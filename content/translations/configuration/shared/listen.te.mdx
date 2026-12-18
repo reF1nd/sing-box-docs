@@ -12,6 +12,7 @@ title: లిజెన్ ఫీల్డ్‌లు
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: లిజెన్ ఫీల్డ్‌లు
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ TCP కీప్ అలైవ్ వ్యవధి.
 
 డిఫాల్ట్‌గా `75s` ఉపయోగించబడుతుంది.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="sing-box 1.13.0 నుండి" />
+
+TCP keep-alive ప్రోబ్ కౌంట్.
+
+సెట్ చేయకపోతే లేదా `0` కి సెట్ చేస్తే సిస్టమ్ డిఫాల్ట్‌ను ఉపయోగిస్తుంది.
+
+#### udp_gso
+
+quic-go ఆధారిత QUIC ట్రాన్స్‌పోర్ట్‌లతో సహా ఈ ఇన్‌బౌండ్‌లో క్లయెంట్‌లకు UDP ప్రత్యుత్తరాల కోసం జెనరిక్ సెగ్మెంటేషన్ ఆఫ్‌లోడ్ (GSO) ను అనుమతించండి.
+
+ఈ ఫీల్డ్‌ను వదిలివేయడం లేదా `true` కి సెట్ చేయడం స్వయంచాలక గుర్తింపును కొనసాగిస్తుంది. `false` కి సెట్ చేయడం సాధారణ UDP బ్యాచ్ సెండ్‌లు మరియు రిసీవ్‌లను కొనసాగిస్తూ సెండ్ సెగ్మెంటేషన్‌ను నిలిపివేస్తుంది.
+ఇది రిసీవ్-సైడ్ GRO ను లేదా TUN `gso` ఎంపికను నియంత్రించదు. ఇతర నెట్‌వర్కింగ్ ఇంజిన్‌లను ఉపయోగించే ప్రోటోకాల్‌లు ఈ ఎంపిక ద్వారా నియంత్రించబడవు.
+
+ప్రక్రియ ప్రారంభంలో చదవబడే `SING_BOX_DISABLE_GSO=true`, sing UDP, quic-go, WireGuard, Tailscale మరియు NetBird కోసం GSOని గ్లోబల్‌గా నిలిపివేస్తుంది.
+`QUIC_GO_DISABLE_GSO=true` కేవలం quic-go లో మాత్రమే GSO ను నిలిపివేయడం కొనసాగిస్తుంది. `udp_gso: true` ఈ నిషేధాలను లేదా ప్లాట్‌ఫారమ్ పరిమితులను అధిగమించలేదు.
+
 #### udp_fragment
 
 UDP ఫ్రాగ్మెంటేషన్‌ను ప్రారంభించండి.
@@ -220,3 +241,11 @@ UDP NAT గడువు సమయం.
 ప్రారంభించబడితే, ఒక డొమైన్‌కు ఉద్దేశించిన UDP ప్రాక్సీ అభ్యర్థనల కోసం, మ్యాప్ చేసిన డొమైన్‌కు బదులుగా అసలు ప్యాకెట్ చిరునామా ప్రతిస్పందనలో పంపబడుతుంది.
 
 Surge వంటి డొమైన్ చిరునామాలతో UDP ప్యాకెట్‌లను స్వీకరించడానికి మద్దతు ఇవ్వని క్లయింట్‌లతో అనుకూలత కోసం ఈ ఎంపిక ఉపయోగించబడుతుంది.
+
+#### proxy_protocol
+
+కనెక్షన్ హెడర్‌లో [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) ను పార్స్ చేయండి.
+
+#### proxy_protocol_accept_no_header
+
+Proxy Protocol హెడర్ లేని కనెక్షన్‌లను అంగీకరించండి.

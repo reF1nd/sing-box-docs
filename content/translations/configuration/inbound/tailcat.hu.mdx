@@ -108,7 +108,7 @@ Részletekért lásd: [HTTP-kliens](/configuration/shared/http-client/).
 
 <Callout type="info">
 
-A Tailcat inboundok Dial-mezői csak a DERP-szerverekhez való csatlakozást szabályozzák, és nincs közük a tényleges kapcsolatokhoz.
+A Tailcat-bejövők Dial-mezői kizárólag a DERP-szerverekhez való csatlakozást szabályozzák, és nincs közük a tényleges kapcsolatokhoz, kivéve az `udp_gso` opciót, amely a magicsock UDP-socketeket is szabályozza.
 
 </Callout>
 

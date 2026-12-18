@@ -4,7 +4,15 @@ title: Clash API
 
 <Callout type="info" title="Wijzigingen in sing-box 1.15.0">
 
+- ➕ [external_ui_update_interval](#external_ui_update_interval)
 - ⚠️ [external_ui_download_detour](#external_ui_download_detour)
+
+</Callout>
+
+<Callout type="info" title="Wijzigingen in sing-box 1.14.0">
+
+- ➕ [external_ui_http_client](#external_ui_http_client)
+- ⏳ [external_ui_download_detour](#external_ui_download_detour)
 
 </Callout>
 
@@ -35,7 +43,8 @@ title: Clash API
   "external_controller": "127.0.0.1:9090",
   "external_ui": "",
   "external_ui_download_url": "",
-  "external_ui_download_detour": "", // of {}
+  "external_ui_http_client": "", // of {}
+  "external_ui_update_interval": "",
   "secret": "",
   "default_mode": "",
   "access_control_allow_origin": [],
@@ -43,6 +52,7 @@ title: Clash API
 
   // Verouderd
 
+  "external_ui_download_detour": "", // of {}
   "store_mode": false,
   "store_selected": false,
   "store_fakeip": false,
@@ -70,9 +80,10 @@ title: Clash API
 
 ```json
 {
-  "external_controller": "0.0.0.0:9090",
-  "external_ui": "dashboard"
-  // "external_ui_download_detour": "direct"
+  "external_controller": "127.0.0.1:9090",
+  "external_ui": "dashboard",
+  "external_ui_http_client": "my-http-client",
+  "secret": "replace-with-a-long-secret"
 }
 ```
 
@@ -82,6 +93,14 @@ title: Clash API
 <Callout type="info">
 
 Je kunt de haken [] van de JSON-array weglaten als de inhoud uit één item bestaat
+
+</Callout>
+
+<Callout type="info" title="Waarneembaarheids-API">
+
+Wanneer [experimentele waarneembaarheid](/configuration/experimental/observability/) is ingeschakeld, wordt de speciale
+`/observability/v1` HTTP-API op deze controller gekoppeld en beschermd door
+hetzelfde `secret`.
 
 </Callout>
 
@@ -103,7 +122,34 @@ Download-URL van het zip-bestand voor de externe interface. Wordt gebruikt als d
 
 Als dit leeg is, wordt `https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip` gebruikt.
 
+#### external_ui_http_client
+
+<Callout type="info" title="Sinds sing-box 1.14.0" />
+
+HTTP-client voor het downloaden van externe UI.
+
+Zie [HTTP-clientvelden](/configuration/shared/http-client/) voor details.
+
+Indien leeg, wordt de standaard HTTP-client gebruikt: de client die is geselecteerd door
+[`route.default_http_client`](/configuration/route/#default_http_client), of het eerste `http_clients`-item op het hoogste niveau als er geen standaardtag is opgegeven.
+
+Wanneer het downloaden van externe UI is ingeschakeld, wordt de clientconfiguratie bij het opstarten gevalideerd, zelfs als er al UI-bestanden bestaan.
+Dit veld kan niet worden gecombineerd met `external_ui_download_detour`.
+
+<Callout type="error" title="Impliciete standaardwaarde verouderd in sing-box 1.14.0">
+
+Als noch een client noch de verouderde download-detour is geconfigureerd, vallen downloads terug op de impliciete HTTP-client die de standaard uitgaande instantie gebruikt.
+Deze fallback is verouderd in sing-box 1.14.0 en wordt verwijderd in sing-box 1.16.0. Definieer `http_clients` of configureer dit veld expliciet.
+
+</Callout>
+
 #### external_ui_download_detour
+
+<Callout type="error" title="Verouderd in sing-box 1.14.0">
+
+`external_ui_download_detour` is verouderd in sing-box 1.14.0 en wordt verwijderd in sing-box 1.16.0; gebruik in plaats daarvan `external_ui_http_client`.
+
+</Callout>
 
 <Callout type="info" title="Wijzigingen in sing-box 1.15.0">
 
@@ -113,7 +159,15 @@ Als dit leeg is, wordt `https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.
 
 De tag van de outbound waarmee de externe interface wordt gedownload.
 
-Als dit leeg is, wordt de standaard-outbound gebruikt.
+#### external_ui_update_interval
+
+<Callout type="info" title="Sinds sing-box 1.15.0" />
+
+Update-interval voor de externe UI. Standaard uitgeschakeld (laat dit veld weg of stel het in op `0` / `0s` om automatische updates uit te schakelen).
+
+Het minimale interval is één uur.
+
+Wanneer `cache_file.enabled` is ingeschakeld, zorgt het wijzigen van `external_ui_download_url` ervoor dat de externe UI opnieuw wordt gedownload.
 
 #### secret
 

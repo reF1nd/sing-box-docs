@@ -58,6 +58,7 @@ title: Smerovanie
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // alebo {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,8 @@ Zapne vyhľadávanie cesty k procesu na účely denníka.
 
 Vyhľadávanie cesty k procesu sa zapne automaticky, keď existujú pravidlá `process_name`, `process_path` alebo `process_path_regex`.
 
+V rozhraní CLI pre Android identifikujú identifikátory UID soketov najskôr balíky aplikácií. Záznamy (logy) a pravidlá balíkov/používateľov používajú túto identitu bez vynúteného skenovania deskriptorov súborov v procfs pre identifikované aplikácie; cesty k spustiteľným súborom nemusia byť k dispozícii. Pravidlá používajúce `process_name`, `process_path` alebo `process_path_regex` stále prekladajú úplné cesty, keď je to potrebné na zhodu. Natívne procesy bez mapovania balíka používajú krátkodobé snímky na získanie informácií o ceste v rámci možností (best-effort).
+
 #### find_neighbor
 
 <Callout type="info" title="Od sing-box 1.14.0" />
@@ -187,7 +190,7 @@ Ak je prázdne, automaticky sa rozpoznajú z bežných serverov DHCP (dnsmasq, o
 
 <Callout type="info" title="Od sing-box 1.14.0" />
 
-Značka predvoleného [klienta HTTP](/configuration/shared/http-client/) používaného vzdialenými sadami pravidiel.
+Značka predvoleného [HTTP klienta](/configuration/shared/http-client/) používaného na sťahovanie zdrojov.
 
 Ak je prázdna a je definované `http_clients`, použije sa prvý klient HTTP.
 
@@ -196,6 +199,17 @@ Ak je prázdna a je definované `http_clients`, použije sa prvý klient HTTP.
 Podrobnosti pozrite v [Poliach vytáčania](/configuration/shared/dial/#domain_resolver).
 
 Môže byť prepísané hodnotou `outbound.domain_resolver`.
+
+#### default_domain_match_strategy
+
+Predvolená stratégia výberu názvu hostiteľa zhodovaného doménovými pravidlami smerovania (a zdrojovými sadami pravidiel), keď pravidlo nenastavuje [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy).
+
+Dostupné hodnoty:
+
+- `as_is` / `prefer_sniffhost` (predvolené): Uprednostní zistený názov hostiteľa (sniffed), inak sa vráti k pôvodnej cieľovej doméne.
+- `prefer_fqdn`: Uprednostní pôvodnú cieľovú doménu, inak sa vráti k zistenému názvu hostiteľa.
+
+Hodnoty `fqdn_only` a `sniffhost_only` sú povolené iba pri jednotlivých pravidlách a nemožno ich použiť ako `default_domain_match_strategy`.
 
 #### default_network_strategy
 

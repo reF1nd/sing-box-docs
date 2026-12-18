@@ -126,16 +126,19 @@ et [`tls_fragment`](/configuration/route/rule_action/#tls_fragment).
 - Pour HTTP/2, copiez la valeur de `stream_receive_window` dans `connection_receive_window`, puis divisez `stream_receive_window` par deux.
 - Pour QUIC, renommez `quic_session_receive_window` en `connection_receive_window`.
 
-### Migrer les IP autorisées de WireGuard [#migrate-wireguard-allowed-ips]
+### Adresses IP autorisées et sélection de pairs WireGuard [#migrate-wireguard-allowed-ips]
 
-Depuis sing-box 1.15.0, les pairs WireGuard sont sélectionnés avec l’option d’étiquette
-[peer](/configuration/endpoint/wireguard/#peer) au lieu de `allowed_ips`.
+Dans sing-box 1.15.0 en amont, les pairs WireGuard passent à l’option d’étiquette
+[peer](/configuration/endpoint/wireguard/#peer) et rendent `allowed_ips` obsolète.
+Dans le fork reF1nd, **`peers[].allowed_ips` est conservé en permanence sans avertissement d’obsolescence** et peut être combiné avec `peers[].tag` dans le même point de terminaison :
 
-Supprimez `allowed_ips` des pairs. Pour utiliser d’autres pairs que le premier,
-définissez `tag` sur ceux-ci et indiquez l’option d’étiquette `peer`.
+- Les configurations multipairs `allowed_ips` explicites existantes continuent de fonctionner sans migration.
+- Omettre `allowed_ips` sur tous les pairs reproduit le comportement de sing-box 1.15.0 en amont (le premier pair reçoit `0.0.0.0/0` et `::/0`; les autres pairs sont sélectionnés par `tag`).
+- Pour la mise en réseau L3 multipair avec `system: true` (où plusieurs pairs accèdent à des services liés à l’adresse de l’interface WireGuard en préservant leur adresse IP source de tunnel réelle), conservez un `allowed_ips` explicite sur ces pairs — la migration vers le mode par étiquette sans `allowed_ips` de l’amont achemine les pairs suivants par des piles de pair en espace utilisateur plutôt que par l’interface système.
+- Vous pouvez ajouter `tag` directement aux pairs possédant `allowed_ips` (dont la pile de pair en espace utilisateur est réservée aux connexions sortantes uniquement) et/ou ajouter des pairs de sortie utilisant uniquement `tag` qui omettent `allowed_ips` dans le même point de terminaison.
 
-<Tabs items={["Obsolète", "Migré"]}>
-<Tab value="Obsolète">
+<Tabs items={["Routes explicites", "Sélection compatible avec l’amont", "Routage mixte"]}>
+<Tab value="Routes explicites">
 
 ```json
 {
@@ -143,14 +146,16 @@ définissez `tag` sur ceux-ci et indiquez l’option d’étiquette `peer`.
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -158,7 +163,7 @@ définissez `tag` sur ceux-ci et indiquez l’option d’étiquette `peer`.
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -167,7 +172,7 @@ définissez `tag` sur ceux-ci et indiquez l’option d’étiquette `peer`.
 ```
 
 </Tab>
-<Tab value="Migré">
+<Tab value="Sélection compatible avec l’amont">
 
 ```json
 {
@@ -197,6 +202,60 @@ définissez `tag` sur ceux-ci et indiquez l’option d’étiquette `peer`.
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="Routage mixte">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

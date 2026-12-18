@@ -21,14 +21,24 @@ Koncový bod `masque-client` je klient na proxovanie IP cez HTTP ([RFC 9484](htt
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
   "http2_connect_mode": "extended",
   "disable_capsule_context_id": false,
   "tls": {},
   "address": [],
+  // "address_mode": "static",
   "advertise_routes": [],
+  "warp": {
+    "enabled": false,
+    "private_key": "",
+    "peer_public_key": ""
+  },
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // alebo {}
   "name": "",
   "mtu": 1280,
   "on_demand": false,
@@ -97,6 +107,24 @@ Pri hodnote `2` sú [Polia QUIC](#quic-fields) nahradené [Poľami HTTP2](#http2
 
 Vypne automatický prechod na nižšiu verziu HTTP.
 
+Keď je povolené prepnutie na nižšiu verziu, HTTP/3 vypočíta jeden časový limit na otvorenie prúdu pre každý pokus o otvorenie tunela (ohraničený hodnotou `TCPConnectTimeout` a polovicou prípadného zostávajúceho časového limitu volajúceho). Povolené interné opakovania v rámci tohto pokusu o otvorenie tento časový limit zdieľajú namiesto resetovania celého vonkajšieho časového limitu; tento časový rozpočet sa vzťahuje iba na otvorenie tunelového prúdu HTTP/3, nie na životnosť už nadviazanej relácie ani na čítanie odpovede. Ak HTTP/3 nie je k dispozícii (vrátane prípadu, keď cesta QUIC nedokáže preniesť minimálnu hodnotu MTU linky 1280 bajtov) alebo ak nadviazaná relácia zlyhá s chybou nedostupnosti HTTP/3 mimo zámerného ukončenia a zmien siete, ďalší pokus o pripojenie sa prepne na nižšiu verziu HTTP.
+
+#### h3_congestion_control
+
+Vyberie lokálny algoritmus riadenia preťaženia odosielateľa pre pripojenia HTTP/3. Vzťahuje sa iba na HTTP/3.
+
+Dostupné hodnoty: `new_reno`, `cubic`, `bbr`, `none`.
+
+Vynechanie poľa predvolene nastaví BBR na klientovi aj na serveri (v tomto forku). BBR používa profil Standard; parametre profilu a šírky pásma nie sú sprístupnené. Nastavenie ovplyvňuje iba lokálne odosielanie, takže oba uzly môžu zvoliť odlišné algoritmy.
+
+Ak je toto pole nakonfigurované, `version` musí byť `3` alebo vynechané; `0` sa vyhodnotí ako predvolená verzia `3`. Zostavenia bez podpory QUIC toto nastavenie odmietnu.
+
+Toto pole nemení správanie prepnutia na nižšiu verziu. Prepnutie klienta zostáva riadené poľom `disable_version_fallback`; po prepnutí na HTTP/1 alebo HTTP/2 toto nastavenie nemá žiadny účinok.
+
+`none` obchádza vonkajšie okno preťaženia a riadenie tempa (pacing) iba pre pakety QUIC DATAGRAM prenášajúce prevádzku IP. Riadiace prúdy, nadviazanie spojenia (handshake) a spoľahlivé kapsuly si zachovávajú bežné riadenie preťaženia. Ak DATAGRAM nie je podporovaný, zostáva k dispozícii náhradný prenos cez kapsuly (Capsule). Vyňaté pakety si zachovávajú sledovanie ACK a straty paketov, limity MTU cesty a zdrojov a používajú Not-ECT.
+
+Pred použitím hodnoty `none` sa uistite, že tunelovaná prevádzka má primerané riadenie preťaženia alebo že nasadenie zabezpečuje vhodné riadenie prevádzky. Samotný protokol UDP alebo KCP to nezaručuje. Nižšia latencia nie je zaručená. Na vyňatie oboch smerov odosielania nakonfigurujte oba náprotivky.
+
 #### connection_rotation_interval
 
 Rotáciu spojení HTTP/2 a HTTP/3 popisuje [Klient HTTP](/configuration/shared/http-client/#connection_rotation_interval).
@@ -122,7 +150,37 @@ Vyžadované pre HTTP/3.
 
 Zoznam IP prefixov priradených rozhraniu.
 
-Ak je prázdne, vyžiada sa od servera.
+Ak je toto pole prázdne, klient si adresy vyžiada od servera prostredníctvom štandardného vyjednávania `ADDRESS_REQUEST` so zástupným znakom (pričom dostane dynamické alebo na serveri rezervované adresy hostiteľa), po pridelení adries spustí lokálne tunelové zariadenie a pri zmene pridelených adries dynamicky aktualizuje konfiguráciu tunela.
+Pri konfigurácii v režime `static` (predvolený, keď je `address_mode` vynechané) alebo v režime Cloudflare WARP (`warp.enabled` je `true`) sa lokálne tunelové zariadenie inicializuje a spustí s týmito adresami už pri spúšťaní koncového bodu (čo umožňuje lokálnym prichádzajúcim pripojeniam naviazať sa na tieto adresy ešte pred pripojením tunela, keď je `system` nastavené na `true`).
+Keď je `address_mode` nastavené na `request`, spustenie zariadenia sa odloží, kým počiatočné vyjednávanie adries neurčí výslednú adresu (alebo adresy). Automaticky generované názvy rozhraní zostávajú rezervované počas rekonfigurácie tunela a opätovného vytvárania zariadenia.
+
+Spôsob použitia nakonfigurovaných adries pri štandardných pripojeniach riadi [address_mode](#address_mode) (ak je vynechané, predvolená hodnota je `static`, čo zodpovedá správaniu v upstream verzii).
+V režime Cloudflare WARP (`warp.enabled` je `true`) je `address` vždy čisto statické: po nadviazaní tunela WARP klient používa tieto adresy pre tunelovú prevádzku, preskakuje `ADDRESS_REQUEST` a ignoruje kapsuly adries zo servera.
+
+#### address_mode
+
+Vyberie spôsob spracovania nakonfigurovaných položiek [address](#address) pri štandardných pripojeniach (mimo WARP). Vyžaduje, aby `address` nebolo prázdne, a nedá sa nastaviť, keď je `warp.enabled` nastavené na `true`.
+
+Dostupné hodnoty:
+
+- `static` (predvolená hodnota pri vynechaní): prísny režim pevnej adresy zodpovedajúci správaniu oficiálneho sing-box. Používa nakonfigurované prefixy priamo pri každom pripojení, preskakuje `ADDRESS_REQUEST`, ignoruje `ADDRESS_ASSIGN` zo servera, prijíma pakety určené pre tieto prefixy navyše k [advertise_routes](#advertise_routes), povoľuje viacero prefixov pre jednu rodinu IP a vopred spúšťa lokálne tunelové zariadenie pri spúšťaní koncového bodu, aby sa lokálne prichádzajúce pripojenia mohli naviazať na tieto adresy ešte pred pripojením tunela. Použite `static` (spolu so zodpovedajúcou rezerváciou na serveri alebo statickým nastavením servera), keď klient nikdy nesmie prijať náhradnú adresu.
+- `request`: vyjednávanie preferovanej adresy podľa RFC 9484 s náhradným riešením (najviac jeden prefix IPv4 a jeden IPv6, bez adries IPv6 s mapovanou adresou IPv4). Vyžadujú sa a lokálne povoľujú iba rodiny IP uvedené v `address` (adresy, trasy a pakety nenakonfigurovaných rodín sa filtrujú). Lokálne tunelové zariadenie sa nespustí, kým sa počiatočné vyjednávanie neustáli aspoň na jednej výslednej adrese. Ak server potvrdí požadovanú IP adresu hostiteľa, klient si zachová nakonfigurovanú dĺžku prefixu rozhrania (napríklad `10.80.1.8/24`); ak server pridelí náhradnú IP adresu alebo sieťový prefix (napríklad keď je požadovaná IP adresa obsadená, účet má na serveri inú rezerváciu alebo je náprotivkom oficiálny server, ktorý ignoruje explicitné požiadavky), klient zaznamená upozornenie a prísne prevezme adresu a dĺžku prefixu pridelené serverom. Ak je požadovaná rodina explicitne odmietnutá bez použiteľného náhradného pridelenia, klient túto rodinu raz skúsi znova pomocou `ADDRESS_REQUEST` so zástupným znakom (`0.0.0.0/32` alebo `::/128`). Konfigurácie dual-stack sa stanú pripravenými s upozornením, ak aspoň jedna nakonfigurovaná rodina dostane platnú adresu; pri vypršaní časového limitu vyjednávania klient použije ľubovoľnú už prijatú platnú adresu pridelenú serverom a odpojí sa kvôli opätovnému pokusu iba vtedy, ak žiadna nie je k dispozícii. Po nadviazaní spojenia následné aktualizácie `ADDRESS_ASSIGN` dynamicky použijú zmeny adries alebo pri úplnom odobratí pozastavia pripravenosť bez ukončenia relácie.
+
+Príklady:
+
+```json
+{
+  "address": ["10.80.1.8/24"],
+  "address_mode": "static"
+}
+```
+
+```json
+{
+  "address": ["10.80.1.8/24", "fd80::8/64"],
+  "address_mode": "request"
+}
+```
 
 #### advertise_routes
 
@@ -132,11 +190,119 @@ Server smeruje prevádzku pre prijaté prefixy do tohto koncového bodu, kde sa 
 
 Servery sing-box prijímajú iba prefixy povolené v [users.allowed_routes](/configuration/endpoint/masque-server/#usersallowed_routes).
 
+V režime `address_mode: "request"` sa trasy oznamujú až po úspešnom počiatočnom vyjednaní adries a filtrujú sa na aktuálne aktívne rodiny IP (automaticky sa aktualizujú alebo odvolajú, ak sa aktívne rodiny zmenia alebo sú všetky adresy odobraté).
+V režime Cloudflare WARP sa `advertise_routes` odmietne, keď je `version` explicitne `2`. Keď je `version` vynechané/`0` alebo `3`, trasy sa oznamujú v reláciách HTTP/3 a preskočia sa s upozornením, ak sa relácia prepne na WARP HTTP/2 (alebo sa na ňom spustí bez podpory QUIC).
+
+#### warp
+
+Režim kompatibility Cloudflare WARP MASQUE (`cf-connect-ip` cez HTTP/3 alebo HTTP/2).
+
+Keď je `warp.enabled` nastavené na `true`:
+
+- Vyžadujú sa `address` a `warp.private_key`. Vyžaduje sa aj `warp.peer_public_key`, pokiaľ nie je `tls.insecure` nastavené na `true` alebo nie je nakonfigurované `tls.certificate_public_key_sha256` / `tls.certificate_sha256`.
+- Podporované sú iba hodnoty `version` `0` (vynechané, predvolene `3`), `3` a `2`; WARP sa nikdy neprepne na HTTP/1 ani na štandardné RFC 9484 HTTP/2.
+- Keď je `version` vynechané/`0` alebo `3` a `disable_version_fallback` je `false` (predvolené), nedostupnosť HTTP/3 spôsobí prepnutie na WARP HTTP/2 na tom istom koncovom bode (`server`/`server_port` musia akceptovať QUIC/UDP aj WARP HTTP/2/TCP, napríklad dvojprotokolové koncové body Cloudflare `.2:443`). Aktívne relácie HTTP/2 zostanú nadviazané a HTTP/3 sa znova otestuje pri ďalšom opätovnom pripojení po uplynutí intervalu odkladu (backoff) alebo pri zmene siete. Nastavením `disable_version_fallback` na `true` uzamknete iba HTTP/3; explicitné `version: 2` je uzamknuté iba na WARP HTTP/2.
+- V zostaveniach bez podpory QUIC (`!with_quic`) vynechanie `version` (alebo nastavenie na `0`) automaticky použije WARP HTTP/2 bez ohľadu na `disable_version_fallback`, zatiaľ čo explicitné `version: 3` zlyhá s chybou, že QUIC nie je zahrnuté.
+- TLS sa zapína automaticky s predvoleným SNI `consumer-masque.cloudflareclient.com` (dá sa prepísať cez `tls.server_name`, napríklad `zt-masque.cloudflareclient.com` pre Zero Trust). Predvolená autorita HTTP je `cloudflareaccess.com` (`cloudflareaccess.com:443` pre HTTP/2) a predvolená cesta HTTP/3 je `/`.
+- Nepodporujú sa `username`, `password`, `protocol`, `http2_connect_mode`, `disable_capsule_context_id`, `address_mode`, systémové implementácie TLS (`apple` / `windows`), `tls.reality`, `tls.utls` pri vynechanom/`0` alebo `3` v `version`, ani `advertise_routes` s explicitným `version: 2`.
+
+#### warp.enabled
+
+Zapne režim kompatibility Cloudflare WARP MASQUE.
+
+#### warp.private_key
+
+Registrovaný klientsky súkromný kľúč ECDSA P-256 (base64 SEC1/PKCS#8 DER alebo PEM).
+
+Dočasný klientsky certifikát s vlastným podpisom sa generuje na požiadanie a pred vypršaním platnosti sa automaticky obmieňa. Je v konflikte so statickým `tls.client_certificate` / `tls.client_key`.
+
+#### warp.peer_public_key
+
+Verejný kľúč koncového bodu Cloudflare WARP na pripnutie verejného kľúča certifikátu (PEM `PUBLIC KEY` alebo base64 PKIX SPKI DER). Je v konflikte s vlastným `tls.certificate` alebo inými možnosťami pripnutia certifikátu.
+
+#### Generovanie konfigurácie WARP MASQUE
+
+Zariadenie môžete zaregistrovať a vypísať pripravený úryvok JSON pre koncový bod `masque-client` cez rozhranie príkazového riadka (CLI):
+
+```bash
+sing-box generate warp-masque --accept-tos
+```
+
+Pre HTTP/2 (`--version 2`), vonkajší koncový bod IPv6 (`--ipv6`), licenciu WARP+ (`--license <key>`) alebo Cloudflare Zero Trust (`--jwt <token>`, vzájomne sa vylučuje s `--license`):
+
+```bash
+sing-box generate warp-masque --version 2 --accept-tos
+sing-box generate warp-masque --license <warp-plus-license> --accept-tos
+sing-box generate warp-masque --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Predvolene je registrácia bezstavová. Uvedením `--account-file <path>` (uložený s oprávneniami `0600` v systémoch Unix a s chráneným DACL iba pre vlastníka v systéme Windows) sa uložia `device_id`, správcovský `token` a súkromný kľúč klienta, aby ste zariadenie mohli neskôr znova použiť bez vytvorenia novej registrácie:
+
+```bash
+# Registrácia a uloženie prihlasovacích údajov
+sing-box generate warp-masque --account-file warp.json --accept-tos
+
+# Opätovné použitie uloženého účtu na prepnutie na HTTP/2, IPv6, priradenie/zmenu licencie WARP+ alebo premenovanie
+sing-box generate warp-masque --account-file warp.json --version 2
+sing-box generate warp-masque --account-file warp.json --ipv6
+sing-box generate warp-masque --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Obmena kľúča zariadenia (alebo prepnutie existujúceho súboru účtu WireGuard na MASQUE)
+sing-box generate warp-masque --account-file warp.json --re-enroll
+
+# Zrušenie registrácie zariadenia v Cloudflare a odstránenie lokálneho súboru účtu
+sing-box generate warp-masque --account-file warp.json --delete
+```
+
+`stdout` vypíše konfiguráciu koncového bodu obsahujúcu súkromný kľúč klienta; voliteľný `--account-file` navyše ukladá správcovský token Cloudflare — oboje uchovávajte v tajnosti. Ak nová registrácia zlyhá počas prihlasovania (enrollmentu) do MASQUE až po vytvorení počiatočného zariadenia, uložený súbor účtu si zachová platný počiatočný kontrolný bod WireGuard a dá sa dokončiť príkazom `sing-box generate warp-masque --account-file <path> --re-enroll`.
+
+Vygenerované konfigurácie s `--version 3` explicitne zapisujú `"version": 3` a koncový bod HTTP/3 z registračného API (zvyčajne `.1`). Na zapnutie prepnutia HTTP/3 → HTTP/2 na tom istom koncovom bode nastavte `server` a `server_port` na koncový bod, ktorý podporuje QUIC/UDP aj WARP HTTP/2/TCP (napríklad `162.159.198.2` / `443` pre Consumer alebo `162.159.197.2` / `443` pre Zero Trust, vypísané na `stderr`); ak chcete umožniť aj zostaveniam bez podpory QUIC bežať cez WARP HTTP/2, vynechajte `version` alebo ho nastavte na `0`.
+
+#### tcp_congestion_control
+
+Vyberie algoritmus riadenia preťaženia pre lokálneho odosielateľa v internom Go TCP zásobníku tohto koncového bodu.
+
+Dostupné hodnoty: `reno`, `cubic`, `bbr`. Vynechanie poľa použije predvolenú hodnotu BBR (v tomto forku). Prázdne hodnoty a `none` nie sú podporované.
+
+Ovplyvňuje iba pripojenia TCP ukončené alebo iniciované interným Go TCP zásobníkom tohto koncového bodu. Neovplyvňuje TCP jadra, TCP preposielaný na vrstve L3, UDP ani vnútorný QUIC. Náprotivky môžu zvoliť rôzne algoritmy; napríklad na riadenie sťahovaných dát TCP, ktoré jeho interný zásobník odosiela klientovi, nakonfigurujte toto pole na serveri.
+
+Povolené pre `system: false` aj `system: true`, no vzťahuje sa iba na pripojenia spracúvané interným Go TCP zásobníkom. Zapnutie systémového rozhrania nespôsobí, že by toto nastavenie ovplyvňovalo TCP jadra.
+
+Vzťahuje sa na HTTP/1, HTTP/2 a HTTP/3, a to aj po prepnutí na nižšiu verziu. Nevyžaduje zostavenie s podporou QUIC. Toto pole je nezávislé od `h3_congestion_control`, ktoré ovláda vonkajšie riadenie preťaženia HTTP/3, a možno ho kombinovať s jeho hodnotou `none`.
+
+Zmena algoritmu nezaručuje vyššiu priepustnosť; otestujte to na skutočnej sieťovej trase.
+
 #### system
 
 Použije systémové rozhranie.
 
 Vyžaduje oprávnenia a nesmie kolidovať s existujúcimi systémovými rozhraniami.
+
+#### gso
+
+<Callout type="info">
+
+Podporované iba v Linuxe.
+
+</Callout>
+
+Pokúsi sa zapnúť generické odľahčenie segmentácie (generic segmentation offload) pre systémové rozhranie.
+
+Predvolene zapnuté, keď je `system` nastavené na `true`. Nastavením na `false` sa vypne.
+
+Táto možnosť nemá žiadny účinok, keď je `system` nastavené na `false`.
+
+#### inner_domain_resolver
+
+Nastaví DNS resolver používaný pre cieľové názvy domén, keď je tento koncový bod vybraný ako odchádzajúce pripojenie. Vzťahuje sa na TCP a UDP.
+
+Používa sa tiež na preklad nepreložených doménových cieľov, keď je tento koncový bod vybraný na preposielanie na vrstve L3.
+
+Táto možnosť používa rovnaký formát ako [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Ak nie je nastavená, použijú sa existujúce pravidlá smerovania DNS a predvolené DNS. Cieľové IP adresy nevyžadujú preklad domén.
+
+Táto možnosť neovplyvňuje preklad adresy servera MASQUE, ktorý naďalej používa `domain_resolver` z polí vytáčania.
 
 #### name
 
@@ -173,3 +339,11 @@ Podrobnosti pozrite v [Poliach UDP NAT](/configuration/shared/udp-nat/).
 ### Polia vytáčania [#dial-fields]
 
 Podrobnosti pozrite v [Poliach vytáčania](/configuration/shared/dial/).
+
+## Smerovanie (`preferred_by`)
+
+Keď naň odkazuje pravidlo smerovania [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Zhoduje sa s trasami oznámenými serverom iba vtedy, keď je klient nakonfigurovaný a pripravený (pred nadviazaním pripojenia alebo počas pozastavenia nevráti žiadnu zhodu).
+- Rešpektuje obmedzenia protokolov v oznámených rozsahoch trás pre TCP, UDP a ICMP (riadiaca prevádzka ICMP sa zhoduje s trasami obmedzenými na protokol; požiadavky s neznámou alebo nešpecifikovanou sieťou sa zhodujú iba s trasami so zástupným protokolom).
+- Nezhoduje sa s názvami domén.

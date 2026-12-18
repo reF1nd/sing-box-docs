@@ -12,6 +12,7 @@ title: HTTP
   ... // Field Listen
   
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "admin",
@@ -42,6 +43,18 @@ Nilai yang tersedia: `1`, `2`, `3`.
 `1` dan `2` digunakan secara default.
 
 TLS wajib untuk `3`.
+
+#### h3_congestion_control
+
+Memilih pengendali kongesti pengirim lokal untuk koneksi HTTP/3. Hanya berlaku untuk HTTP/3.
+
+Nilai yang tersedia: `new_reno`, `cubic`, `bbr`. Proxy HTTP menolak `none` saat startup.
+
+Mengabaikan bidang ini menggunakan BBR secara default baik di klien maupun server (di fork ini). BBR menggunakan profil Standard; parameter profil dan bandwidth tidak diekspos. Pengaturan ini hanya memengaruhi pengiriman lokal, sehingga kedua peer dapat memilih algoritma yang berbeda.
+
+Saat dikonfigurasi, `version` harus menyertakan `3`. Daftar versi default tidak menyertakan `3`; aktifkan secara eksplisit. Build tanpa dukungan QUIC menolak pengaturan ini.
+
+Field ini tidak mengubah fallback versi. Fallback klien tetap dikontrol oleh `disable_version_fallback`; pengaturan ini tidak berpengaruh setelah fallback ke HTTP/1 atau HTTP/2.
 
 #### tls
 

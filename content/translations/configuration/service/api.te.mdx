@@ -10,6 +10,14 @@ sing-box API సేవ అనేది నడుస్తున్న sing-box �
 
 సర్వర్ [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md) అభ్యర్థనలను కూడా అంగీకరిస్తుంది.
 
+అంతర్నిర్మిత `sing-box api` క్లయెంట్ ఈ సేవను క్వెరీ చేయగలదు. eBPF రన్‌టైమ్
+నిర్ధారణల (diagnostics) కోసం, `sing-box api ebpf` ఉపయోగించండి; సొంత ప్రోగ్రామ్‌లు మరియు మ్యాప్‌లను అవసరాన్ని బట్టి తనిఖీ చేయడానికి
+`--deep` జోడించండి. [eBPF సమస్యల పరిష్కారం](/manual/misc/ebpf-troubleshooting/) చూడండి.
+
+[ప్రయోగాత్మక అబ్జర్వబిలిటీ](/configuration/experimental/observability/) ప్రారంభించబడినప్పుడు,
+ప్రత్యేకమైన `/observability/v1` HTTP API కూడా ఈ లిజెనర్‌పై మౌంట్ చేయబడుతుంది మరియు
+అదే `secret` మరియు TLS కాన్ఫిగరేషన్‌ను ఉపయోగిస్తుంది.
+
 ### నిర్మాణం [#structure]
 
 ```json

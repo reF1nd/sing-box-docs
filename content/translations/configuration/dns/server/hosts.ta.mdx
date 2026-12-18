@@ -53,6 +53,8 @@ Windows இல் இயல்பாக `C:\Windows\System32\Drivers\etc\hosts` 
 
 முன்வரையறுக்கப்பட்ட hosts.
 
+ஒவ்வொரு பதிவும் ஒரு டொமைன் பெயரை ஒன்று அல்லது அதற்கு மேற்பட்ட IP முகவரிகளுடனோ, அல்லது மற்றொரு டொமைன் பெயருடனோ (மாற்றுப் பெயர்) இணைக்கிறது.
+
 எடுத்துக்காட்டு:
 
 ```json
@@ -62,7 +64,8 @@ Windows இல் இயல்பாக `C:\Windows\System32\Drivers\etc\hosts` 
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

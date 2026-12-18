@@ -58,6 +58,7 @@ title: 路由
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // 或 {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ title: 路由
 
 當存在 `process_name`、`process_path` 或 `process_path_regex` 規則時，會自動啟用程序路徑搜尋。
 
+在 Android CLI 上，socket UID 會優先識別應用程式套件。日誌記錄與套件／使用者規則
+會直接使用此身份，而不會強制為已識別的應用程式執行 procfs 檔案描述元掃描；
+可執行檔路徑可能為空。使用 `process_name`、`process_path` 或 `process_path_regex` 的規則
+在需要匹配時仍會解析完整路徑。沒有套件對應關係的原生進程
+會使用短期快照以盡力取得路徑資訊。
+
 #### find_neighbor
 
 <Callout type="info" title="自 sing-box 1.14.0 起" />
@@ -187,7 +194,7 @@ title: 路由
 
 <Callout type="info" title="自 sing-box 1.14.0 起" />
 
-遠端規則集所使用的預設 [HTTP 用戶端](/configuration/shared/http-client/)標籤。
+用於資源下載的預設 [HTTP 用戶端](/configuration/shared/http-client/) 標籤。
 
 如留空且已定義 `http_clients`，將使用第一個 HTTP 用戶端。
 
@@ -196,6 +203,17 @@ title: 路由
 詳情請參閱[撥號欄位](/configuration/shared/dial/#domain_resolver)。
 
 可被 `outbound.domain_resolver` 覆蓋。
+
+#### default_domain_match_strategy
+
+當規則未設定 [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy) 時，域名路由規則（以及來源格式規則集）選擇用於匹配之主機名稱的預設策略。
+
+可用值：
+
+- `as_is`／`prefer_sniffhost`（預設）：優先使用嗅探到的主機名稱，其次回退至原始目標域名。
+- `prefer_fqdn`：優先使用原始目標域名，其次回退至嗅探到的主機名稱。
+
+`fqdn_only` 與 `sniffhost_only` 僅允許用於個別規則，不可用作 `default_domain_match_strategy`。
 
 #### default_network_strategy
 

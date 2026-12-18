@@ -20,7 +20,10 @@ title: OpenConnect 클라이언트
   "type": "openconnect",
   "tag": "oc-client",
 
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // 또는 {}
   "name": "",
 
   ... // UDP NAT 필드
@@ -130,11 +133,49 @@ title: OpenConnect 클라이언트
 
 ### 필드
 
+#### tcp_congestion_control
+
+이 엔드포인트의 내부 Go TCP 스택에서 로컬 송신 측에 사용할 혼잡 제어 알고리즘을 선택합니다.
+
+사용 가능한 값: `reno`, `cubic`, `bbr`. 필드를 생략하면 기본값인 BBR이 사용됩니다(이 포크 기준). 빈 값과 `none`은 지원되지 않습니다.
+
+이 엔드포인트의 내부 Go TCP 스택에서 종료되거나 시작되는 TCP 연결에만 영향을 미칩니다. 커널 TCP, L3에서 포워딩되는 TCP, UDP 또는 내부 QUIC에는 영향을 미치지 않습니다. 이 설정은 터널을 통해 시작하는 TCP 연결의 업로드와 같이 이 엔드포인트가 보내는 데이터에만 영향을 미칩니다. 터널을 통해 수신하는 데이터는 원격 TCP 송신 측에 의해 페이싱됩니다.
+
+`system: false`와 `system: true` 모두에서 허용되지만, 내부 Go TCP 스택이 처리하는 연결에만 적용됩니다. 시스템 인터페이스를 활성화하더라도 이 설정이 커널 TCP에 영향을 미치지는 않습니다.
+
+알고리즘을 변경한다고 해서 더 높은 처리량이 보장되지는 않습니다. 실제 네트워크 경로에서 테스트하세요.
+
 #### system
 
 시스템 인터페이스를 사용합니다.
 
 권한이 필요하며 기존 시스템 인터페이스와 충돌하지 않아야 합니다.
+
+#### gso
+
+<Callout type="info">
+
+Linux에서만 지원됩니다.
+
+</Callout>
+
+시스템 인터페이스에 대해 일반 세그멘테이션 오프로드(GSO) 활성화를 시도합니다.
+
+`system`이 `true`일 때 기본적으로 활성화됩니다. 비활성화하려면 `false`로 설정하세요.
+
+`system`이 `false`일 때는 이 옵션이 적용되지 않습니다.
+
+#### inner_domain_resolver
+
+이 엔드포인트가 아웃바운드로 선택될 때 대상 도메인 이름을 해석하는 데 사용할 DNS 리졸버를 설정합니다. TCP와 UDP에 적용됩니다.
+
+이 엔드포인트가 L3 포워딩용으로 선택될 때 해석되지 않은 도메인 대상을 해석하는 데에도 사용됩니다.
+
+이 옵션은 [domain_resolver](/configuration/shared/dial/#domain_resolver)와 동일한 형식을 사용합니다.
+
+설정하지 않으면 기존 DNS 라우팅 규칙과 기본 DNS가 적용됩니다. IP 대상은 도메인 해석이 필요하지 않습니다.
+
+이 옵션은 VPN 서버 주소 해석에는 영향을 미치지 않으며, VPN 서버 주소는 계속 다이얼 필드의 `domain_resolver`를 사용합니다.
 
 #### name
 
@@ -635,6 +676,8 @@ MCA 인증서와 키는 둘 다 설정하거나 둘 다 비워 두어야 합니�
 <Callout type="info" title="sing-box 1.15.0부터" />
 
 필요할 때 엔드포인트의 연결 해제를 허용합니다.
+
+활성 아웃바운드 연결 및 이 엔드포인트를 참조하는 [OpenConnect DNS 서버](/configuration/dns/server/openconnect/)의 진행 중인 쿼리는 온디맨드 활성 상태를 유지하고 유휴 상태가 될 때까지 일시 중지를 지연시킵니다. keep-idle 정책 업데이트는 연결된 DNS 전송의 리졸버에도 전파됩니다.
 
 ### UDP NAT 필드
 

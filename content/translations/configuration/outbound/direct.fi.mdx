@@ -20,6 +20,8 @@ title: Direct
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Dial-kentät
 }
@@ -47,6 +49,21 @@ Kohteen ohituskentät ovat vanhentuneita sing-box 1.11.0:ssa ja ne poistetaan si
 
 Ohita yhteyden kohdeportti.
 
+#### direct_domain_strategy
+
+Käytettävissä olevat arvot: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (tai tyhjä / `as_is`, jolloin osoitteet pidetään sellaisinaan).
+
+Ohjaa IP-osoiteperheiden järjestystä tai suodatusta yhdistettäessä tämän `direct`-lähtevän kautta. Jos kohdeosoitteita ei ole vielä selvitetty, verkkotunnuskohteet selvitetään ensin asetuksella `domain_resolver` (tai oletus-DNS:llä); `prefer_ipv4` / `prefer_ipv6` järjestävät osoitteet vakaasti uudelleen perheen mukaan, kun taas `ipv4_only` / `ipv6_only` suodattavat osoitteet ja epäonnistuvat, jos yksikään ei täsmää.
+
+#### proxy_protocol
+
+Kirjoittaa [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) -otsikon yhteyteen.
+
+Protokollan arvo voi olla `1` tai `2`.
+
 ### Dial-kentät [#dial-fields]
+
+`domain_resolver`-kenttää käytetään myös selvittämättömien verkkotunnuskohteiden selvittämiseen,
+kun Direct valitaan L3 ICMP -edelleenlähetykseen.
 
 Katso lisätietoja kohdasta [Dial-kentät](/configuration/shared/dial/).

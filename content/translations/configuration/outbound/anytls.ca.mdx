@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // Camps de connexió
@@ -58,6 +59,12 @@ Durant la comprovació, es mantenen obertes com a mínim les primeres `n` sessio
 
 Consulta [Metadades del client AnyTLS](/manual/misc/anytls-client-metadata/).
 
+Quan s’omet, envia `sing-anytls/0.0.13 sing-box/<version>` per compatibilitat. És una identitat heretada, no la versió de la biblioteca reescrita. Una cadena buida explícita envia un paràmetre `client=` buit sense identificació de client.
+
+#### disable_reuse
+
+Desactiva la reutilització de connexions TLS. Per defecte: false.
+
 #### tls
 
 **Obligatori**
@@ -67,3 +74,5 @@ Configuració TLS; consulta [TLS](/configuration/shared/tls/#outbound).
 ### Camps de connexió [#dial-fields]
 
 Consulta [Camps de connexió](/configuration/shared/dial/) per a més detalls.
+
+`tcp_fast_open` és compatible.

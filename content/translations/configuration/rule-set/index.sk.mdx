@@ -56,6 +56,7 @@ Vzdialená sada pravidiel sa bude ukladať do vyrovnávacej pamäte, ak je zapnu
   "type": "remote",
   "tag": "", // alebo []
   "format": "source", // alebo binary
+  "path": "",
   "url": "",
   "initial_path": "",
   "http_client": "", // alebo {}
@@ -113,11 +114,9 @@ Formát súboru sady pravidiel: `source` alebo `binary`.
 
 Voliteľné, keď `path` alebo `url` používa príponu `json` alebo `srs`.
 
-### Lokálne polia [#local-fields]
-
 #### path
 
-**Povinné**
+**Povinné pre lokálne sady pravidiel**
 
 <Callout type="info">
 
@@ -126,6 +125,10 @@ Súbor sa po zmene automaticky znova načíta.
 </Callout>
 
 Cesta k súboru sady pravidiel.
+
+Pre vzdialené sady pravidiel sa stiahnutý obsah ukladá do tejto cesty, zatiaľ čo metadáta vyrovnávacej pamäte sa ukladajú do `cache.db`. Ak je prázdna, samotný obsah sa ukladá do `cache.db`.
+
+Pri vzdialených sadách pravidiel je v konflikte s `initial_path`.
 
 ### Vzdialené polia [#remote-fields]
 
@@ -141,7 +144,9 @@ URL na stiahnutie sady pravidiel.
 
 Cesta k súboru s počiatočným obsahom sady pravidiel.
 
-Použije sa pri spustení, keď nie je dostupná žiadna sada pravidiel vo vyrovnávacej pamäti.
+Vyžaduje ukladanie sady pravidiel do vyrovnávacej pamäte v `cache.db`. Pri spustení sa načíta iba raz a len vtedy, keď nie je k dispozícii žiadna sada pravidiel vo vyrovnávacej pamäti, takže spustenie nie je blokované počiatočným stiahnutím. Sada pravidiel sa aj tak hneď po spustení aktualizuje na pozadí.
+
+Je v konflikte s `path`.
 
 #### http_client
 

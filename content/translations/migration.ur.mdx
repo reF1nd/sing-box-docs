@@ -126,16 +126,19 @@ sing-box 1.15.0 سے، TLS فریگمنٹیشن کے طریقے [`fragment`](/co
 - HTTP/2 کے لیے، `stream_receive_window` کی قدر `connection_receive_window` میں کاپی کریں، پھر `stream_receive_window` کو آدھا کریں۔
 - QUIC کے لیے، `quic_session_receive_window` کا نام بدل کر `connection_receive_window` کریں۔
 
-### WireGuard مجاز IPs منتقل کریں [#migrate-wireguard-allowed-ips]
+### WireGuard مجاز IPs اور پیئر کا انتخاب [#migrate-wireguard-allowed-ips]
 
-sing-box 1.15.0 سے، WireGuard پیئرز کو `allowed_ips` کے بجائے
-[peer](/configuration/endpoint/wireguard/#peer) ٹیگ اختیار کے ذریعے منتخب کیا جاتا ہے۔
+اپ اسٹریم sing-box 1.15.0 میں، WireGuard پیئرز
+[peer](/configuration/endpoint/wireguard/#peer) ٹیگ آپشن پر منتقل ہو جاتے ہیں اور `allowed_ips` کو فرسودہ قرار دیتے ہیں۔
+reF1nd فورک میں، **`peers[].allowed_ips` بغیر کسی فرسودگی انتباہ کے مستقل طور پر برقرار ہے** اور اسی اینڈ پوائنٹ میں `peers[].tag` کے ساتھ ملا کر استعمال کیا جا سکتا ہے:
 
-پیئرز سے `allowed_ips` ہٹائیں۔ پہلے کے علاوہ دیگر پیئرز استعمال کرنے کے لیے،
-ان پر `tag` سیٹ کریں اور `peer` ٹیگ اختیار متعین کریں۔
+- موجودہ واضح ملٹی پیئر `allowed_ips` ترتیبات بغیر منتقلی کے کام کرتی رہیں گی۔
+- تمام پیئرز پر `allowed_ips` چھوڑنا اپ اسٹریم sing-box 1.15.0 کے رویے سے میل کھاتا ہے (پہلے پیئر کو `0.0.0.0/0` اور `::/0` ملتا ہے؛ دیگر پیئرز `tag` کے ذریعے منتخب کیے جاتے ہیں)۔
+- ملٹی پیئر `system: true` L3 نیٹ ورکنگ کے لیے (جہاں متعدد پیئرز WireGuard انٹرفیس کے پتے سے بائنڈ شدہ سروسز تک اپنے حقیقی ٹنل سورس IP کو برقرار رکھتے ہوئے پہنچتے ہیں)، ان پیئرز پر واضح `allowed_ips` برقرار رکھیں—اپ اسٹریم کے سب چھوڑے ہوئے ٹیگ موڈ پر منتقل ہونے سے پہلے پیئر کے علاوہ دیگر پیئرز سسٹم انٹرفیس کے بجائے یوزر اسپیس پیئر اسٹیکس کے ذریعے راؤٹ ہوں گے۔
+- آپ براہِ راست `allowed_ips` والے پیئرز میں `tag` شامل کر سکتے ہیں (جن کا یوزر اسپیس پیئر اسٹیک صرف آؤٹ باؤنڈ ہوتا ہے) اور/یا اسی اینڈ پوائنٹ میں `allowed_ips` چھوڑنے والے خالص ٹیگ اونلی ایگزٹ پیئرز شامل کر سکتے ہیں۔
 
-<Tabs items={["فرسودہ", "منتقل شدہ"]}>
-<Tab value="فرسودہ">
+<Tabs items={["واضح راؤٹس", "اپ اسٹریم ہم آہنگ انتخاب", "مخلوط راؤٹنگ"]}>
+<Tab value="واضح راؤٹس">
 
 ```json
 {
@@ -143,14 +146,16 @@ sing-box 1.15.0 سے، WireGuard پیئرز کو `allowed_ips` کے بجائے
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -158,7 +163,7 @@ sing-box 1.15.0 سے، WireGuard پیئرز کو `allowed_ips` کے بجائے
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -167,7 +172,7 @@ sing-box 1.15.0 سے، WireGuard پیئرز کو `allowed_ips` کے بجائے
 ```
 
 </Tab>
-<Tab value="منتقل شدہ">
+<Tab value="اپ اسٹریم ہم آہنگ انتخاب">
 
 ```json
 {
@@ -197,6 +202,60 @@ sing-box 1.15.0 سے، WireGuard پیئرز کو `allowed_ips` کے بجائے
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="مخلوط راؤٹنگ">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

@@ -37,10 +37,12 @@ Umjesto nje koristite `connection_receive_window`. Pogledajte [Migracija](/migra
 
 #### Opcija `allowed_ips` za WireGuard parnjake [#wireguard-allowed_ips-peer-option]
 
-Opcija `allowed_ips` u parnjacima WireGuard krajnje točke zastarjela je;
-pogledajte [Migracija](/migration/#migrate-wireguard-allowed-ips).
+<Callout type="info" title="Zadržano u reF1nd forku">
 
-Staro polje bit će uklonjeno u verziji sing-box 1.17.0.
+Uzvodni sing-box 1.15.0 označio je `peers[].allowed_ips` u WireGuard krajnjim točkama kao zastarjelo za uklanjanje u 1.17.0.
+reF1nd fork trajno zadržava `peers[].allowed_ips` (bez upozorenja o zastarijevanju) i dopušta miješanje s `peers[].tag`; pogledajte [Dopuštene IP adrese i odabir ravnopravnih čvorova za WireGuard](/migration/#migrate-wireguard-allowed-ips).
+
+</Callout>
 
 ## 1.14.10
 

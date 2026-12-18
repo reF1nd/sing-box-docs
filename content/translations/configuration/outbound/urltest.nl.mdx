@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ title: URLTest
 
 </Callout>
 
-**Vereist**
-
 Lijst met outboundtags om te testen.
+
+#### providers
+
+Lijst met [Aanbieder](/configuration/provider/)-tags om te testen.
+
+#### exclude
+
+Reguliere expressie voor uitsluiting om `providers`-nodes te filteren.
+
+#### include
+
+Reguliere expressie voor insluiting om `providers`-nodes te filteren.
 
 #### url
 
@@ -57,6 +78,26 @@ De testtolerantie in milliseconden. Als dit leeg is, wordt `50` gebruikt.
 #### idle_timeout
 
 De time-out bij inactiviteit. Als dit leeg is, wordt `30m` gebruikt.
+
+#### use_all_providers
+
+Of alle aanbieders voor het testen moeten worden gebruikt. Indien leeg wordt `false` gebruikt.
+
+#### fallback
+
+Configuratie voor fallbackselectie.
+
+Wanneer ingeschakeld, wordt de eerste beschikbare uitgaande instantie in configuratievolgorde geselecteerd in plaats van de uitgaande instantie met de laagste vertraging.
+
+##### fallback.enabled
+
+Schakel fallbackselectie in.
+
+##### fallback.max_delay
+
+Maximaal aanvaardbare vertraging (duur, zoals `"1s"` of `"500ms"`).
+
+Een uitgaande instantie waarvan de vertraging deze waarde overschrijdt, wordt overgeslagen. Als elke beschikbare uitgaande instantie de waarde overschrijdt, wordt de overgeslagen uitgaande instantie met de laagste vertraging geselecteerd.
 
 #### interrupt_exist_connections
 

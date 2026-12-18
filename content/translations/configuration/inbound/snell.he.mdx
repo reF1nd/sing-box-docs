@@ -15,6 +15,7 @@ title: Snell
 
   "version": 5,
   "psk": "password",
+  "multi_user_authentication": "userkey",
   "users": [
     {
       "name": "sekai",
@@ -35,7 +36,7 @@ title: Snell
   ... // שדות האזנה
 
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "users": [
     {
       "name": "sekai",
@@ -56,30 +57,35 @@ title: Snell
 
 **חובה**
 
-גרסת פרוטוקול Snell, אחד מהערכים `5`, ‏`6`.
+גרסת פרוטוקול Snell, אחת מבין `5` `6`.
 
-גרסה `5` תומכת בערפול HTTP ‏(`obfs_mode`); גרסה `6` מחליפה אותו
-בעיצוב תעבורה (`mode`) ודורשת `psk` באורך של 12 עד 255 בתים.
+גרסה `5` תומכת בערפול HTTP ובמצב QUIC Proxy Mode. גרסה `6` מחליפה
+את הערפול בעיצוב תעבורה (traffic shaping) ודורשת מפתחות PSK באורך 12 עד 255 בתים.
 
-<Callout type="info">
-
-מכיוון שבכוונה איננו תומכים במצב ה-Proxy של QUIC ב-Snell v5, פרוטוקול התקשורת של v5
-זהה בפועל ל-v4, ולכן לא מסופקים שרת v4 או לקוח v5 נפרדים.
-
-</Callout>
+לצורך תאימות ל-Surge, נכנס בגרסה `6` מאזין גם ל-UDP ביציאת
+ה-Snell ומקבל את פורמט התעבורה הישן של v5 QUIC Proxy. תעבורת UDP תקנית של v6
+ממשיכה להשתמש ב-UDP over TCP.
 
 #### psk
 
-**חובה**
-
-המפתח המשותף מראש.
+נדרש במצב משתמש יחיד ובמצב מרובה משתמשים `userkey`. יש להשמיט אותו
+במצב מרובה משתמשים `psk`.
 
 #### users
 
 משתמשי Snell.
 
-כאשר השדה מוגדר, השרת פועל במצב מרובה משתמשים: לכל רשומה יש `name` (אופציונלי, משמש
-ביומנים) ו-`userkey` (המפתח של המשתמש).
+עם `multi_user_authentication: userkey`, כל משתמש חייב להכיל `userkey` ואינו
+רשאי להכיל `psk`. עם `multi_user_authentication: psk`, כל משתמש חייב להכיל
+`psk` עצמאי ואינו רשאי להכיל `userkey`.
+
+#### multi_user_authentication
+
+מצב אימות מרובה משתמשים, אחד מבין `userkey` או `psk`. ברירת המחדל היא
+`userkey`. אפשרות זו תקפה רק כאשר `users` מוגדר.
+
+מצב `psk` תומך ב-v5 וב-v6 `default` / `unshaped`. הוא נדחה עבור v6
+`unsafe-raw`, שבו הפרוטוקול אינו משתמש ב-PSK באופן קריפטוגרפי.
 
 #### obfs_mode
 
@@ -88,6 +94,9 @@ title: Snell
 מצב ערפול HTTP, אחד מהערכים `none`, ‏`http`.
 
 כברירת מחדל נעשה שימוש ב-`none`.
+
+TLS simple-obfs אינו נתמך במכוון. השתמשו בנכנס [ShadowTLS](/configuration/inbound/shadowtls/)
+לפני Snell כאשר נדרשת הסוואת TLS.
 
 #### mode
 

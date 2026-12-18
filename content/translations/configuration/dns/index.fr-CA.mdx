@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // ou {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // Obsolète
@@ -93,11 +97,35 @@ Incompatible avec `optimistic`.
 
 Rend le cache de chaque serveur DNS indépendant, pour des usages particuliers. S’il est activé, les performances sont légèrement dégradées.
 
+#### round_robin_cache
+
+Effectue une rotation circulaire (round robin) de l’ordre des adresses des réponses mises en cache.
+
 #### cache_capacity
 
 Capacité du cache LRU.
 
 Une valeur inférieure à 1024 est ignorée.
+
+#### min_cache_ttl
+
+Durée de vie (TTL) minimale du cache DNS, en secondes.
+
+Les valeurs de TTL inférieures à ce seuil sont augmentées avant qu’une réponse ne soit mise en cache et retournée.
+
+La valeur `0` désactive la limite de TTL minimale.
+
+#### max_cache_ttl
+
+Durée de vie (TTL) maximale du cache DNS, en secondes.
+
+Les valeurs de TTL supérieures à ce seuil sont réduites avant qu’une réponse ne soit mise en cache et retournée.
+
+La valeur `0` désactive la limite de TTL maximale. Si les deux options ne sont pas définies, la TTL issue de la réponse DNS est conservée.
+
+Si `min_cache_ttl` est supérieur à une valeur `max_cache_ttl` non nulle, `min_cache_ttl` est utilisé pour les deux limites.
+
+Une action `rewrite_ttl` au niveau d’une règle est appliquée après ces limites et a priorité sur celles-ci.
 
 #### optimistic
 
@@ -143,6 +171,14 @@ Stocke une correspondance inverse des adresses IP après avoir répondu à une r
 
 Comme ce processus repose sur la résolution des noms de domaine par une application avant l’envoi d’une requête, il peut
 poser problème dans des environnements comme macOS, où le DNS est relayé et mis en cache par le système.
+
+#### allow_resolver_discovery
+
+Permet aux requêtes de découverte de résolveur de suivre les règles DNS et la sélection de serveur normales.
+
+Désactivé par défaut. Lorsque cette option est désactivée, les requêtes SVCB dont le nom commence par `_dns.` (insensible à la casse), comme `_dns.resolver.arpa.`, reçoivent une réponse vide indiquant un succès (`NOERROR`) avant que les règles DNS ou les serveurs en amont ne soient consultés.
+
+Définir à `true` pour retirer ce rejet intégré. Les règles DNS peuvent toujours rejeter ces requêtes. Les autres types de requêtes et les autres noms ne sont pas touchés.
 
 #### client_subnet
 

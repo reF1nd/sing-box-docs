@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ Werte:
 Unterstützte Felder:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ Unterstützte Felder:
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 Nicht unterstützte Felder:
@@ -277,9 +282,21 @@ Sendet den Servernamen nicht im ClientHello.
 
 #### server_name
 
-Dient zur Überprüfung des Hostnamens in den zurückgegebenen Zertifikaten, sofern nicht insecure angegeben ist.
+Wird zur Überprüfung des Hostnamens auf den zurückgegebenen Zertifikaten verwendet, sofern nicht `certificate_server_name` oder `insecure` angegeben ist.
 
 Er ist außerdem im Handshake des Clients enthalten, um virtuelles Hosting zu unterstützen, sofern es sich nicht um eine IP-Adresse handelt.
+
+#### certificate_server_name
+
+<Callout type="info" title="Seit sing-box 1.14.0" />
+
+**Nur Client**
+
+Überschreibt den Servernamen, der zur Überprüfung des Hostnamens auf den zurückgegebenen Zertifikaten verwendet wird.
+
+Im Gegensatz zu `server_name` beeinflusst diese Option nicht den im ClientHello enthaltenen Servernamen (SNI).
+
+Wenn leer, wird `server_name` zur Überprüfung des Zertifikat-Hostnamens verwendet.
 
 #### insecure
 
@@ -364,6 +381,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # Für ein Zertifikat von einem entfernten Server
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**Nur Client**
+
+Ein einzelner SHA-256-Fingerabdruck des gesamten DER-kodierten Zertifikats im Hexadezimalformat.
+Groß- und Kleinschreibung, Doppelpunkt-Trennzeichen sowie umgebende Leerzeichen werden akzeptiert.
+
+Ein passendes Blattzertifikat wird akzeptiert, ohne seinen Hostnamen, seinen Gültigkeitszeitraum oder die System-Vertrauenskette zu prüfen.
+Ein passendes CA-Zertifikat in der Kette wird als Vertrauensanker verwendet; Kette, Hostname, Gültigkeitszeitraum und Server-Auth-Verwendung des Blattzertifikats werden anschließend überprüft.
+Die gepinnte CA muss in der von der Engine abgerufenen Kette erscheinen; System-Engines können eine vom Betriebssystem aufgebaute Kette bereitstellen.
+
+Schließt `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` und aktiviertes `reality` gegenseitig aus; eine gemeinsame Konfiguration ist ein Fehler.
+Kann mit `insecure: true` kombiniert werden, wodurch die Pin-Prüfung nicht umgangen wird.
+Unterstützt von Go TLS, uTLS, Apple-/Windows-TLS und der Apple-HTTP-Engine.
+Go TLS und uTLS erlauben auch `disable_sni`; CA-Pins überprüfen weiterhin den Ziel-Hostnamen.
+
+Den Fingerabdruck generieren mit:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

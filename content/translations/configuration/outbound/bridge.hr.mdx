@@ -36,7 +36,8 @@ ne mogu usmjeravati.
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -77,3 +78,12 @@ Podržano samo na Linuxu.
 Početni indeks Linux iproute2 pravila.
 
 Zadano se koristi `100`.
+
+#### domain_resolver
+
+Postavlja razrješivač domena koji se koristi za razrješavanje nerazriješenih domenskih odredišta kada je ova
+odlazna konfiguracija odabrana za L3 prosljeđivanje.
+
+Ova opcija koristi isti format kao [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kada nije postavljeno, koristi se zadani DNS.

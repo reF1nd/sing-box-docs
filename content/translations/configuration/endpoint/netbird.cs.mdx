@@ -22,10 +22,13 @@ title: NetBird
   "relay_dialer": {},
   "wireguard_dialer": {},
   "listen_port": 0,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
   "name": "",
   "mtu": 1280,
   "on_demand": false,
+  "inner_domain_resolver": "", // nebo {}
 
   ... // Pole UDP NAT
   ... // Pole vytáčení
@@ -91,6 +94,8 @@ Ve výchozím stavu se používá výstupní uzel automaticky nastavený servere
 
 [Pole vytáčení](/configuration/shared/dial/) používaná pro přímá spojení s ostatními protějšky.
 
+`wireguard_dialer.udp_gso` řídí UDP GSO pro přímé sokety k protějškům (a UDP sokety `wireguard_dialer.detour`), nezávisle na polích Dial Fields nejvyšší úrovně.
+
 #### listen_port
 
 UDP port pro naslouchání.
@@ -99,11 +104,39 @@ Ve výchozím stavu se port vybere automaticky.
 
 Koliduje s `wireguard_dialer.detour`.
 
+#### tcp_congestion_control
+
+Vybírá algoritmus řízení zahlcení pro lokálního odesílatele v interním Go TCP zásobníku tohoto koncového bodu (včetně odvozených odchozích rozhraní `exit_node`).
+
+Dostupné hodnoty: `reno`, `cubic`, `bbr`. Vynechání pole použije výchozí hodnotu BBR (v tomto forku). Prázdné hodnoty a `none` nejsou podporovány.
+
+Ovlivňuje pouze TCP spojení ukončená nebo iniciovaná interním Go TCP zásobníkem tohoto koncového bodu. Neovlivňuje jádrové TCP, TCP předávané na L3, UDP ani interní QUIC. Protějšky mohou zvolit odlišné algoritmy.
+
+Povoleno jak s `system: false`, tak se `system: true`, ale vztahuje se pouze na spojení zpracovávaná interním Go TCP zásobníkem. Povolení systémového rozhraní nezpůsobí, že by toto nastavení ovlivnilo jádrové TCP.
+
 #### system
 
 Použije systémové rozhraní.
 
 Vyžaduje oprávnění a nesmí kolidovat s existujícími systémovými rozhraními.
+
+Provoz směřující na vlastní aktivní lokální tunelovou adresu koncového bodu je zpracován lokálně (prostřednictvím toku loopback/hostitel) namísto odeslání zpět tunelem a vlastnictví je odebráno v režimu offline nebo při pozastavení. TCP/UDP adresy a porty DNS přeposílače NetBird nadále procházejí zásobníkem zařízení NetBird a nejsou zachycovány běžným lokálním přístupem k sobě samému. Vzdálené nespojené UDP asociace nemohou zapisovat zpět na běžné lokální tunelové adresy (kromě DNS přeposílače NetBird) a přímý lokální přístup k sobě samému nedrží zápůjčky aktivity pro nečinné vzdálené relace.
+
+#### gso
+
+<Callout type="info">
+
+Podporováno pouze v systému Linux.
+
+</Callout>
+
+Pokusí se povolit obecné odlehčení segmentace (GSO) pro systémové rozhraní.
+
+Ve výchozím nastavení povoleno, pokud je `system` nastaveno na `true`. Nastavením na `false` jej zakážete.
+
+Pokud je `system` nastaveno na `false`, nemá tato volba žádný účinek.
+
+Toto nastavení řídí systémové rozhraní. Pro UDP sokety používané ke spojení s protějšky viz `wireguard_dialer.udp_gso` ([Pole vytáčení](/configuration/shared/dial/#udp_gso)).
 
 #### name
 
@@ -121,6 +154,20 @@ Ve výchozím stavu se používá `1280`.
 
 Umožňuje v případě potřeby koncový bod odpojit.
 
+Aktivní odchozí spojení (včetně odvozených odchozích rozhraní z volby značky `exit_node`), probíhající dotazy ze [serveru NetBird DNS](/configuration/dns/server/netbird/) odkazujícího na tento koncový bod a aktivní paketový provoz odkládají pozastavení až do nečinnosti; pozastavení zařízení nevynutí probuzení.
+
+#### inner_domain_resolver
+
+Nastavuje DNS resolver používaný k překladu cílových doménových jmen spojení procházejících tunelem NetBird.
+
+Používá jej také nativní vyhledávání toků NetBird při překladu nepřeložených doménových cílů pro L3 předávání (dřívější akce `resolve` bez `route_only` má stále přednost).
+
+Tato volba používá stejný formát jako [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Pokud není nastavena, platí stávající pravidla směrování DNS a výchozí DNS.
+
+Tato volba neovlivňuje překlad adres řídicí/správní roviny (která nadále používá `domain_resolver` z polí vytáčení) ani DNS požadavky přicházející od protějšků.
+
 ### Pole UDP NAT [#udp-nat-fields]
 
 Podrobnosti viz [Pole UDP NAT](/configuration/shared/udp-nat/).
@@ -129,7 +176,7 @@ Podrobnosti viz [Pole UDP NAT](/configuration/shared/udp-nat/).
 
 <Callout type="info">
 
-Pole vytáčení u koncových bodů NetBird řídí pouze způsob připojení k řídicí rovině (control plane).
+Pole Dial Fields v koncových bodech NetBird řídí způsob připojení k řídicí rovině a jejich `domain_resolver` nejvyšší úrovně rovněž dědí `relay_dialer` a `wireguard_dialer`, pokud tyto vnořené dialery neurčí vlastní `domain_resolver`. Přímá UDP spojení mezi uzly (včetně `udp_gso`) se konfigurují přes [wireguard_dialer](#wireguard_dialer) a přenosová (relay) spojení přes [relay_dialer](#relay_dialer). Podporované podkladové sokety se automaticky účastní vlastního obcházení (self-bypass) pomocí eBPF.
 
 </Callout>
 

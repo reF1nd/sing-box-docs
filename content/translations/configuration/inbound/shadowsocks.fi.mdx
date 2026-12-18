@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ Oletus on `false`. Ota tämä käyttöön, kun inboundia hallinnoi [SSM API](/co
 #### multiplex
 
 Katso lisätietoja kohdasta [Multiplex](/configuration/shared/multiplex/#inbound).
+
+#### obfs_mode
+
+Simple-obfs-häivytystila TCP-yhteyksille. Natiiveja UDP-paketteja ei häivytetä.
+
+Joko `http` `tls`, tai tyhjä poistamiseksi käytöstä.
+
+#### obfs_host
+
+Hyväksytään määritysten yhteensopivuuden vuoksi; tällä kentällä ei ole vaikutusta saapuvaan yhteyteen.
+
+Asiakas asettaa naamioidun isäntänimen. Palvelin ei vahvista HTTP Host- tai TLS SNI -arvoa.

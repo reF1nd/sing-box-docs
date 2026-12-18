@@ -58,6 +58,7 @@ title: مسیریابی
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // یا {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ tag خروجی پیش‌فرض. اگر خالی باشد، از نخستین خ�
 
 هنگامی که قوانین `process_name`، `process_path` یا `process_path_regex` وجود داشته باشند، جست‌وجوی مسیر فرایند به‌طور خودکار فعال می‌شود.
 
+در CLI اندروید، شناسه‌های UID سوکت ابتدا بسته‌های برنامه را شناسایی می‌کنند. ثبت گزارش و قوانین بسته/کاربر
+بدون اجبار به اسکن توصیف‌گر فایل procfs برای برنامه‌های شناسایی‌شده از این هویت استفاده می‌کنند؛
+مسیرهای فایل اجرایی ممکن است موجود نباشند. قوانینی که از `process_name`، `process_path` یا `process_path_regex` استفاده می‌کنند
+در صورت نیاز برای تطابق همچنان مسیرهای کامل را بازیابی می‌کنند. فرایندهای بومی فاقد نگاشت بسته
+برای اطلاعات مسیر به شکل بهترین تلاش (best-effort) از عکس‌های فوری کوتاه‌مدت استفاده می‌کنند.
+
 #### find_neighbor
 
 <Callout type="info" title="از sing-box 1.14.0" />
@@ -187,7 +194,7 @@ tag خروجی پیش‌فرض. اگر خالی باشد، از نخستین خ�
 
 <Callout type="info" title="از sing-box 1.14.0" />
 
-tag [کلاینت HTTP](/configuration/shared/http-client/) پیش‌فرض که rule-setهای راه دور از آن استفاده می‌کنند.
+تگ [کلاینت HTTP](/configuration/shared/http-client/) پیش‌فرض استفاده‌شده برای دانلود منابع.
 
 اگر خالی باشد و `http_clients` تعریف شده باشد، از نخستین کلاینت HTTP استفاده می‌شود.
 
@@ -196,6 +203,17 @@ tag [کلاینت HTTP](/configuration/shared/http-client/) پیش‌فرض که
 برای جزئیات، [فیلدهای Dial](/configuration/shared/dial/#domain_resolver) را ببینید.
 
 می‌توان آن را با `outbound.domain_resolver` بازنویسی کرد.
+
+#### default_domain_match_strategy
+
+راهبرد پیش‌فرض برای انتخاب نام میزبانی که توسط قوانین مسیریابی دامنه (و مجموعه قوانین سورس) تطبیق داده می‌شود، هنگامی که یک قانون [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy) را تنظیم نکرده است.
+
+مقادیر در دسترس:
+
+- `as_is` / `prefer_sniffhost` (پیش‌فرض): نام میزبان کاوش‌شده (sniffed) در اولویت است و در صورت نبود به دامنه مقصد اصلی بازمی‌گردد.
+- `prefer_fqdn`: دامنه مقصد اصلی در اولویت است و در صورت نبود به نام میزبان کاوش‌شده بازمی‌گردد.
+
+`fqdn_only` و `sniffhost_only` فقط روی قوانین منفرد مجاز هستند و نمی‌توانند به‌عنوان `default_domain_match_strategy` استفاده شوند.
 
 #### default_network_strategy
 

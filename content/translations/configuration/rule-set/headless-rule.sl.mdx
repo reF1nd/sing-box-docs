@@ -24,6 +24,12 @@ title: Pravilo brez glave
 
 </Callout>
 
+### domain_match_strategy
+
+Privzeta in logična pravila v izvorni obliki podpirajo `domain_match_strategy`. Logična pravila posredujejo svojo strategijo podrejenim pravilom, ki je ne določijo; sicer velja privzeta nastavitev na ravni usmerjanja.
+
+Trenutna dvojiška oblika nabora pravil ne more ohraniti izrecne strategije. Prevajanje takšnih pravil vrne napako; uporabite izvorno obliko. V sistemu iOS ta izvorna pravila ostanejo v pomnilniku, namesto da bi se pretvorila v shrambo mmap.
+
 ### Struktura [#structure]
 
 ```json
@@ -252,7 +258,7 @@ Ujemanje z imenom paketa za Android po regularnem izrazu.
 
 <Callout type="info">
 
-Podprto samo v grafičnih odjemalcih za Android in platforme Apple.
+Podprto samo v grafičnih odjemalcih na platformah Android in Apple ter v jedru Android.
 
 </Callout>
 

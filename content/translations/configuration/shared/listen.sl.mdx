@@ -12,6 +12,7 @@ title: Polja za poslušanje
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Polja za poslušanje
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ Interval za TCP keep-alive.
 
 Privzeto se uporabi `75s`.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="Od različice sing-box 1.13.0" />
+
+Število sond za ohranjanje aktivnosti TCP.
+
+Če ni nastavljeno ali je nastavljeno na `0`, se uporabi sistemska privzeta vrednost.
+
+#### udp_gso
+
+Dovoli splošno razbremenitev segmentacije za odgovore UDP odjemalcem na tem dohodnem vnosu, vključno s prenosi QUIC na osnovi quic-go.
+
+Če to polje izpustite ali ga nastavite na `true`, se ohrani samodejno zaznavanje. Nastavitev na `false` onemogoči segmentacijo pri pošiljanju, pri čemer se ohranita običajno paketno pošiljanje in sprejemanje UDP.
+To ne nadzoruje GRO na strani sprejema niti možnosti `gso` za TUN. Ta možnost ne nadzoruje protokolov, ki uporabljajo druge omrežne pogone.
+
+`SING_BOX_DISABLE_GSO=true`, ki se prebere ob zagonu procesa, globalno onemogoči GSO za sing UDP, quic-go, WireGuard, Tailscale in NetBird.
+`QUIC_GO_DISABLE_GSO=true` še naprej onemogoča GSO samo v quic-go. `udp_gso: true` ne more preglasiti teh prepovedi ali omejitev platforme.
+
 #### udp_fragment
 
 Omogoči fragmentacijo UDP.
@@ -222,3 +243,11 @@ v odgovoru pošlje izvorni naslov paketa namesto preslikane domene.
 
 Ta možnost se uporablja za združljivost z odjemalci, ki
 ne podpirajo sprejemanja paketov UDP z domenskimi naslovi, na primer Surge.
+
+#### proxy_protocol
+
+Razčleni [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) v glavi povezave.
+
+#### proxy_protocol_accept_no_header
+
+Sprejme povezave brez glave Proxy Protocol.

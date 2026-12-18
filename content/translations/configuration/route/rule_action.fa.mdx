@@ -74,7 +74,7 @@ tag خروجی مقصد.
 
 <Callout type="info">
 
-فقط در Linux با `auto_redirect` فعال پشتیبانی می‌شود.
+TUN در Linux هنگام فعال بودن `auto_redirect` از دور زدن هسته (kernel bypass) پشتیبانی می‌کند. [ورودی eBPF](/configuration/inbound/ebpf/) در Linux و Android نیز می‌تواند مجموعهٔ محدودی از قوانین دور زدن ایستا را پیش از رهگیری اعمال کند.
 
 </Callout>
 
@@ -89,9 +89,7 @@ tag خروجی مقصد.
 
 `bypass` برای اتصال‌های auto redirect در مرحلهٔ pre-match، sing-box را در سطح کرنل دور می‌زند.
 
-برای اتصال‌های غیر auto redirect و اتصال‌هایی که از قبل برقرار شده‌اند،
-اگر `outbound` مشخص شده باشد، رفتار مانند `route` است؛
-در غیر این صورت، از قانون صرف‌نظر می‌شود.
+هنگامی که یک اتصال به مسیریابی عادی فضای کاربر می‌رسد، اگر `outbound` مشخص شده باشد، رفتار مشابه `route` است؛ در غیر این صورت، قانون نادیده گرفته خواهد شد.
 
 #### outbound
 
@@ -103,8 +101,7 @@ tag خروجی مقصد.
 
 tag خروجی مقصد.
 
-اگر مشخص نشده باشد، قانون فقط در [pre-match](/configuration/shared/pre-match/)
-مربوط به auto redirect تطبیق داده می‌شود و در سایر موارد از آن صرف‌نظر می‌شود.
+در صورت مشخص نشدن، این قانون تنها در طول [پیش‌تطبیق](/configuration/shared/pre-match/) از هدایت خودکار (auto redirect) یا زمانی که [ورودی eBPF](/configuration/inbound/ebpf/) بتواند آن را در هسته نصب کند اعمال می‌شود و در سایر زمینه‌ها نادیده گرفته خواهد شد.
 
 #### فیلدهای route-options [#route-options-fields-1]
 
@@ -137,7 +134,7 @@ tag خروجی مقصد.
 برای اتصال‌های TCP و UDP:
 
 - `default`: برای اتصال‌های TCP با TCP RST و برای بسته‌های UDP با ICMP port unreachable پاسخ می‌دهد.
-- `drop`: بسته‌ها را دور می‌اندازد.
+- `drop`: بسته‌ها را دور می‌اندازد. هنگامی که توسط صفحهٔ دادهٔ TC در [ورودی eBPF](/configuration/inbound/ebpf/#static-pre-match) کامپایل شود، قوانین صریح `drop` پورت‌های مقصد منطبق را بدون ارسال TCP RST یا خطاهای ICMP به‌صورت بی‌صدا در هسته رها می‌کنند.
 
 برای درخواست‌های ICMP echo:
 

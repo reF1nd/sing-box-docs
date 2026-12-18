@@ -37,10 +37,12 @@ Use `connection_receive_window` instead. See [Migration](/migration/#migrate-nai
 
 #### WireGuard `allowed_ips` peer option
 
-The `allowed_ips` option in WireGuard endpoint peers is deprecated,
-check [Migration](/migration/#migrate-wireguard-allowed-ips).
+<Callout type="info" title="Retained in reF1nd fork">
 
-Old field will be removed in sing-box 1.17.0.
+Upstream sing-box 1.15.0 deprecated `peers[].allowed_ips` in WireGuard endpoints for removal in 1.17.0.
+The reF1nd fork permanently retains `peers[].allowed_ips` (with no deprecation warning) and allows mixing it with `peers[].tag`; see [WireGuard allowed IPs and peer selection](/migration/#migrate-wireguard-allowed-ips).
+
+</Callout>
 
 ## 1.14.10
 

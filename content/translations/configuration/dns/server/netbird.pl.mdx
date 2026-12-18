@@ -31,13 +31,15 @@ title: NetBird
 
 Tag [punktu końcowego NetBird](/configuration/endpoint/netbird/).
 
+Trwające zapytania z tego serwera DNS utrzymują dzierżawę aktywności `on_demand` dla wskazanego punktu końcowego, wybudzając go w razie potrzeby (chyba że urządzenie jest wstrzymane) i odraczając wstrzymanie do zakończenia aktywnych zapytań.
+
 #### accept_default_resolvers
 
 Używa serwerów nazw bez domen dopasowania dla pozostałych zapytań.
 
 #### accept_search_domain
 
-Podczas rozwiązywania nazwy jednoczłonowej próbuje kolejno każdej domeny wyszukiwania.
+Wypróbowuje po kolei każdą domenę wyszukiwania podczas rozwiązywania nazwy jednoetykietowej (single-label), zgodnie z aktywnym łańcuchem domen wyszukiwania rozgłaszanym przez NetBird.
 
 ### Przykład [#example]
 

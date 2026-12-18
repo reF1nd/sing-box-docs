@@ -18,8 +18,10 @@ Le sortant `http` est un client proxy HTTP CONNECT.
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // Champs HTTP2 / Champs QUIC
@@ -77,11 +79,33 @@ Avec `3`, les [champs HTTP2](#http2-fields) sont remplacés par les [champs QUIC
 
 Désactive le repli automatique vers une version HTTP inférieure.
 
+#### h3_congestion_control
+
+Sélectionne l’algorithme de contrôle de congestion de l’émetteur local pour les connexions HTTP/3. S’applique uniquement à HTTP/3.
+
+Valeurs disponibles : `new_reno`, `cubic`, `bbr`. Les proxys HTTP rejettent `none` au démarrage.
+
+Omettre le champ sélectionne BBR par défaut tant côté client que côté serveur (dans cet embranchement). BBR utilise le profil Standard; les paramètres de profil et de bande passante ne sont pas exposés. Ce paramètre n'affecte que l'envoi local, de sorte que les deux pairs peuvent choisir des algorithmes différents.
+
+Lorsqu’il est configuré, `version` doit être explicitement défini à `3`. Les compilations sans prise en charge de QUIC rejettent ce paramètre.
+
+Ce champ ne modifie pas le repli de version. Le repli côté client demeure contrôlé par `disable_version_fallback`; ce paramètre n’a aucun effet après un repli vers HTTP/1 ou HTTP/2.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="Depuis sing-box 1.15.0" />
 
 Voir [Client HTTP](/configuration/shared/http-client/#connection_rotation_interval) pour la rotation des connexions HTTP/2 et HTTP/3.
+
+#### udp_fast_open
+
+Envoie les paquets UDP sur `connect-udp` sans attendre la réponse du proxy. Désactivé par défaut.
+
+Le tunnel est prêt dès l’envoi de la requête; la réponse est vérifiée de façon asynchrone en arrière-plan selon le délai d’expiration de la négociation (handshake). Une requête rejetée ou expirée (par exemple `407` ou `405`) ferme le flux et est signalée comme une erreur de connexion lors des lectures ou écritures suivantes plutôt que comme une erreur d’établissement de connexion (dial). Le repli de version n’est pas touché.
+
+Pour HTTP/3, le client attend tout de même les paramètres SETTINGS du serveur afin de savoir si les datagrammes QUIC peuvent être utilisés. Les datagrammes QUIC précoces peuvent être rejetés par les serveurs qui ne mettent pas en mémoire tampon les datagrammes pour les flux de requête qu’ils n’ont pas encore acceptés.
+
+Seul `connect-udp` est touché; TCP `CONNECT` attend toujours la réponse.
 
 #### tls
 

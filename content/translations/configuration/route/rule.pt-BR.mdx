@@ -100,6 +100,7 @@ title: Regra de roteamento
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Regra de roteamento
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Regra de roteamento
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ Corresponde ao domínio por palavra-chave.
 #### domain_regex
 
 Corresponde ao domínio por expressão regular.
+
+#### domain_match_strategy
+
+Seleciona qual nome de host é correspondido pelas condições de domínio (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` e correspondência de domínio `preferred_by`) nesta regra. As regras lógicas transmitem sua estratégia para as regras filhas que não especificarem uma.
+
+Valores disponíveis:
+
+- `as_is` (padrão): herda [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (ou a estratégia da regra lógica pai).
+- `prefer_sniffhost`: prefere o nome de host detectado (sniffed), recorrendo ao domínio de destino original como fallback.
+- `prefer_fqdn`: prefere o domínio de destino original, recorrendo ao nome de host detectado (sniffed) como fallback.
+- `fqdn_only`: corresponde apenas ao domínio de destino original.
+- `sniffhost_only`: corresponde apenas ao nome de host detectado (sniffed).
 
 #### geosite
 
@@ -433,7 +449,7 @@ Corresponde ao modo do Clash.
 
 <Callout type="info">
 
-Compatível apenas com os clientes gráficos para Android e plataformas Apple.
+Compatível apenas com clientes gráficos nas plataformas Android e Apple e no núcleo Android.
 
 </Callout>
 

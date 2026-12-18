@@ -4,6 +4,7 @@ title: Tun
 
 <Callout type="info" title="Änderungen in sing-box 1.15.0">
 
+- ➕ [auto_redirect_disable_mark_mode](#auto_redirect_disable_mark_mode)
 - ➕ [multi_queue](#multi_queue)
 - ⏳ [stack](#stack)
 
@@ -114,6 +115,7 @@ Nur unter Linux, Windows und macOS unterstützt.
   "iproute2_table_index": 2022,
   "iproute2_rule_index": 9000,
   "auto_redirect": true,
+  "auto_redirect_disable_mark_mode": false,
   "auto_redirect_input_mark": "0x2023",
   "auto_redirect_output_mark": "0x2024",
   "auto_redirect_reset_mark": "0x2025",
@@ -389,6 +391,20 @@ oder eine Root-Shell vollständig unterstützt, einschließlich weitergeleiteten
 in die OpenWrt-fw4-Tabelle ein, d. h. es funktioniert auf Routern ohne zusätzliche Konfiguration.
 
 Nicht kombinierbar mit `route.default_mark` und `[dialOptions].routing_mark`.
+
+#### auto_redirect_disable_mark_mode
+
+<Callout type="info" title="Seit sing-box 1.15.0" />
+
+<Callout type="info">
+
+Nur unter Linux unterstützt, wenn `auto_route` und `auto_redirect` aktiviert sind.
+
+</Callout>
+
+Verbindungsmarkierungsbasiertes Routing für `auto_redirect` deaktivieren.
+
+Steht im Konflikt mit `route_address_set` und `route_exclude_address_set`.
 
 #### auto_redirect_input_mark
 

@@ -53,6 +53,8 @@ Primer:
 
 Vnaprej določeni gostitelji.
 
+Vsak vnos preslika domensko ime bodisi v enega ali več naslovov IP bodisi v drugo domensko ime (vzdevek).
+
 Primer:
 
 ```json
@@ -62,7 +64,8 @@ Primer:
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

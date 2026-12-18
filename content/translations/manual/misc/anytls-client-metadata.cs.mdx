@@ -56,6 +56,12 @@ uživatelům nastavit vlastní hodnotu.
 Protože open-source implementace serveru tyto informace nepoužívá
 a nemají žádné legitimní využití, nepovažuje se to za zpětně nekompatibilní změnu.
 
+### 2026-08-05
+
+Z důvodu kompatibility se nyní při vynechání `client_metadata` používají vestavěná
+metadata klienta. Explicitně prázdný řetězec nadále odesílá prázdnou
+hodnotu.
+
 ## Doporučení [#recommendations]
 
 Doporučujeme, aby protokol AnyTLS metadata klienta odstranil, nebo je nahradil

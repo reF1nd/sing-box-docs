@@ -12,6 +12,7 @@ title: Pola nasłuchiwania
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Pola nasłuchiwania
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ Interwał TCP keep alive.
 
 Domyślnie używane jest `75s`.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="Od sing-box 1.13.0" />
+
+Liczba sond TCP keep-alive.
+
+Jeśli nie ustawiono lub ustawiono na `0`, używana jest wartość domyślna systemu.
+
+#### udp_gso
+
+Zezwala na generyczne odciążanie segmentacji (Generic Segmentation Offload) dla odpowiedzi UDP do klientów w tym elemencie przychodzącym, w tym w transportach QUIC opartych na quic-go.
+
+Pominięcie tego pola lub ustawienie go na `true` zachowuje automatyczne wykrywanie. Ustawienie go na `false` wyłącza segmentację wysyłania przy zachowaniu zwykłego wysyłania i odbierania wsadowego UDP.
+Nie kontroluje to odbiorczego GRO ani opcji `gso` w TUN. Protokoły korzystające z innych silników sieciowych nie są kontrolowane przez tę opcję.
+
+Zmienna `SING_BOX_DISABLE_GSO=true`, odczytywana przy uruchomieniu procesu, wyłącza GSO globalnie dla sing UDP, quic-go, WireGuard, Tailscale i NetBird.
+Zmienna `QUIC_GO_DISABLE_GSO=true` nadal wyłącza GSO wyłącznie w quic-go. `udp_gso: true` nie może nadpisać tych zakazów ani ograniczeń platformy.
+
 #### udp_fragment
 
 Włącza fragmentację UDP.
@@ -222,3 +243,11 @@ w odpowiedzi wysyłany będzie oryginalny adres pakietu zamiast zmapowanej domen
 
 Ta opcja służy zgodności z klientami, które
 nie obsługują odbierania pakietów UDP z adresami domenowymi, takimi jak Surge.
+
+#### proxy_protocol
+
+Przetwarza [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) w nagłówku połączenia.
+
+#### proxy_protocol_accept_no_header
+
+Akceptuje połączenia bez nagłówka Proxy Protocol.

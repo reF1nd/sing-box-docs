@@ -20,6 +20,8 @@ De `direct`-outbound verstuurt verzoeken rechtstreeks.
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Verbindingsvelden
 }
@@ -47,6 +49,21 @@ Velden voor het overschrijven van de bestemming zijn verouderd in sing-box 1.11.
 
 Overschrijf de bestemmingspoort van de verbinding.
 
+#### direct_domain_strategy
+
+Beschikbare waarden: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (of leeg / `as_is` om adressen ongewijzigd te laten).
+
+Regelt de volgorde of filtering van IP-adresfamilies bij het verbinden via deze uitgaande `direct`-instantie. Als bestemmingsadressen nog niet zijn opgelost, worden domeinbestemmingen eerst via `domain_resolver` (of de standaard-DNS) opgelost; `prefer_ipv4` / `prefer_ipv6` herschikken adressen stabiel per familie, terwijl `ipv4_only` / `ipv6_only` adressen filteren en mislukken als er geen overeenkomt.
+
+#### proxy_protocol
+
+Schrijf [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) in de verbindingsheader.
+
+De protocolwaarde kan `1` of `2` zijn.
+
 ### Verbindingsvelden [#dial-fields]
+
+Het veld `domain_resolver` wordt ook gebruikt om nog niet opgeloste domeinbestemmingen op te lossen
+wanneer Direct wordt geselecteerd voor L3 ICMP-doorsturing.
 
 Zie [Verbindingsvelden](/configuration/shared/dial/) voor meer informatie.

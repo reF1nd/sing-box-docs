@@ -16,7 +16,9 @@ title: পরীক্ষামূলক
   "experimental": {
     "cache_file": {},
     "clash_api": {},
-    "v2ray_api": {}
+    "observability": {},
+    "v2ray_api": {},
+    "urltest_unified_delay": false
   }
 }
 ```
@@ -27,4 +29,9 @@ title: পরীক্ষামূলক
 |--------------|-----------------------------------------------------------|
 | `cache_file` | [ক্যাশ ফাইল](/configuration/experimental/cache-file/)     |
 | `clash_api`  | [Clash API](/configuration/experimental/clash-api/)       |
+| `observability` | [পর্যবেক্ষণযোগ্যতা](/configuration/experimental/observability/) |
 | `v2ray_api`  | [V2Ray API](/configuration/experimental/v2ray-api/)       |
+
+#### urltest_unified_delay
+
+সক্রিয় থাকলে, URL টেস্টগুলো একই প্রতিষ্ঠিত সংযোগে একটি দ্বিতীয় HTTP অনুরোধ পাঠায় এবং TCP/TLS হ্যান্ডশেক সেটআপের সময় অন্তর্ভুক্ত না করে সেই অনুরোধের লেটেন্সি রিপোর্ট করে।

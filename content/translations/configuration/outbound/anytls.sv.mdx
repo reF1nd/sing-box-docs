@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // Dial-fält
@@ -58,6 +59,12 @@ Vid kontrollen hålls minst de första `n` inaktiva sessionerna öppna. Standard
 
 Se [AnyTLS-klientmetadata](/manual/misc/anytls-client-metadata/).
 
+När den utelämnas skickas `sing-anytls/0.0.13 sing-box/<version>` för kompatibilitet. Detta är en äldre identitet, inte versionen av det omskrivna biblioteket. En explicit tom sträng skickar en tom `client=`-inställning utan klientidentifiering.
+
+#### disable_reuse
+
+Inaktivera återanvändning av TLS-anslutningar. Standard: false.
+
 #### tls
 
 **Obligatoriskt**
@@ -67,3 +74,5 @@ TLS-konfiguration, se [TLS](/configuration/shared/tls/#outbound).
 ### Dial-fält [#dial-fields]
 
 Se [Dial-fält](/configuration/shared/dial/) för mer information.
+
+`tcp_fast_open` stöds.

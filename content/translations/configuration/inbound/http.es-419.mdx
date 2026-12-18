@@ -12,6 +12,7 @@ title: HTTP
   ... // Campos de escucha
   
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "admin",
@@ -42,6 +43,18 @@ Valores disponibles: `1`, `2`, `3`.
 Se usan `1` y `2` de forma predeterminada.
 
 `3` requiere TLS.
+
+#### h3_congestion_control
+
+Selecciona el controlador de congestión del emisor local para las conexiones HTTP/3. Se aplica únicamente a HTTP/3.
+
+Valores disponibles: `new_reno`, `cubic`, `bbr`. Los proxies HTTP rechazan `none` al iniciar.
+
+Si se omite el campo, el valor predeterminado es BBR tanto en el cliente como en el servidor (en este fork). BBR usa el perfil Standard; los parámetros de perfil y ancho de banda no están expuestos. La configuración solo afecta el envío local, por lo que ambos pares pueden seleccionar algoritmos diferentes.
+
+Cuando se configura, `version` debe incluir `3`. La lista de versiones predeterminada no incluye `3`; habilítala explícitamente. Las compilaciones sin compatibilidad con QUIC rechazan esta configuración.
+
+Este campo no cambia el retroceso de versión. El retroceso del cliente sigue controlado por `disable_version_fallback`; esta configuración no tiene efecto tras el retroceso a HTTP/1 o HTTP/2.
 
 #### tls
 

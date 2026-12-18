@@ -22,6 +22,7 @@ title: ダイヤルフィールド
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ➕ [tcp_keep_alive](#tcp_keep_alive)
 - ➕ [tcp_keep_alive_interval](#tcp_keep_alive_interval)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 - ➕ [bind_address_no_port](#bind_address_no_port)
 
 </Callout>
@@ -61,6 +62,8 @@ title: ダイヤルフィールド
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
 
   "domain_resolver": "", // または {}
@@ -93,7 +96,7 @@ title: ダイヤルフィールド
 
 上流アウトバウンドのタグ。
 
-有効にすると、ほかのすべてのフィールドは無視されます。
+有効にした場合、他のソケット dial フィールドは無視されます。`udp_gso` はこのアウトバウンド自身の quic-go トランスポート、Tailscale および NetBird の `wireguard_dialer` UDP detour、ならびに Tailcat の UDP ソケットには引き続き適用されます。
 
 #### bind_interface
 
@@ -204,6 +207,22 @@ TCPキープアライブの初回待機時間。
 TCPキープアライブの間隔。
 
 デフォルトでは`75s`が使用されます。
+
+#### tcp_keep_alive_count
+
+TCPキープアライブのプローブ回数です。
+
+未設定または `0` の場合、システムデフォルトが使用されます。
+
+#### udp_gso
+
+quic-go ベースの QUIC トランスポート、WireGuard エンドポイント、Tailscale および NetBird の `wireguard_dialer` ソケット、Tailcat の UDP ソケットなど、このアウトバウンドにおけるリモートへの UDP 送信に対して Generic Segmentation Offload を許可します。
+
+このフィールドを省略するか `true` に設定すると、自動検出が維持されます。`false` に設定すると、通常の UDP バッチ送受信を保ったまま送信セグメンテーションを無効にします。この設定は受信側の GRO や TUN の `gso` オプションを制御しません。他のネットワーキングエンジンを使用するプロトコルはこのオプションで制御されません。
+
+プロセス起動時に読み取られる `SING_BOX_DISABLE_GSO=true` は、sing UDP、quic-go、WireGuard、Tailscale、および NetBird 全体で GSO を無効にします。`QUIC_GO_DISABLE_GSO=true` は引き続き quic-go でのみ GSO を無効にします。`udp_gso: true` はこれらの無効化指定やプラットフォームの制限を上書きできません。
+
+`detour` を使用する場合、実際の UDP ソケットを作成する上流のアウトバウンドがその GSO ポリシーを制御します。このオプションは、現在のアウトバウンド自身の quic-go トランスポートまたは Tailscale/NetBird の `wireguard_dialer` UDP detour を無効にするために引き続き使用できます。Tailscale および NetBird エンドポイントでは、直接ピア接続の UDP GSO は（トップレベルの Dial フィールドではなく）`wireguard_dialer.udp_gso` のみによって制御されます。Tailcat は常に自身の UDP ソケットを直接作成するため、トップレベルの `udp_gso` は `detour` の有無にかかわらず適用されます。
 
 #### udp_fragment
 

@@ -35,11 +35,12 @@ title: Snell
   "server": "127.0.0.1",
   "server_port": 1080,
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "userkey": "",
   "reuse": false,
   "network": "tcp",
   "mode": "",
+  "quic_proxy_mode": false,
 
   ... // Dial alanları
 }
@@ -63,15 +64,17 @@ Sunucu bağlantı noktası.
 
 **Zorunlu**
 
-Snell protokol sürümü; `4` veya `6` değerlerinden biri.
+Snell protokol sürümü: `1` `2` `3` `4` `5` `6` değerlerinden biri.
 
-Sürüm `4`, HTTP gizlemeyi (`obfs_mode` / `obfs_host`) destekler; sürüm `6` bunu trafik şekillendirme (`mode`) ile değiştirir ve 12 ila 255 baytlık bir `psk` gerektirir.
+| Sürüm | TCP | UDP |
+|---------|-----|-----|
+| 1, 2 | Evet | Hayır |
+| 3 | Evet | UDP over TCP |
+| 4 | Evet | UDP over TCP |
+| 5 | Evet | QUIC için QUIC Proxy; aksi hâlde UDP over TCP |
+| 6 | Evet | UDP over TCP; isteğe bağlı QUIC Proxy uyumluluğu |
 
-<Callout type="info">
-
-Snell v5’in QUIC proxy modunu kasıtlı olarak desteklemediğimiz için v5 aktarım protokolü fiilen v4 ile aynıdır; bu nedenle ayrı bir v4 sunucusu veya v5 istemcisi sunulmaz.
-
-</Callout>
+Sürüm 4 ve 5 aynı TCP aktarım protokolünü kullanır. Sürüm 5 yalnızca QUIC Proxy Mode ekler.
 
 #### psk
 
@@ -79,13 +82,17 @@ Snell v5’in QUIC proxy modunu kasıtlı olarak desteklemediğimiz için v5 akt
 
 Önceden paylaşılan anahtar.
 
+Sürüm 6, 12 ila 255 bayt arasında bir PSK gerektirir.
+
 #### userkey
 
 Çok kullanıcılı bir sunucuya karşı kimlik doğrulamak için kullanılan kullanıcı anahtarı.
 
 #### reuse
 
-Bağlantı yeniden kullanımını (Snell v2 `CONNECT` komutu) etkinleştirir.
+Bağlantı yeniden kullanımını etkinleştirir.
+
+Yalnızca Snell protokol sürüm `4` veya üzeri için desteklenir.
 
 #### network
 
@@ -93,19 +100,24 @@ Etkin ağ.
 
 `tcp` veya `udp` değerlerinden biri.
 
-Varsayılan olarak her ikisi de etkindir.
+v1/v2 için varsayılan olarak TCP etkindir. v3-v6 için varsayılan olarak TCP ve UDP etkindir.
+v1/v2 için UDP etkinleştirilemez.
 
 #### obfs_mode
 
-**Yalnızca sürüm 4**
+**Yalnızca sürüm 1-5**
 
-HTTP gizleme modu; `none` veya `http` değerlerinden biri.
+Simple-obfs modu. v1-v3, `http` ve `tls` destekler; v4/v5, `http` destekler.
 
 Varsayılan olarak `none` kullanılır.
 
+TLS simple-obfs, kasıtlı olarak eski v1-v3 uyumluluğuyla sınırlıdır ve
+v4/v5 için desteklenmez. TLS kamuflajı gerektiğinde bir [ShadowTLS](/configuration/outbound/shadowtls/)
+detour kullanın.
+
 #### obfs_host
 
-**Yalnızca sürüm 4**
+**Yalnızca sürüm 1-5**
 
 `obfs_mode` değeri `http` olduğunda gönderilen HTTP `Host` üstbilgisi.
 
@@ -118,6 +130,17 @@ Varsayılan olarak `bing.com` kullanılır.
 Trafik şekillendirme modu; `default`, `unshaped` veya `unsafe-raw` değerlerinden biri.
 
 Varsayılan olarak `default` kullanılır.
+
+#### quic_proxy_mode
+
+**Yalnızca sürüm 6**
+
+Diğer UDP trafiğini Snell v6 UDP-over-TCP yolunda tutarken QUIC trafiği için
+eski Snell v5 QUIC Proxy Mode özelliğini etkinleştirir.
+
+Varsayılan olarak devre dışıdır. Bu, standart Snell v6 protokolü bu modu desteklemese de
+Snell v6 düğümüyle QUIC Proxy Mode kullanan Surge istemcileri için bir uyumluluk seçeneğidir.
+Sunucunun Snell bağlantı noktasında ilgili UDP dinleyicisini sağlaması gerekir.
 
 ### Dial alanları [#dial-fields]
 

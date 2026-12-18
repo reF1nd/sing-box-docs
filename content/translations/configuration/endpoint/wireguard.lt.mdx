@@ -5,7 +5,7 @@ title: WireGuard
 <Callout type="info" title="Pakeitimai sing-box 1.15.0 versijoje">
 
 - ➕ [peers.tag](#peerstag)
-- ⏳ [peers.allowed_ips](#peersallowed_ips)
+- ➕ [peers.allowed_ips](#peersallowed_ips) (išlaikyta reF1nd šakoje su mišriu mazgo žymos palaikymu)
 - ➕ [on_demand](#on_demand)
 - ➕ [Žymės parinktys](#tag-options)
 
@@ -26,24 +26,24 @@ title: WireGuard
   "type": "wireguard",
   "tag": "wg-ep",
   
+  // "tcp_congestion_control": "bbr",
   "system": false,
   "name": "",
+  "gso": false,
   "mtu": 1408,
   "address": [],
   "private_key": "",
   "listen_port": 10000,
   "peers": [
     {
-      "tag": "",
+      "tag": "peer-a",
       "address": "127.0.0.1",
       "port": 10001,
       "public_key": "",
       "pre_shared_key": "",
+      "allowed_ips": ["10.1.0.0/16"],
       "persistent_keepalive_interval": 0,
-      "reserved": [0, 0, 0],
-
-      // Pasenę
-      "allowed_ips": []
+      "reserved": [0, 0, 0]
     }
   ],
 
@@ -51,6 +51,7 @@ title: WireGuard
 
   "workers": 0,
   "on_demand": false,
+  "inner_domain_resolver": "", // arba {}
  
   ... // Dial laukai
 }
@@ -64,15 +65,45 @@ Kai turinys yra tik vienas elementas, JSON masyvo [] žymės galima nenurodyti
 
 ### Laukai [#fields]
 
+#### tcp_congestion_control
+
+Pasirenka šio galinio taško vidinio Go TCP steko vietinio siuntėjo perkrovos valdiklį.
+
+Galimos reikšmės: `reno`, `cubic`, `bbr`. Praleidus šį lauką naudojama numatytoji reikšmė – BBR (šiame šakojime). Tuščios reikšmės ir `none` nepalaikomi.
+
+Turi įtakos tik TCP ryšiams, kuriuos užbaigia arba inicijuoja šio galinio taško vidinis Go TCP stekas. Tai neturi įtakos branduolio TCP, L3 lygmenyje persiunčiamam TCP, UDP ar vidiniam QUIC. Abu mazgai gali pasirinkti skirtingus algoritmus. Nustatymas veikia tik šio galinio taško siunčiamus duomenis: įkėlimus per TCP ryšius, kuriuos jis inicijuoja per tunelį, ir, kai mazgai nukreipia srautą per šį galinį tašką, TCP duomenis, kuriuos jo vidinis stekas siunčia atgal tiems mazgams.
+
+Leidžiama naudoti tiek su `system: false`, tiek su `system: true`, tačiau taikoma tik ryšiams, kuriuos apdoroja vidinis Go TCP stekas. Įjungus sistemos sąsają, šis nustatymas nepradeda veikti branduolio TCP.
+
+Algoritmo keitimas negarantuoja didesnio pralaidumo; išbandykite realiame tinklo kelyje.
+
 #### system
 
 Naudoti sistemos sąsają.
 
 Reikia privilegijų, be to, ji negali konfliktuoti su esamomis sistemos sąsajomis.
 
+Kelių mazgų L3 tinkle, kai mazgai tiesiogiai pasiekia paslaugas, pririštas prie šio galinio taško WireGuard sąsajos adresų (išsaugant kiekvieno mazgo tikrąjį tunelio šaltinio IP), šiems mazgams sukonfigūruokite aiškius `peers[].allowed_ips`, kad atitinkantys įeinantys paketai būtų pristatomi tiesiai į sistemos sąsają, o ne nukreipiami į naudotojo erdvės mazgo steką.
+
 #### name
 
 Pasirinktinis sistemos sąsajos pavadinimas.
+
+#### gso
+
+<Callout type="info">
+
+Palaikoma tik Linux sistemoje.
+
+</Callout>
+
+Bando įjungti bendrąjį segmentavimo iškrovimą (GSO) sistemos sąsajai.
+
+Pagal numatytuosius nustatymus įjungta, kai `system` yra `true`. Nustatykite `false`, kad išjungtumėte.
+
+Ši parinktis neturi jokio poveikio, kai `system` yra `false`.
+
+Tai valdo sistemos sąsają. Apie UDP lizdą, naudojamą mazgams pasiekti, žr. `udp_gso` skiltyje [Dial laukai](/configuration/shared/dial/#udp_gso).
 
 #### mtu
 
@@ -109,9 +140,9 @@ WireGuard partnerių (peers) sąrašas.
 
 <Callout type="info" title="Nuo sing-box 1.15.0" />
 
-Partnerio žymė.
+Mazgo žyma, kurią naudoja [Žymos parinktys](#tag-options) (`peer`) norint aiškiai pasirinkti mazgą išeinančiose nuorodose.
 
-Nesuderinama su `allowed_ips`.
+Jei pateikta, turi būti netuščia ir unikali galiniame taške. Galima konfigūruoti kartu su [peers.allowed_ips](#peersallowed_ips). Aiškaus maršrutizavimo režime (kai bet kuris mazgas nurodo `allowed_ips`) mazgai, praleidžiantys `allowed_ips`, privalo sukonfigūruoti netuščią `tag`.
 
 #### peers.address
 
@@ -133,14 +164,17 @@ WireGuard partnerio iš anksto bendrinamas raktas.
 
 #### peers.allowed_ips
 
-<Callout type="error" title="Nenaudotina nuo sing-box 1.15.0">
+<Callout type="info" title="Išlaikyta reF1nd šakoje">
 
-`allowed_ips` nebenaudotinas ir bus pašalintas sing-box 1.17.0 versijoje;
-žr. [Perkėlimas](/migration/#migrate-wireguard-allowed-ips).
+Skirtingai nei originali (upstream) sing-box 1.15.0 (kurioje `allowed_ips` paskelbtas nenaudotinu ir planuojamas pašalinti 1.17.0 versijoje), reF1nd šaka visam laikui išlaiko `peers[].allowed_ips` be jokio pasenimo įspėjimo ir palaiko jo derinimą su [peers.tag](#peerstag) tame pačiame galiniame taške. Žr. [WireGuard leidžiami IP ir mazgo pasirinkimas](/migration/#migrate-wireguard-allowed-ips).
 
 </Callout>
 
-WireGuard leidžiami IP.
+IP priešdėlių, maršrutizuojamų į šį mazgą ir priimamų iš jo, sąrašas (CryptoKey Routing, ilgiausio priešdėlio atitiktis).
+
+- **Visi mazgai praleidžia `allowed_ips`** (su originalia versija suderinamas režimas): pirmasis mazgas automatiškai gauna `0.0.0.0/0` ir `::/0`, o kiti mazgai naudoja nepriklausomus naudotojo erdvės mazgų stekus.
+- **Bet kuris mazgas nurodo netuščią `allowed_ips`** (aiškus / mišrus maršrutizavimo režimas): pirmasis mazgas nebegauna numanomų numatytųjų maršrutų. Mazgai su `allowed_ips` dalyvauja pagrindinėje tunelio maršrutizavimo lentelėje (įskaitant `system: true` sąsajos pristatymą ir `preferred_by` atitiktį); mazgai, praleidžiantys `allowed_ips`, privalo nustatyti netuščią `tag` ir veikia tik kaip pagal žymą pasirenkami išeinantys mazgai.
+- Mazgas gali nurodyti ir `allowed_ips`, ir `tag`. Aiškūs tušti masyvai (`allowed_ips: []`) arba `null` yra atmetami.
 
 #### peers.persistent_keepalive_interval
 
@@ -163,6 +197,18 @@ Pagal numatytuosius nustatymus naudojamas CPU skaičius.
 <Callout type="info" title="Nuo sing-box 1.15.0" />
 
 Leisti prireikus atjungti galinį tašką.
+
+#### inner_domain_resolver
+
+Nustato DNS sprendiklį, naudojamą per WireGuard tunelį einančių ryšių paskirties domenų vardams spręsti.
+
+Jis taip pat naudojamas dar neišspręstų paskirties domenų vardams nustatyti, kai šis galinis taškas pasirenkamas L3 persiuntimui.
+
+Ši parinktis naudoja tą patį formatą kaip [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kai nenustatyta, taikomos esamos DNS maršrutizavimo taisyklės ir numatytasis DNS.
+
+Ši parinktis neturi įtakos WireGuard mazgo adreso sprendimui – jam toliau naudojamas `domain_resolver` iš Dial laukų.
 
 ### UDP NAT laukai [#udp-nat-fields]
 
@@ -188,4 +234,44 @@ Apie naudojimą žr. [Žymės parinktys](/configuration/shared/tag-options/).
 
 Naudojamo partnerio žymė.
 
-Pagal numatytuosius nustatymus naudojamas pirmasis partneris.
+Kai visi mazgai praleidžia `allowed_ips`, praleidus `peer` pagal numatytuosius nustatymus maršrutizuojama per pirmąjį mazgą. Kai sukonfigūruoti aiškūs `allowed_ips`, įprastos išeinančios nuorodos maršrutizuojamos per galinio taško aiškią `allowed_ips` lentelę, o nurodžius `peer`, nevietinės paskirties vietos maršrutizuojamos dinamiškai pagal kiekvieną išspręstą paskirties IP (srautas, skirtas paties galinio taško aktyviems tunelio adresams, vis tiek pirmiausia apdorojamas lokaliai):
+
+- Paskirties vietos, kurios ilgiausio priešdėlio galinio taško `allowed_ips` lentelėje priklauso pasirinktam mazgui, naudoja pagrindinį tunelio įrenginį (įskaitant `system: true`).
+- Kitos nuotolinės paskirties vietos (neatitinkančios arba priklausančios kitam mazgui) naudoja to mazgo nepriklausomą naudotojo erdvės steką.
+- Mazgams, kuriuose sukonfigūruoti ir `allowed_ips`, ir `tag`, jų nepriklausomas naudotojo erdvės stekas yra apribotas **tik išeinančiam srautui** (sukuriamas pagal poreikį; neinicijuoti įeinantys ryšiai iš šaltinio IP, neįeinančių į `allowed_ips`, yra atmetami). Mazgai, praleidžiantys `allowed_ips`, išlaiko originalią (upstream) dvipusio mazgo steko elgseną.
+- Nesujungti UDP ryšiai (associations) maršrutizuoja kiekvieną nuotolinę datagramą pagal paskirties vietą tarp pagrindinio ir mazgo lizdų (šaltinio prievadai skirtinguose stekuose ar IP šeimose gali skirtis); rašymas į paties galinio taško vietinius tunelio adresus per jau sukurtą nuotolinį UDP ryšį yra atmetamas.
+
+### Cloudflare WARP WireGuard konfigūracijos generavimas
+
+Galite užregistruoti Cloudflare WARP įrenginį ir išvesti paruoštą naudoti `wireguard` galinio taško JSON fragmentą per CLI (aiškiai nustato `mtu: 1280`, numatytąjį mazgo prievadą `2408`, praleidžia `allowed_ips`, kad būtų naudojamas numatytasis maršrutizavimo režimas, ir dekoduoja `reserved` baitus iš `client_id`, kai jis pateikiamas):
+
+```bash
+sing-box generate warp-wireguard --accept-tos
+```
+
+Norėdami naudoti IPv6 išorinį galinį tašką (`-6`/`--ipv6`), WARP+ licenciją (`--license <key>`) arba Cloudflare Zero Trust (`--jwt <token>`, nesuderinama su `--license`):
+
+```bash
+sing-box generate warp-wireguard -6 --accept-tos
+sing-box generate warp-wireguard --license <warp-plus-license> --accept-tos
+sing-box generate warp-wireguard --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Pagal numatytuosius nustatymus registracija neišsaugo būsenos. Nurodykite `--account-file <path>` (Unix sistemose `0600` leidimai, Windows sistemose – tik savininkui skirtas apsaugotas DACL), kad išsaugotumėte prisijungimo duomenis vėlesniam konfigūracijos atnaujinimui, licencijos susiejimui, rakto keitimui / tunelio perjungimui (`--re-enroll`) arba įrenginio išregistravimui debesijoje (`--delete`):
+
+```bash
+# Užregistruoti ir išsaugoti prisijungimo duomenis
+sing-box generate warp-wireguard --account-file warp.json --accept-tos
+
+# Pakartotinai naudoti išsaugotą paskyrą norint perjungti išorinio galinio taško šeimą, susieti WARP+ arba pervadinti
+sing-box generate warp-wireguard --account-file warp.json -6
+sing-box generate warp-wireguard --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Pakeisti WireGuard raktą (arba perjungti esamą MASQUE paskyros failą į WireGuard)
+sing-box generate warp-wireguard --account-file warp.json --re-enroll
+
+# Išregistruoti įrenginį Cloudflare ir ištrinti vietinį paskyros failą
+sing-box generate warp-wireguard --account-file warp.json --delete
+```
+
+`stdout` pateikiamas galinio taško privatusis raktas, o `--account-file` papildomai saugomas Cloudflare valdymo nešėjo prieigos raktas (bearer token) – abu laikykite konfidencialiai. Kai Cloudflare priskiria tik IPv4 arba tik IPv6 vietinius adresus, jungiantis prie nepriskirtos adresų šeimos naudotojo erdvės steke bus pranešta apie trūkstamą vietinį adresą.

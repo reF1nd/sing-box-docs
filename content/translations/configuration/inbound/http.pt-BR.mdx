@@ -12,6 +12,7 @@ title: HTTP
   ... // Campos de escuta
   
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "admin",
@@ -42,6 +43,18 @@ Valores disponíveis: `1`, `2`, `3`.
 `1` e `2` são usados por padrão.
 
 `3` requer TLS.
+
+#### h3_congestion_control
+
+Seleciona o controlador de congestionamento do remetente local para conexões HTTP/3. Aplica-se apenas ao HTTP/3.
+
+Valores disponíveis: `new_reno`, `cubic`, `bbr`. Proxies HTTP rejeitam `none` na inicialização.
+
+Omitir o campo usa BBR por padrão tanto no cliente quanto no servidor (neste fork). O BBR utiliza o perfil Standard; os parâmetros de perfil e largura de banda não são expostos. A configuração afeta apenas o envio local, portanto os dois pares podem selecionar algoritmos diferentes.
+
+Quando configurado, `version` deve incluir `3`. A lista de versões padrão não inclui `3`; ative-o explicitamente. Compilações sem suporte a QUIC rejeitam essa configuração.
+
+Este campo não altera o fallback de versão. O fallback do cliente continua controlado por `disable_version_fallback`; a configuração não tem efeito após o fallback para HTTP/1 ou HTTP/2.
 
 #### tls
 

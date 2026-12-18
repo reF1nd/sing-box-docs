@@ -53,6 +53,8 @@ Példa:
 
 Előre meghatározott hosts-bejegyzések.
 
+Minden bejegyzés egy domainnevet egy vagy több IP-címhez, illetve egy másik domainnévhez (alias) rendel hozzá.
+
 Példa:
 
 ```json
@@ -62,7 +64,8 @@ Példa:
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

@@ -17,7 +17,8 @@ title: SOCKS
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // அல்லது {}
 
   ... // டயல் புலங்கள்
 }
@@ -64,6 +65,20 @@ SOCKS5 கடவுச்சொல்.
 UDP over TCP நெறிமுறை அமைப்புகள்.
 
 விவரங்களுக்கு [UDP over TCP](/configuration/shared/udp-over-tcp/) ஐப் பார்க்கவும்.
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+`version` என்பது `4` ஆக இருக்கும்போது மட்டுமே பயனுள்ளதாக இருக்கும். SOCKS4 டொமைன் பெயர் பரிமாற்றத்தை ஆதரிக்காது, எனவே இணைப்பதற்கு முன்பு டொமைன் உள்ளூரில் தீர்க்கப்பட வேண்டும்.
+
+</Callout>
+
+SOCKS4 வழியாக முன்னனுப்பப்படும் இணைப்புகளின் டொமைன் பெயர்களைத் தீர்ப்பதற்கான டொமைன் தீர்வியை அமைக்கிறது.
+
+இந்த விருப்பம் [domain_resolver](/configuration/shared/dial/#domain_resolver) போன்ற அதே வடிவமைப்பைப் பயன்படுத்துகிறது.
+
+அமைக்கப்படாதபோது, இயல்புநிலை DNS பயன்படுத்தப்படும்.
 
 ### டயல் புலங்கள் [#dial-fields]
 

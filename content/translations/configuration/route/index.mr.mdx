@@ -58,6 +58,7 @@ title: रूट
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // किंवा {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ tun अंतर्गत रूटिंग लूप टाळण्यास�
 
 `process_name`, `process_path` किंवा `process_path_regex` नियम अस्तित्वात असताना प्रोसेस पाथ शोध आपोआप सक्षम होतो.
 
+Android CLI वर, सॉकेट UID प्रथम अॅप्लिकेशन पॅकेजेस ओळखतात. लॉगिंग आणि पॅकेज/युझर नियम
+ओळखलेल्या अॅप्लिकेशनसाठी procfs फाइल-डिस्क्रिप्टर स्कॅन जबरदस्तीने न करता ही ओळख
+वापरतात; एक्झिक्युटेबल पथ अनुपस्थित असू शकतात. `process_name`, `process_path` किंवा `process_path_regex`
+वापरणारे नियम मॅचिंगसाठी आवश्यक असताना अद्याप पूर्ण पथ रिझॉल्व्ह करतात. पॅकेज मॅपिंग नसलेल्या नेटिव्ह प्रोसेसेस
+सर्वोत्तम-प्रयत्न पथ माहितीसाठी अल्पकालीन स्नॅपशॉट वापरतात.
+
 #### find_neighbor
 
 <Callout type="info" title="sing-box 1.14.0 पासून" />
@@ -187,7 +194,7 @@ tun अंतर्गत रूटिंग लूप टाळण्यास�
 
 <Callout type="info" title="sing-box 1.14.0 पासून" />
 
-रिमोट रूल-सेटद्वारे वापरल्या जाणाऱ्या डिफॉल्ट [HTTP क्लायंट](/configuration/shared/http-client/) चा टॅग.
+संसाधन डाउनलोडसाठी वापरल्या जाणाऱ्या डीफॉल्ट [HTTP क्लायंट](/configuration/shared/http-client/) चा टॅग.
 
 रिकामा असल्यास आणि `http_clients` परिभाषित केले असल्यास, पहिला HTTP क्लायंट वापरला जातो.
 
@@ -196,6 +203,17 @@ tun अंतर्गत रूटिंग लूप टाळण्यास�
 तपशीलांसाठी [डायल फील्ड](/configuration/shared/dial/#domain_resolver) पहा.
 
 `outbound.domain_resolver` द्वारे ओव्हरराइड केले जाऊ शकते.
+
+#### default_domain_match_strategy
+
+जेव्हा एखादा नियम [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy) सेट करत नाही तेव्हा डोमेन राउट नियमांद्वारे (आणि सोर्स रूल-सेटद्वारे) मॅच केलेले होस्टनेम निवडण्याची डीफॉल्ट रणनीती.
+
+उपलब्ध मूल्ये:
+
+- `as_is` / `prefer_sniffhost` (डीफॉल्ट): स्निफ केलेल्या होस्टनेमला प्राधान्य द्या, उपलब्ध नसल्यास मूळ गंतव्य डोमेन वापरा.
+- `prefer_fqdn`: मूळ गंतव्य डोमेनला प्राधान्य द्या, उपलब्ध नसल्यास स्निफ केलेले होस्टनेम वापरा.
+
+`fqdn_only` आणि `sniffhost_only` फक्त स्वतंत्र नियमांवर अनुमत आहेत आणि `default_domain_match_strategy` म्हणून वापरता येत नाहीत.
 
 #### default_network_strategy
 

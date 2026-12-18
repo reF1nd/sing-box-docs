@@ -18,8 +18,10 @@ Outbound `http` là ứng dụng khách proxy HTTP CONNECT.
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // Trường HTTP2 / Trường QUIC
@@ -77,11 +79,33 @@ Khi là `3`, [Trường HTTP2](#http2-fields) được thay thế bằng [Trư�
 
 Tắt tự động quay về phiên bản HTTP thấp hơn.
 
+#### h3_congestion_control
+
+Chọn thuật toán kiểm soát tắc nghẽn cho phía gửi cục bộ đối với các kết nối HTTP/3. Chỉ áp dụng cho HTTP/3.
+
+Các giá trị khả dụng: `new_reno`, `cubic`, `bbr`. Proxy HTTP từ chối `none` khi khởi động.
+
+Nếu bỏ qua trường này, giá trị mặc định là BBR trên cả máy khách và máy chủ (trong bản fork này). BBR sử dụng cấu hình Standard; các tham số về cấu hình và băng thông không được hiển thị. Thiết lập này chỉ ảnh hưởng đến việc gửi cục bộ, vì vậy hai peer có thể chọn các thuật toán khác nhau.
+
+Khi được cấu hình, `version` phải được đặt tường minh là `3`. Các bản dựng không có hỗ trợ QUIC sẽ từ chối cài đặt này.
+
+Trường này không thay đổi cơ chế hạ phiên bản dự phòng. Việc hạ phiên bản dự phòng ở máy khách vẫn do `disable_version_fallback` kiểm soát; cài đặt này không có tác dụng sau khi chuyển về HTTP/1 hoặc HTTP/2.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="Kể từ sing-box 1.15.0" />
 
 Xem [Ứng dụng khách HTTP](/configuration/shared/http-client/#connection_rotation_interval) để biết về xoay vòng kết nối HTTP/2 và HTTP/3.
+
+#### udp_fast_open
+
+Gửi các gói UDP qua `connect-udp` mà không chờ phản hồi của proxy. Mặc định bị tắt.
+
+Đường hầm sẵn sàng ngay khi yêu cầu được gửi; phản hồi được xác minh bất đồng bộ trong nền theo thời gian chờ bắt tay. Một yêu cầu bị từ chối hoặc hết thời gian chờ (ví dụ `407` hoặc `405`) sẽ đóng luồng và được báo cáo là lỗi kết nối ở các lần đọc hoặc ghi tiếp theo thay vì lỗi quay số. Cơ chế hạ phiên bản dự phòng không bị ảnh hưởng.
+
+Đối với HTTP/3, máy khách vẫn chờ SETTINGS của máy chủ để biết có thể dùng QUIC datagram hay không. Các QUIC datagram gửi sớm có thể bị hủy bởi các máy chủ không lưu đệm datagram cho các luồng yêu cầu chưa được chấp nhận.
+
+Chỉ `connect-udp` bị ảnh hưởng; TCP `CONNECT` luôn chờ phản hồi.
 
 #### tls
 

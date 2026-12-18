@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // Câmpuri de conectare
@@ -58,6 +59,12 @@ La verificare, cel puțin primele `n` sesiuni inactive sunt menținute deschise.
 
 Consultați [Metadate client AnyTLS](/manual/misc/anytls-client-metadata/).
 
+Când este omis, trimite `sing-anytls/0.0.13 sing-box/<version>` pentru compatibilitate. Aceasta este o identitate moștenită, nu versiunea bibliotecii rescrise. Un șir gol explicit trimite o setare `client=` goală fără identificarea clientului.
+
+#### disable_reuse
+
+Dezactivează reutilizarea conexiunii TLS. Implicit: false.
+
 #### tls
 
 **Obligatoriu**
@@ -67,3 +74,5 @@ Configurare TLS, consultați [TLS](/configuration/shared/tls/#outbound).
 ### Câmpuri de conectare [#dial-fields]
 
 Consultați [Câmpuri de conectare](/configuration/shared/dial/) pentru detalii.
+
+`tcp_fast_open` este acceptat.

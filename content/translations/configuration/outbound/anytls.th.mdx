@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // ฟิลด์ Dial
@@ -58,6 +59,12 @@ title: AnyTLS
 
 ดู [ข้อมูลเมตาไคลเอนต์ AnyTLS](/manual/misc/anytls-client-metadata/)
 
+เมื่อละเว้น จะส่ง `sing-anytls/0.0.13 sing-box/<version>` เพื่อความเข้ากันได้ นี่เป็นข้อมูลระบุตัวตนแบบเดิม ไม่ใช่เวอร์ชันของไลบรารีที่เขียนขึ้นใหม่ สตริงว่างที่ระบุโดยชัดแจ้งจะส่งการตั้งค่า `client=` แบบว่างโดยไม่มีข้อมูลระบุตัวตนของไคลเอนต์
+
+#### disable_reuse
+
+ปิดใช้งานการใช้การเชื่อมต่อ TLS ซ้ำ ค่าเริ่มต้น: false
+
 #### tls
 
 **จำเป็น**
@@ -67,3 +74,5 @@ title: AnyTLS
 ### ฟิลด์ Dial [#dial-fields]
 
 ดูรายละเอียดที่[ฟิลด์ Dial](/configuration/shared/dial/)
+
+รองรับ `tcp_fast_open`

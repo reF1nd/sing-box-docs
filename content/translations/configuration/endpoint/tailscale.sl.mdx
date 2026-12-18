@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // ali {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // ali {}
 
   ... // Polja za povezovanje
 }
@@ -204,6 +207,10 @@ Prezre regije DERP, ki jih zagotavlja koordinacijski strežnik.
 
 [Polja za povezovanje](/configuration/shared/dial/), ki se uporabljajo za neposredne povezave z drugimi vozlišči.
 
+`wireguard_dialer.udp_gso` nadzoruje UDP GSO za neposredne vtičnice vrstnikov (in vtičnice UDP `wireguard_dialer.detour`), neodvisno od polj za povezovanje na najvišji ravni.
+
+`wireguard_dialer.detour` je v nasprotju z `listen_port` in `relay_server_port`.
+
 #### listen_port
 
 <Callout type="info" title="Od različice sing-box 1.14.0" />
@@ -220,6 +227,18 @@ Vrata za poslušanje dohodnih posredniških povezav drugih vozlišč Tailscale.
 
 Statične končne točke, ki se oglašujejo za posredniški strežnik.
 
+#### tcp_congestion_control
+
+Izbere krmilnik preobremenitve za lokalnega pošiljatelja v notranjem skladu Go TCP te končne točke.
+
+Razpoložljive vrednosti: `reno`, `cubic`, `bbr`. Če polje izpustite, se uporabi privzeta vrednost BBR (v tem forku). Prazne vrednosti in `none` niso podprti.
+
+Vpliva samo na povezave TCP, ki jih zaključi ali vzpostavi notranji sklad Go TCP te končne točke. Ne vpliva na jedrni TCP, TCP, posredovan na ravni L3, UDP ali notranji QUIC. Vrstnika lahko izbereta različna algoritma. Nastavitev vpliva samo na podatke, ki jih pošilja ta končna točka; na primer, ko ta končna točka deluje kot izhodno vozlišče ali usmerjevalnik podomrežja, nadzoruje podatke TCP, ki jih njen notranji sklad pošilja nazaj vrstnikom v omrežju tailnet.
+
+Dovoljeno pri `system_interface: false` ali `system_interface: true`, vendar velja samo za povezave, ki jih obravnava notranji sklad Go TCP. Omogočanje sistemskega vmesnika ne povzroči, da bi ta nastavitev vplivala na jedrni TCP.
+
+Sprememba algoritma ne zagotavlja večje prepustnosti; preizkusite jo na dejanski omrežni poti.
+
 #### system_interface
 
 Ustvari sistemski vmesnik TUN za Tailscale.
@@ -227,6 +246,22 @@ Ustvari sistemski vmesnik TUN za Tailscale.
 #### system_interface_name
 
 Ime vmesnika TUN po meri. Privzeto se uporablja `tailscale` (ali `utun` v sistemu macOS).
+
+#### system_interface_gso
+
+<Callout type="info">
+
+Podprto samo v sistemu Linux.
+
+</Callout>
+
+Poskusi omogočiti splošno razbremenitev segmentacije za sistemski vmesnik.
+
+Privzeto omogočeno, ko je `system_interface` nastavljen na `true`. Nastavite na `false`, da onemogočite.
+
+Ta možnost nima učinka, ko je `system_interface` nastavljen na `false`.
+
+To nadzoruje sistemski vmesnik. Za vtičnice UDP, ki se uporabljajo za povezavo z vrstniki, glejte `wireguard_dialer.udp_gso` ([Polja za povezovanje](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ Privzeto se uporablja `Taildrop`.
 
 Dovoli, da se končna točka po potrebi odklopi.
 
+Aktivne odhodne povezave (vključno z izpeljanimi odhodnimi vnosi z možnostjo oznake `exit_node`), poizvedbe v teku iz [strežnika DNS Tailscale](/configuration/dns/server/tailscale/), ki se sklicuje na to končno točko, in zahteve v teku iz [ponudnika potrdil Tailscale](/configuration/shared/certificate-provider/tailscale/) ohranjajo aktivnost na zahtevo in odložijo začasno ustavitev do nedejavnosti. `ssh_server` in `taildrop_directory` med nedejavnostjo ne držita trajnih najemov.
+
+#### inner_domain_resolver
+
+Nastavi razreševalnik DNS, ki se uporablja za razreševanje ciljnih domenskih imen povezav, ki potekajo skozi tunel Tailscale.
+
+Uporablja se tudi za razreševanje še nerazrešenih domenskih ciljev, ko je ta končna točka izbrana za posredovanje na ravni L3.
+
+Ta možnost uporablja isto obliko zapisa kot [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Če ni nastavljena, veljajo obstoječa pravila usmerjanja DNS in privzeti DNS.
+
+Ta možnost ne vpliva na razreševanje naslova nadzorne ravnine, ki še naprej uporablja `domain_resolver` iz polj za povezovanje.
+
 ### Polja za povezovanje [#dial-fields]
 
 <Callout type="info">
 
-Polja za povezovanje v končnih točkah Tailscale nadzirajo samo način povezovanja z nadzorno ravnino in nimajo povezave z dejanskimi povezavami.
+Polja za povezovanje v končnih točkah Tailscale nadzorujejo samo, kako se te povežejo z nadzorno ravnino, in nimajo nobene zveze z dejanskimi povezavami. Neposredne povezave UDP z vrstniki (vključno z `udp_gso`) se konfigurirajo prek [wireguard_dialer](#wireguard_dialer).
 
 </Callout>
 

@@ -17,7 +17,8 @@ title: SOCKS
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // veya {}
 
   ... // Dial alanları
 }
@@ -64,6 +65,20 @@ Varsayılan olarak her ikisi de etkindir.
 UDP over TCP protokolü ayarları.
 
 Ayrıntılar için [UDP Over TCP](/configuration/shared/udp-over-tcp/) bölümüne bakın.
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+Yalnızca `version` değeri `4` olduğunda etkindir. SOCKS4 alan adı iletimini desteklemediğinden alan adının bağlantı öncesinde yerel olarak çözümlenmesi gerekir.
+
+</Callout>
+
+SOCKS4 üzerinden iletilen bağlantıların alan adlarını çözümlemek için alan adı çözümleyicisini ayarlar.
+
+Bu seçenek [domain_resolver](/configuration/shared/dial/#domain_resolver) ile aynı biçimi kullanır.
+
+Ayarlanmadığında varsayılan DNS kullanılır.
 
 ### Dial alanları [#dial-fields]
 

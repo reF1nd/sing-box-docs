@@ -36,7 +36,8 @@ negalima maršrutizuoti.
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -77,3 +78,12 @@ Palaikoma tik Linux sistemoje.
 Pradinis Linux iproute2 taisyklės indeksas.
 
 Numatytoji reikšmė – `100`.
+
+#### domain_resolver
+
+Nustato domenų sprendiklį, naudojamą dar neišspręstų paskirties domenų vardams nustatyti, kai šis
+išeinantis ryšys pasirenkamas L3 persiuntimui.
+
+Ši parinktis naudoja tą patį formatą kaip [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kai nenustatyta, naudojamas numatytasis DNS.

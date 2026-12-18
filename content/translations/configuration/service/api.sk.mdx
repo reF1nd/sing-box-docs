@@ -12,6 +12,10 @@ Android (pomocou funkcie vzdialeného ovládania) alebo cez
 
 Server prijíma aj požiadavky [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md).
 
+Integrovaný klient `sing-box api` môže posielať dotazy na túto službu. Na diagnostiku behového prostredia eBPF použite `sing-box api ebpf`; pridajte `--deep` na kontrolu vlastnených programov a máp na požiadanie. Pozri [Riešenie problémov s eBPF](/manual/misc/ebpf-troubleshooting/).
+
+Keď je zapnutá [experimentálna pozorovateľnosť](/configuration/experimental/observability/), na tento prijímač (listener) sa tiež pripojí vyhradené HTTP API `/observability/v1` a používa rovnaké `secret` a konfiguráciu TLS.
+
 ### Štruktúra [#structure]
 
 ```json

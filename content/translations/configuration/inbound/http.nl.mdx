@@ -12,6 +12,7 @@ title: HTTP
   ... // Luistervelden
   
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "admin",
@@ -42,6 +43,18 @@ Beschikbare waarden: `1`, `2`, `3`.
 Standaard worden `1` en `2` gebruikt.
 
 Voor `3` is TLS vereist.
+
+#### h3_congestion_control
+
+Selecteert de congestiecontroller voor de lokale zender van HTTP/3-verbindingen. Geldt alleen voor HTTP/3.
+
+Beschikbare waarden: `new_reno`, `cubic`, `bbr`. HTTP-proxy's weigeren `none` bij het opstarten.
+
+Als het veld wordt weggelaten, wordt zowel op de client als op de server standaard BBR gebruikt (in deze fork). BBR gebruikt het Standard-profiel; profiel- en bandbreedteparameters worden niet blootgesteld. De instelling heeft alleen invloed op lokaal verzenden, dus de twee peers kunnen verschillende algoritmen kiezen.
+
+Wanneer dit veld is geconfigureerd, moet `version` `3` bevatten. De standaardversielijst bevat `3` niet; schakel deze expliciet in. Builds zonder QUIC-ondersteuning weigeren deze instelling.
+
+Dit veld verandert niets aan versiefallback. De fallback aan clientzijde blijft beheerd door `disable_version_fallback`; de instelling heeft geen effect na fallback naar HTTP/1 of HTTP/2.
 
 #### tls
 

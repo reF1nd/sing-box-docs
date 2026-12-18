@@ -21,14 +21,24 @@ Endpoint `masque-client` adalah klien proxy IP melalui HTTP ([RFC 9484](https://
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
   "http2_connect_mode": "extended",
   "disable_capsule_context_id": false,
   "tls": {},
   "address": [],
+  // "address_mode": "static",
   "advertise_routes": [],
+  "warp": {
+    "enabled": false,
+    "private_key": "",
+    "peer_public_key": ""
+  },
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // atau {}
   "name": "",
   "mtu": 1280,
   "on_demand": false,
@@ -97,6 +107,24 @@ Jika `2`, [Field QUIC](#quic-fields) digantikan oleh [Field HTTP2](#http2-fields
 
 Menonaktifkan fallback otomatis ke versi HTTP yang lebih rendah.
 
+Saat fallback versi diaktifkan, HTTP/3 menghitung satu batas waktu pembukaan stream per percobaan pembukaan tunnel (dibatasi oleh `TCPConnectTimeout` dan setengah dari sisa batas waktu pemanggil jika ada). Percobaan ulang internal yang diizinkan dalam percobaan pembukaan tersebut berbagi batas waktu ini alih-alih mereset batas waktu luar penuh; anggaran waktu ini hanya berlaku untuk membuka stream tunnel HTTP/3, bukan untuk masa hidup sesi yang sudah terbentuk atau pembacaan respons. Jika HTTP/3 tidak tersedia (termasuk saat jalur QUIC tidak dapat membawa MTU tautan minimum 1280 byte) atau sesi yang sudah terbentuk gagal dengan error ketidaktersediaan HTTP/3 di luar penutupan yang disengaja dan perubahan jaringan, percobaan koneksi berikutnya akan melakukan fallback ke versi HTTP yang lebih rendah.
+
+#### h3_congestion_control
+
+Memilih pengendali kongesti pengirim lokal untuk koneksi HTTP/3. Hanya berlaku untuk HTTP/3.
+
+Nilai yang tersedia: `new_reno`, `cubic`, `bbr`, `none`.
+
+Mengabaikan bidang ini menggunakan BBR secara default baik di klien maupun server (di fork ini). BBR menggunakan profil Standard; parameter profil dan bandwidth tidak diekspos. Pengaturan ini hanya memengaruhi pengiriman lokal, sehingga kedua peer dapat memilih algoritma yang berbeda.
+
+Saat dikonfigurasi, `version` harus bernilai `3` atau tidak disertakan; `0` diterjemahkan ke versi default `3`. Build tanpa dukungan QUIC menolak pengaturan ini.
+
+Field ini tidak mengubah fallback versi. Fallback klien tetap dikontrol oleh `disable_version_fallback`; pengaturan ini tidak berpengaruh setelah fallback ke HTTP/1 atau HTTP/2.
+
+`none` melewati jendela kongesti luar dan pacing hanya untuk paket QUIC DATAGRAM yang membawa lalu lintas IP. Aliran kontrol, handshake, dan kapsul andal tetap menggunakan kontrol kongesti normal. Fallback kapsul tetap tersedia saat DATAGRAM tidak didukung. Paket yang dikecualikan tetap mempertahankan pelacakan ACK/kehilangan paket, MTU jalur dan batas sumber daya, serta menggunakan Not-ECT.
+
+Sebelum menggunakan `none`, pastikan lalu lintas yang melewati tunnel memiliki kontrol kongesti yang sesuai atau deployment menyediakan manajemen lalu lintas yang memadai. UDP atau KCP saja tidak memastikan hal ini. Latensi yang lebih rendah tidak dijamin. Konfigurasikan kedua peer untuk mengecualikan kedua arah pengiriman.
+
 #### connection_rotation_interval
 
 Lihat [Klien HTTP](/configuration/shared/http-client/#connection_rotation_interval) untuk rotasi koneksi HTTP/2 dan HTTP/3.
@@ -122,7 +150,37 @@ Wajib untuk HTTP/3.
 
 Daftar prefiks IP yang akan ditetapkan ke antarmuka.
 
-Diminta dari server jika kosong.
+Jika kosong, klien meminta alamat dari server melalui negosiasi `ADDRESS_REQUEST` wildcard standar (menerima alamat host dinamis atau yang dicadangkan oleh server), memulai perangkat tunnel lokal setelah alamat ditetapkan, dan memperbarui konfigurasi tunnel secara dinamis saat penetapan berubah.
+Saat dikonfigurasi dalam mode `static` (default saat `address_mode` tidak disertakan) atau mode Cloudflare WARP (`warp.enabled` bernilai `true`), perangkat tunnel lokal diinisialisasi dan dimulai dengan alamat ini saat endpoint dimulai (memungkinkan masuk lokal untuk melakukan bind pada alamat tersebut saat `system` bernilai `true` sebelum tunnel terhubung).
+Saat `address_mode` bernilai `request`, startup perangkat ditunda hingga negosiasi alamat awal menetapkan alamat yang efektif. Nama antarmuka yang dibuat secara otomatis tetap dicadangkan selama konfigurasi ulang tunnel dan pembangunan ulang perangkat.
+
+Cara alamat yang dikonfigurasi digunakan pada koneksi standar dikontrol oleh [address_mode](#address_mode) (secara default `static` saat tidak disertakan, sesuai dengan perilaku upstream).
+Dalam mode Cloudflare WARP (`warp.enabled` bernilai `true`), `address` selalu murni statis: setelah tunnel WARP terbentuk, klien menggunakan alamat ini untuk lalu lintas tunnel, melewati `ADDRESS_REQUEST`, dan mengabaikan kapsul alamat server.
+
+#### address_mode
+
+Memilih cara entri [address](#address) yang dikonfigurasi ditangani pada koneksi standar (non-WARP). Mengharuskan `address` tidak kosong dan tidak dapat diatur saat `warp.enabled` bernilai `true`.
+
+Nilai yang tersedia:
+
+- `static` (default saat tidak disertakan): mode alamat tetap yang ketat sesuai dengan perilaku resmi sing-box. Menggunakan prefiks yang dikonfigurasi secara langsung pada setiap koneksi, melewati `ADDRESS_REQUEST`, mengabaikan `ADDRESS_ASSIGN` dari server, menerima paket yang ditujukan ke prefiks ini selain [advertise_routes](#advertise_routes), mengizinkan beberapa prefiks per keluarga IP, dan memulai perangkat tunnel lokal lebih awal saat endpoint dimulai sehingga masuk lokal dapat melakukan bind pada alamat tersebut sebelum tunnel terhubung. Gunakan `static` (bersama dengan reservasi server yang cocok atau pengaturan server statis) saat klien tidak boleh menerima alamat alternatif.
+- `request`: negosiasi alamat pilihan RFC 9484 dengan fallback (maksimal satu prefiks IPv4 dan satu prefiks IPv6, tanpa IPv6 terpetakan IPv4). Hanya keluarga IP yang ada di `address` yang diminta dan diaktifkan secara lokal (alamat, rute, dan paket dari keluarga yang tidak dikonfigurasi akan difilter). Perangkat tunnel lokal tidak dimulai hingga negosiasi awal menetapkan setidaknya satu alamat yang efektif. Jika server mengonfirmasi IP host yang diminta, klien mempertahankan panjang prefiks antarmuka yang dikonfigurasi (misalnya `10.80.1.8/24`); jika server menetapkan IP atau prefiks jaringan alternatif (seperti saat IP yang diminta sedang digunakan, akun memiliki reservasi server yang berbeda, atau peer adalah server resmi yang mengabaikan permintaan eksplisit), klien mencatat peringatan dan secara ketat mengadopsi alamat serta panjang prefiks yang ditetapkan server. Jika keluarga yang diminta ditolak secara eksplisit tanpa penetapan fallback yang dapat digunakan, klien mencoba ulang keluarga tersebut sekali dengan `ADDRESS_REQUEST` wildcard (`0.0.0.0/32` atau `::/128`). Konfigurasi dual-stack menjadi siap dengan peringatan jika setidaknya satu keluarga yang dikonfigurasi menerima alamat yang valid; saat batas waktu negosiasi habis, klien melakukan fallback ke alamat valid yang sudah diterima dari server dan hanya memutus koneksi untuk mencoba ulang jika tidak ada alamat yang tersedia. Setelah aktif, pembaruan `ADDRESS_ASSIGN` berikutnya menerapkan perubahan alamat secara dinamis atau menjeda kesiapan pada penarikan penuh tanpa memutus sesi.
+
+Contoh:
+
+```json
+{
+  "address": ["10.80.1.8/24"],
+  "address_mode": "static"
+}
+```
+
+```json
+{
+  "address": ["10.80.1.8/24", "fd80::8/64"],
+  "address_mode": "request"
+}
+```
 
 #### advertise_routes
 
@@ -132,11 +190,119 @@ Server merutekan lalu lintas untuk prefiks yang diterima ke endpoint ini, yang k
 
 Server sing-box hanya menerima prefiks yang diizinkan oleh [users.allowed_routes](/configuration/endpoint/masque-server/#usersallowed_routes).
 
+Pada `address_mode: "request"`, rute diiklankan setelah negosiasi alamat awal berhasil dan difilter ke keluarga IP yang saat ini aktif (diperbarui atau ditarik secara otomatis jika keluarga aktif berubah atau semua alamat ditarik).
+Dalam mode Cloudflare WARP, `advertise_routes` ditolak saat `version` secara eksplisit bernilai `2`. Saat `version` tidak disertakan/`0` atau `3`, rute diiklankan pada sesi HTTP/3 dan dilewati dengan peringatan jika sesi melakukan fallback ke (atau dimulai tanpa QUIC pada) WARP HTTP/2.
+
+#### warp
+
+Mode kompatibilitas Cloudflare WARP MASQUE (`cf-connect-ip` melalui HTTP/3 atau HTTP/2).
+
+Saat `warp.enabled` bernilai `true`:
+
+- `address` dan `warp.private_key` wajib diisi. `warp.peer_public_key` wajib diisi kecuali `tls.insecure` bernilai `true` atau `tls.certificate_public_key_sha256` / `tls.certificate_sha256` dikonfigurasi.
+- Hanya `version` `0` (tidak disertakan, default `3`), `3`, dan `2` yang didukung; WARP tidak pernah melakukan fallback ke HTTP/1 atau HTTP/2 RFC 9484 standar.
+- Saat `version` tidak disertakan/`0` atau `3` dan `disable_version_fallback` bernilai `false` (default), ketidaktersediaan HTTP/3 akan melakukan fallback ke WARP HTTP/2 pada endpoint yang sama (`server`/`server_port` harus menerima QUIC/UDP maupun WARP HTTP/2/TCP, seperti endpoint dual-protokol `.2:443` Cloudflare). Sesi HTTP/2 yang aktif tetap terhubung dan akan memeriksa HTTP/3 kembali pada sambungan ulang berikutnya setelah masa backoff berakhir atau saat terjadi perubahan jaringan. Atur `disable_version_fallback` ke `true` untuk mengunci ke HTTP/3 saja; `version: 2` eksplisit dikunci ke WARP HTTP/2 saja.
+- Pada build tanpa dukungan QUIC (`!with_quic`), tidak menyertakan `version` (atau mengaturnya ke `0`) secara otomatis menggunakan WARP HTTP/2 tanpa mempedulikan `disable_version_fallback`, sedangkan `version: 3` eksplisit gagal dengan pesan bahwa QUIC tidak disertakan.
+- TLS diaktifkan secara otomatis dengan SNI default `consumer-masque.cloudflareclient.com` (ganti melalui `tls.server_name`, misalnya `zt-masque.cloudflareclient.com` untuk Zero Trust). Authority HTTP default adalah `cloudflareaccess.com` (`cloudflareaccess.com:443` untuk HTTP/2) dan jalur HTTP/3 default adalah `/`.
+- `username`, `password`, `protocol`, `http2_connect_mode`, `disable_capsule_context_id`, `address_mode`, engine TLS sistem (`apple` / `windows`), `tls.reality`, `tls.utls` saat `version` tidak disertakan/`0` atau `3`, dan `advertise_routes` dengan `version: 2` eksplisit tidak didukung.
+
+#### warp.enabled
+
+Aktifkan mode kompatibilitas Cloudflare WARP MASQUE.
+
+#### warp.private_key
+
+Kunci privat klien ECDSA P-256 yang terdaftar (base64 SEC1/PKCS#8 DER atau PEM).
+
+Sertifikat klien sementara yang ditandatangani sendiri dibuat sesuai kebutuhan dan dirotasi secara otomatis sebelum kedaluwarsa. Bertentangan dengan `tls.client_certificate` / `tls.client_key` statis.
+
+#### warp.peer_public_key
+
+Kunci publik endpoint Cloudflare WARP untuk penyematan kunci publik sertifikat (PEM `PUBLIC KEY` atau base64 PKIX SPKI DER). Bertentangan dengan `tls.certificate` kustom atau opsi penyematan sertifikat lainnya.
+
+#### Membuat konfigurasi WARP MASQUE
+
+Anda dapat mendaftarkan perangkat dan mencetak cuplikan JSON endpoint `masque-client` siap pakai melalui CLI:
+
+```bash
+sing-box generate warp-masque --accept-tos
+```
+
+Untuk HTTP/2 (`--version 2`), endpoint luar IPv6 (`--ipv6`), lisensi WARP+ (`--license <key>`), atau Cloudflare Zero Trust (`--jwt <token>`, saling eksklusif dengan `--license`):
+
+```bash
+sing-box generate warp-masque --version 2 --accept-tos
+sing-box generate warp-masque --license <warp-plus-license> --accept-tos
+sing-box generate warp-masque --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Secara default, pendaftaran bersifat stateless. Berikan `--account-file <path>` (disimpan dengan izin `0600` di Unix dan DACL terproteksi khusus pemilik di Windows) untuk menyimpan `device_id`, `token` manajemen, dan kunci privat klien sehingga Anda dapat menggunakan kembali perangkat tersebut nanti tanpa membuat pendaftaran baru:
+
+```bash
+# Daftarkan dan simpan kredensial
+sing-box generate warp-masque --account-file warp.json --accept-tos
+
+# Gunakan kembali akun tersimpan untuk beralih ke HTTP/2, IPv6, mengikat/mengubah lisensi WARP+, atau mengganti nama
+sing-box generate warp-masque --account-file warp.json --version 2
+sing-box generate warp-masque --account-file warp.json --ipv6
+sing-box generate warp-masque --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Putar kunci perangkat (atau ubah file akun WireGuard yang ada ke MASQUE)
+sing-box generate warp-masque --account-file warp.json --re-enroll
+
+# Batalkan pendaftaran perangkat di Cloudflare dan hapus file akun lokal
+sing-box generate warp-masque --account-file warp.json --delete
+```
+
+`stdout` mencetak konfigurasi endpoint yang berisi kunci privat klien; `--account-file` opsional juga menyimpan token bearer manajemen Cloudflare—jaga kerahasiaan keduanya. Jika pendaftaran baru gagal selama proses pendaftaran MASQUE setelah perangkat awal dibuat, file akun yang tersimpan mempertahankan checkpoint WireGuard awal yang valid dan dapat diselesaikan dengan `sing-box generate warp-masque --account-file <path> --re-enroll`.
+
+Konfigurasi `--version 3` yang dihasilkan secara eksplisit mengeluarkan `"version": 3` dan endpoint HTTP/3 dari API pendaftaran (biasanya `.1`). Untuk mengaktifkan fallback HTTP/3 → HTTP/2 pada endpoint yang sama, atur `server` dan `server_port` ke endpoint yang mendukung QUIC/UDP dan WARP HTTP/2/TCP (misalnya `162.159.198.2` / `443` untuk Consumer atau `162.159.197.2` / `443` untuk Zero Trust, dicetak pada `stderr`); agar build tanpa dukungan QUIC juga dapat berjalan pada WARP HTTP/2, jangan sertakan `version` atau atur ke `0`.
+
+#### tcp_congestion_control
+
+Memilih pengendali kongesti untuk pengirim lokal di stack TCP Go internal endpoint ini.
+
+Nilai yang tersedia: `reno`, `cubic`, `bbr`. Mengabaikan bidang ini menggunakan nilai default, BBR (di fork ini). Nilai kosong dan `none` tidak didukung.
+
+Hanya memengaruhi koneksi TCP yang diterminasi atau diinisiasi oleh stack TCP Go internal endpoint ini. Tidak memengaruhi TCP kernel, TCP yang diteruskan pada L3, UDP, atau QUIC bagian dalam. Peer dapat memilih algoritma yang berbeda; misalnya, konfigurasikan field ini di server untuk mengontrol data unduhan TCP yang dikirim oleh stack internalnya ke klien.
+
+Diizinkan baik dengan `system: false` maupun `system: true`, tetapi hanya berlaku untuk koneksi yang ditangani oleh stack TCP Go internal. Mengaktifkan antarmuka sistem tidak membuat pengaturan ini memengaruhi TCP kernel.
+
+Berlaku untuk HTTP/1, HTTP/2, dan HTTP/3, termasuk setelah fallback versi. Tidak memerlukan build dengan dukungan QUIC. Field ini independen dari `h3_congestion_control`, yang mengontrol kongesti HTTP/3 bagian luar, dan dapat dikombinasikan dengan nilainya yaitu `none`.
+
+Mengubah algoritma tidak menjamin throughput yang lebih tinggi; uji pada jalur jaringan yang sebenarnya.
+
 #### system
 
 Menggunakan antarmuka sistem.
 
 Memerlukan hak akses dan tidak boleh bertentangan dengan antarmuka sistem yang ada.
+
+#### gso
+
+<Callout type="info">
+
+Hanya didukung di Linux.
+
+</Callout>
+
+Mencoba mengaktifkan generic segmentation offload untuk antarmuka sistem.
+
+Diaktifkan secara default saat `system` bernilai `true`. Atur ke `false` untuk menonaktifkan.
+
+Opsi ini tidak berpengaruh saat `system` bernilai `false`.
+
+#### inner_domain_resolver
+
+Atur resolver DNS yang digunakan untuk nama domain tujuan saat endpoint ini dipilih sebagai keluar. Berlaku untuk TCP dan UDP.
+
+Opsi ini juga digunakan untuk meresolusi tujuan domain yang belum diresolusi saat endpoint ini dipilih untuk penerusan L3.
+
+Opsi ini menggunakan format yang sama dengan [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Jika tidak diatur, aturan perutean DNS yang ada dan DNS default akan berlaku. Tujuan IP tidak memerlukan resolusi domain.
+
+Opsi ini tidak memengaruhi resolusi alamat server MASQUE, yang tetap menggunakan `domain_resolver` dari Field Dial.
 
 #### name
 
@@ -173,3 +339,11 @@ Lihat [Field UDP NAT](/configuration/shared/udp-nat/) untuk detailnya.
 ### Field Dial [#dial-fields]
 
 Lihat [Field Dial](/configuration/shared/dial/) untuk detailnya.
+
+## Perutean (`preferred_by`)
+
+Saat direferensikan oleh aturan rute [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Mencocokkan rute yang diiklankan server hanya saat klien sudah dikonfigurasi dan siap (tidak cocok sebelum koneksi dibuat atau saat ditangguhkan).
+- Mematuhi batasan protokol pada rentang rute yang diiklankan untuk TCP, UDP, dan ICMP (lalu lintas kontrol ICMP cocok dengan rute yang dibatasi protokolnya; permintaan dengan jaringan yang tidak diketahui atau tidak ditentukan hanya cocok dengan rute protokol wildcard).
+- Tidak mencocokkan nama domain.

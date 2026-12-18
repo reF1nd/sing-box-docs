@@ -74,7 +74,7 @@ Consultați câmpurile `route-options` de mai jos.
 
 <Callout type="info">
 
-Acceptat doar pe Linux cu `auto_redirect` activat.
+TUN pe Linux acceptă bypass în kernel cu `auto_redirect` activat. [Inbound-ul eBPF](/configuration/inbound/ebpf/) pe Linux și Android poate aplica, de asemenea, un set limitat de reguli statice de bypass înainte de interceptare.
 
 </Callout>
 
@@ -89,9 +89,7 @@ Acceptat doar pe Linux cu `auto_redirect` activat.
 
 `bypass` ocolește sing-box la nivelul nucleului (kernel) pentru conexiunile `auto_redirect` în pre-potrivire.
 
-Pentru conexiunile care nu folosesc `auto_redirect` și pentru conexiunile deja stabilite,
-dacă `outbound` este specificat, comportamentul este identic cu `route`;
-în caz contrar, regula va fi omisă.
+Când o conexiune ajunge la rutarea obișnuită din spațiul utilizatorului, dacă `outbound` este specificat, comportamentul este identic cu `route`; în caz contrar, regula va fi omisă.
 
 #### outbound
 
@@ -103,8 +101,7 @@ Sunt acceptate [Opțiuni de etichetă](/configuration/shared/tag-options/).
 
 Eticheta ieșirii țintă.
 
-Dacă nu este specificat, regula se potrivește doar în [pre-potrivire](/configuration/shared/pre-match/)
-din `auto_redirect` și va fi omisă în alte contexte.
+Dacă nu este specificat, regula se aplică doar în timpul [pre-potrivirii](/configuration/shared/pre-match/) din auto redirect sau când [inbound-ul eBPF](/configuration/inbound/ebpf/) o poate instala în kernel și va fi omisă în alte contexte.
 
 #### Câmpuri route-options [#route-options-fields-1]
 
@@ -137,7 +134,7 @@ Conexiunile non-tun și conexiunile deja stabilite vor fi pur și simplu închis
 Pentru conexiunile TCP și UDP:
 
 - `default`: Răspunde cu TCP RST pentru conexiunile TCP și cu ICMP port unreachable pentru pachetele UDP.
-- `drop`: Elimină pachetele.
+- `drop`: Elimină pachetele. Atunci când sunt compilate de planul de date TC al [inbound-ului eBPF](/configuration/inbound/ebpf/#static-pre-match), regulile explicite `drop` elimină silențios porturile de destinație potrivite în kernel fără a trimite TCP RST sau erori ICMP.
 
 Pentru cererile ICMP echo:
 

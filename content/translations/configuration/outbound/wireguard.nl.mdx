@@ -2,9 +2,9 @@
 title: WireGuard
 ---
 
-<Callout type="error" title="Verouderd in sing-box 1.11.0">
+<Callout type="error" title="Verwijderd in sing-box 1.13.0">
 
-De WireGuard-outbound is verouderd en wordt verwijderd in sing-box 1.13.0. Zie [Migratie](/migration/#migrate-wireguard-outbound-to-endpoint).
+De uitgaande WireGuard-instantie is verouderd in sing-box 1.11.0 en verwijderd in sing-box 1.13.0. Gebruik in plaats daarvan [WireGuard-eindpunt](/configuration/endpoint/wireguard/) (waar opties zoals `gso` worden ondersteund) en bekijk [Migratie](/migration/#migrate-wireguard-outbound-to-endpoint).
 
 </Callout>
 
@@ -90,7 +90,7 @@ Aangepaste naam voor de systeeminterface.
 
 <Callout type="error" title="Verouderd in sing-box 1.11.0">
 
-GSO wordt automatisch ingeschakeld als het beschikbaar is.
+GSO wordt automatisch ingeschakeld indien beschikbaar. De uitgaande WireGuard-instantie is verwijderd in sing-box 1.13.0; configureer `gso` in plaats daarvan op [WireGuard-eindpunt](/configuration/endpoint/wireguard/).
 
 </Callout>
 

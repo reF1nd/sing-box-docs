@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // o {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // o {}
 
   ... // Camps de connexió
 }
@@ -204,6 +207,10 @@ Ignora les regions DERP proporcionades pel servidor de coordinació.
 
 [Camps de connexió](/configuration/shared/dial/) utilitzats per a les connexions directes amb altres nodes.
 
+`wireguard_dialer.udp_gso` controla el GSO UDP per als sòcols directes dels parells (i els sòcols UDP de `wireguard_dialer.detour`), independentment dels camps de connexió de nivell superior.
+
+`wireguard_dialer.detour` entra en conflicte amb `listen_port` i `relay_server_port`.
+
 #### listen_port
 
 <Callout type="info" title="Des de sing-box 1.14.0" />
@@ -220,6 +227,18 @@ El port on s’escolten les connexions de retransmissió entrants d’altres nod
 
 Punts finals estàtics que s’anuncien per al servidor de retransmissió.
 
+#### tcp_congestion_control
+
+Selecciona el controlador de congestió per a l’emissor local de la pila TCP de Go interna d’aquest punt final.
+
+Valors disponibles: `reno`, `cubic`, `bbr`. Ometre el camp utilitza el valor predeterminat, BBR (en aquest fork). Els valors buits i `none` no són compatibles.
+
+Només afecta les connexions TCP terminades o iniciades per la pila TCP de Go interna d’aquest punt final. No afecta el TCP del nucli, el TCP reexpedit en L3, l’UDP ni el QUIC intern. Els parells poden seleccionar algorismes diferents. La configuració només afecta les dades enviades per aquest punt final; per exemple, quan aquest punt final actua com a node de sortida o encaminador de subxarxa, controla les dades TCP que la seva pila interna envia de tornada als parells de la tailnet.
+
+Es permet tant amb `system_interface: false` com amb `system_interface: true`, però només s’aplica a les connexions gestionades per la pila TCP de Go interna. Activar la interfície del sistema no fa que aquesta configuració afecti el TCP del nucli.
+
+Canviar d’algorisme no garanteix un rendiment més alt; fes proves a la ruta de xarxa real.
+
 #### system_interface
 
 Crea una interfície TUN del sistema per a Tailscale.
@@ -227,6 +246,22 @@ Crea una interfície TUN del sistema per a Tailscale.
 #### system_interface_name
 
 Nom personalitzat de la interfície TUN. Per defecte s’utilitza `tailscale` (o `utun` a macOS).
+
+#### system_interface_gso
+
+<Callout type="info">
+
+Només és compatible amb Linux.
+
+</Callout>
+
+Intenta activar la descàrrega genèrica de segmentació per a la interfície del sistema.
+
+Activada per defecte quan `system_interface` és `true`. Estableix el valor a `false` per desactivar-la.
+
+Aquesta opció no té efecte quan `system_interface` és `false`.
+
+Aquesta opció controla la interfície del sistema. Per als sòcols UDP utilitzats per arribar als parells, consulta `wireguard_dialer.udp_gso` ([Camps de connexió](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ Per defecte s’utilitza `Taildrop`.
 
 Permet desconnectar el punt final quan calgui.
 
+Les connexions de sortida actives (incloent-hi les sortides derivades mitjançant l’opció d’etiqueta `exit_node`), les consultes en curs d’un [servidor DNS Tailscale](/configuration/dns/server/tailscale/) que faci referència a aquest punt final i les sol·licituds en curs d’un [proveïdor de certificats Tailscale](/configuration/shared/certificate-provider/tailscale/) mantenen l’activitat sota demanda i posposen la suspensió fins que quedi inactiu. `ssh_server` i `taildrop_directory` no mantenen concessions permanents mentre estan inactius.
+
+#### inner_domain_resolver
+
+Estableix el resolutor DNS utilitzat per resoldre els noms de domini de destinació de les connexions que passen pel túnel Tailscale.
+
+També s’utilitza per resoldre destinacions de domini no resoltes quan aquest punt final se selecciona per a la reexpedició L3.
+
+Aquesta opció utilitza el mateix format que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Quan no està configurada, s’apliquen les regles d’encaminament DNS existents i el DNS per defecte.
+
+Aquesta opció no afecta la resolució de l’adreça del pla de control, que continua utilitzant `domain_resolver` dels camps de connexió.
+
 ### Camps de connexió [#dial-fields]
 
 <Callout type="info">
 
-Als punts finals Tailscale, els camps de connexió només controlen com es connecta al pla de control i no tenen res a veure amb les connexions reals.
+Els camps de connexió als punts finals Tailscale només controlen com es connecta al pla de control i no tenen res a veure amb les connexions reals. Les connexions UDP directes amb els parells (incloent-hi `udp_gso`) es configuren mitjançant [wireguard_dialer](#wireguard_dialer).
 
 </Callout>
 

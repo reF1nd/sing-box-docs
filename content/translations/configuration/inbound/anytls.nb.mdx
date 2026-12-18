@@ -18,7 +18,17 @@ title: AnyTLS
     }
   ],
   "padding_scheme": [],
-  "tls": {}
+  "tls": {},
+  "fallback": {
+    "server": "127.0.0.1",
+    "server_port": 8080
+  },
+  "fallback_for_alpn": {
+    "http/1.1": {
+      "server": "127.0.0.1",
+      "server_port": 8081
+    }
+  }
 }
 ```
 
@@ -57,3 +67,23 @@ Standard utfyllingsoppsett:
 #### tls
 
 TLS-konfigurasjon, se [TLS](/configuration/shared/tls/#inbound).
+
+#### fallback
+
+<Callout type="error">
+
+Det finnes ingen bevis for at GFW oppdager og blokkerer AnyTLS-servere basert på HTTP-svar, og å åpne standard http/s-port på serveren er en langt større signatur.
+
+</Callout>
+
+Konfigurasjon av tilbakefallsserver. Deaktivert hvis `fallback` og `fallback_for_alpn` er tomme.
+
+#### fallback_for_alpn
+
+Konfigurasjon av tilbakefallsserver for angitt ALPN.
+
+Hvis ikke tom, avvises TLS-tilbakefallsforespørsler med ALPN som ikke finnes i denne tabellen.
+
+Krever TLS. Hvis ingen ALPN forhandles, brukes `fallback`; tilkoblingen
+avvises når ingen standard tilbakefallsserver er konfigurert. De opprinnelige forespørselsdataene
+videresendes til den valgte tilbakefallsserveren.

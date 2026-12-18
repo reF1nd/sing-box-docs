@@ -15,6 +15,7 @@ title: Snell
 
   "version": 5,
   "psk": "password",
+  "multi_user_authentication": "userkey",
   "users": [
     {
       "name": "sekai",
@@ -35,7 +36,7 @@ title: Snell
   ... // Polja za osluškivanje
 
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "users": [
     {
       "name": "sekai",
@@ -58,28 +59,33 @@ Pojedinosti potražite u [Polja za osluškivanje](/configuration/shared/listen/)
 
 Verzija protokola Snell, jedna od `5` `6`.
 
-Verzija `5` podržava HTTP zamagljivanje (`obfs_mode`); verzija `6` zamjenjuje ga
-oblikovanjem prometa (`mode`) i zahtijeva `psk` duljine od 12 do 255 bajtova.
+Verzija `5` podržava HTTP zamagljivanje i način QUIC Proxy Mode. Verzija `6` zamjenjuje
+zamagljivanje oblikovanjem prometa i zahtijeva PSK duljine od 12 do 255 bajtova.
 
-<Callout type="info">
-
-Budući da namjerno ne podržavamo QUIC proxy način rada protokola Snell v5, mrežni protokol v5
-praktički je identičan verziji v4, pa nije osiguran zaseban v4 poslužitelj niti v5 klijent.
-
-</Callout>
+Radi kompatibilnosti s klijentom Surge, dolazna konfiguracija verzije `6` također osluškuje UDP na Snell
+priključku i prihvaća zastarjeli mrežni format v5 QUIC Proxy. Standardni v6 UDP promet
+i dalje koristi UDP over TCP.
 
 #### psk
 
-**Obavezno**
-
-Unaprijed podijeljeni ključ.
+Obvezno u jednokorisničkom načinu i višekorisničkom načinu `userkey`. Mora biti izostavljeno u
+višekorisničkom načinu `psk`.
 
 #### users
 
-Korisnici Snell.
+Snell korisnici.
 
-Kada je postavljeno, poslužitelj radi u višekorisničkom načinu: svaki unos ima `name` (neobavezno, koristi se u
-zapisnicima) i `userkey` (ključ korisnika).
+Uz `multi_user_authentication: userkey`, svaki korisnik mora sadržavati `userkey` i
+ne smije sadržavati `psk`. Uz `multi_user_authentication: psk`, svaki korisnik mora
+sadržavati neovisan `psk` i ne smije sadržavati `userkey`.
+
+#### multi_user_authentication
+
+Način višekorisničke autentikacije, jedan od `userkey` ili `psk`. Zadano je
+`userkey`. Ova opcija vrijedi samo kada je konfigurirano polje `users`.
+
+Način `psk` podržava v5 i v6 `default` / `unshaped`. Odbija se za v6
+`unsafe-raw`, gdje protokol ne koristi PSK kriptografski.
 
 #### obfs_mode
 
@@ -88,6 +94,9 @@ zapisnicima) i `userkey` (ključ korisnika).
 Način HTTP zamagljivanja, jedan od `none` `http`.
 
 Zadano se koristi `none`.
+
+TLS simple-obfs namjerno nije podržan. Koristite dolaznu konfiguraciju [ShadowTLS](/configuration/inbound/shadowtls/)
+ispred Snella kada je potrebna TLS kamuflaža.
 
 #### mode
 

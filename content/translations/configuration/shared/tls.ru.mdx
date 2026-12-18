@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ title: TLS
 Поддерживаемые поля:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ title: TLS
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 Неподдерживаемые поля:
@@ -277,9 +282,21 @@ TLS 1.3 согласуется только в Windows 11 или Windows Server 
 
 #### server_name
 
-Используется для проверки имени хоста в полученных сертификатах, если не задан insecure.
+Используется для проверки имени хоста в возвращённых сертификатах, если не указаны `certificate_server_name` или `insecure`.
 
 Оно также включается в рукопожатие клиента для поддержки виртуального хостинга, если это не IP-адрес.
+
+#### certificate_server_name
+
+<Callout type="info" title="Начиная с sing-box 1.14.0" />
+
+**Только для клиента**
+
+Переопределяет имя сервера, используемое для проверки имени хоста в возвращённых сертификатах.
+
+В отличие от `server_name`, этот параметр не влияет на имя сервера, передаваемое в ClientHello (SNI).
+
+Если поле пустое, для проверки имени хоста сертификата используется `server_name`.
 
 #### insecure
 
@@ -364,6 +381,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # Для сертификата с удаленного сервера
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**Только для клиента**
+
+Один отпечаток SHA-256 всего сертификата в кодировке DER в шестнадцатеричном формате.
+Допускаются прописные и строчные буквы, двоеточия в качестве разделителей и пробелы по краям.
+
+Совпавший конечный сертификат (leaf) принимается без проверки имени хоста, срока действия или системной цепочки доверия.
+Совпавший сертификат УЦ (CA) в цепочке используется как якорь доверия; затем проверяются цепочка, имя хоста, срок действия и назначение server-auth конечного сертификата.
+Закреплённый CA должен присутствовать в цепочке, полученной движком; системные движки могут предоставлять цепочку, построенную операционной системой.
+
+Взаимоисключающе с `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` и включённым `reality`; одновременная настройка вызывает ошибку.
+Может сочетаться с `insecure: true`, что не отключает проверку отпечатка.
+Поддерживается в Go TLS, uTLS, Apple/Windows TLS и движке Apple HTTP.
+Go TLS и uTLS также допускают `disable_sni`; закреплённые CA по-прежнему проверяют целевое имя хоста.
+
+Сгенерируйте отпечаток с помощью:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

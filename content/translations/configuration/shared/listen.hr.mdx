@@ -12,6 +12,7 @@ title: Polja za osluškivanje
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Polja za osluškivanje
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ Interval za TCP keep-alive.
 
 Zadano se koristi `75s`.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="Od verzije sing-box 1.13.0" />
+
+Broj TCP keep-alive provjera.
+
+Koristi zadanu vrijednost sustava ako nije postavljeno ili je postavljeno na `0`.
+
+#### udp_gso
+
+Dopušta generičko rasterećenje segmentacije (GSO) za UDP odgovore klijentima na ovoj dolaznoj konfiguraciji, uključujući QUIC prijenose temeljene na quic-go.
+
+Izostavljanje ovog polja ili postavljanje na `true` zadržava automatsko otkrivanje. Postavljanje na `false` onemogućuje segmentaciju slanja uz zadržavanje uobičajenih skupnih UDP slanja i primanja.
+Ovo ne kontrolira GRO na strani primanja ni opciju `gso` za TUN. Protokoli koji koriste druge mrežne mehanizme nisu kontrolirani ovom opcijom.
+
+`SING_BOX_DISABLE_GSO=true`, koji se čita pri pokretanju procesa, globalno onemogućuje GSO za sing UDP, quic-go, WireGuard, Tailscale i NetBird.
+`QUIC_GO_DISABLE_GSO=true` i dalje onemogućuje GSO samo u quic-go. `udp_gso: true` ne može nadjačati ove zabrane ni ograničenja platforme.
+
 #### udp_fragment
 
 Omogućuje UDP fragmentaciju.
@@ -222,3 +243,11 @@ u odgovoru se šalje izvorna adresa paketa umjesto preslikane domene.
 
 Ova se opcija koristi za kompatibilnost s klijentima koji
 ne podržavaju primanje UDP paketa s adresama domena, kao što je Surge.
+
+#### proxy_protocol
+
+Parsira [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) u zaglavlju veze.
+
+#### proxy_protocol_accept_no_header
+
+Prihvaća veze bez zaglavlja Proxy Protocol.

@@ -100,6 +100,7 @@ title: ルートルール
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: ルートルール
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: ルートルール
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ title: ルートルール
 #### domain_regex
 
 正規表現を使用してドメインにマッチします。
+
+#### domain_match_strategy
+
+このルールのドメイン条件（`domain`、`domain_suffix`、`domain_keyword`、`domain_regex`、および `preferred_by` のドメインマッチング）で一致対象とするホスト名を選択します。論理ルールは、戦略を指定していない子ルールに自身の戦略を渡します。
+
+利用可能な値:
+
+- `as_is`（デフォルト）: [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy)（または親の論理ルールの戦略）を継承します。
+- `prefer_sniffhost`: スニッフィングされたホスト名を優先し、利用できない場合は元の宛先ドメインにフォールバックします。
+- `prefer_fqdn`: 元の宛先ドメインを優先し、利用できない場合はスニッフィングされたホスト名にフォールバックします。
+- `fqdn_only`: 元の宛先ドメインのみに一致します。
+- `sniffhost_only`: スニッフィングされたホスト名のみに一致します。
 
 #### geosite
 
@@ -433,7 +449,7 @@ Clashモードにマッチします。
 
 <Callout type="info">
 
-AndroidおよびAppleプラットフォームのグラフィカルクライアントでのみサポートされています。
+AndroidおよびAppleプラットフォームのグラフィカルクライアントとAndroidコアでのみサポートされます。
 
 </Callout>
 

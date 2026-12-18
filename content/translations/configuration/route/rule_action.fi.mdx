@@ -74,7 +74,7 @@ Katso `route-options`-kentät alta.
 
 <Callout type="info">
 
-Tuettu vain Linuxissa, kun `auto_redirect` on käytössä.
+Linux TUN tukee ytimen ohitusta (kernel bypass), kun `auto_redirect` on käytössä. Linuxissa ja Androidissa [eBPF-sisääntulo](/configuration/inbound/ebpf/) voi myös soveltaa rajattua joukkoa staattisia ohitussääntöjä ennen sieppausta.
 
 </Callout>
 
@@ -89,9 +89,7 @@ Tuettu vain Linuxissa, kun `auto_redirect` on käytössä.
 
 `bypass` ohittaa sing-boxin ydintasolla `auto_redirect`-yhteyksissä esitäsmäytyksen aikana.
 
-Muiden kuin `auto_redirect`-yhteyksien ja jo muodostettujen yhteyksien kohdalla
-toiminta on sama kuin `route`-toiminnolla, jos `outbound` on määritetty;
-muuten sääntö ohitetaan.
+Kun yhteys saavuttaa tavallisen käyttäjätilan reitityksen, jos `outbound` on määritetty, toiminta on sama kuin `route`; muussa tapauksessa sääntö ohitetaan.
 
 #### outbound
 
@@ -103,8 +101,7 @@ muuten sääntö ohitetaan.
 
 Kohde-outboundin tunniste.
 
-Jos tätä ei määritetä, sääntö täsmää vain `auto_redirect`-yhteyksien
-[esitäsmäytyksessä](/configuration/shared/pre-match/) ja ohitetaan muissa yhteyksissä.
+Jos ei ole määritetty, sääntö pätee vain automaattisen uudelleenohjauksen [esitäsmäytyksen](/configuration/shared/pre-match/) aikana tai kun [eBPF-sisääntulo](/configuration/inbound/ebpf/) voi asentaa sen ytimeen, ja se ohitetaan muissa yhteyksissä.
 
 #### route-options-kentät [#route-options-fields-1]
 
@@ -137,7 +134,7 @@ Muut kuin tun-yhteydet ja jo muodostetut yhteydet yksinkertaisesti suljetaan.
 TCP- ja UDP-yhteyksille:
 
 - `default`: Vastaa TCP RST -paketilla TCP-yhteyksille ja ICMP port unreachable -viestillä UDP-paketeille.
-- `drop`: Pudota paketit.
+- `drop`: Pudota paketit. Kun [eBPF-sisääntulon](/configuration/inbound/ebpf/#static-pre-match) TC-datataso kääntää ne, eksplisiittiset `drop`-säännöt pudottavat vastaavat kohdeportit äänettömästi ytimessä lähettämättä TCP RST -paketteja tai ICMP-virheitä.
 
 ICMP-kaikupyynnöille:
 

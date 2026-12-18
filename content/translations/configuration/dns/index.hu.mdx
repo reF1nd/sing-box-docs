@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // vagy {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // Elavult
@@ -93,11 +97,35 @@ Az `independent_cache` elavult, és a sing-box 1.16.0 verziójában eltávolít�
 
 Különleges célokra az egyes DNS-kiszolgálók gyorsítótárát egymástól függetlenné teszi. Engedélyezése kissé rontja a teljesítményt.
 
+#### round_robin_cache
+
+A gyorsítótárazott válaszokban szereplő címek sorrendjének round-robin módon történő forgatása.
+
 #### cache_capacity
 
 Az LRU-gyorsítótár kapacitása.
 
 Az 1024-nél kisebb értékek figyelmen kívül maradnak.
+
+#### min_cache_ttl
+
+Minimális DNS-gyorsítótár TTL másodpercben.
+
+Az ennél alacsonyabb TTL-értékeket a válasz gyorsítótárazása és visszaadása előtt megnöveli.
+
+A `0` érték letiltja a minimális TTL-korlátot.
+
+#### max_cache_ttl
+
+Maximális DNS-gyorsítótár TTL másodpercben.
+
+Az ennél magasabb TTL-értékeket a válasz gyorsítótárazása és visszaadása előtt csökkenti.
+
+A `0` érték letiltja a maximális TTL-korlátot. Ha egyik opció sincs megadva, a DNS-válaszból származó TTL marad érvényben.
+
+Ha a `min_cache_ttl` nagyobb, mint a nem nulla `max_cache_ttl`, akkor mindkét korlátként a `min_cache_ttl` értéke érvényesül.
+
+A szabályszintű `rewrite_ttl` művelet e korlátok után kerül alkalmazásra, és elsőbbséget élvez velük szemben.
 
 #### optimistic
 
@@ -143,6 +171,14 @@ A DNS-lekérdezések megválaszolása után eltárolja az IP-címek fordított l
 
 Mivel ez a folyamat arra épül, hogy az alkalmazás a kérés előtt feloldja a tartománynevet, problémás lehet olyan
 környezetekben, mint a macOS, ahol a DNS-t a rendszer proxyzza és gyorsítótárazza.
+
+#### allow_resolver_discovery
+
+Engedélyezi, hogy a feloldófelderítési lekérdezések a szokásos DNS-szabályokat és szerverválasztást kövessék.
+
+Alapértelmezés szerint le van tiltva. Letiltott állapotban azok az SVCB-lekérdezések, amelyek neve `_dns.` előtaggal kezdődik (kis- és nagybetűre nem érzékeny), például a `_dns.resolver.arpa.`, üres, sikeres választ (`NOERROR`) kapnak még a DNS-szabályok kiértékelése és az upstream szerverek megkérdezése előtt.
+
+Állítsa `true` értékre e beépített elutasítás feloldásához. A DNS-szabályok továbbra is elutasíthatják ezeket a lekérdezéseket. Más lekérdezéstípusokat és neveket ez nem érint.
 
 #### client_subnet
 

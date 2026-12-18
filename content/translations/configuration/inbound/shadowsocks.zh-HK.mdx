@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ title: Shadowsocks
 #### multiplex
 
 參閱[多工](/configuration/shared/multiplex/#入站)了解詳情。
+
+#### obfs_mode
+
+TCP 連線的 Simple-obfs 混淆模式。原生 UDP 封包不會進行混淆。
+
+可選 `http`、`tls`，或留空以停用。
+
+#### obfs_host
+
+為設定相容性而接受此欄位；此欄位對入站沒有任何效果。
+
+偽裝主機名稱由用戶端設定。伺服器不會驗證 HTTP Host 或 TLS SNI。

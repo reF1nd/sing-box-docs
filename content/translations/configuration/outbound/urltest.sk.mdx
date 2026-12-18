@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ title: URLTest
 
 </Callout>
 
-**Povinné**
-
 Zoznam tagov odchádzajúcich spojení na testovanie.
+
+#### providers
+
+Zoznam značiek [Poskytovateľov](/configuration/provider/) na testovanie.
+
+#### exclude
+
+Regulárny výraz na vylúčenie pri filtrovaní uzlov `providers`.
+
+#### include
+
+Regulárny výraz na zahrnutie pri filtrovaní uzlov `providers`.
 
 #### url
 
@@ -57,6 +78,26 @@ Tolerancia testu v milisekundách. Ak je prázdne, použije sa `50`.
 #### idle_timeout
 
 Časový limit nečinnosti. Ak je prázdne, použije sa `30m`.
+
+#### use_all_providers
+
+Či sa majú na testovanie použiť všetci poskytovatelia. Ak je prázdne, použije sa `false`.
+
+#### fallback
+
+Konfigurácia záložného výberu.
+
+Po zapnutí sa namiesto odchádzajúceho pripojenia s najnižšou latenciou vyberie prvé dostupné odchádzajúce pripojenie v poradí konfigurácie.
+
+##### fallback.enabled
+
+Zapne záložný výber.
+
+##### fallback.max_delay
+
+Maximálne prijateľné oneskorenie (trvanie, napríklad `"1s"` alebo `"500ms"`).
+
+Odchádzajúce pripojenie, ktorého oneskorenie prekročí túto hodnotu, sa preskočí. Ak túto hodnotu prekročí každé dostupné odchádzajúce pripojenie, vyberie sa spomedzi preskočených to s najnižším oneskorením.
 
 #### interrupt_exist_connections
 

@@ -16,6 +16,7 @@ title: MASQUE 伺服器
   ... // 監聽欄位
 
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "",
@@ -28,7 +29,10 @@ title: MASQUE 伺服器
   "path": "",
   "address": [],
   "advertise_routes": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // 或 {}
   "name": "",
   "mtu": 1280,
 
@@ -59,6 +63,22 @@ title: MASQUE 伺服器
 
 `3` 需要 TLS。
 
+#### h3_congestion_control
+
+選擇 HTTP/3 連線的本機傳送端壅塞控制演算法。僅適用於 HTTP/3。
+
+可用值：`new_reno`、`cubic`、`bbr`、`none`。
+
+省略此欄位時，用戶端與伺服器端皆預設使用 BBR（在此分支版本中）。BBR 使用 Standard 設定檔；不公開設定檔與頻寬參數。此設定僅影響本地傳送，因此通訊雙方可選擇不同的演算法。
+
+設定此欄位時，`version` 必須包含 `3`。預設版本清單包含 `3`。不包含 QUIC 支援的建置會拒絕此設定。
+
+此欄位不會變更版本回退行為。用戶端回退仍由 `disable_version_fallback` 控制；回退至 HTTP/1 或 HTTP/2 後，此設定不會生效。
+
+`none` 僅對承載 IP 流量的 QUIC DATAGRAM 封包繞過外層壅塞視窗與 pacing。控制串流、交握與可靠 Capsule 仍保留正常的壅塞控制。當不支援 DATAGRAM 時，仍可使用 Capsule 回退。獲得豁免的封包仍保留 ACK／遺失追蹤、路徑 MTU 與資源限制，並使用 Not-ECT。
+
+使用 `none` 前，請確認隧道內的流量具備適當的壅塞控制，或部署環境提供合適的流量管理。僅憑 UDP 或 KCP 本身並不足以確認這一點。不保證能降低延遲。若要豁免雙向傳送，請在兩端分別進行設定。
+
 #### users
 
 HTTP 使用者，透過 `Authorization` 標頭驗證。
@@ -69,6 +89,62 @@ HTTP 使用者，透過 `Authorization` 標頭驗證。
 
 為該使用者保留的 [address](#address) 範圍內 IP 前綴清單。
 
+`users[].address` 使用統一的 `VPNServerUser` CIDR 前綴結構（接受單一 CIDR 字串或 CIDR 前綴清單）。使用 `/32`（IPv4）或 `/128`（IPv6）保留固定主機位址，或使用較大的已遮罩 CIDR 前綴（例如 `/28`）保留每位使用者的專屬位址池。省略 `address` 或將其設為 `[]` 會使用共用動態位址池。
+
+- 設定 `users[].address` 需要非空的 `username`。共用相同 `username` 的多筆項目不可定義彼此衝突的 `address` 清單。
+- 每個前綴皆須為有效且已遮罩的網路前綴（主機位元清零），包含在同 IP 位址族的已設定頂層 `address` 位址池內，且須至少包含一個可分配的位址（排除伺服器自身位址、網路位址與 IPv4 廣播位址）。
+- 不同使用者的保留位址池不可重疊。
+- 保留的使用者前綴會從共用動態分配器中排除，其他工作階段即使在擁有該前綴的使用者離線時，也無法認領這些位址或將其用作來源位址（包含透過 `advertise_routes`）。
+- 當使用者在某個 IP 位址族擁有保留位址池時，該使用者的工作階段僅會從該專屬位址池分配；若所有已設定的位址族皆無可用位址（例如 `/32` 或 `/128` 保留位址已被進行中的工作階段佔用），新的工作階段會以 `503 Service Unavailable` 被拒絕。在雙堆疊設定中，若僅對其中一個 IP 位址族保留前綴，另一個位址族仍會保留共用動態分配。
+- 當用戶端針對特定主機 IP（`/32` 或 `/128`）傳送明確的 RFC 9484 `ADDRESS_REQUEST` 時，若該 IP 在對應的位址池內可分配、允許該使用者使用（若該位址族已為該使用者設定專屬位址池，則須位於該位址池內；否則須位於所有其他使用者的保留位址池之外），且目前未被其他工作階段佔用，伺服器會將工作階段切換至該 IP；否則伺服器會依 RFC 9484 拒絕該請求並保留現有分配。對於動態或匿名工作階段，用戶端請求的 IP 會在工作階段關閉時釋放回位址池，而非永久保留。
+- 作用中的位址分配會維持繫結至其所屬工作階段，且僅會在該工作階段切換位址或中斷連線時由該工作階段釋放。
+
+欄位片段範例（請補上監聽欄位與 TLS 欄位以構成可執行的設定）：
+
+```json
+{
+  "type": "masque-server",
+  "address": [
+    "10.80.1.1/24",
+    "fd00::1/64"
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "password": "<password>",
+      "address": [
+        "10.80.1.8/32",
+        "fd00::8/128"
+      ]
+    },
+    {
+      "username": "bob",
+      "password": "<password>",
+      "address": [
+        "10.80.1.16/28"
+      ]
+    },
+    {
+      "username": "other",
+      "password": "<password>"
+    }
+  ]
+}
+```
+
+<Callout type="warn" title="從舊版裸 IP 位址遷移">
+
+`users[].address` 不再接受裸 IP 字串；請將固定主機保留位址轉換為 `/32` 或 `/128` CIDR 前綴：
+
+| 舊值 | 新 CIDR 值 |
+|---|---|
+| `"10.80.1.8"` | `"10.80.1.8/32"` |
+| `"fd00::8"` | `"fd00::8/128"` |
+| `["10.80.1.8", "fd00::8"]` | `["10.80.1.8/32", "fd00::8/128"]` |
+| 多位址使用者位址池 | 有效且已遮罩的 CIDR 前綴（例如 `"10.80.1.16/28"`） |
+
+</Callout>
+
 #### users.allowed_routes
 
 允許該使用者向伺服器通告的 IP 前綴清單。
@@ -76,6 +152,8 @@ HTTP 使用者，透過 `Authorization` 標頭驗證。
 通告的路由會被限制在這些前綴範圍內，並排除通道網路。
 
 預設不接受任何通告的路由。
+
+設定 `users[].allowed_routes` 需要非空的 `username`，且共用相同 `username` 的多筆項目不可定義彼此衝突的非空 `allowed_routes` 清單。每筆項目皆須為已遮罩的網路前綴，且不可完全包含於伺服器 `address` 位址池內，不同使用者之間的允許路由亦不可重疊。允許設定包含隧道網路的超網前綴，系統會在計算實際允許集合時扣除隧道網路；工作階段最終接受的路由為用戶端通告的路由與該使用者實際允許集合的交集。
 
 #### tls
 
@@ -105,11 +183,51 @@ IP 代理資源的 URI 範本路徑，可以包含 `target` 和 `ipproto` 變數
 
 預設通告所有位址。
 
+#### tcp_congestion_control
+
+選擇此端點內部 Go TCP 堆疊中本機傳送端的壅塞控制演算法。
+
+可用值：`reno`、`cubic`、`bbr`。省略此欄位將使用預設值 BBR（在此分支版本中）。不支援空值與 `none`。
+
+僅影響由此端點內部 Go TCP 堆疊終止或發起的 TCP 連線，不影響核心 TCP、在 L3 轉送的 TCP、UDP 或內層 QUIC。對端可選擇不同的演算法；例如，在伺服器端設定此欄位以控制其內部堆疊傳送至用戶端的 TCP 下載資料。
+
+無論 `system: false` 或 `system: true` 皆允許設定，但僅套用於由內部 Go TCP 堆疊處理的連線。啟用系統介面不會使此設定影響核心 TCP。
+
+適用於 HTTP/1、HTTP/2 與 HTTP/3，包含版本回退後的情況。不要求建置包含 QUIC 支援。此欄位獨立於控制外層 HTTP/3 壅塞控制的 `h3_congestion_control`，可與其 `none` 值搭配使用。
+
+變更演算法並不保證能提升吞吐量；請在實際網路路徑上進行測試。
+
 #### system
 
 使用系統介面。
 
 需要特權，且不能與現有的系統介面衝突。
+
+#### gso
+
+<Callout type="info">
+
+僅支援 Linux。
+
+</Callout>
+
+嘗試為系統介面啟用通用分段卸載。
+
+當 `system` 為 `true` 時預設啟用。設為 `false` 可停用。
+
+當 `system` 為 `false` 時，此選項沒有效果。
+
+#### inner_domain_resolver
+
+設定當此端點被選為出站時，用於解析目標網域名稱的 DNS 解析器。適用於 TCP 與 UDP。
+
+當此端點被選用於 L3 轉送時，也會使用此解析器解析尚未解析的網域目標。
+
+此選項使用與 [domain_resolver](/configuration/shared/dial/#domain_resolver) 相同的格式。
+
+未設定時，套用現有的 DNS 路由規則與預設 DNS。IP 目標不需要進行網域解析。
+
+此解析器也會解析 CONNECT-IP 請求路徑中的 `target` 網域名稱。解析出的位址仍受 `advertise_routes` 限制。
 
 #### name
 
@@ -138,3 +256,12 @@ IP 代理資源的 URI 範本路徑，可以包含 `target` 和 `ipproto` 變數
 ### UDP NAT 欄位
 
 詳情請參閱 [UDP NAT 欄位](/configuration/shared/udp-nat/)。
+
+## 路由（`preferred_by`）
+
+當被 [`preferred_by`](/configuration/route/rule/#preferred_by) 路由規則參照時：
+
+- 僅在伺服器端點啟動後生效。
+- 符合目前分配給線上用戶端工作階段的 IP 位址，以及已連線用戶端通告的作用中路由（遵循 TCP、UDP 與 ICMP 協定篩選條件；網路類型未知或未指定的請求僅符合萬用字元協定路由）。
+- 不符合伺服器自身的隧道位址或離線的保留 `users[].address` 前綴，且在用戶端工作階段關閉時會立即移除對應符合項目。
+- 不符合網域名稱。

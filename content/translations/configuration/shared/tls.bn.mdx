@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ TLS চালু করে।
 সমর্থিত ফিল্ড:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ TLS চালু করে।
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 অসমর্থিত ফিল্ড:
@@ -277,9 +282,21 @@ ClientHello-তে সার্ভার নেম পাঠায় না।
 
 #### server_name
 
-`insecure` দেওয়া না থাকলে ফেরত আসা সার্টিফিকেটগুলিতে হোস্টনেম যাচাই করতে ব্যবহৃত হয়।
+`certificate_server_name` বা `insecure` দেওয়া না থাকলে প্রত্যাবর্তিত সার্টিফিকেটগুলোতে হোস্টনেম যাচাই করার জন্য ব্যবহৃত হয়।
 
 এটি IP অ্যাড্রেস না হলে ভার্চুয়াল হোস্টিং সমর্থনের জন্য ক্লায়েন্টের হ্যান্ডশেকেও অন্তর্ভুক্ত থাকে।
+
+#### certificate_server_name
+
+<Callout type="info" title="sing-box 1.14.0 থেকে" />
+
+**শুধুমাত্র ক্লায়েন্ট**
+
+প্রত্যাবর্তিত সার্টিফিকেটগুলোতে হোস্টনেম যাচাই করার জন্য ব্যবহৃত সার্ভার নাম ওভাররাইড করে।
+
+`server_name`-এর মতো নয়, এই অপশনটি ClientHello (SNI)-তে অন্তর্ভুক্ত সার্ভার নামকে প্রভাবিত করে না।
+
+খালি থাকলে সার্টিফিকেট হোস্টনেম যাচাইয়ের জন্য `server_name` ব্যবহৃত হয়।
 
 #### insecure
 
@@ -364,6 +381,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # দূরবর্তী সার্ভার থেকে পাওয়া সার্টিফিকেটের জন্য
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**শুধুমাত্র ক্লায়েন্ট**
+
+হেক্সাডেসিমাল ফরম্যাটে সম্পূর্ণ DER-এনকোডেড সার্টিফিকেটের একটি একক SHA-256 ফিঙ্গারপ্রিন্ট।
+বড় হাতের, ছোট হাতের অক্ষর, কোলন সেপারেটর এবং চারপাশের হোয়াইটস্পেস গ্রহণ করা হয়।
+
+মিলে যাওয়া একটি লিফ সার্টিফিকেট এর হোস্টনেম, মেয়াদকাল বা সিস্টেম ট্রাস্ট চেইন যাচাই ছাড়াই গৃহীত হয়।
+চেইনে মিলে যাওয়া কোনো CA সার্টিফিকেটকে ট্রাস্ট অ্যাঙ্কর হিসেবে ব্যবহার করা হয়; এরপর লিফের চেইন, হোস্টনেম, মেয়াদকাল এবং server-auth ব্যবহার যাচাই করা হয়।
+পিন করা CA অবশ্যই ইঞ্জিন দ্বারা প্রাপ্ত চেইনে উপস্থিত থাকতে হবে; সিস্টেম ইঞ্জিনগুলো অপারেটিং সিস্টেম দ্বারা তৈরি চেইন সরবরাহ করতে পারে।
+
+`certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` এবং সক্রিয় `reality`-এর সাথে একত্রে ব্যবহার করা যায় না; এগুলো একসাথে কনফিগার করা একটি ত্রুটি।
+`insecure: true`-এর সাথে একত্রে ব্যবহার করা যেতে পারে, যা পিন যাচাইকরণ বাইপাস করে না।
+Go TLS, uTLS, Apple/Windows TLS এবং Apple HTTP ইঞ্জিনে সমর্থিত।
+Go TLS এবং uTLS `disable_sni`-এরও অনুমতি দেয়; CA পিনগুলো তখনও টার্গেট হোস্টনেম যাচাই করে।
+
+ফিঙ্গারপ্রিন্ট তৈরি করুন:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

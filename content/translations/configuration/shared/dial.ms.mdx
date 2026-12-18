@@ -22,6 +22,7 @@ title: Medan Dail
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ➕ [tcp_keep_alive](#tcp_keep_alive)
 - ➕ [tcp_keep_alive_interval](#tcp_keep_alive_interval)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 - ➕ [bind_address_no_port](#bind_address_no_port)
 
 </Callout>
@@ -61,6 +62,8 @@ title: Medan Dail
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
 
   "domain_resolver": "", // atau {}
@@ -93,7 +96,7 @@ Anda boleh mengabaikan tanda JSON Array `[]` apabila kandungannya hanya satu ite
 
 Tag outbound huluan.
 
-Jika didayakan, semua medan lain akan diabaikan.
+Jika didayakan, medan dail soket lain diabaikan. `udp_gso` masih terpakai kepada pengangkutan quic-go milik outbound ini sendiri, lencongan UDP `wireguard_dialer` Tailscale dan NetBird, serta soket UDP Tailcat.
 
 #### bind_interface
 
@@ -204,6 +207,22 @@ Tempoh awal TCP keep-alive.
 Selang TCP keep-alive.
 
 `75s` akan digunakan secara lalai.
+
+#### tcp_keep_alive_count
+
+Bilangan kuar TCP keep-alive.
+
+Menggunakan nilai lalai sistem jika tidak ditetapkan atau ditetapkan kepada `0`.
+
+#### udp_gso
+
+Benarkan Pemunggahan Segmentasi Generik (GSO) untuk penghantaran UDP ke destinasi jauh pada outbound ini, termasuk pengangkutan QUIC berasaskan quic-go, titik akhir WireGuard, soket `wireguard_dialer` Tailscale dan NetBird, serta soket UDP Tailcat.
+
+Mengabaikan medan ini atau menetapkannya kepada `true` mengekalkan pengesanan automatik. Menetapkannya kepada `false` melumpuhkan segmentasi penghantaran sambil mengekalkan penghantaran dan penerimaan kelompok UDP biasa. Ini tidak mengawal GRO bahagian penerima atau pilihan `gso` TUN. Protokol yang menggunakan enjin rangkaian lain tidak dikawal oleh pilihan ini.
+
+`SING_BOX_DISABLE_GSO=true`, yang dibaca semasa permulaan proses, melumpuhkan GSO secara global untuk sing UDP, quic-go, WireGuard, Tailscale dan NetBird. `QUIC_GO_DISABLE_GSO=true` terus melumpuhkan GSO hanya dalam quic-go. `udp_gso: true` tidak boleh mengatasi larangan ini atau had platform.
+
+Dengan `detour`, outbound huluan yang mencipta soket UDP sebenar mengawal dasar GSO-nya. Pilihan ini masih boleh melumpuhkan pengangkutan quic-go milik outbound semasa atau lencongan UDP `wireguard_dialer` Tailscale/NetBird. Untuk titik akhir Tailscale dan NetBird, UDP GSO rakan kongsi terus dikawal sepenuhnya oleh `wireguard_dialer.udp_gso` (bukan Dial Fields peringkat atas); Tailcat sentiasa mencipta soket UDP-nya secara langsung, jadi `udp_gso` peringkat atasnya terpakai tanpa mengira `detour`.
 
 #### udp_fragment
 

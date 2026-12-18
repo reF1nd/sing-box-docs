@@ -16,7 +16,9 @@ title: Experimental
   "experimental": {
     "cache_file": {},
     "clash_api": {},
-    "v2ray_api": {}
+    "observability": {},
+    "v2ray_api": {},
+    "urltest_unified_delay": false
   }
 }
 ```
@@ -27,4 +29,9 @@ title: Experimental
 |--------------|----------------------------|
 | `cache_file` | [Cache File](/configuration/experimental/cache-file/) |
 | `clash_api`  | [Clash API](/configuration/experimental/clash-api/)   |
+| `observability` | [Observability](/configuration/experimental/observability/) |
 | `v2ray_api`  | [V2Ray API](/configuration/experimental/v2ray-api/)   |
+
+#### urltest_unified_delay
+
+When enabled, URL tests send a second HTTP request over the same established connection and report its latency instead of including TCP/TLS handshake setup time.

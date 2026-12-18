@@ -22,10 +22,13 @@ title: NetBird
   "relay_dialer": {},
   "wireguard_dialer": {},
   "listen_port": 0,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
   "name": "",
   "mtu": 1280,
   "on_demand": false,
+  "inner_domain_resolver": "", // atau {}
 
   ... // UDP NAT Fields
   ... // Dial Fields
@@ -91,6 +94,8 @@ Exit node yang diterapkan secara otomatis oleh server manajemen digunakan secara
 
 [Field Dial](/configuration/shared/dial/) yang digunakan untuk koneksi langsung ke peer lain.
 
+`wireguard_dialer.udp_gso` mengontrol UDP GSO untuk soket peer langsung (dan soket UDP `wireguard_dialer.detour`), terlepas dari Dial Fields tingkat atas.
+
 #### listen_port
 
 Port UDP yang didengarkan.
@@ -99,11 +104,39 @@ Port dipilih secara otomatis secara default.
 
 Bertentangan dengan `wireguard_dialer.detour`.
 
+#### tcp_congestion_control
+
+Memilih pengendali kemacetan (congestion controller) untuk pengirim lokal di tumpukan TCP Go internal endpoint ini (termasuk outbound `exit_node` turunan).
+
+Nilai yang tersedia: `reno`, `cubic`, `bbr`. Mengabaikan bidang ini menggunakan nilai default, BBR (di fork ini). Nilai kosong dan `none` tidak didukung.
+
+Hanya memengaruhi koneksi TCP yang diakhiri atau dimulai oleh tumpukan TCP Go internal endpoint ini. Ini tidak memengaruhi TCP kernel, TCP yang diteruskan di L3, UDP, atau QUIC internal. Peer dapat memilih algoritme yang berbeda.
+
+Diizinkan baik dengan `system: false` maupun `system: true`, tetapi hanya berlaku untuk koneksi yang ditangani oleh tumpukan TCP Go internal. Mengaktifkan antarmuka sistem tidak membuat pengaturan ini memengaruhi TCP kernel.
+
 #### system
 
 Menggunakan antarmuka sistem.
 
 Memerlukan hak akses dan tidak boleh bertentangan dengan antarmuka sistem yang ada.
+
+Lalu lintas yang menargetkan alamat terowongan lokal aktif milik endpoint itu sendiri ditangani secara lokal (melalui aliran loopback/host) alih-alih dikirim kembali melalui terowongan, dan kepemilikan dicabut saat offline atau ditangguhkan. Alamat dan port TCP/UDP penerus DNS NetBird tetap berjalan melalui tumpukan perangkat NetBird dan tidak dibajak oleh akses mandiri lokal biasa. Asosiasi UDP jarak jauh yang tidak terhubung tidak dapat menulis kembali ke alamat terowongan lokal biasa (kecuali penerus DNS NetBird), dan akses mandiri lokal langsung tidak menahan lease aktivitas jarak jauh yang idle.
+
+#### gso
+
+<Callout type="info">
+
+Hanya didukung di Linux.
+
+</Callout>
+
+Coba aktifkan generic segmentation offload untuk antarmuka sistem.
+
+Aktif secara bawaan ketika `system` bernilai `true`. Atur ke `false` untuk menonaktifkan.
+
+Opsi ini tidak berpengaruh ketika `system` bernilai `false`.
+
+Ini mengontrol antarmuka sistem. Untuk soket UDP yang digunakan untuk menjangkau peer, lihat `wireguard_dialer.udp_gso` ([Dial Fields](/configuration/shared/dial/#udp_gso)).
 
 #### name
 
@@ -121,6 +154,20 @@ MTU terowongan.
 
 Mengizinkan endpoint diputus koneksinya saat diperlukan.
 
+Koneksi keluar aktif (termasuk outbound opsi tag `exit_node` turunan), kueri yang sedang berlangsung dari [server NetBird DNS](/configuration/dns/server/netbird/) yang merujuk endpoint ini, dan lalu lintas paket aktif menunda penangguhan hingga idle; jeda perangkat tidak memaksa bangun.
+
+#### inner_domain_resolver
+
+Atur resolver DNS yang digunakan untuk meresolusi nama domain tujuan dari koneksi yang melewati terowongan NetBird.
+
+Ini juga digunakan oleh pencarian aliran asli (native flow lookup) NetBird saat meresolusi tujuan domain yang belum teresolusi untuk penerusan L3 (tindakan `resolve` sebelumnya tanpa `route_only` tetap diprioritaskan).
+
+Opsi ini menggunakan format yang sama dengan [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Jika tidak diatur, aturan perutean DNS yang ada dan DNS bawaan akan berlaku.
+
+Opsi ini tidak memengaruhi resolusi alamat manajemen/control-plane (yang tetap menggunakan `domain_resolver` dari dial fields) atau permintaan DNS yang datang dari peer.
+
 ### Field UDP NAT [#udp-nat-fields]
 
 Lihat [Field UDP NAT](/configuration/shared/udp-nat/) untuk detailnya.
@@ -129,7 +176,7 @@ Lihat [Field UDP NAT](/configuration/shared/udp-nat/) untuk detailnya.
 
 <Callout type="info">
 
-Field Dial pada endpoint NetBird hanya mengendalikan cara koneksi ke bidang kontrol (control plane).
+Dial Fields pada endpoint NetBird mengontrol cara endpoint terhubung ke control plane, dan `domain_resolver` tingkat atasnya juga diwarisi oleh `relay_dialer` dan `wireguard_dialer` kecuali dialer bersarang tersebut menentukan `domain_resolver` sendiri. Koneksi UDP peer langsung (termasuk `udp_gso`) dikonfigurasi melalui [wireguard_dialer](#wireguard_dialer), dan koneksi relay melalui [relay_dialer](#relay_dialer). Soket underlay yang didukung otomatis berpartisipasi dalam self-bypass eBPF.
 
 </Callout>
 

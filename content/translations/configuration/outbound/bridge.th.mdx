@@ -28,7 +28,8 @@ title: Bridge
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -69,3 +70,12 @@ title: Bridge
 ดัชนีเริ่มต้นของกฎ iproute2 ของ Linux
 
 ค่าเริ่มต้นคือ `100`
+
+#### domain_resolver
+
+กำหนดตัวแปลงชื่อโดเมนที่ใช้แปลงชื่อโดเมนเป้าหมายที่ยังไม่ได้รับการแปลงเมื่อ
+ขาออกนี้ถูกเลือกสำหรับการส่งต่อในระดับ L3
+
+ตัวเลือกนี้ใช้รูปแบบเดียวกับ [domain_resolver](/configuration/shared/dial/#domain_resolver)
+
+เมื่อไม่ได้ตั้งค่า จะใช้ DNS ค่าเริ่มต้น

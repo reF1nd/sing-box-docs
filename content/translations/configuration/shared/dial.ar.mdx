@@ -22,6 +22,7 @@ title: حقول الاتصال
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ➕ [tcp_keep_alive](#tcp_keep_alive)
 - ➕ [tcp_keep_alive_interval](#tcp_keep_alive_interval)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 - ➕ [bind_address_no_port](#bind_address_no_port)
 
 </Callout>
@@ -61,6 +62,8 @@ title: حقول الاتصال
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
 
   "domain_resolver": "", // أو {}
@@ -93,7 +96,7 @@ title: حقول الاتصال
 
 وسم الصادر في المنبع (upstream outbound).
 
-عند التمكين، تُتجاهل جميع الحقول الأخرى.
+عند التفعيل، يتم تجاهل حقول اتصال المأخذ الأخرى. يظل `udp_gso` منطبقًا على نقل quic-go الخاص بهذا الصادر، وتحويلات UDP لـ `wireguard_dialer` في Tailscale وNetBird، ومآخذ UDP في Tailcat.
 
 #### bind_interface
 
@@ -204,6 +207,22 @@ title: حقول الاتصال
 الفاصل الزمني لـ TCP keep alive.
 
 يُستخدم `75s` افتراضيًا.
+
+#### tcp_keep_alive_count
+
+عدد فحوصات إبقاء الاتصال (keep-alive) لـ TCP.
+
+يستخدم القيمة الافتراضية للنظام إذا لم يُضبط أو ضُبط على `0`.
+
+#### udp_gso
+
+السماح بتفريغ التجزئة العام لعمليات إرسال UDP إلى الأطراف البعيدة عبر هذا الصادر، بما في ذلك وسائل نقل QUIC المستندة إلى quic-go، ونقاط نهاية WireGuard، ومآخذ `wireguard_dialer` في Tailscale وNetBird، ومآخذ UDP في Tailcat.
+
+يؤدي حذف هذا الحقل أو ضبطه على `true` إلى الإبقاء على الاكتشاف التلقائي. ويؤدي ضبطه على `false` إلى تعطيل تجزئة الإرسال مع الحفاظ على عمليات الإرسال والاستقبال الدفعية العادية لـ UDP. لا يتحكم هذا في GRO على جانب الاستقبال أو خيار `gso` في TUN. ولا تخضع البروتوكولات التي تستخدم محركات شبكات أخرى لهذا الخيار.
+
+يعطّل `SING_BOX_DISABLE_GSO=true`، الذي يُقرأ عند بدء تشغيل العملية، GSO عالميًا لـ sing UDP وquic-go وWireGuard وTailscale وNetBird. ويستمر `QUIC_GO_DISABLE_GSO=true` في تعطيل GSO في quic-go فقط. لا يمكن لـ `udp_gso: true` تجاوز هذه القيود أو محدوديات المنصة.
+
+مع `detour`، يتحكم الصادر العلوي الذي ينشئ مأخذ UDP الفعلي في سياسة GSO الخاصة به. لا يزال بإمكان هذا الخيار تعطيل نقل quic-go الخاص بالصادر الحالي أو تحويلة UDP الخاصة بـ `wireguard_dialer` في Tailscale/NetBird. بالنسبة لنقاط نهاية Tailscale وNetBird، يتم التحكم في UDP GSO المباشر للأقران حصريًا عبر `wireguard_dialer.udp_gso` (وليس حقول الاتصال ذات المستوى الأعلى)؛ أما Tailcat فينشئ مآخذ UDP الخاصة به مباشرة دائمًا، لذا ينطبق `udp_gso` ذو المستوى الأعلى عليه بغض النظر عن `detour`.
 
 #### udp_fragment
 

@@ -35,11 +35,12 @@ title: Snell
   "server": "127.0.0.1",
   "server_port": 1080,
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "userkey": "",
   "reuse": false,
   "network": "tcp",
   "mode": "",
+  "quic_proxy_mode": false,
 
   ... // Pole vytáčení
 }
@@ -63,18 +64,17 @@ Port serveru.
 
 **Povinné**
 
-Verze protokolu Snell, jedna z `4` `6`.
+Verze protokolu Snell, jedna z hodnot `1` `2` `3` `4` `5` `6`.
 
-Verze `4` podporuje obfuskaci HTTP (`obfs_mode` / `obfs_host`); verze `6`
-ji nahrazuje tvarováním provozu (`mode`) a vyžaduje `psk` o délce 12 až 255
-bajtů.
+| Verze | TCP | UDP |
+|-------|-----|-----|
+| 1, 2 | Ano | Ne |
+| 3 | Ano | UDP over TCP |
+| 4 | Ano | UDP over TCP |
+| 5 | Ano | QUIC Proxy pro QUIC; jinak UDP over TCP |
+| 6 | Ano | UDP over TCP; volitelná kompatibilita s QUIC Proxy |
 
-<Callout type="info">
-
-Protože záměrně nepodporujeme režim proxy QUIC ve Snell v5, je drátový protokol v5
-fakticky shodný s v4, a proto není k dispozici samostatný server v4 ani klient v5.
-
-</Callout>
+Verze 4 a 5 používají stejný přenosový protokol TCP. Verze 5 pouze přidává režim QUIC Proxy Mode.
 
 #### psk
 
@@ -82,13 +82,17 @@ fakticky shodný s v4, a proto není k dispozici samostatný server v4 ani klien
 
 Předsdílený klíč.
 
+Verze 6 vyžaduje PSK o délce mezi 12 a 255 bajty.
+
 #### userkey
 
 Klíč uživatele, používaný k ověření vůči serveru s více uživateli.
 
 #### reuse
 
-Povolí opakované použití spojení (příkaz `CONNECT` ve Snell v2).
+Povolí opakované použití připojení.
+
+Podporováno pouze pro verzi protokolu Snell `4` nebo vyšší.
 
 #### network
 
@@ -96,19 +100,24 @@ Povolená síť
 
 Jedna z hodnot `tcp` `udp`.
 
-Ve výchozím stavu jsou povoleny obě.
+TCP je ve výchozím nastavení povoleno pro v1/v2. TCP a UDP jsou ve výchozím nastavení povoleny pro
+v3-v6. UDP nelze pro v1/v2 povolit.
 
 #### obfs_mode
 
-**Pouze verze 4**
+**Pouze verze 1-5**
 
-Režim obfuskace HTTP, jeden z `none` `http`.
+Režim simple-obfs. v1–v3 podporují `http` a `tls`; v4/v5 podporují `http`.
 
-Ve výchozím stavu se používá `none`.
+Ve výchozím nastavení se používá `none`.
+
+TLS simple-obfs je záměrně omezeno na kompatibilitu se staršími verzemi v1–v3 a
+není podporováno pro v4/v5. Pokud je vyžadováno maskování TLS, použijte přesměrování
+(detour) přes [ShadowTLS](/configuration/outbound/shadowtls/).
 
 #### obfs_host
 
-**Pouze verze 4**
+**Pouze verze 1-5**
 
 Hlavička HTTP `Host` odesílaná, když je `obfs_mode` nastaveno na `http`.
 
@@ -121,6 +130,18 @@ Ve výchozím stavu se používá `bing.com`.
 Režim tvarování provozu, jeden z `default` `unshaped` `unsafe-raw`.
 
 Ve výchozím stavu se používá `default`.
+
+#### quic_proxy_mode
+
+**Pouze verze 6**
+
+Povolí starší režim Snell v5 QUIC Proxy Mode pro provoz QUIC, zatímco ostatní
+provoz UDP ponechá na cestě Snell v6 UDP-over-TCP.
+
+Ve výchozím nastavení je zakázáno. Jedná se o volbu kompatibility pro klienty Surge, které používají
+QUIC Proxy Mode s uzlem Snell v6, přestože standardní protokol Snell v6
+tento režim nepodporuje. Server musí na portu Snell poskytovat
+odpovídající listener UDP.
 
 ### Pole vytáčení [#dial-fields]
 

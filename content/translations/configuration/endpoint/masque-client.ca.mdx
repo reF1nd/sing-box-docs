@@ -21,14 +21,24 @@ El punt final `masque-client` és un client de servidor intermediari IP sobre HT
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
   "http2_connect_mode": "extended",
   "disable_capsule_context_id": false,
   "tls": {},
   "address": [],
+  // "address_mode": "static",
   "advertise_routes": [],
+  "warp": {
+    "enabled": false,
+    "private_key": "",
+    "peer_public_key": ""
+  },
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // o {}
   "name": "",
   "mtu": 1280,
   "on_demand": false,
@@ -97,6 +107,24 @@ Amb `2`, els [Camps QUIC](#quic-fields) se substitueixen pels [Camps HTTP2](#htt
 
 Desactiva el retorn automàtic a una versió d’HTTP inferior.
 
+Quan el retrocés de versió està activat, HTTP/3 calcula un únic temps límit d’obertura de flux per intent d’obertura de túnel (acotat per `TCPConnectTimeout` i la meitat de qualsevol temps límit restant de la crida). Els reintents interns permesos dins d’aquest intent d’obertura comparteixen aquest temps límit en lloc de reiniciar el temps d’espera extern complet; aquest marge temporal només s’aplica a l’obertura del flux del túnel HTTP/3, no a la durada d’una sessió establerta ni a la lectura de la resposta. Si HTTP/3 no està disponible (incloent-hi quan la ruta QUIC no pot transportar la MTU mínima d’enllaç de 1280 bytes) o una sessió establerta falla amb un error d’indisponibilitat d’HTTP/3 fora d’aturades intencionades i canvis de xarxa, el següent intent de connexió retrocedeix a una versió HTTP inferior.
+
+#### h3_congestion_control
+
+Selecciona el controlador de congestió de l’emissor local per a les connexions HTTP/3. Només s’aplica a HTTP/3.
+
+Valors disponibles: `new_reno`, `cubic`, `bbr`, `none`.
+
+Ometre el camp utilitza BBR de manera predeterminada tant al client com al servidor (en aquest fork). BBR utilitza el perfil Standard; els paràmetres de perfil i d'amplada de banda no estan exposats. La configuració només afecta l'enviament local, de manera que els dos parells poden seleccionar algoritmes diferents.
+
+Quan està configurat, `version` ha de ser `3` o ometre’s; `0` es resol a la versió per defecte `3`. Les compilacions sense compatibilitat amb QUIC rebutgen aquesta configuració.
+
+Aquest camp no canvia el retrocés de versió. El retrocés del client continua controlat per `disable_version_fallback`; la configuració no té efecte després del retrocés a HTTP/1 o HTTP/2.
+
+`none` omet la finestra de congestió externa i el control de ritme (pacing) només per als paquets QUIC DATAGRAM que transporten trànsit IP. Els fluxos de control, l’encaixada de mans i les càpsules fiables conserven el control de congestió normal. El retrocés a càpsules continua disponible quan DATAGRAM no és compatible. Els paquets exempts conserven el seguiment d’ACK i de pèrdues, els límits de MTU de ruta i de recursos, i utilitzen Not-ECT.
+
+Abans d’utilitzar `none`, assegura’t que el trànsit que passa pel túnel tingui un control de congestió adequat o que el desplegament ofereixi una gestió del trànsit adequada. UDP o KCP per si sols no demostren que sigui així. No es garanteix una latència més baixa. Configura tots dos parells per eximir totes dues direccions d’enviament.
+
 #### connection_rotation_interval
 
 Consulta [Client HTTP](/configuration/shared/http-client/#connection_rotation_interval) per a la rotació de connexions HTTP/2 i HTTP/3.
@@ -122,7 +150,37 @@ Obligatori per a HTTP/3.
 
 Llista de prefixos IP que s’assignaran a la interfície.
 
-Si és buit, se sol·liciten al servidor.
+Si està buit, el client sol·licita adreces al servidor mitjançant la negociació estàndard `ADDRESS_REQUEST` amb comodí (rep adreces d’amfitrió dinàmiques o reservades pel servidor), inicia el dispositiu de túnel local un cop assignades les adreces i actualitza la configuració del túnel dinàmicament quan canvien les assignacions.
+Quan es configura en mode `static` (per defecte quan s’omet `address_mode`) o en mode Cloudflare WARP (`warp.enabled` és `true`), el dispositiu de túnel local s’inicialitza i s’inicia amb aquestes adreces durant l’arrencada del punt final (la qual cosa permet que les entrades locals es vinculin a aquestes adreces quan `system` és `true` abans que es connecti el túnel).
+Quan `address_mode` és `request`, l’inici del dispositiu es posposa fins que la negociació inicial d’adreces determini l’adreça o adreces efectives. Els noms d’interfície generats automàticament continuen reservats durant la reconfiguració del túnel i les reconstruccions del dispositiu.
+
+La manera com s’utilitzen les adreces configurades en connexions estàndard es controla mitjançant [address_mode](#address_mode) (per defecte `static` quan s’omet, d’acord amb el comportament upstream).
+En mode Cloudflare WARP (`warp.enabled` és `true`), `address` és sempre purament estàtic: un cop establert el túnel WARP, el client utilitza aquestes adreces per al trànsit del túnel, omet `ADDRESS_REQUEST` i ignora les càpsules d’adreça del servidor.
+
+#### address_mode
+
+Selecciona com es gestionen les entrades [address](#address) configurades en connexions estàndard (no WARP). Requereix que `address` no estigui buit i no es pot configurar quan `warp.enabled` és `true`.
+
+Valors disponibles:
+
+- `static` (per defecte quan s’omet): mode estricte d’adreça fixa que segueix el comportament oficial de sing-box. Utilitza directament els prefixos configurats en cada connexió, omet `ADDRESS_REQUEST`, ignora l’`ADDRESS_ASSIGN` del servidor, accepta paquets destinats a aquests prefixos a més de les rutes [advertise_routes](#advertise_routes), permet diversos prefixos per família IP i preinicia el dispositiu de túnel local durant l’arrencada del punt final perquè les entrades locals es puguin vincular a aquestes adreces abans que es connecti el túnel. Utilitza `static` (juntament amb una reserva corresponent al servidor o una configuració estàtica al servidor) quan el client no hagi d’acceptar mai una adreça alternativa.
+- `request`: negociació d’adreça preferida RFC 9484 amb alternativa (com a màxim un prefix IPv4 i un IPv6, sense adreces IPv4 mapejades a IPv6). Només se sol·liciten i s’activen localment les famílies IP presents a `address` (les adreces, rutes i paquets de les famílies no configurades es filtren). El dispositiu de túnel local no s’inicia fins que la negociació inicial determini com a mínim una adreça efectiva. Si el servidor confirma la IP d’amfitrió sol·licitada, el client conserva la longitud de prefix d’interfície configurada (per exemple `10.80.1.8/24`); si el servidor assigna una IP o un prefix de xarxa alternatiu (com ara quan la IP sol·licitada està ocupada, el compte té una reserva diferent al servidor o el parell és un servidor oficial que ignora les sol·licituds explícites), el client registra un avís i adopta estrictament l’adreça i la longitud de prefix assignades pel servidor. Si una família sol·licitada es rebutja explícitament sense cap assignació alternativa utilitzable, el client reintenta aquella família una vegada amb un `ADDRESS_REQUEST` amb comodí (`0.0.0.0/32` o `::/128`). Les configuracions de doble pila passen a estar llestes amb un avís si com a mínim una família configurada rep una adreça vàlida; si s’esgota el temps d’espera de la negociació, el client recorre a qualsevol adreça vàlida ja assignada pel servidor i només es desconnecta per reintentar-ho si no n’hi ha cap disponible. Un cop activa la sessió, les actualitzacions posteriors d’`ADDRESS_ASSIGN` apliquen dinàmicament els canvis d’adreça o posen en pausa la disponibilitat en cas de retirada total sense tancar la sessió.
+
+Exemples:
+
+```json
+{
+  "address": ["10.80.1.8/24"],
+  "address_mode": "static"
+}
+```
+
+```json
+{
+  "address": ["10.80.1.8/24", "fd80::8/64"],
+  "address_mode": "request"
+}
+```
 
 #### advertise_routes
 
@@ -132,11 +190,119 @@ El servidor encamina el trànsit dels prefixos acceptats cap a aquest punt final
 
 Els servidors sing-box només accepten els prefixos permesos per [users.allowed_routes](/configuration/endpoint/masque-server/#usersallowed_routes).
 
+En `address_mode: "request"`, les rutes s’anuncien un cop completada amb èxit la negociació inicial d’adreces i es filtren segons les famílies IP actives en aquell moment (s’actualitzen o es retiren automàticament si canvien les famílies actives o si es retiren totes les adreces).
+En mode Cloudflare WARP, `advertise_routes` es rebutja quan `version` és explícitament `2`. Quan `version` s’omet/`0` o és `3`, les rutes s’anuncien a les sessions HTTP/3 i s’ometen amb un avís si la sessió retrocedeix a WARP HTTP/2 (o s’inicia en WARP HTTP/2 sense QUIC).
+
+#### warp
+
+Mode de compatibilitat Cloudflare WARP MASQUE (`cf-connect-ip` sobre HTTP/3 o HTTP/2).
+
+Quan `warp.enabled` és `true`:
+
+- `address` i `warp.private_key` són obligatoris. `warp.peer_public_key` és obligatori tret que `tls.insecure` sigui `true` o estigui configurat `tls.certificate_public_key_sha256` / `tls.certificate_sha256`.
+- Només s’admeten els valors de `version` `0` (omès; per defecte `3`), `3` i `2`; WARP no retrocedeix mai a HTTP/1 ni a HTTP/2 estàndard segons RFC 9484.
+- Quan `version` s’omet/`0` o és `3` i `disable_version_fallback` és `false` (per defecte), l’indisponibilitat d’HTTP/3 retrocedeix a WARP HTTP/2 al mateix punt final (`server`/`server_port` han d’acceptar tant QUIC/UDP com WARP HTTP/2/TCP, com ara els punts finals de doble protocol `.2:443` de Cloudflare). Les sessions HTTP/2 actives es mantenen establertes i tornen a provar HTTP/3 en la propera reconnexió un cop expirat el temps d’espera (backoff) o després d’un canvi de xarxa. Estableix `disable_version_fallback` a `true` per bloquejar només HTTP/3; el valor explícit `version: 2` bloqueja només WARP HTTP/2.
+- En compilacions sense compatibilitat amb QUIC (`!with_quic`), ometre `version` (o establir-lo a `0`) utilitza automàticament WARP HTTP/2 independentment de `disable_version_fallback`, mentre que `version: 3` explícit falla amb un error perquè QUIC no està inclòs.
+- TLS s’activa automàticament amb l’SNI per defecte `consumer-masque.cloudflareclient.com` (es pot sobrescriure mitjançant `tls.server_name`, per exemple `zt-masque.cloudflareclient.com` per a Zero Trust). L’authority HTTP per defecte és `cloudflareaccess.com` (`cloudflareaccess.com:443` per a HTTP/2) i la ruta HTTP/3 per defecte és `/`.
+- No s’admeten `username`, `password`, `protocol`, `http2_connect_mode`, `disable_capsule_context_id`, `address_mode`, els motors TLS del sistema (`apple` / `windows`), `tls.reality`, `tls.utls` quan `version` s’omet/`0` o és `3`, ni `advertise_routes` amb `version: 2` explícit.
+
+#### warp.enabled
+
+Activa el mode de compatibilitat Cloudflare WARP MASQUE.
+
+#### warp.private_key
+
+Clau privada de client ECDSA P-256 inscrita (base64 SEC1/PKCS#8 DER o PEM).
+
+Es genera sota demanda un certificat de client autosignat efímer que es rota automàticament abans que caduqui. Entra en conflicte amb `tls.client_certificate` / `tls.client_key` estàtics.
+
+#### warp.peer_public_key
+
+Clau pública del punt final Cloudflare WARP per a la fixació de clau pública del certificat (PEM `PUBLIC KEY` o base64 PKIX SPKI DER). Entra en conflicte amb `tls.certificate` personalitzat o amb altres opcions de fixació de certificat.
+
+#### Generació d’una configuració WARP MASQUE
+
+Pots registrar un dispositiu i mostrar un fragment JSON del punt final `masque-client` llest per utilitzar mitjançant la CLI:
+
+```bash
+sing-box generate warp-masque --accept-tos
+```
+
+Per a HTTP/2 (`--version 2`), un punt final extern IPv6 (`--ipv6`), una llicència WARP+ (`--license <key>`) o Cloudflare Zero Trust (`--jwt <token>`, mútuament excloent amb `--license`):
+
+```bash
+sing-box generate warp-masque --version 2 --accept-tos
+sing-box generate warp-masque --license <warp-plus-license> --accept-tos
+sing-box generate warp-masque --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Per defecte, el registre no té estat. Passa `--account-file <path>` (desat amb permisos `0600` a Unix i una DACL protegida exclusiva del propietari a Windows) per conservar `device_id`, el `token` de gestió i la clau privada del client, de manera que puguis reutilitzar el dispositiu més endavant sense crear un nou registre:
+
+```bash
+# Registra i desa les credencials
+sing-box generate warp-masque --account-file warp.json --accept-tos
+
+# Reutilitza el compte desat per canviar a HTTP/2, IPv6, vincular o canviar una llicència WARP+, o reanomenar
+sing-box generate warp-masque --account-file warp.json --version 2
+sing-box generate warp-masque --account-file warp.json --ipv6
+sing-box generate warp-masque --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Rota la clau del dispositiu (o canvia un fitxer de compte WireGuard existent a MASQUE)
+sing-box generate warp-masque --account-file warp.json --re-enroll
+
+# Anul·la el registre del dispositiu a Cloudflare i suprimeix el fitxer de compte local
+sing-box generate warp-masque --account-file warp.json --delete
+```
+
+`stdout` mostra la configuració del punt final que conté la clau privada del client; l’opció `--account-file` emmagatzema addicionalment el testimoni portador (bearer token) de gestió de Cloudflare: mantén tots dos confidencials. Si un registre nou falla durant la inscripció MASQUE després d’haver creat el dispositiu inicial, el fitxer de compte desat conserva el punt de control inicial vàlid de WireGuard i es pot completar amb `sing-box generate warp-masque --account-file <path> --re-enroll`.
+
+Les configuracions generades amb `--version 3` emeten explícitament `"version": 3` i el punt final HTTP/3 de l’API de registre (habitualment `.1`). Per activar el retrocés HTTP/3 → HTTP/2 al mateix punt final, defineix `server` i `server_port` a un punt final que admeti tant QUIC/UDP com WARP HTTP/2/TCP (per exemple `162.159.198.2` / `443` per a Consumer o `162.159.197.2` / `443` per a Zero Trust, mostrat a `stderr`); per permetre també que les compilacions sense compatibilitat amb QUIC s’executin amb WARP HTTP/2, omet `version` o estableix-lo a `0`.
+
+#### tcp_congestion_control
+
+Selecciona el controlador de congestió per a l’emissor local de la pila TCP de Go interna d’aquest punt final.
+
+Valors disponibles: `reno`, `cubic`, `bbr`. Ometre el camp utilitza el valor predeterminat, BBR (en aquest fork). Els valors buits i `none` no són compatibles.
+
+Només afecta les connexions TCP terminades o iniciades per la pila TCP de Go interna d’aquest punt final. No afecta el TCP del nucli, el TCP reexpedit en L3, l’UDP ni el QUIC intern. Els parells poden seleccionar algorismes diferents; per exemple, configura aquest camp al servidor per controlar les dades de baixada TCP que la seva pila interna envia al client.
+
+Es permet tant amb `system: false` com amb `system: true`, però només s’aplica a les connexions gestionades per la pila TCP de Go interna. Activar la interfície del sistema no fa que aquesta configuració afecti el TCP del nucli.
+
+S’aplica a HTTP/1, HTTP/2 i HTTP/3, fins i tot després d’un retrocés de versió. No requereix una compilació amb compatibilitat amb QUIC. Aquest camp és independent de `h3_congestion_control`, que controla la congestió HTTP/3 externa, i es pot combinar amb el seu valor `none`.
+
+Canviar d’algorisme no garanteix un rendiment més alt; fes proves a la ruta de xarxa real.
+
 #### system
 
 Utilitza una interfície del sistema.
 
 Requereix privilegis i no pot entrar en conflicte amb les interfícies del sistema existents.
+
+#### gso
+
+<Callout type="info">
+
+Només és compatible amb Linux.
+
+</Callout>
+
+Intenta activar la descàrrega genèrica de segmentació per a la interfície del sistema.
+
+Activada per defecte quan `system` és `true`. Estableix el valor a `false` per desactivar-la.
+
+Aquesta opció no té efecte quan `system` és `false`.
+
+#### inner_domain_resolver
+
+Estableix el resolutor DNS utilitzat per als noms de domini de destinació quan aquest punt final se selecciona com a sortida. S’aplica a TCP i UDP.
+
+També s’utilitza per resoldre destinacions de domini no resoltes quan aquest punt final se selecciona per a la reexpedició L3.
+
+Aquesta opció utilitza el mateix format que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Quan no està configurada, s’apliquen les regles d’encaminament DNS existents i el DNS per defecte. Les destinacions IP no requereixen resolució de domini.
+
+Aquesta opció no afecta la resolució de l’adreça del servidor MASQUE, que continua utilitzant `domain_resolver` dels camps de connexió.
 
 #### name
 
@@ -173,3 +339,11 @@ Consulta [Camps de NAT UDP](/configuration/shared/udp-nat/) per a més detalls.
 ### Camps de connexió [#dial-fields]
 
 Consulta [Camps de connexió](/configuration/shared/dial/) per a més detalls.
+
+## Encaminament (`preferred_by`)
+
+Quan es referencia en una regla d’encaminament [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Coincideix amb les rutes anunciades pel servidor només quan el client està configurat i llest (no retorna cap coincidència abans d’establir la connexió o mentre està suspès).
+- Respecta les restriccions de protocol dels rangs de rutes anunciats per a TCP, UDP i ICMP (el trànsit de control ICMP coincideix amb les rutes restringides per protocol; les sol·licituds amb una xarxa desconeguda o no especificada només coincideixen amb rutes de protocol comodí).
+- No coincideix amb noms de domini.

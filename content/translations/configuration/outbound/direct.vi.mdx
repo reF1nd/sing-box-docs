@@ -20,6 +20,8 @@ Outbound `direct` gửi yêu cầu trực tiếp.
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Trường Dial
 }
@@ -47,6 +49,21 @@ Các trường ghi đè đích đã ngừng hỗ trợ trong sing-box 1.11.0 và
 
 Ghi đè cổng đích của kết nối.
 
+#### direct_domain_strategy
+
+Các giá trị khả dụng: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (hoặc để trống / `as_is` để giữ nguyên địa chỉ).
+
+Kiểm soát thứ tự hoặc việc lọc họ địa chỉ IP khi quay số qua đầu ra `direct` này. Nếu địa chỉ đích chưa được phân giải, các đích tên miền sẽ được phân giải qua `domain_resolver` (hoặc DNS mặc định) trước; `prefer_ipv4` / `prefer_ipv6` sắp xếp lại địa chỉ ổn định theo họ IP, trong khi `ipv4_only` / `ipv6_only` lọc địa chỉ và báo lỗi nếu không có địa chỉ nào khớp.
+
+#### proxy_protocol
+
+Ghi [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) vào tiêu đề kết nối.
+
+Giá trị giao thức có thể là `1` hoặc `2`.
+
 ### Trường Dial [#dial-fields]
+
+Trường `domain_resolver` cũng được sử dụng để phân giải các đích tên miền chưa được phân giải
+khi Direct được chọn cho chuyển tiếp ICMP L3.
 
 Xem [Trường Dial](/configuration/shared/dial/) để biết chi tiết.

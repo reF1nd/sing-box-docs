@@ -22,6 +22,7 @@ title: 撥號欄位
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ➕ [tcp_keep_alive](#tcp_keep_alive)
 - ➕ [tcp_keep_alive_interval](#tcp_keep_alive_interval)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 - ➕ [bind_address_no_port](#bind_address_no_port)
 
 </Callout>
@@ -61,6 +62,8 @@ title: 撥號欄位
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
 
   "domain_resolver": "", // 或 {}
@@ -93,7 +96,7 @@ title: 撥號欄位
 
 上游出站的標籤。
 
-啟用後，其他所有欄位都會被忽略。
+若啟用，其他 socket dial 欄位將被忽略。`udp_gso` 仍會套用至此出站（outbound）自身的 quic-go 傳輸、Tailscale 與 NetBird 的 `wireguard_dialer` UDP detour，以及 Tailcat UDP socket。
 
 #### bind_interface
 
@@ -200,6 +203,22 @@ TCP 保活初始週期。
 TCP 保活間隔。
 
 預設使用 `75s`。
+
+#### tcp_keep_alive_count
+
+TCP keep-alive 探測次數。
+
+未設定或設為 `0` 時使用系統預設值。
+
+#### udp_gso
+
+允許此出站（outbound）向遠端傳送 UDP 時使用 Generic Segmentation Offload，包含基於 quic-go 的 QUIC 傳輸、WireGuard 端點、Tailscale 與 NetBird 的 `wireguard_dialer` socket，以及 Tailcat UDP socket。
+
+省略此欄位或設為 `true` 會保留自動偵測。設為 `false` 會停用傳送分段，同時保留一般 UDP 批次傳送與接收。此設定不會控制接收端 GRO 或 TUN 的 `gso` 選項。使用其他網路引擎的通訊協定不受此選項控制。
+
+在處理程序啟動時讀取的 `SING_BOX_DISABLE_GSO=true` 會全域停用 sing UDP、quic-go、WireGuard、Tailscale 與 NetBird 的 GSO。`QUIC_GO_DISABLE_GSO=true` 則繼續僅於 quic-go 中停用 GSO。`udp_gso: true` 無法覆寫這些停用設定或平台限制。
+
+搭配 `detour` 時，由建立實際 UDP socket 的上游出站（outbound）控制其 GSO 原則。此選項仍可停用目前出站自身的 quic-go 傳輸或 Tailscale/NetBird `wireguard_dialer` 的 UDP detour。對於 Tailscale 與 NetBird 端點，直接對等點（peer）UDP GSO 僅由 `wireguard_dialer.udp_gso` 控制（而非頂層 Dial 欄位）；Tailcat 一律直接建立其 UDP socket，因此無論是否設定 `detour`，其頂層 `udp_gso` 皆會套用。
 
 #### udp_fragment
 

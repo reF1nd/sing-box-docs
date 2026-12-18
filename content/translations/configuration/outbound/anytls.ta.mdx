@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // டயல் புலங்கள்
@@ -58,6 +59,12 @@ AnyTLS கடவுச்சொல்.
 
 [AnyTLS கிளையன்ட் மெட்டாடேட்டா](/manual/misc/anytls-client-metadata/) ஐப் பார்க்கவும்.
 
+தவிர்க்கப்படும்போது, இணக்கத்தன்மைக்காக `sing-anytls/0.0.13 sing-box/<version>` ஐ அனுப்புகிறது. இது பழைய மரபு அடையாளமே தவிர, மீண்டும் எழுதப்பட்ட நூலகத்தின் பதிப்பு அல்ல. வெளிப்படையான காலி சரம், கிளையன்ட் அடையாளம் இல்லாமல் காலியான `client=` அமைப்பை அனுப்பும்.
+
+#### disable_reuse
+
+TLS இணைப்பு மறுபயன்பாட்டை முடக்குகிறது. இயல்புநிலை: false.
+
 #### tls
 
 **அவசியம்**
@@ -67,3 +74,5 @@ TLS உள்ளமைவு; [TLS](/configuration/shared/tls/#outbound) ஐப�
 ### டயல் புலங்கள் [#dial-fields]
 
 விவரங்களுக்கு [டயல் புலங்கள்](/configuration/shared/dial/) ஐப் பார்க்கவும்.
+
+`tcp_fast_open` ஆதரிக்கப்படுகிறது.

@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ title: URLTest
 
 </Callout>
 
-**Obavezno**
-
 Popis oznaka odlaznih veza za testiranje.
+
+#### providers
+
+Popis oznaka [Pružatelja](/configuration/provider/) za testiranje.
+
+#### exclude
+
+Regularni izraz za isključivanje radi filtriranja čvorova `providers`.
+
+#### include
+
+Regularni izraz za uključivanje radi filtriranja čvorova `providers`.
 
 #### url
 
@@ -57,6 +78,26 @@ Tolerancija testiranja u milisekundama. Ako je prazno, koristit će se `50`.
 #### idle_timeout
 
 Vrijeme isteka neaktivnosti. Ako je prazno, koristit će se `30m`.
+
+#### use_all_providers
+
+Treba li koristiti sve pružatelje za testiranje. Ako je prazno, koristit će se `false`.
+
+#### fallback
+
+Konfiguracija rezervnog odabira.
+
+Kada je omogućeno, odabire se prva dostupna odlazna konfiguracija prema redoslijedu konfiguracije umjesto one s najmanjim kašnjenjem.
+
+##### fallback.enabled
+
+Omogućuje rezervni odabir.
+
+##### fallback.max_delay
+
+Najveće prihvatljivo kašnjenje (trajanje, primjerice `"1s"` ili `"500ms"`).
+
+Odlazna konfiguracija čije kašnjenje premašuje ovu vrijednost preskače se. Ako svaka dostupna odlazna konfiguracija premašuje tu vrijednost, odabire se preskočena odlazna konfiguracija s najmanjim kašnjenjem.
 
 #### interrupt_exist_connections
 

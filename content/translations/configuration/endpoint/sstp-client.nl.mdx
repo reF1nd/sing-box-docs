@@ -34,7 +34,10 @@ Het `sstp-client`-eindpunt is een [SSTP](https://learn.microsoft.com/en-us/opens
     "client_key_path": ""
   },
   "mppe": false,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // of {}
   "name": "",
   "mtu": 1500,
   "on_demand": false,
@@ -101,6 +104,15 @@ PPP-authenticatiemethoden in volgorde van voorkeur.
 
 TLS-configuratie voor EAP-TLS en PEAP.
 
+Wanneer `eap_tls` wordt weggelaten, neemt de binnenste TLS-handshake de toepasselijke instellingen voor certificaatverificatie over van de buitenste `tls`-configuratie (waaronder `disable_sni`, `certificate_server_name`, `insecure`, `certificate`, `certificate_path`, `certificate_sha256`, `certificate_public_key_sha256` en `certificate_pin_sha256`). Wanneer `eap_tls` expliciet wordt ingesteld, gebruikt deze in plaats daarvan een onafhankelijke binnenste TLS-configuratie.
+
+| Configuratie | Effectief gedrag van binnenste TLS |
+|---|---|
+| `eap_tls` weggelaten | Neemt toepasselijke instellingen voor certificaatverificatie over van buitenste `tls` |
+| Buitenste `tls.certificate_server_name` ingesteld, `eap_tls` weggelaten | Overgenomen door binnenste TLS |
+| Buitenste `tls.certificate_pin_sha256` ingesteld, `eap_tls` weggelaten | Overgenomen door binnenste TLS |
+| `eap_tls` expliciet geconfigureerd | Gebruikt onafhankelijke `eap_tls`-instellingen zonder overname van buitenste `tls` |
+
 #### eap_tls.server_name
 
 Servernaam om het interne TLS-servercertificaat te controleren.
@@ -143,11 +155,51 @@ Het pad naar de privésleutel van de client, in PEM-indeling.
 
 Vraag Microsoft Point-to-Point Encryption (MPPE) aan tijdens de PPP-onderhandeling.
 
+#### tcp_congestion_control
+
+Selecteert de congestiecontroller voor de lokale zender in de interne Go TCP-stack van dit eindpunt.
+
+Beschikbare waarden: `reno`, `cubic`, `bbr`. Als het veld wordt weggelaten, wordt de standaardwaarde BBR gebruikt (in deze fork). Lege waarden en `none` worden niet ondersteund.
+
+Heeft alleen invloed op TCP-verbindingen die worden getermineerd of geïnitieerd door de interne Go TCP-stack van dit eindpunt. Dit heeft geen invloed op kernel-TCP, TCP dat op L3 wordt doorgestuurd, UDP of intern QUIC. Peers kunnen verschillende algoritmen kiezen; configureer dit veld bijvoorbeeld op de server om TCP-downloadgegevens te regelen die door de interne stack naar de client worden verzonden.
+
+Toegestaan met zowel `system: false` als `system: true`, maar alleen van toepassing op verbindingen die door de interne Go TCP-stack worden afgehandeld. Het inschakelen van de systeeminterface zorgt er niet voor dat deze instelling invloed heeft op kernel-TCP.
+
+Het wisselen van algoritme garandeert geen hogere doorvoer; test dit op het daadwerkelijke netwerkpad.
+
 #### system
 
 Gebruik een systeeminterface.
 
 Vereist rechten en mag niet conflicteren met bestaande systeeminterfaces.
+
+Verkeer dat gericht is op het eigen actieve lokale tunneladres van het eindpunt wordt lokaal afgehandeld (via de loopback-/hoststroom) in plaats van teruggestuurd door de tunnel, en directe lussen voor zelfverbinding worden geweigerd.
+
+#### gso
+
+<Callout type="info">
+
+Alleen ondersteund op Linux.
+
+</Callout>
+
+Probeer generic segmentation offload in te schakelen voor de systeeminterface.
+
+Standaard ingeschakeld wanneer `system` `true` is. Stel in op `false` om dit uit te schakelen.
+
+Deze optie heeft geen effect wanneer `system` `false` is.
+
+#### inner_domain_resolver
+
+Stel de DNS-resolver in die wordt gebruikt voor bestemmingsdomeinnamen wanneer dit eindpunt als uitgaand eindpunt wordt geselecteerd. Geldt voor TCP en UDP.
+
+Deze wordt ook gebruikt om nog niet opgeloste domeinbestemmingen op te lossen wanneer dit eindpunt wordt geselecteerd voor L3-doorsturing.
+
+Deze optie gebruikt hetzelfde formaat als [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Wanneer dit niet is ingesteld, gelden de bestaande DNS-routeringsregels en de standaard-DNS. IP-bestemmingen vereisen geen domeinresolutie.
+
+Deze optie heeft geen invloed op het oplossen van het SSTP-serveradres; hiervoor wordt nog steeds `domain_resolver` uit de verbindingsvelden gebruikt.
 
 #### name
 
@@ -165,6 +217,11 @@ Standaard wordt `1500` gebruikt.
 
 Sta toe dat het eindpunt wordt losgekoppeld als dat nodig is.
 
+- Uitgaande verbindingen vanaf een koude start (en gerouteerd niet-lokaal verkeer) wekken en bouwen de SSTP-tunnel automatisch op voordat de verbinding wordt opgezet; capability-probes met lege bestemming wekken een gepauzeerd eindpunt niet.
+- Actieve TCP- en UDP-verbindingen via het eindpunt houden on-demand-activiteit vast en stellen het pauzeren uit totdat ze worden gesloten en het eindpunt inactief wordt.
+- Meerdere [SSTP DNS-servers](/configuration/dns/server/sstp/) die naar hetzelfde eindpunt verwijzen, houden onafhankelijk activiteit vast zolang er DNS-query's lopen, en wijzigingen in het keep-idle-beleid worden doorgegeven aan alle gekoppelde DNS-transporten.
+- Zelfverkeer dat gericht is op het eigen actieve lokale tunneladres van het eindpunt wordt lokaal afgehandeld zonder de externe tunnel actief te houden.
+
 ### UDP-NAT-velden [#udp-nat-fields]
 
 Zie [UDP-NAT-velden](/configuration/shared/udp-nat/) voor meer informatie.
@@ -172,3 +229,15 @@ Zie [UDP-NAT-velden](/configuration/shared/udp-nat/) voor meer informatie.
 ### Verbindingsvelden [#dial-fields]
 
 Zie [Verbindingsvelden](/configuration/shared/dial/) voor meer informatie.
+
+## Routering (`preferred_by`)
+
+Wanneer hiernaar wordt verwezen door een [`preferred_by`](/configuration/route/rule/#preferred_by)-routeringsregel:
+
+- Komt overeen met onderhandelde tunnelroutes, peeradressen, geadverteerde DNS-serveradressen en geadverteerde zoekdomeinen zodra deze zijn geconfigureerd.
+- Sluit expliciet het opgeloste IP-adres van de onderliggende VPN-server uit om routeringslussen te voorkomen.
+- Wist alle overeenkomsten wanneer de tunnel wordt gesloten.
+
+## Ondersteuning voor aanbieders
+
+Wanneer geladen vanuit een [Aanbieder](/configuration/provider/), ondersteunt `sstp-client` [`override_dialer`](/configuration/provider/override_dialer/) en [`override_endpoint.on_demand`](/configuration/provider/override_endpoint/).

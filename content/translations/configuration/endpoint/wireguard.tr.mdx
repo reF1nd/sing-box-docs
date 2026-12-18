@@ -5,7 +5,7 @@ title: WireGuard
 <Callout type="info" title="sing-box 1.15.0 sürümündeki değişiklikler">
 
 - ➕ [peers.tag](#peerstag)
-- ⏳ [peers.allowed_ips](#peersallowed_ips)
+- ➕ [peers.allowed_ips](#peersallowed_ips) (karma eş etiketi desteğiyle reF1nd fork sürümünde korunmaktadır)
 - ➕ [on_demand](#on_demand)
 - ➕ [Etiket seçenekleri](#tag-options)
 
@@ -26,24 +26,24 @@ title: WireGuard
   "type": "wireguard",
   "tag": "wg-ep",
   
+  // "tcp_congestion_control": "bbr",
   "system": false,
   "name": "",
+  "gso": false,
   "mtu": 1408,
   "address": [],
   "private_key": "",
   "listen_port": 10000,
   "peers": [
     {
-      "tag": "",
+      "tag": "peer-a",
       "address": "127.0.0.1",
       "port": 10001,
       "public_key": "",
       "pre_shared_key": "",
+      "allowed_ips": ["10.1.0.0/16"],
       "persistent_keepalive_interval": 0,
-      "reserved": [0, 0, 0],
-
-      // Kullanımdan kaldırıldı
-      "allowed_ips": []
+      "reserved": [0, 0, 0]
     }
   ],
 
@@ -51,6 +51,7 @@ title: WireGuard
 
   "workers": 0,
   "on_demand": false,
+  "inner_domain_resolver": "", // veya {}
  
   ... // Dial alanları
 }
@@ -64,15 +65,45 @@ title: WireGuard
 
 ### Alanlar [#fields]
 
+#### tcp_congestion_control
+
+Bu uç noktanın dahili Go TCP yığınındaki yerel gönderici için tıkanıklık denetleyicisini seçer.
+
+Kullanılabilir değerler: `reno`, `cubic`, `bbr`. Alanın boş bırakılması varsayılan olarak BBR değerini kullanır (bu fork'ta). Boş değerler ve `none` desteklenmez.
+
+Yalnızca bu uç noktanın dahili Go TCP yığını tarafından sonlandırılan veya başlatılan TCP bağlantılarını etkiler. Çekirdek TCP, L3 düzeyinde iletilen TCP, UDP veya iç QUIC üzerinde etkili değildir. Eşler farklı algoritmalar seçebilir. Bu ayar yalnızca bu uç nokta tarafından gönderilen verileri etkiler: tünel üzerinden başlattığı TCP bağlantılarındaki yüklemeler ve eşler bu uç nokta üzerinden trafik yönlendirdiğinde dahili yığınının bu eşlere geri gönderdiği TCP verileri.
+
+Hem `system: false` hem de `system: true` ile kullanılabilir, ancak yalnızca dahili Go TCP yığını tarafından işlenen bağlantılara uygulanır. Sistem arayüzünü etkinleştirmek bu ayarın çekirdek TCP üzerinde etkili olmasını sağlamaz.
+
+Algoritma değiştirmek daha yüksek aktarım hızını garanti etmez; gerçek ağ yolunda test edin.
+
 #### system
 
 Sistem arayüzünü kullanır.
 
 Ayrıcalık gerektirir ve mevcut sistem arayüzleriyle çakışmamalıdır.
 
+Eşlerin bu uç noktanın WireGuard arayüz adreslerine bağlı hizmetlere doğrudan ulaştığı (her eşin gerçek tünel kaynak IP adresini koruyan) çok eşli L3 ağ kurulumları için, eşleşen gelen paketlerin kullanıcı alanı eş yığınına yönlendirilmek yerine doğrudan sistem arayüzüne teslim edilmesi amacıyla bu eşlere açık `peers[].allowed_ips` tanımlayın.
+
 #### name
 
 Sistem arayüzü için özel arayüz adı.
+
+#### gso
+
+<Callout type="info">
+
+Yalnızca Linux’ta desteklenir.
+
+</Callout>
+
+Sistem arayüzü için genel segmentasyon boşaltmayı (generic segmentation offload) etkinleştirmeyi dener.
+
+`system` değeri `true` olduğunda varsayılan olarak etkindir. Devre dışı bırakmak için `false` olarak ayarlayın.
+
+`system` değeri `false` olduğunda bu seçeneğin bir etkisi yoktur.
+
+Bu ayar sistem arayüzünü denetler. Eşlere ulaşmak için kullanılan UDP soketi için [Dial Alanları](/configuration/shared/dial/#udp_gso) bölümündeki `udp_gso` alanına bakın.
 
 #### mtu
 
@@ -109,9 +140,9 @@ WireGuard eşlerinin listesi.
 
 <Callout type="info" title="sing-box 1.15.0 sürümünden itibaren" />
 
-Eşin etiketi.
+Giden başvurularında bir eşi açıkça seçmek için [Etiket Seçenekleri](#tag-options) (`peer`) tarafından kullanılan eş etiketi.
 
-`allowed_ips` ile çakışır.
+Mevcut olduğunda boş olmamalı ve uç nokta içinde benzersiz olmalıdır. [peers.allowed_ips](#peersallowed_ips) ile birlikte yapılandırılabilir. Açık yönlendirme modunda (herhangi bir eş `allowed_ips` belirttiğinde), `allowed_ips` belirtmeyen eşler boş olmayan bir `tag` yapılandırmalıdır.
 
 #### peers.address
 
@@ -133,13 +164,17 @@ WireGuard eşinin önceden paylaşılan anahtarı.
 
 #### peers.allowed_ips
 
-<Callout type="error" title="sing-box 1.15.0 sürümünde kullanımdan kaldırıldı">
+<Callout type="info" title="reF1nd fork sürümünde korunmaktadır">
 
-`allowed_ips` kullanımdan kaldırıldı ve sing-box 1.17.0 sürümünde kaldırılacak, [Geçiş](/migration/#migrate-wireguard-allowed-ips) bölümüne bakın.
+`allowed_ips` alanını 1.17.0 sürümünde kaldırmak üzere kullanımdan kaldıran üst akış sing-box 1.15.0 sürümünün aksine, reF1nd fork `peers[].allowed_ips` alanını herhangi bir kullanımdan kaldırma uyarısı olmadan kalıcı olarak korur ve aynı uç nokta içinde [peers.tag](#peerstag) ile karma kullanımını destekler. Bkz. [WireGuard izin verilen IP adresleri ve eş seçimi](/migration/#migrate-wireguard-allowed-ips).
 
 </Callout>
 
-WireGuard izin verilen IP’ler.
+Bu eşe yönlendirilen ve bu eşten kabul edilen IP öneklerinin listesi (CryptoKey Routing, en uzun önek eşleşmesi).
+
+- **Tüm eşler `allowed_ips` alanını belirtmezse** (üst akış uyumlu mod): ilk eş otomatik olarak `0.0.0.0/0` ve `::/0` alır ve sonraki eşler bağımsız kullanıcı alanı eş yığınlarını kullanır.
+- **Herhangi bir eş boş olmayan `allowed_ips` belirtirse** (açık / karma yönlendirme modu): ilk eş artık örtük varsayılan rotalar almaz. `allowed_ips` içeren eşler birincil tünel yönlendirme tablosuna katılır (`system: true` arayüz teslimatı ve `preferred_by` eşleşmesi dahil); `allowed_ips` belirtmeyen eşler boş olmayan bir `tag` ayarlamalıdır ve yalnızca etiketle seçilen giden eşler olarak çalışır.
+- Bir eş hem `allowed_ips` hem de `tag` belirtebilir. Açıkça boş bırakılan diziler (`allowed_ips: []`) veya `null` değerleri reddedilir.
 
 #### peers.persistent_keepalive_interval
 
@@ -162,6 +197,18 @@ Varsayılan olarak CPU sayısı kullanılır.
 <Callout type="info" title="sing-box 1.15.0 sürümünden itibaren" />
 
 Gerektiğinde uç nokta bağlantısının kesilmesine izin verir.
+
+#### inner_domain_resolver
+
+WireGuard tünelinden geçen bağlantıların hedef alan adlarını çözümlemek için kullanılan DNS çözümleyicisini ayarlar.
+
+Bu uç nokta L3 iletimi için seçildiğinde henüz çözümlenmemiş alan adı hedeflerini çözümlemek için de kullanılır.
+
+Bu seçenek [domain_resolver](/configuration/shared/dial/#domain_resolver) ile aynı biçimi kullanır.
+
+Ayarlanmadığında mevcut DNS yönlendirme kuralları ve varsayılan DNS uygulanır.
+
+Bu seçenek WireGuard eş adresi çözümlemesini etkilemez; bu çözümleme Dial Alanları içindeki `domain_resolver` alanını kullanmaya devam eder.
 
 ### UDP NAT alanları [#udp-nat-fields]
 
@@ -187,4 +234,44 @@ Kullanım için [Etiket seçenekleri](/configuration/shared/tag-options/) bölü
 
 Kullanılacak eşin etiketi.
 
-Varsayılan olarak ilk eş kullanılır.
+Tüm eşler `allowed_ips` alanını belirtmediğinde, `peer` belirtilmezse trafik varsayılan olarak ilk eş üzerinden yönlendirilir. Açık `allowed_ips` yapılandırıldığında, düz giden başvuruları uç noktanın açık `allowed_ips` tablosu üzerinden yönlendirilirken `peer` belirtmek yerel olmayan hedefleri çözümlenen hedef IP adresine göre dinamik olarak yönlendirir (bu uç noktanın kendi etkin tünel adreslerini hedefleyen trafik yine önce yerel olarak işlenir):
+
+- Uç noktanın en uzun önekli `allowed_ips` tablosunda seçilen eşe ait hedefler birincil tünel cihazını (`system: true` dahil) kullanır.
+- Diğer uzak hedefler (eşleşmeyen veya başka bir eşe ait olanlar) o eşin bağımsız kullanıcı alanı yığınını kullanır.
+- Hem `allowed_ips` hem de `tag` yapılandıran eşler için bağımsız kullanıcı alanı yığını **yalnızca giden** ile sınırlıdır (gerektiğinde tembel olarak oluşturulur; `allowed_ips` dışındaki kaynak IP adreslerinden gelen istenmeyen gelen bağlantılar düşürülür). `allowed_ips` belirtmeyen eşler üst akışın çift yönlü eş yığını davranışını korur.
+- Bağlanmamış UDP ilişkileri, her uzak datagramı hedefine göre birincil ve eş soketler arasında yönlendirir (kaynak bağlantı noktaları yığınlar veya IP aileleri arasında farklılık gösterebilir); kurulu bir uzak UDP ilişkisi üzerinden bu uç noktanın kendi yerel tünel adreslerine yazma işlemi reddedilir.
+
+### Cloudflare WARP WireGuard yapılandırması oluşturma
+
+CLI üzerinden bir Cloudflare WARP cihazı kaydedebilir ve kullanıma hazır bir `wireguard` uç nokta JSON parçacığı yazdırabilirsiniz (`mtu: 1280`, varsayılan eş bağlantı noktası `2408` açıkça ayarlanır, varsayılan yönlendirme modunu kullanmak için `allowed_ips` belirtilmez ve sağlandığında `client_id` içinden `reserved` baytları çözümlenir):
+
+```bash
+sing-box generate warp-wireguard --accept-tos
+```
+
+IPv6 dış uç noktası (`-6`/`--ipv6`), WARP+ lisansı (`--license <key>`) veya Cloudflare Zero Trust (`--jwt <token>`, `--license` ile karşılıklı olarak dışlayıcıdır) için:
+
+```bash
+sing-box generate warp-wireguard -6 --accept-tos
+sing-box generate warp-wireguard --license <warp-plus-license> --accept-tos
+sing-box generate warp-wireguard --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Varsayılan olarak kayıt durumsuzdur. Daha sonra yapılandırmayı yenilemek, lisans bağlamak, anahtar döndürmek/tünel değiştirmek (`--re-enroll`) veya bulut cihaz kaydını kaldırmak (`--delete`) amacıyla kimlik bilgilerini kalıcı olarak saklamak için `--account-file <path>` parametresini iletin (Unix’te `0600` izinleri, Windows’ta yalnızca sahibine özel korumalı bir DACL):
+
+```bash
+# Kayıt ol ve kimlik bilgilerini sakla
+sing-box generate warp-wireguard --account-file warp.json --accept-tos
+
+# Dış uç nokta ailesini değiştirmek, WARP+ bağlamak veya yeniden adlandırmak için kayıtlı hesabı kullan
+sing-box generate warp-wireguard --account-file warp.json -6
+sing-box generate warp-wireguard --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# WireGuard anahtarını döndür (veya mevcut bir MASQUE hesap dosyasını WireGuard moduna geçir)
+sing-box generate warp-wireguard --account-file warp.json --re-enroll
+
+# Cihazın kaydını Cloudflare üzerinden kaldır ve yerel hesap dosyasını sil
+sing-box generate warp-wireguard --account-file warp.json --delete
+```
+
+`stdout`, uç nokta özel anahtarını içerir ve `--account-file` ayrıca Cloudflare yönetim taşıyıcı belirtecini (bearer token) içerir—her ikisini de gizli tutun. Cloudflare yalnızca IPv4 veya yalnızca IPv6 yerel adres atadığında, kullanıcı alanı yığınında atanmamış adres ailesine bağlantı kurmaya çalışmak eksik yerel adres hatası bildirir.

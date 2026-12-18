@@ -49,6 +49,8 @@ TAGS="tag_a tag_b" make
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+Windows-ൽ, `make`, `make install` എന്നിവ അനുയോജ്യമായ `wintun.dll` സ്വയമേവ `sing-box.exe`-ന് അരികിൽ സജ്ജമാക്കുന്നു. നിങ്ങൾ നേരിട്ട് `go build` പ്രവർത്തിപ്പിക്കുകയും Windows TUN പ്രവർത്തനക്ഷമമാക്കുകയും ചെയ്യുകയാണെങ്കിൽ, നിങ്ങളുടെ ടാർഗെറ്റ് ആർക്കിടെക്ചറിന് (`amd64`, `arm64`, അല്ലെങ്കിൽ `386`) അനുയോജ്യമായ `wintun.dll` ഫയൽ `sing-box.exe` ഉള്ള അതേ ഡയറക്ടറിയിൽ സജ്ജമാക്കുക (ഉദാഹരണത്തിന് `go run ./cmd/internal/stage_wintun <arch> <output_dir>` വഴി).
+
 ## ബിൽഡ് ടാഗുകൾ [#build-tags]
 
 | ബിൽഡ് ടാഗ് | ഡിഫോൾട്ടായി പ്രവർത്തനക്ഷമം | വിവരണം |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api` | ✅ | Clash API പിന്തുണയോടെ ബിൽഡ് ചെയ്യുക, [Clash API](/configuration/experimental/clash-api/) കാണുക. |
 | `with_v2ray_api` | ❌ | V2Ray API പിന്തുണയോടെ ബിൽഡ് ചെയ്യുക, [V2Ray API](/configuration/experimental/v2ray-api/) കാണുക. |
 | `with_gvisor` | ❌ | gVisor പിന്തുണയോടെ ബിൽഡ് ചെയ്യുക, ഒഴിവാക്കിയ `gvisor` / `mixed` [Tun സ്റ്റാക്കുകൾക്ക്](/configuration/inbound/tun/#stack) ആവശ്യമാണ്. |
+| `with_ebpf`                        | ❌     | Linux-ലോ Android-ലോ പരീക്ഷണാത്മക eBPF ഇൻബൗണ്ടിനായുള്ള പ്യുവർ-Go റൺടൈം ബിൽഡ് ചെയ്യുക. [eBPF ഇൻബൗണ്ട്](/configuration/inbound/ebpf/) കാണുക. |
 | `with_tailscale` | ✅ | Tailscale പിന്തുണയോടെ ബിൽഡ് ചെയ്യുക, [Tailscale എൻഡ്‌പോയിന്റ്](/configuration/endpoint/tailscale/), [Tailscale DNS സെർവർ](/configuration/dns/server/tailscale/), [Tailscale സർട്ടിഫിക്കറ്റ് ദാതാവ്](/configuration/shared/certificate-provider/tailscale/), [Tailcat ഇൻബൗണ്ട്](/configuration/inbound/tailcat/), [Tailcat ഔട്ട്‌ബൗണ്ട്](/configuration/outbound/tailcat/), [DERP സേവനം](/configuration/service/derp/) എന്നിവ കാണുക. |
 | `with_netbird` | ✅ | NetBird പിന്തുണയോടെ ബിൽഡ് ചെയ്യുക, [NetBird എൻഡ്‌പോയിന്റ്](/configuration/endpoint/netbird/), [NetBird DNS സെർവർ](/configuration/dns/server/netbird/) എന്നിവ കാണുക. |
 | `with_naive_outbound` | ✅ | NaiveProxy ഔട്ട്‌ബൗണ്ട് പിന്തുണയോടെ ബിൽഡ് ചെയ്യുക, [NaiveProxy ഔട്ട്‌ബൗണ്ട്](/configuration/outbound/naive/) കാണുക. |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0` | ✅ | ബിൽഡ് `-checklinkname=0` ലിങ്കർ ഫ്ലാഗ് ഉപയോഗിക്കുന്നു എന്ന് സൂചിപ്പിക്കുന്നു. `badlinkname`-നൊപ്പം ആവശ്യമാണ്. |
 
 നിങ്ങൾ എന്താണ് ചേർക്കുന്നതെന്ന് കൃത്യമായി അറിയാത്തപക്ഷം ഡിഫോൾട്ട് ബിൽഡ് ടാഗ് ലിസ്റ്റ് മാറ്റുന്നത് ശുപാർശ ചെയ്യുന്നില്ല.
+
+### eBPF
+
+`with_ebpf` ബിൽഡ് ടാഗ് Linux-ലും Android-ലും eBPF ഇൻബൗണ്ട് പ്രവർത്തനക്ഷമമാക്കുന്നു.
+എംബഡ് ചെയ്ത ഒബ്‌ജക്റ്റുകൾ sing-ebpf നൽകുന്നു; സാധാരണ ബിൽഡുകൾക്ക് cgo,
+Android NDK, clang അല്ലെങ്കിൽ libbpf എന്നിവ ആവശ്യമില്ല.
+SFL ഡെസ്ക്ടോപ്പ് Linux പാക്കേജിംഗ് ബിൽഡുകൾ `cmd/internal/build_boxdd` വഴി സ്വയമേവ `with_ebpf` ചേർക്കുന്നു.
+
+നേറ്റീവ് സോഴ്സുകൾ, ഒബ്‌ജക്റ്റ് സൃഷ്ടി, ABI പരിപാലനം എന്നിവ
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md)-ന്റേതാണ്.
+ഡിപ്ലോയ്‌മെന്റിനായി [കേർണൽ ആവശ്യകതകൾ](/manual/misc/ebpf-kernel-requirements/) കാണുക.
 
 ## ലിങ്കർ ഫ്ലാഗുകൾ [#linker-flags]
 
@@ -91,7 +105,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | ഫയൽ | വിവരണം |
 |---|---|
 | `release/DEFAULT_BUILD_TAGS` | Linux (സാധാരണ ആർക്കിടെക്ചറുകൾ), Darwin, Android എന്നിവയ്ക്കുള്ള ഡിഫോൾട്ട്. |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Windows-നുള്ള ഡിഫോൾട്ട് (`with_purego` ഉൾപ്പെടുന്നു). |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Windows `amd64`, `arm64` എന്നിവയ്ക്ക് ഡിഫോൾട്ട് (`with_purego` ഉൾപ്പെടുന്നു). സാധാരണ Windows `386`, Windows 7 ലെഗസി ബിൽഡുകൾ എന്നിവയിൽ `with_naive_outbound`/`with_purego` ഉൾപ്പെടുന്നില്ല, കൂടാതെ `release/DEFAULT_BUILD_TAGS_OTHERS` ഉപയോഗിക്കുന്നു (Windows 7-ൽ അധികമായി `with_usbip` ഒഴിവാക്കുന്നു). |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | മറ്റ് പ്ലാറ്റ്‌ഫോമുകൾക്കുള്ള ഡിഫോൾട്ട് (`with_naive_outbound` ഇല്ല). |
 | `release/LDFLAGS` | ആവശ്യമായ ലിങ്കർ ഫ്ലാഗുകൾ (മുകളിൽ കാണുക). |
 

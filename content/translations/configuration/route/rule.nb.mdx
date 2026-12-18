@@ -100,6 +100,7 @@ title: Rutingsregel
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Rutingsregel
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Rutingsregel
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ Samsvar med domene ved hjelp av nøkkelord.
 #### domain_regex
 
 Samsvar med domene ved hjelp av regulært uttrykk.
+
+#### domain_match_strategy
+
+Velger hvilket vertsnavn som matches av domenebetingelser (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` og `preferred_by`-domenematching) i denne regelen. Logiske regler sender strategien sin videre til underregler som ikke angir en egen.
+
+Tilgjengelige verdier:
+
+- `as_is` (standard): Arv [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (eller den overordnede logiske regelens strategi).
+- `prefer_sniffhost`: Foretrekk det sniffede vertsnavnet, og fall tilbake til det opprinnelige måldomenet.
+- `prefer_fqdn`: Foretrekk det opprinnelige måldomenet, og fall tilbake til det sniffede vertsnavnet.
+- `fqdn_only`: Match bare det opprinnelige måldomenet.
+- `sniffhost_only`: Match bare det sniffede vertsnavnet.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Samsvar med Clash-modus.
 
 <Callout type="info">
 
-Støttes bare i grafiske klienter på Android- og Apple-plattformer.
+Støttes bare i grafiske klienter på Android- og Apple-plattformer samt i Android-kjernen.
 
 </Callout>
 

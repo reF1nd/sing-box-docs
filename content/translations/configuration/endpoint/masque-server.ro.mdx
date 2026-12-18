@@ -16,6 +16,7 @@ Punctul final `masque-server` este un server de proxy IP prin HTTP ([RFC 9484](h
   ... // Câmpuri de ascultare
 
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "",
@@ -28,7 +29,10 @@ Punctul final `masque-server` este un server de proxy IP prin HTTP ([RFC 9484](h
   "path": "",
   "address": [],
   "advertise_routes": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // sau {}
   "name": "",
   "mtu": 1280,
 
@@ -59,6 +63,22 @@ Implicit se folosesc toate versiunile.
 
 TLS este necesar pentru `3`.
 
+#### h3_congestion_control
+
+Selectează algoritmul de control al congestiei al emițătorului local pentru conexiunile HTTP/3. Se aplică doar pentru HTTP/3.
+
+Valori disponibile: `new_reno`, `cubic`, `bbr`, `none`.
+
+Omiterea câmpului folosește implicit BBR atât pe client, cât și pe server (în acest fork). BBR utilizează profilul Standard; parametrii de profil și de lățime de bandă nu sunt expuși. Setarea afectează doar trimiterea locală, astfel încât cei doi parteneri pot selecta algoritmi diferiți.
+
+Când este configurat, `version` trebuie să includă `3`. Lista implicită de versiuni include `3`. Compilările fără suport QUIC resping această setare.
+
+Acest câmp nu modifică revenirea la o versiune inferioară. Revenirea la o versiune inferioară pe client rămâne controlată de `disable_version_fallback`; setarea nu are niciun efect după revenirea la HTTP/1 sau HTTP/2.
+
+`none` ocolește fereastra de congestie exterioară și controlul ritmului (pacing) doar pentru pachetele QUIC DATAGRAM care transportă trafic IP. Fluxurile de control, negocierea inițială (handshake) și capsulele fiabile păstrează controlul normal al congestiei. Revenirea la Capsule rămâne disponibilă atunci când DATAGRAM nu este acceptat. Pachetele exceptate păstrează urmărirea ACK/pierderilor, limitele de MTU ale căii și de resurse, și utilizează Not-ECT.
+
+Înainte de a utiliza `none`, asigurați-vă că traficul tunelat dispune de un control adecvat al congestiei sau că implementarea oferă o gestionare corespunzătoare a traficului. Simpla utilizare a UDP sau KCP nu demonstrează acest lucru. O latență mai mică nu este garantată. Configurați ambii parteneri pentru a excepta ambele sensuri de trimitere.
+
 #### users
 
 Utilizatori HTTP, verificați prin antetul `Authorization`.
@@ -69,6 +89,62 @@ Nu este necesară autentificarea dacă este gol.
 
 Lista prefixelor IP din [address](#address) rezervate pentru utilizator.
 
+`users[].address` utilizează schema unificată de prefixe CIDR `VPNServerUser` (acceptă un singur șir CIDR sau o listă de prefixe CIDR). Utilizați `/32` (IPv4) sau `/128` (IPv6) pentru a rezerva o adresă de gazdă fixă sau un prefix CIDR mascat mai mare (cum ar fi `/28`) pentru a rezerva un pool dedicat de adrese per utilizator. Omiterea `address` sau setarea acestuia la `[]` utilizează pool-ul dinamic partajat.
+
+- Setarea `users[].address` necesită un `username` nevid. Mai multe intrări care partajează același `username` nu pot defini liste `address` conflictuale.
+- Fiecare prefix trebuie să fie un prefix de rețea valid și mascat (cu biții de gazdă setați la zero), conținut într-un pool `address` de nivel superior configurat din aceeași familie IP și trebuie să includă cel puțin o adresă atribuibilă (excluzând propria adresă a serverului, adresa de rețea și adresa de broadcast IPv4).
+- Pool-urile de adrese rezervate utilizatorilor nu trebuie să se suprapună între utilizatori.
+- Prefixele rezervate utilizatorilor sunt excluse din alocatorul dinamic partajat și nu pot fi revendicate sau utilizate ca adrese sursă de către alte sesiuni (inclusiv prin `advertise_routes`), chiar și atunci când utilizatorul proprietar este offline.
+- Când un utilizator are un pool rezervat pentru o familie IP, sesiunile pentru acel utilizator alocă exclusiv din pool-ul acelui utilizator; dacă nu este disponibilă nicio adresă în niciuna dintre familiile configurate (de exemplu, o rezervare `/32` sau `/128` este deja ocupată de o sesiune activă), noua sesiune este respinsă cu `503 Service Unavailable`. În configurațiile dual-stack, rezervarea prefixelor pentru o singură familie IP păstrează alocarea dinamică partajată pentru cealaltă familie.
+- Când un client trimite un `ADDRESS_REQUEST` RFC 9484 explicit pentru un IP de gazdă (`/32` sau `/128`), serverul comută sesiunea la acel IP dacă acesta este atribuibil în cadrul pool-ului corespunzător, permis pentru utilizator (în interiorul propriului pool al utilizatorului când este configurat pentru acea familie sau în afara tuturor pool-urilor rezervate altor utilizatori în caz contrar) și nu este ocupat în prezent de o altă sesiune; în caz contrar, serverul respinge cererea conform RFC 9484, păstrând atribuirile existente. Pentru sesiunile dinamice sau anonime, un IP solicitat de client este eliberat înapoi în pool la închiderea sesiunii, nefiind rezervat permanent.
+- Alocările active de adrese rămân legate de sesiunea proprietară și sunt eliberate doar de acea sesiune la schimbarea adresei sau la deconectare.
+
+Exemplu de fragment de câmp (adăugați câmpurile de ascultare și TLS pentru o configurație funcțională):
+
+```json
+{
+  "type": "masque-server",
+  "address": [
+    "10.80.1.1/24",
+    "fd00::1/64"
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "password": "<password>",
+      "address": [
+        "10.80.1.8/32",
+        "fd00::8/128"
+      ]
+    },
+    {
+      "username": "bob",
+      "password": "<password>",
+      "address": [
+        "10.80.1.16/28"
+      ]
+    },
+    {
+      "username": "other",
+      "password": "<password>"
+    }
+  ]
+}
+```
+
+<Callout type="warn" title="Migrare de la adrese IP simple moștenite">
+
+Șirurile IP simple din `users[].address` nu mai sunt acceptate; convertiți rezervările fixe de gazdă în prefixe CIDR `/32` sau `/128`:
+
+| Valoare veche | Valoare CIDR nouă |
+|---|---|
+| `"10.80.1.8"` | `"10.80.1.8/32"` |
+| `"fd00::8"` | `"fd00::8/128"` |
+| `["10.80.1.8", "fd00::8"]` | `["10.80.1.8/32", "fd00::8/128"]` |
+| Pool de utilizator cu mai multe adrese | Prefix CIDR valid, mascat (de exemplu `"10.80.1.16/28"`) |
+
+</Callout>
+
 #### users.allowed_routes
 
 Lista prefixelor IP pe care utilizatorul are permisiunea să le anunțe serverului.
@@ -76,6 +152,8 @@ Lista prefixelor IP pe care utilizatorul are permisiunea să le anunțe serverul
 Rutele anunțate sunt limitate la aceste prefixe, cu excepția rețelei tunelului.
 
 În mod implicit, nu este acceptată nicio rută anunțată.
+
+Setarea `users[].allowed_routes` necesită un `username` nevid, iar mai multe intrări care partajează același `username` nu pot defini liste nevide `allowed_routes` conflictuale. Fiecare intrare trebuie să fie un prefix de rețea mascat care nu este conținut complet într-un pool `address` al serverului, iar rutele permise nu trebuie să se suprapună între utilizatori diferiți. Prefixele superrețea care conțin rețeaua tunelului sunt acceptate, rețeaua tunelului fiind scăzută din setul efectiv permis; rutele efectiv acceptate pentru o sesiune reprezintă intersecția dintre rutele anunțate de client și setul efectiv permis al utilizatorului.
 
 #### tls
 
@@ -105,11 +183,51 @@ Traficul clienților către alte destinații este respins.
 
 Implicit sunt anunțate toate adresele.
 
+#### tcp_congestion_control
+
+Selectează algoritmul de control al congestiei pentru emițătorul local din stiva TCP internă Go a acestui punct final.
+
+Valori disponibile: `reno`, `cubic`, `bbr`. Omiterea câmpului folosește valoarea implicită, BBR (în acest fork). Valorile goale și `none` nu sunt acceptate.
+
+Afectează doar conexiunile TCP terminate sau inițiate de stiva TCP internă Go a acestui punct final. Nu afectează TCP-ul din kernel, traficul TCP redirecționat la nivel L3, UDP sau QUIC interior. Partenerii pot selecta algoritmi diferiți; de exemplu, configurați acest câmp pe server pentru a controla datele TCP de descărcare trimise de stiva sa internă către client.
+
+Permis atât cu `system: false`, cât și cu `system: true`, dar se aplică doar conexiunilor gestionate de stiva TCP internă Go. Activarea interfeței de sistem nu face ca această setare să afecteze TCP-ul din kernel.
+
+Se aplică pentru HTTP/1, HTTP/2 și HTTP/3, inclusiv după revenirea la o versiune inferioară. Nu necesită o compilare cu suport QUIC. Acest câmp este independent de `h3_congestion_control`, care controlează congestia HTTP/3 exterioară, și poate fi combinat cu valoarea sa `none`.
+
+Schimbarea algoritmilor nu garantează un debit mai mare; testați pe calea reală de rețea.
+
 #### system
 
 Folosește interfața de sistem.
 
 Necesită privilegii și nu poate intra în conflict cu interfețele de sistem existente.
+
+#### gso
+
+<Callout type="info">
+
+Acceptat doar pe Linux.
+
+</Callout>
+
+Încearcă să activeze descărcarea generică a segmentării (generic segmentation offload) pentru interfața de sistem.
+
+Activat implicit când `system` este `true`. Setați la `false` pentru a dezactiva.
+
+Această opțiune nu are niciun efect când `system` este `false`.
+
+#### inner_domain_resolver
+
+Setează rezolverul DNS utilizat pentru numele de domeniu de destinație atunci când acest punct final este selectat ca ieșire. Se aplică pentru TCP și UDP.
+
+Este utilizat și pentru a rezolva destinațiile de tip domeniu nerezolvate atunci când acest punct final este selectat pentru redirecționare L3.
+
+Această opțiune utilizează același format ca [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Când nu este setată, se aplică regulile existente de rutare DNS și DNS-ul implicit. Destinațiile IP nu necesită rezolvarea domeniului.
+
+Acest rezolver rezolvă și numele de domeniu din câmpul `target` al căii cererii CONNECT-IP. Adresele rezolvate rămân supuse opțiunii `advertise_routes`.
 
 #### name
 
@@ -138,3 +256,12 @@ Consultați [Câmpuri QUIC](/configuration/shared/quic/) pentru detalii.
 ### Câmpuri UDP NAT [#udp-nat-fields]
 
 Consultați [Câmpuri UDP NAT](/configuration/shared/udp-nat/) pentru detalii.
+
+## Rutare (`preferred_by`)
+
+Când este referit de o regulă de rutare [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Activ doar după ce punctul final server a pornit.
+- Se potrivește cu adresele IP atribuite în prezent sesiunilor de client online și cu rutele active anunțate de clienții conectați (respectând filtrele de protocol TCP, UDP și ICMP; cererile cu o rețea necunoscută sau nespecificată se potrivesc doar cu rutele cu protocol wildcard).
+- Nu se potrivește cu adresele de tunel proprii ale serverului sau cu prefixele `users[].address` rezervate ale utilizatorilor offline și elimină imediat potrivirile la închiderea sesiunii clientului.
+- Nu se potrivește cu nume de domeniu.

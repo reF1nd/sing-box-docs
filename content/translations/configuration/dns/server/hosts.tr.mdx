@@ -53,6 +53,8 @@ Windows’ta varsayılan olarak `C:\Windows\System32\Drivers\etc\hosts` kullanı
 
 Önceden tanımlanmış hosts girdileri.
 
+Her girdi bir alan adını bir veya daha fazla IP adresine ya da başka bir alan adına (takma ad) eşler.
+
 Örnek:
 
 ```json
@@ -62,7 +64,8 @@ Windows’ta varsayılan olarak `C:\Windows\System32\Drivers\etc\hosts` kullanı
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

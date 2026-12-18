@@ -58,6 +58,7 @@ title: Маршрутизація
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // або {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ title: Маршрутизація
 
 Пошук шляху процесу вмикається автоматично, якщо існують правила `process_name`, `process_path` або `process_path_regex`.
 
+У CLI Android ідентифікатори UID сокетів спершу визначають пакети застосунків. Ведення журналу та правила пакетів/користувачів
+використовують цю ідентичність без примусового сканування файлових дескрипторів procfs для визначених застосунків;
+шляхи до виконуваних файлів можуть бути відсутні. Правила з `process_name`, `process_path` або `process_path_regex`
+усе одно розв'язують повні шляхи, коли це потрібно для зіставлення. Нативні процеси без зіставлення пакета
+використовують короткочасні знімки для отримання інформації про шлях за принципом best-effort.
+
 #### find_neighbor
 
 <Callout type="info" title="Починаючи з sing-box 1.14.0" />
@@ -187,7 +194,7 @@ title: Маршрутизація
 
 <Callout type="info" title="Починаючи з sing-box 1.14.0" />
 
-Тег стандартного [HTTP-клієнта](/configuration/shared/http-client/), що використовується віддаленими наборами правил.
+Тег типового [HTTP-клієнта](/configuration/shared/http-client/), який використовується для завантаження ресурсів.
 
 Якщо не задано й визначено `http_clients`, використовується перший HTTP-клієнт.
 
@@ -196,6 +203,17 @@ title: Маршрутизація
 Докладніше див. у розділі [Поля підключення](/configuration/shared/dial/#domain_resolver).
 
 Можна перевизначити параметром `outbound.domain_resolver`.
+
+#### default_domain_match_strategy
+
+Типова стратегія вибору імені хоста, яке зіставляється правилами маршрутизації за доменом (і наборами правил у вихідному форматі), коли правило не задає [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy).
+
+Доступні значення:
+
+- `as_is` / `prefer_sniffhost` (типово): надавати перевагу розпізнаному (sniffed) імені хоста, а за його відсутності — початковому цільовому домену.
+- `prefer_fqdn`: надавати перевагу початковому цільовому домену, а за його відсутності — розпізнаному (sniffed) імені хоста.
+
+`fqdn_only` і `sniffhost_only` дозволені лише в окремих правилах і не можуть використовуватися як `default_domain_match_strategy`.
 
 #### default_network_strategy
 

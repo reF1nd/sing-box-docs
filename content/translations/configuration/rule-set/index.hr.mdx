@@ -56,6 +56,7 @@ Udaljeni skup pravila bit će predmemoriran ako je omogućeno `experimental.cach
   "type": "remote",
   "tag": "", // ili []
   "format": "source", // ili binary
+  "path": "",
   "url": "",
   "initial_path": "",
   "http_client": "", // ili {}
@@ -113,11 +114,9 @@ Format datoteke skupa pravila: `source` ili `binary`.
 
 Neobavezno kada `path` ili `url` koristi nastavak `json` ili `srs`.
 
-### Polja za lokalnu datoteku [#local-fields]
-
 #### path
 
-**Obavezno**
+**Obvezno za lokalne skupove pravila**
 
 <Callout type="info">
 
@@ -126,6 +125,10 @@ Automatski se ponovno učitava ako se datoteka izmijeni.
 </Callout>
 
 Putanja do datoteke skupa pravila.
+
+Za udaljene skupove pravila preuzeti sadržaj pohranjuje se na ovoj putanji, dok se metapodaci predmemorije pohranjuju u `cache.db`. Kada je prazno, sam sadržaj pohranjuje se u `cache.db`.
+
+U sukobu je s `initial_path` za udaljene skupove pravila.
 
 ### Polja za udaljenu datoteku [#remote-fields]
 
@@ -141,7 +144,9 @@ URL za preuzimanje skupa pravila.
 
 Putanja datoteke s početnim sadržajem skupa pravila.
 
-Koristi se pri pokretanju kada predmemorirani skup pravila nije dostupan.
+Zahtijeva predmemoriranje skupa pravila u `cache.db`. Čita se jednom pri pokretanju samo kada nema dostupnog predmemoriranog skupa pravila, tako da početno preuzimanje ne blokira pokretanje. Skup pravila i dalje se ažurira u pozadini odmah nakon pokretanja.
+
+U sukobu je s `path`.
 
 #### http_client
 

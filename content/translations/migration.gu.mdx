@@ -126,16 +126,18 @@ sing-box 1.15.0થી, TLS ફ્રૅગમેન્ટેશન પદ્ધ�
 - HTTP/2 માટે, `stream_receive_window`નું મૂલ્ય `connection_receive_window`માં કૉપિ કરો, પછી `stream_receive_window` અડધું કરો.
 - QUIC માટે, `quic_session_receive_window`નું નામ બદલીને `connection_receive_window` કરો.
 
-### WireGuard માન્ય IP સ્થાનાંતરિત કરો [#migrate-wireguard-allowed-ips]
+### WireGuard મંજૂર IP અને પીઅર પસંદગી [#migrate-wireguard-allowed-ips]
 
-sing-box 1.15.0થી, WireGuard પીઅર `allowed_ips`ને બદલે
-[peer](/configuration/endpoint/wireguard/#peer) ટૅગ વિકલ્પ વડે પસંદ કરવામાં આવે છે.
+અપસ્ટ્રીમ sing-box 1.15.0 માં, WireGuard પીઅર્સ [peer](/configuration/endpoint/wireguard/#peer) ટેગ વિકલ્પ પર સ્વિચ થાય છે અને `allowed_ips` ને અપ્રચલિત કરે છે.
+reF1nd ફોર્કમાં, **`peers[].allowed_ips` કોઈ અપ્રચલિત ચેતવણી વિના કાયમી ધોરણે જાળવી રાખવામાં આવ્યું છે** અને તેને એક જ એન્ડપોઇન્ટમાં `peers[].tag` સાથે સંયોજિત કરી શકાય છે:
 
-પીઅર્સમાંથી `allowed_ips` દૂર કરો. પ્રથમ સિવાયના પીઅર વાપરવા માટે,
-તેમના પર `tag` સેટ કરો અને `peer` ટૅગ વિકલ્પ નિર્દિષ્ટ કરો.
+- હાલની સ્પષ્ટ બહુ-પીઅર `allowed_ips` ગોઠવણીઓ સ્થળાંતર વિના કાર્ય કરવાનું ચાલુ રાખે છે.
+- બધા પીઅર્સ પર `allowed_ips` અવગણવાથી અપસ્ટ્રીમ sing-box 1.15.0 વર્તન સાથે મેળ ખાય છે (પ્રથમ પીઅરને `0.0.0.0/0` અને `::/0` મળે છે; અન્ય પીઅર્સ `tag` દ્વારા પસંદ કરવામાં આવે છે).
+- બહુ-પીઅર `system: true` L3 નેટવર્કિંગ માટે (જ્યાં બહુવિધ પીઅર્સ તેમના વાસ્તવિક ટનલ સ્ત્રોત IP જાળવી રાખીને WireGuard ઇન્ટરફેસ સરનામાં સાથે બાઇન્ડ થયેલી સેવાઓ સુધી પહોંચે છે), તે પીઅર્સ પર સ્પષ્ટ `allowed_ips` રાખો—અપસ્ટ્રીમ બધા-અવગણેલા ટેગ મોડમાં સ્થળાંતર કરવાથી પ્રથમ સિવાયના પીઅર્સ સિસ્ટમ ઇન્ટરફેસને બદલે યુઝરસ્પેસ પીઅર સ્ટેક્સ દ્વારા રૂટ થાય છે.
+- તમે `allowed_ips` ધરાવતા પીઅર્સમાં સીધું `tag` ઉમેરી શકો છો (જેમનો યુઝરસ્પેસ પીઅર સ્ટેક ફક્ત આઉટબાઉન્ડ છે) અને/અથવા એક જ એન્ડપોઇન્ટમાં `allowed_ips` અવગણતા શુદ્ધ ફક્ત-ટેગ એક્ઝિટ પીઅર્સ ઉમેરી શકો છો.
 
-<Tabs items={["નાપસંદ", "સ્થાનાંતરિત"]}>
-<Tab value="નાપસંદ">
+<Tabs items={["સ્પષ્ટ રૂટ્સ", "અપસ્ટ્રીમ-સુસંગત પસંદગી", "મિશ્ર રૂટિંગ"]}>
+<Tab value="સ્પષ્ટ રૂટ્સ">
 
 ```json
 {
@@ -143,14 +145,16 @@ sing-box 1.15.0થી, WireGuard પીઅર `allowed_ips`ને બદલે
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -158,7 +162,7 @@ sing-box 1.15.0થી, WireGuard પીઅર `allowed_ips`ને બદલે
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -167,7 +171,7 @@ sing-box 1.15.0થી, WireGuard પીઅર `allowed_ips`ને બદલે
 ```
 
 </Tab>
-<Tab value="સ્થાનાંતરિત">
+<Tab value="અપસ્ટ્રીમ-સુસંગત પસંદગી">
 
 ```json
 {
@@ -197,6 +201,60 @@ sing-box 1.15.0થી, WireGuard પીઅર `allowed_ips`ને બદલે
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="મિશ્ર રૂટિંગ">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

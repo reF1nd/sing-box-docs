@@ -34,7 +34,10 @@ Slutpunkten `sstp-client` är en [SSTP](https://learn.microsoft.com/en-us/opensp
     "client_key_path": ""
   },
   "mppe": false,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // eller {}
   "name": "",
   "mtu": 1500,
   "on_demand": false,
@@ -101,6 +104,15 @@ PPP-autentiseringsmetoder i prioritetsordning.
 
 TLS-konfiguration för EAP-TLS och PEAP.
 
+När `eap_tls` utelämnas ärver den inre TLS-handskakningen tillämpliga inställningar för certifikatverifiering från den yttre `tls`-konfigurationen (inklusive `disable_sni`, `certificate_server_name`, `insecure`, `certificate`, `certificate_path`, `certificate_sha256`, `certificate_public_key_sha256` och `certificate_pin_sha256`). När `eap_tls` anges uttryckligen används i stället en oberoende inre TLS-konfiguration.
+
+| Konfiguration | Faktiskt beteende för inre TLS |
+|---|---|
+| `eap_tls` utelämnat | Ärver tillämpliga inställningar för certifikatverifiering från yttre `tls` |
+| Yttre `tls.certificate_server_name` angivet, `eap_tls` utelämnat | Ärvs av inre TLS |
+| Yttre `tls.certificate_pin_sha256` angivet, `eap_tls` utelämnat | Ärvs av inre TLS |
+| `eap_tls` uttryckligen konfigurerat | Använder oberoende `eap_tls`-inställningar utan att ärva yttre `tls` |
+
 #### eap_tls.server_name
 
 Servernamn för att verifiera det inre TLS-servercertifikatet.
@@ -143,11 +155,51 @@ Sökvägen till klientens privata nyckel i PEM-format.
 
 Begär Microsoft Point-to-Point Encryption (MPPE) under PPP-förhandlingen.
 
+#### tcp_congestion_control
+
+Väljer trängselkontroll för den lokala sändaren i denna slutpunkts interna Go TCP-stack.
+
+Tillgängliga värden: `reno`, `cubic`, `bbr`. Om fältet utelämnas används standardvärdet BBR (i denna fork). Tomma värden och `none` stöds inte.
+
+Påverkar endast TCP-anslutningar som termineras eller initieras av denna slutpunkts interna Go TCP-stack. Det påverkar inte kärnans TCP, TCP som vidarebefordras på L3, UDP eller inre QUIC. Motparter kan välja olika algoritmer; konfigurera till exempel detta fält på servern för att styra TCP-nedladdningsdata som dess interna stack skickar till klienten.
+
+Tillåtet med både `system: false` och `system: true`, men gäller endast anslutningar som hanteras av den interna Go TCP-stacken. Att aktivera systemgränssnittet gör inte att denna inställning påverkar kärnans TCP.
+
+Att byta algoritm garanterar inte högre genomströmning; testa på den faktiska nätverksvägen.
+
 #### system
 
 Använd systemgränssnittet.
 
 Kräver behörighet och får inte krocka med befintliga systemgränssnitt.
+
+Trafik riktad mot slutpunktens egen aktiva lokala tunneladress hanteras lokalt (via loopback-/värdflöde) i stället för att skickas tillbaka genom tunneln, och direkta självuppringningsloopar avvisas.
+
+#### gso
+
+<Callout type="info">
+
+Stöds endast på Linux.
+
+</Callout>
+
+Försök att aktivera generell segmenteringsavlastning (GSO) för systemgränssnittet.
+
+Aktiverat som standard när `system` är `true`. Ange `false` för att inaktivera.
+
+Detta alternativ har ingen effekt när `system` är `false`.
+
+#### inner_domain_resolver
+
+Ange vilken DNS-resolver som används för måldomännamn när denna slutpunkt väljs som utgående. Gäller TCP och UDP.
+
+Den används också för att lösa oupplösta domänmål när denna slutpunkt väljs för L3-vidarebefordran.
+
+Detta alternativ använder samma format som [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+När det inte är angivet gäller befintliga DNS-routningsregler och standard-DNS. IP-mål kräver ingen domännamnsupplösning.
+
+Detta alternativ påverkar inte upplösningen av SSTP-serveradressen, som fortsätter att använda `domain_resolver` från dial-fälten.
 
 #### name
 
@@ -165,6 +217,11 @@ Tunnelns MTU.
 
 Tillåt att slutpunkten kopplas från vid behov.
 
+- Kallstartad utgående uppringning (och routad icke-lokal trafik) väcker och upprättar automatiskt SSTP-tunneln före uppringning; funktionssonderingar med tomt mål väcker inte en slutpunkt i viloläge.
+- Aktiva TCP- och UDP-anslutningar genom slutpunkten upprätthåller on-demand-aktiviteten och skjuter upp viloläget tills de stängs och slutpunkten blir inaktiv.
+- Flera [SSTP DNS-servrar](/configuration/dns/server/sstp/) som refererar till samma slutpunkt upprätthåller aktiviteten oberoende av varandra medan DNS-förfrågningar pågår, och ändringar av keep-idle-policyn vidarebefordras till alla kopplade DNS-transporter.
+- Självåtkomst riktad mot slutpunktens egen aktiva lokala tunneladress hanteras lokalt utan att hålla fjärrtunneln vaken.
+
 ### UDP NAT-fält [#udp-nat-fields]
 
 Se [UDP NAT-fält](/configuration/shared/udp-nat/) för mer information.
@@ -172,3 +229,15 @@ Se [UDP NAT-fält](/configuration/shared/udp-nat/) för mer information.
 ### Dial-fält [#dial-fields]
 
 Se [Dial-fält](/configuration/shared/dial/) för mer information.
+
+## Routning (`preferred_by`)
+
+När den refereras av en [`preferred_by`](/configuration/route/rule/#preferred_by)-routningsregel:
+
+- Matchar förhandlade tunnelrutter, motpartsadresser, annonserade DNS-serveradresser och annonserade sökdomäner när den har konfigurerats.
+- Utesluter uttryckligen den upplösta underliggande VPN-serverns IP-adress för att förhindra routningsloopar.
+- Rensar alla träffar när tunneln stängs.
+
+## Leverantörsstöd
+
+När den läses in från en [Leverantör](/configuration/provider/) stöder `sstp-client` [`override_dialer`](/configuration/provider/override_dialer/) och [`override_endpoint.on_demand`](/configuration/provider/override_endpoint/).

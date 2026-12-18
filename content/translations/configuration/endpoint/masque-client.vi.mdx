@@ -21,14 +21,24 @@ title: Ứng dụng khách MASQUE
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
   "http2_connect_mode": "extended",
   "disable_capsule_context_id": false,
   "tls": {},
   "address": [],
+  // "address_mode": "static",
   "advertise_routes": [],
+  "warp": {
+    "enabled": false,
+    "private_key": "",
+    "peer_public_key": ""
+  },
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // hoặc {}
   "name": "",
   "mtu": 1280,
   "on_demand": false,
@@ -97,6 +107,24 @@ Khi là `2`, [Trường QUIC](#quic-fields) được thay thế bằng [Trườn
 
 Tắt tự động quay về phiên bản HTTP thấp hơn.
 
+Khi bật hạ phiên bản dự phòng, HTTP/3 chỉ tính một thời hạn mở luồng duy nhất cho mỗi lần thử mở đường hầm (bị giới hạn bởi `TCPConnectTimeout` và một nửa thời hạn còn lại của phía gọi). Các lần thử lại nội bộ được phép trong lần mở đó dùng chung thời hạn này thay vì đặt lại toàn bộ thời gian chờ bên ngoài; ngân sách thời gian này chỉ áp dụng cho việc mở luồng đường hầm HTTP/3, không áp dụng cho vòng đời của phiên đã thiết lập hay việc đọc phản hồi. Nếu HTTP/3 không khả dụng (bao gồm khi đường dẫn QUIC không thể truyền tải MTU liên kết tối thiểu 1280 byte) hoặc một phiên đã thiết lập gặp lỗi không khả dụng HTTP/3 ngoài các trường hợp chủ động đóng và thay đổi mạng, lần thử kết nối tiếp theo sẽ chuyển về phiên bản HTTP thấp hơn.
+
+#### h3_congestion_control
+
+Chọn thuật toán kiểm soát tắc nghẽn cho phía gửi cục bộ đối với các kết nối HTTP/3. Chỉ áp dụng cho HTTP/3.
+
+Các giá trị khả dụng: `new_reno`, `cubic`, `bbr`, `none`.
+
+Nếu bỏ qua trường này, giá trị mặc định là BBR trên cả máy khách và máy chủ (trong bản fork này). BBR sử dụng cấu hình Standard; các tham số về cấu hình và băng thông không được hiển thị. Thiết lập này chỉ ảnh hưởng đến việc gửi cục bộ, vì vậy hai peer có thể chọn các thuật toán khác nhau.
+
+Khi được cấu hình, `version` phải là `3` hoặc bỏ qua; `0` được phân giải thành phiên bản mặc định `3`. Các bản dựng không có hỗ trợ QUIC sẽ từ chối cài đặt này.
+
+Trường này không thay đổi cơ chế hạ phiên bản dự phòng. Việc hạ phiên bản dự phòng ở máy khách vẫn do `disable_version_fallback` kiểm soát; cài đặt này không có tác dụng sau khi chuyển về HTTP/1 hoặc HTTP/2.
+
+`none` chỉ bỏ qua cửa sổ tắc nghẽn bên ngoài và điều tốc (pacing) đối với các gói QUIC DATAGRAM mang lưu lượng IP. Các luồng điều khiển, quá trình bắt tay và các capsule tin cậy vẫn giữ kiểm soát tắc nghẽn thông thường. Cơ chế dự phòng bằng Capsule vẫn khả dụng khi DATAGRAM không được hỗ trợ. Các gói được miễn trừ vẫn giữ theo dõi ACK/mất gói, giới hạn MTU đường dẫn và tài nguyên, đồng thời sử dụng Not-ECT.
+
+Trước khi sử dụng `none`, hãy đảm bảo lưu lượng trong đường hầm có kiểm soát tắc nghẽn phù hợp hoặc môi trường triển khai có cơ chế quản lý lưu lượng thích hợp. Chỉ riêng UDP hoặc KCP không đủ để đảm bảo điều này. Độ trễ thấp hơn không được đảm bảo. Hãy cấu hình cả hai bên để miễn trừ cả hai chiều gửi.
+
 #### connection_rotation_interval
 
 Xem [Ứng dụng khách HTTP](/configuration/shared/http-client/#connection_rotation_interval) để biết về xoay vòng kết nối HTTP/2 và HTTP/3.
@@ -122,7 +150,37 @@ Bắt buộc đối với HTTP/3.
 
 Danh sách các tiền tố IP được gán cho giao diện.
 
-Được yêu cầu từ máy chủ nếu để trống.
+Nếu để trống, máy khách sẽ yêu cầu địa chỉ từ máy chủ thông qua quá trình thương lượng ký tự đại diện `ADDRESS_REQUEST` tiêu chuẩn (nhận các địa chỉ host động hoặc do máy chủ đặt trước), khởi động thiết bị đường hầm cục bộ sau khi địa chỉ được cấp phát và cập nhật cấu hình đường hầm động khi các địa chỉ được cấp phát thay đổi.
+Khi được cấu hình ở chế độ `static` (mặc định khi bỏ qua `address_mode`) hoặc chế độ Cloudflare WARP (`warp.enabled` là `true`), thiết bị đường hầm cục bộ được khởi tạo và khởi động với các địa chỉ này trong quá trình khởi động điểm cuối (cho phép các đầu vào cục bộ liên kết tới các địa chỉ đó khi `system` là `true` trước khi đường hầm kết nối).
+Khi `address_mode` là `request`, việc khởi động thiết bị sẽ được hoãn lại cho đến khi quá trình thương lượng địa chỉ ban đầu xác định được (các) địa chỉ có hiệu lực. Tên giao diện được tạo tự động vẫn được giữ lại qua các lần cấu hình lại đường hầm và xây dựng lại thiết bị.
+
+Cách sử dụng các địa chỉ được cấu hình trên các kết nối tiêu chuẩn được kiểm soát bởi [address_mode](#address_mode) (mặc định là `static` khi bỏ qua, khớp với hành vi của nhánh gốc).
+Trong chế độ Cloudflare WARP (`warp.enabled` là `true`), `address` luôn hoàn toàn tĩnh: sau khi đường hầm WARP được thiết lập, máy khách sử dụng các địa chỉ này cho lưu lượng đường hầm, bỏ qua `ADDRESS_REQUEST` và bỏ qua các capsule địa chỉ từ máy chủ.
+
+#### address_mode
+
+Chọn cách xử lý các mục [address](#address) đã cấu hình trên các kết nối tiêu chuẩn (không phải WARP). Yêu cầu `address` không được để trống và không thể thiết lập khi `warp.enabled` là `true`.
+
+Các giá trị khả dụng:
+
+- `static` (mặc định khi bỏ qua): chế độ địa chỉ cố định nghiêm ngặt, khớp với hành vi chính thức của sing-box. Sử dụng trực tiếp các tiền tố đã cấu hình trên mọi kết nối, bỏ qua `ADDRESS_REQUEST`, bỏ qua `ADDRESS_ASSIGN` của máy chủ, chấp nhận các gói tin có đích thuộc các tiền tố này ngoài [advertise_routes](#advertise_routes), cho phép nhiều tiền tố cho mỗi họ IP và khởi động trước thiết bị đường hầm cục bộ trong quá trình khởi động điểm cuối để các đầu vào cục bộ có thể liên kết tới các địa chỉ đó trước khi đường hầm kết nối. Hãy dùng `static` (cùng với địa chỉ đặt trước tương ứng trên máy chủ hoặc cấu hình máy chủ tĩnh) khi máy khách tuyệt đối không được chấp nhận địa chỉ thay thế.
+- `request`: thương lượng địa chỉ ưu tiên theo RFC 9484 kèm cơ chế dự phòng (tối đa một tiền tố IPv4 và một tiền tố IPv6, không hỗ trợ IPv6 ánh xạ từ IPv4). Chỉ các họ IP có trong `address` mới được yêu cầu và bật ở cục bộ (địa chỉ, tuyến và gói tin của các họ không được cấu hình sẽ bị lọc bỏ). Thiết bị đường hầm cục bộ không được khởi động cho đến khi quá trình thương lượng ban đầu xác định được ít nhất một địa chỉ có hiệu lực. Nếu máy chủ xác nhận IP host được yêu cầu, máy khách giữ nguyên độ dài tiền tố giao diện đã cấu hình (ví dụ `10.80.1.8/24`); nếu máy chủ cấp phát một IP hoặc tiền tố mạng khác (chẳng hạn khi IP yêu cầu đã bị chiếm dụng, tài khoản có một địa chỉ đặt trước khác trên máy chủ hoặc nút ngang hàng là máy chủ chính thức bỏ qua yêu cầu tường minh), máy khách sẽ ghi cảnh báo và áp dụng nghiêm ngặt địa chỉ cùng độ dài tiền tố do máy chủ cấp phát. Nếu một họ được yêu cầu bị từ chối rõ ràng và không có địa chỉ dự phòng khả dụng nào được cấp, máy khách sẽ thử lại họ đó một lần bằng `ADDRESS_REQUEST` ký tự đại diện (`0.0.0.0/32` hoặc `::/128`). Cấu hình hai ngăn xếp sẽ chuyển sang trạng thái sẵn sàng kèm cảnh báo nếu ít nhất một họ đã cấu hình nhận được địa chỉ hợp lệ; khi hết thời gian chờ thương lượng, máy khách chuyển sang dùng bất kỳ địa chỉ hợp lệ nào do máy chủ đã cấp trước đó và chỉ ngắt kết nối để thử lại nếu không có địa chỉ nào khả dụng. Khi đã hoạt động, các cập nhật `ADDRESS_ASSIGN` tiếp theo sẽ áp dụng động các thay đổi địa chỉ hoặc tạm dừng trạng thái sẵn sàng khi bị thu hồi toàn bộ mà không làm đứt phiên kết nối.
+
+Ví dụ:
+
+```json
+{
+  "address": ["10.80.1.8/24"],
+  "address_mode": "static"
+}
+```
+
+```json
+{
+  "address": ["10.80.1.8/24", "fd80::8/64"],
+  "address_mode": "request"
+}
+```
 
 #### advertise_routes
 
@@ -132,11 +190,119 @@ Máy chủ định tuyến lưu lượng cho các tiền tố được chấp nh
 
 Máy chủ sing-box chỉ chấp nhận các tiền tố được [users.allowed_routes](/configuration/endpoint/masque-server/#usersallowed_routes) cho phép.
 
+Trong `address_mode: "request"`, các tuyến sẽ được quảng bá sau khi quá trình thương lượng địa chỉ ban đầu thành công và được lọc theo các họ IP đang hoạt động (tự động cập nhật hoặc thu hồi nếu các họ hoạt động thay đổi hoặc toàn bộ địa chỉ bị thu hồi).
+Trong chế độ Cloudflare WARP, `advertise_routes` bị từ chối khi `version` được đặt tường minh là `2`. Khi `version` được bỏ qua/`0` hoặc `3`, các tuyến sẽ được quảng bá trên các phiên HTTP/3 và bị bỏ qua kèm cảnh báo nếu phiên chuyển về (hoặc khởi động không có QUIC trên) WARP HTTP/2.
+
+#### warp
+
+Chế độ tương thích Cloudflare WARP MASQUE (`cf-connect-ip` qua HTTP/3 hoặc HTTP/2).
+
+Khi `warp.enabled` là `true`:
+
+- Bắt buộc phải có `address` và `warp.private_key`. Bắt buộc phải có `warp.peer_public_key` trừ khi `tls.insecure` là `true` hoặc đã cấu hình `tls.certificate_public_key_sha256` / `tls.certificate_sha256`.
+- Chỉ hỗ trợ `version` là `0` (bỏ qua, mặc định là `3`), `3` và `2`; WARP không bao giờ chuyển về HTTP/1 hoặc HTTP/2 RFC 9484 tiêu chuẩn.
+- Khi `version` được bỏ qua/`0` hoặc `3` và `disable_version_fallback` là `false` (mặc định), việc HTTP/3 không khả dụng sẽ chuyển về WARP HTTP/2 trên cùng điểm cuối (`server`/`server_port` phải chấp nhận cả QUIC/UDP lẫn WARP HTTP/2/TCP, chẳng hạn như các điểm cuối giao thức kép `.2:443` của Cloudflare). Các phiên HTTP/2 đang hoạt động vẫn được duy trì và sẽ thăm dò lại HTTP/3 ở lần kết nối lại tiếp theo sau khi hết thời gian chờ lũy tiến (backoff) hoặc khi thay đổi mạng. Đặt `disable_version_fallback` thành `true` để khóa chỉ dùng HTTP/3; `version: 2` tường minh chỉ khóa dùng WARP HTTP/2.
+- Trong các bản dựng không có hỗ trợ QUIC (`!with_quic`), việc bỏ qua `version` (hoặc đặt `0`) sẽ tự động dùng WARP HTTP/2 bất kể `disable_version_fallback`, trong khi đặt tường minh `version: 3` sẽ thất bại với lỗi không bao gồm QUIC.
+- TLS được bật tự động với SNI mặc định `consumer-masque.cloudflareclient.com` (ghi đè qua `tls.server_name`, ví dụ `zt-masque.cloudflareclient.com` cho Zero Trust). Giá trị authority HTTP mặc định là `cloudflareaccess.com` (`cloudflareaccess.com:443` cho HTTP/2) và đường dẫn HTTP/3 mặc định là `/`.
+- Không hỗ trợ `username`, `password`, `protocol`, `http2_connect_mode`, `disable_capsule_context_id`, `address_mode`, công cụ TLS hệ thống (`apple` / `windows`), `tls.reality`, `tls.utls` khi `version` được bỏ qua/`0` hoặc `3`, và `advertise_routes` khi đặt tường minh `version: 2`.
+
+#### warp.enabled
+
+Bật chế độ tương thích Cloudflare WARP MASQUE.
+
+#### warp.private_key
+
+Khóa riêng máy khách ECDSA P-256 đã đăng ký (base64 SEC1/PKCS#8 DER hoặc PEM).
+
+Một chứng chỉ máy khách tự ký tạm thời được tạo theo yêu cầu và tự động xoay vòng trước khi hết hạn. Xung đột với `tls.client_certificate` / `tls.client_key` tĩnh.
+
+#### warp.peer_public_key
+
+Khóa công khai điểm cuối Cloudflare WARP để ghim khóa công khai chứng chỉ (PEM `PUBLIC KEY` hoặc base64 PKIX SPKI DER). Xung đột với `tls.certificate` tùy chỉnh hoặc các tùy chọn ghim chứng chỉ khác.
+
+#### Tạo cấu hình WARP MASQUE
+
+Bạn có thể đăng ký một thiết bị và in đoạn JSON điểm cuối `masque-client` sẵn sàng sử dụng qua CLI:
+
+```bash
+sing-box generate warp-masque --accept-tos
+```
+
+Đối với HTTP/2 (`--version 2`), điểm cuối ngoài IPv6 (`--ipv6`), giấy phép WARP+ (`--license <key>`) hoặc Cloudflare Zero Trust (`--jwt <token>`, loại trừ lẫn nhau với `--license`):
+
+```bash
+sing-box generate warp-masque --version 2 --accept-tos
+sing-box generate warp-masque --license <warp-plus-license> --accept-tos
+sing-box generate warp-masque --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Mặc định việc đăng ký không lưu trạng thái. Truyền `--account-file <path>` (lưu với quyền `0600` trên Unix và DACL được bảo vệ chỉ dành cho chủ sở hữu trên Windows) để lưu trữ `device_id`, `token` quản lý và khóa riêng máy khách để bạn có thể dùng lại thiết bị sau này mà không cần tạo đăng ký mới:
+
+```bash
+# Đăng ký và lưu thông tin xác thực
+sing-box generate warp-masque --account-file warp.json --accept-tos
+
+# Dùng lại tài khoản đã lưu để chuyển sang HTTP/2, IPv6, gắn/đổi giấy phép WARP+ hoặc đổi tên
+sing-box generate warp-masque --account-file warp.json --version 2
+sing-box generate warp-masque --account-file warp.json --ipv6
+sing-box generate warp-masque --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Xoay vòng khóa thiết bị (hoặc chuyển tệp tài khoản WireGuard hiện có sang MASQUE)
+sing-box generate warp-masque --account-file warp.json --re-enroll
+
+# Hủy đăng ký thiết bị trên Cloudflare và xóa tệp tài khoản cục bộ
+sing-box generate warp-masque --account-file warp.json --delete
+```
+
+`stdout` in ra cấu hình điểm cuối chứa khóa riêng máy khách; `--account-file` tùy chọn còn lưu thêm mã thông báo quản lý Cloudflare bearer token — hãy giữ bí mật cả hai. Nếu lần đăng ký mới thất bại trong giai đoạn đăng ký MASQUE sau khi thiết bị ban đầu đã được tạo, tệp tài khoản đã lưu vẫn giữ điểm kiểm tra WireGuard ban đầu hợp lệ và có thể hoàn tất bằng `sing-box generate warp-masque --account-file <path> --re-enroll`.
+
+Các cấu hình `--version 3` được tạo ra sẽ ghi tường minh `"version": 3` và điểm cuối HTTP/3 từ API đăng ký (thường là `.1`). Để bật hạ phiên bản dự phòng HTTP/3 → HTTP/2 trên cùng điểm cuối, hãy đặt `server` và `server_port` thành một điểm cuối hỗ trợ cả QUIC/UDP và WARP HTTP/2/TCP (ví dụ `162.159.198.2` / `443` cho Consumer hoặc `162.159.197.2` / `443` cho Zero Trust, được in ra `stderr`); để đồng thời cho phép các bản dựng không có hỗ trợ QUIC chạy trên WARP HTTP/2, hãy bỏ qua `version` hoặc đặt thành `0`.
+
+#### tcp_congestion_control
+
+Chọn thuật toán kiểm soát tắc nghẽn cho phía gửi cục bộ trong ngăn xếp Go TCP nội bộ của điểm cuối này.
+
+Các giá trị khả dụng: `reno`, `cubic`, `bbr`. Nếu bỏ qua trường này, giá trị mặc định là BBR (trong bản fork này). Các giá trị rỗng và `none` không được hỗ trợ.
+
+Chỉ ảnh hưởng đến các kết nối TCP được kết thúc hoặc khởi tạo bởi ngăn xếp Go TCP nội bộ của điểm cuối này. Không ảnh hưởng đến TCP của nhân hệ điều hành, TCP chuyển tiếp ở tầng L3, UDP hoặc QUIC bên trong. Hai bên có thể chọn thuật toán khác nhau; ví dụ, cấu hình trường này trên máy chủ để kiểm soát dữ liệu tải xuống TCP do ngăn xếp nội bộ của máy chủ gửi tới máy khách.
+
+Được phép sử dụng với cả `system: false` và `system: true`, nhưng chỉ áp dụng cho các kết nối do ngăn xếp Go TCP nội bộ xử lý. Bật giao diện hệ thống không khiến cài đặt này ảnh hưởng đến TCP của nhân hệ điều hành.
+
+Áp dụng cho HTTP/1, HTTP/2 và HTTP/3, kể cả sau khi hạ phiên bản dự phòng. Không yêu cầu bản dựng có hỗ trợ QUIC. Trường này độc lập với `h3_congestion_control` (kiểm soát tắc nghẽn HTTP/3 bên ngoài) và có thể kết hợp với giá trị `none` của trường đó.
+
+Thay đổi thuật toán không đảm bảo tăng thông lượng; hãy kiểm thử trên đường truyền mạng thực tế.
+
 #### system
 
 Sử dụng giao diện hệ thống.
 
 Yêu cầu quyền nâng cao và không thể xung đột với các giao diện hệ thống hiện có.
+
+#### gso
+
+<Callout type="info">
+
+Chỉ hỗ trợ trên Linux.
+
+</Callout>
+
+Cố gắng bật giảm tải phân đoạn chung (generic segmentation offload) cho giao diện hệ thống.
+
+Mặc định được bật khi `system` là `true`. Đặt thành `false` để tắt.
+
+Tùy chọn này không có tác dụng khi `system` là `false`.
+
+#### inner_domain_resolver
+
+Đặt trình phân giải DNS được sử dụng cho các tên miền đích khi điểm cuối này được chọn làm đầu ra. Áp dụng cho TCP và UDP.
+
+Tùy chọn này cũng được sử dụng để phân giải các đích tên miền chưa được phân giải khi điểm cuối này được chọn cho chuyển tiếp L3.
+
+Tùy chọn này sử dụng cùng định dạng với [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Khi chưa được thiết lập, các quy tắc định tuyến DNS hiện có và DNS mặc định sẽ được áp dụng. Các đích IP không cần phân giải tên miền.
+
+Tùy chọn này không ảnh hưởng đến việc phân giải địa chỉ máy chủ MASQUE; địa chỉ máy chủ vẫn tiếp tục sử dụng `domain_resolver` từ các trường Dial.
 
 #### name
 
@@ -173,3 +339,11 @@ Xem [Trường UDP NAT](/configuration/shared/udp-nat/) để biết chi tiết.
 ### Trường Dial [#dial-fields]
 
 Xem [Trường Dial](/configuration/shared/dial/) để biết chi tiết.
+
+## Định tuyến (`preferred_by`)
+
+Khi được tham chiếu bởi quy tắc định tuyến [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Chỉ khớp các tuyến do máy chủ quảng bá khi máy khách đã được cấu hình và ở trạng thái sẵn sàng (không khớp trước khi thiết lập kết nối hoặc trong khi bị tạm ngừng).
+- Tuân thủ các giới hạn giao thức trên dải tuyến được quảng bá đối với TCP, UDP và ICMP (lưu lượng điều khiển ICMP khớp các tuyến có giới hạn giao thức; các yêu cầu có loại mạng không xác định hoặc không chỉ định chỉ khớp các tuyến giao thức ký tự đại diện).
+- Không khớp tên miền.

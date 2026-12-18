@@ -12,6 +12,7 @@ title: حقول الاستماع
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: حقول الاستماع
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ title: حقول الاستماع
 
 يُستخدم `75s` افتراضيًا.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="منذ sing-box 1.13.0" />
+
+عدد فحوصات إبقاء الاتصال (keep-alive) لـ TCP.
+
+يستخدم القيمة الافتراضية للنظام إذا لم يُضبط أو ضُبط على `0`.
+
+#### udp_gso
+
+السماح بالتفريغ العام للتجزئة (Generic Segmentation Offload) لردود UDP إلى العملاء عبر هذا الوارد، بما في ذلك نواقل QUIC المعتمدة على quic-go.
+
+يحافظ حذف هذا الحقل أو ضبطه على `true` على الاكتشاف التلقائي. ويؤدي ضبطه على `false` إلى تعطيل تجزئة الإرسال مع الإبقاء على عمليات الإرسال والاستقبال الدفعي العادية لـ UDP.
+لا يتحكم هذا الخيار في GRO في جانب الاستقبال أو في خيار `gso` الخاص بـ TUN. كما لا تخضع البروتوكولات التي تستخدم محركات شبكات أخرى لهذا الخيار.
+
+يؤدي تعيين `SING_BOX_DISABLE_GSO=true`، الذي يُقرأ عند بدء تشغيل العملية، إلى تعطيل GSO عالميًا لـ sing UDP وquic-go وWireGuard وTailscale وNetBird.
+ويستمر المتغير `QUIC_GO_DISABLE_GSO=true` في تعطيل GSO في quic-go فقط. لا يمكن لـ `udp_gso: true` تجاوز هذه المحظورات أو قيود المنصة.
+
 #### udp_fragment
 
 تمكين تجزئة UDP.
@@ -222,3 +243,11 @@ title: حقول الاستماع
 
 يُستخدم هذا الخيار للتوافق مع العملاء الذين
 لا يدعمون استقبال حزم UDP بعناوين نطاقات، مثل Surge.
+
+#### proxy_protocol
+
+تحليل [بروتوكول Proxy](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) في ترويسة الاتصال.
+
+#### proxy_protocol_accept_no_header
+
+قبول الاتصالات بدون ترويسة بروتوكول Proxy.

@@ -57,6 +57,12 @@ cho phép người dùng đặt giá trị tùy chỉnh.
 Vì bản triển khai máy chủ mã nguồn mở không sử dụng thông tin này và
 nó không có công dụng chính đáng nào, đây không được coi là một thay đổi phá vỡ tương thích.
 
+### 2026-08-05
+
+Để tương thích, siêu dữ liệu máy khách tích hợp sẵn hiện được sử dụng khi
+bỏ qua `client_metadata`. Một chuỗi rỗng tường minh vẫn tiếp tục gửi một
+giá trị rỗng.
+
 ## Khuyến nghị
 
 Chúng tôi khuyến nghị giao thức AnyTLS loại bỏ siêu dữ liệu máy khách, hoặc thay thế

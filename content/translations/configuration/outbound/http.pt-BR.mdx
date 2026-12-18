@@ -18,8 +18,10 @@ A saída `http` é um cliente proxy HTTP CONNECT.
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // Campos do HTTP2 / Campos do QUIC
@@ -77,11 +79,33 @@ Quando `3`, os [campos do HTTP2](#http2-fields) são substituídos pelos [campos
 
 Desativa o fallback automático para uma versão inferior do HTTP.
 
+#### h3_congestion_control
+
+Seleciona o controlador de congestionamento do remetente local para conexões HTTP/3. Aplica-se apenas ao HTTP/3.
+
+Valores disponíveis: `new_reno`, `cubic`, `bbr`. Proxies HTTP rejeitam `none` na inicialização.
+
+Omitir o campo usa BBR por padrão tanto no cliente quanto no servidor (neste fork). O BBR utiliza o perfil Standard; os parâmetros de perfil e largura de banda não são expostos. A configuração afeta apenas o envio local, portanto os dois pares podem selecionar algoritmos diferentes.
+
+Quando configurado, `version` deve ser explicitamente `3`. Compilações sem suporte a QUIC rejeitam essa configuração.
+
+Este campo não altera o fallback de versão. O fallback do cliente continua controlado por `disable_version_fallback`; a configuração não tem efeito após o fallback para HTTP/1 ou HTTP/2.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="Desde o sing-box 1.15.0" />
 
 Consulte [Cliente HTTP](/configuration/shared/http-client/#connection_rotation_interval) para a rotação de conexões HTTP/2 e HTTP/3.
+
+#### udp_fast_open
+
+Envia pacotes UDP sobre `connect-udp` sem aguardar a resposta do proxy. Desativado por padrão.
+
+O túnel fica pronto assim que a requisição é enviada; a resposta é verificada de forma assíncrona em segundo plano dentro do tempo limite de handshake. Uma requisição rejeitada ou que atingir o tempo limite (por exemplo `407` ou `405`) fecha o stream e é relatada como um erro de conexão em leituras ou gravações subsequentes em vez de um erro de discagem. O fallback de versão não é afetado.
+
+Para HTTP/3, o cliente ainda aguarda o SETTINGS do servidor para saber se datagramas QUIC podem ser usados. Datagramas QUIC antecipados podem ser descartados por servidores que não armazenam em buffer datagramas para streams de requisição que ainda não aceitaram.
+
+Apenas `connect-udp` é afetado; `CONNECT` TCP sempre aguarda a resposta.
 
 #### tls
 

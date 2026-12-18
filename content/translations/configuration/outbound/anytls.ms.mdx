@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // Medan Dail
@@ -58,6 +59,12 @@ Semasa semakan, sekurang-kurangnya `n` sesi melahu pertama dikekalkan terbuka. N
 
 Lihat [Metadata klien AnyTLS](/manual/misc/anytls-client-metadata/).
 
+Apabila ditinggalkan, menghantar `sing-anytls/0.0.13 sing-box/<version>` untuk keserasian. Ini ialah identiti legasi, bukan versi pustaka yang ditulis semula. Rentetan kosong eksplisit menghantar tetapan `client=` kosong tanpa pengenalpastian klien.
+
+#### disable_reuse
+
+Lumpuhkan guna semula sambungan TLS. Lalai: false.
+
 #### tls
 
 **Wajib**
@@ -67,3 +74,5 @@ Konfigurasi TLS, lihat [TLS](/configuration/shared/tls/#outbound).
 ### Medan Dail [#dial-fields]
 
 Lihat [Medan Dail](/configuration/shared/dial/) untuk butiran.
+
+`tcp_fast_open` disokong.

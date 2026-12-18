@@ -12,6 +12,7 @@ title: HTTP
   ... // Polja za osluškivanje
   
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "admin",
@@ -42,6 +43,18 @@ Dostupne vrijednosti: `1`, `2`, `3`.
 Zadano se koriste `1` i `2`.
 
 Za `3` potreban je TLS.
+
+#### h3_congestion_control
+
+Odabire kontroler zagušenja za lokalnog pošiljatelja na HTTP/3 vezama. Primjenjuje se samo na HTTP/3.
+
+Dostupne vrijednosti: `new_reno`, `cubic`, `bbr`. HTTP proxyji odbijaju `none` pri pokretanju.
+
+Izostavljanjem polja zadana vrijednost je BBR i na klijentu i na poslužitelju (u ovom forku). BBR koristi profil Standard; parametri profila i propusnosti nisu izloženi. Postavka utječe samo na lokalno slanje, pa dva ravnopravna čvora mogu odabrati različite algoritme.
+
+Kada je postavljeno, polje `version` mora uključivati `3`. Zadani popis verzija ne uključuje `3`; omogućite ga izričito. Izgradnje bez podrške za QUIC odbijaju ovu postavku.
+
+Ovo polje ne mijenja prebacivanje na nižu verziju. Prebacivanjem na klijentu i dalje upravlja `disable_version_fallback`; postavka nema učinka nakon prebacivanja na HTTP/1 ili HTTP/2.
 
 #### tls
 

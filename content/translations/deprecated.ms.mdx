@@ -37,10 +37,12 @@ Gunakan `connection_receive_window` sebagai ganti. Lihat [Migrasi](/migration/#m
 
 #### Pilihan rakan `allowed_ips` WireGuard
 
-Pilihan `allowed_ips` dalam rakan titik akhir WireGuard telah ditamatkan,
-lihat [Migrasi](/migration/#migrate-wireguard-allowed-ips).
+<Callout type="info" title="Dikekalkan dalam fork reF1nd">
 
-Medan lama akan dialih keluar dalam sing-box 1.17.0.
+sing-box 1.15.0 upstream telah melapukkan `peers[].allowed_ips` dalam titik akhir WireGuard untuk dibuang dalam 1.17.0.
+Fork reF1nd mengekalkan `peers[].allowed_ips` secara kekal (tanpa amaran kelapukan) dan membenarkan pencampurannya dengan `peers[].tag`; lihat [IP yang dibenarkan WireGuard dan pemilihan rakan setara](/migration/#migrate-wireguard-allowed-ips).
+
+</Callout>
 
 ## 1.14.10
 

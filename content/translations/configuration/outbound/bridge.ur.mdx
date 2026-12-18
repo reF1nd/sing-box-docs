@@ -35,7 +35,8 @@ Helper Service درکار ہے؛ Android پر root اجازت درکار ہے؛ 
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -76,3 +77,11 @@ Linux iproute2 جدول انڈیکس۔
 Linux iproute2 اصول ابتدائی انڈیکس۔
 
 ڈیفالٹ طور پر `100` استعمال ہوتا ہے۔
+
+#### domain_resolver
+
+جب اس آؤٹ باؤنڈ کو L3 فارورڈنگ کے لیے منتخب کیا جائے تو غیر حل شدہ ڈومین منزلوں کو حل کرنے کے لیے استعمال ہونے والا ڈومین ریزالور سیٹ کریں۔
+
+یہ اختیار [domain_resolver](/configuration/shared/dial/#domain_resolver) جیسا ہی فارمیٹ استعمال کرتا ہے۔
+
+سیٹ نہ ہونے پر، پہلے سے طے شدہ DNS استعمال کیا جاتا ہے۔

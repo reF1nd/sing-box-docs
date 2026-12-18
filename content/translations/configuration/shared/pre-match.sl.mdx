@@ -21,7 +21,7 @@ Predhodno ujemanje (pre-match) je ujemanje pravil, ki se izvede pred vzpostavitv
 
 Kadar dohodna povezava plasti L3 (TUN, Tailcat ali končna točka) prejme zahtevo za povezavo, povezava še ni vzpostavljena:
 pri povezavah TCP podatki povezave še niso na voljo, pri povezavah UDP pa je na voljo samo prvi paket.
-V tej fazi sing-box izvede pravila usmerjanja v načinu predhodnega ujemanja.
+V tej fazi sing-box izvaja pravila usmerjanja v načinu predhodnega ujemanja.
 
 Kadar se pravilo ujema z dejanjem, ki zahteva več podatkov o povezavi, kot jih je na voljo, se predhodno ujemanje ustavi pri tem pravilu.
 
@@ -29,7 +29,7 @@ Kadar se pravilo ujema z dejanjem, ki zahteva več podatkov o povezavi, kot jih 
 
 #### reject
 
-Zavrne povezavo s TCP RST / ICMP unreachable.
+Zavrne povezavo s TCP RST / ICMP unreachable. Statična pravila TC `drop`, ki jih prevede [vhod eBPF](/configuration/inbound/ebpf/#static-pre-match), tiho zavržejo pakete brez ustvarjanja TCP RST ali napak ICMP.
 
 Podrobnosti so v [reject](/configuration/route/rule_action/#reject).
 
@@ -50,11 +50,10 @@ Podprti cilji:
 - Povezave ICMP: odhodni povezavi Direct in Bridge ter končne točke.
 - Povezave TCP in UDP: odhodna povezava Bridge ter končne točke.
 
-Posredovanje na plasti L3 velja tudi, kadar se nobeno pravilo ne ujema in je privzeta odhodna povezava podprt
-cilj; pri skupinah odhodnih povezav se uporabi trenutno izbrana odhodna povezava.
+Posredovanje na ravni L3 velja tudi, kadar se nobeno pravilo ne ujema in je privzeti odhodni vnos podprt
+cilj; pri skupinah odhodnih vnosov se uporabi trenutno izbrani odhodni vnos.
 
-Cilji FakeIP zahtevajo dejanje `resolve`, izvedeno med predhodnim ujemanjem,
-sicer bodo povezave zavrnjene.
+Za nerazrešene domenske cilje, obnovljene iz FakeIP ali preglasene z zaznavanjem protokola, se uporabi domenski razreševalnik izbranega izhoda: WireGuard, Tailscale, OpenConnect, OpenVPN, MASQUE, IKEv2 in SSTP uporabljajo `inner_domain_resolver`, NetBird uporablja svoje domorodno iskanje tokov, podprto z `inner_domain_resolver`, medtem ko Direct in Bridge uporabljata `domain_resolver`. Prejšnje dejanje `resolve` brez `route_only` ima prednost in lahko preglasi to vedenje. Promet, namenjen lastnemu aktivnemu lokalnemu tunelskemu naslovu končne točke, se obravnava lokalno, namesto da bi se zavrtel nazaj v posredovanje L3 (razen posredovalnika DNS NetBird, ki nadaljuje skozi sklad naprave NetBird).
 
 Podrobnosti so v [route](/configuration/route/rule_action/#route).
 
@@ -74,14 +73,13 @@ Podrobnosti so v [sniff](/configuration/route/rule_action/#sniff).
 
 <Callout type="info">
 
-Podprto samo v sistemu Linux z omogočenim `auto_redirect`.
+TUN v sistemu Linux podpira obvod v jedru z omogočenim `auto_redirect`. [Vhod eBPF](/configuration/inbound/ebpf/) v sistemih Linux in Android lahko pred prestrezanjem uporabi tudi omejen nabor statičnih pravil obvoda (v tem forku prevedenih ob zagonu in dinamično znova prevedenih ob posodobitvah pravil ali naborov pravil).
 
 </Callout>
 
 Zaobide sing-box in vzpostavi neposredno povezavo na ravni jedra.
 
-Če `outbound` ni določeno, se pravilo ujema samo pri predhodnem ujemanju iz `auto_redirect`
-in bo v drugih kontekstih preskočeno.
+Brez `outbound` se pravilo uporabi samo med predhodnim ujemanjem samodejne preusmeritve ali kadar ga vhod eBPF lahko namesti v jedro.
 
 V vseh drugih kontekstih se `bypass` s poljem `outbound` obnaša kot dejanje `route`.
 

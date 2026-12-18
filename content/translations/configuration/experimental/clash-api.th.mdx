@@ -4,7 +4,15 @@ title: Clash API
 
 <Callout type="info" title="การเปลี่ยนแปลงใน sing-box 1.15.0">
 
+- ➕ [external_ui_update_interval](#external_ui_update_interval)
 - ⚠️ [external_ui_download_detour](#external_ui_download_detour)
+
+</Callout>
+
+<Callout type="info" title="การเปลี่ยนแปลงใน sing-box 1.14.0">
+
+- ➕ [external_ui_http_client](#external_ui_http_client)
+- ⏳ [external_ui_download_detour](#external_ui_download_detour)
 
 </Callout>
 
@@ -35,7 +43,8 @@ title: Clash API
   "external_controller": "127.0.0.1:9090",
   "external_ui": "",
   "external_ui_download_url": "",
-  "external_ui_download_detour": "", // หรือ {}
+  "external_ui_http_client": "", // หรือ {}
+  "external_ui_update_interval": "",
   "secret": "",
   "default_mode": "",
   "access_control_allow_origin": [],
@@ -43,6 +52,7 @@ title: Clash API
 
   // เลิกใช้แล้ว
 
+  "external_ui_download_detour": "", // หรือ {}
   "store_mode": false,
   "store_selected": false,
   "store_fakeip": false,
@@ -70,9 +80,10 @@ title: Clash API
 
 ```json
 {
-  "external_controller": "0.0.0.0:9090",
-  "external_ui": "dashboard"
-  // "external_ui_download_detour": "direct"
+  "external_controller": "127.0.0.1:9090",
+  "external_ui": "dashboard",
+  "external_ui_http_client": "my-http-client",
+  "secret": "replace-with-a-long-secret"
 }
 ```
 
@@ -82,6 +93,14 @@ title: Clash API
 <Callout type="info">
 
 คุณสามารถละเครื่องหมาย JSON Array `[]` ได้เมื่อมีข้อมูลเพียงรายการเดียว
+
+</Callout>
+
+<Callout type="info" title="API ความสามารถในการสังเกตการณ์">
+
+เมื่อเปิดใช้งาน [ความสามารถในการสังเกตการณ์เชิงทดลอง](/configuration/experimental/observability/) API HTTP เฉพาะ
+`/observability/v1` ของฟีเจอร์นี้จะถูกเมาต์ไว้บนตัวควบคุมนี้และได้รับการป้องกันด้วย
+`secret` เดียวกัน
 
 </Callout>
 
@@ -103,7 +122,34 @@ URL ดาวน์โหลดไฟล์ ZIP สำหรับ UI ภาย�
 
 จะใช้ `https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip` หากว่างเปล่า
 
+#### external_ui_http_client
+
+<Callout type="info" title="ตั้งแต่ sing-box 1.14.0" />
+
+ไคลเอนต์ HTTP สำหรับดาวน์โหลด UI ภายนอก
+
+ดูรายละเอียดเพิ่มเติมได้ที่ [ฟิลด์ไคลเอนต์ HTTP](/configuration/shared/http-client/)
+
+หากเว้นว่างไว้ จะใช้ไคลเอนต์ HTTP เริ่มต้น ได้แก่ ไคลเอนต์ที่เลือกโดย
+[`route.default_http_client`](/configuration/route/#default_http_client) หรือรายการแรกของ `http_clients` ระดับบนสุดหากไม่ได้ระบุแท็กเริ่มต้น
+
+เมื่อเปิดใช้งานการดาวน์โหลด UI ภายนอก การกำหนดค่าไคลเอนต์จะถูกตรวจสอบความถูกต้องตอนเริ่มต้น แม้ว่าไฟล์ UI จะมีอยู่แล้วก็ตาม
+ฟิลด์นี้ไม่สามารถใช้ร่วมกับ `external_ui_download_detour` ได้
+
+<Callout type="error" title="เลิกใช้ค่าเริ่มต้นโดยนัยใน sing-box 1.14.0">
+
+หากไม่ได้กำหนดค่าทั้งไคลเอนต์และ detour สำหรับดาวน์โหลดแบบเดิม การดาวน์โหลดจะกลับไปใช้ไคลเอนต์ HTTP โดยนัยซึ่งใช้ขาออกเริ่มต้น
+การทำงานสำรองนี้เลิกใช้ใน sing-box 1.14.0 และจะถูกนำออกใน sing-box 1.16.0 โปรดกำหนด `http_clients` หรือกำหนดค่าฟิลด์นี้อย่างชัดแจ้ง
+
+</Callout>
+
 #### external_ui_download_detour
+
+<Callout type="error" title="เลิกใช้ใน sing-box 1.14.0">
+
+`external_ui_download_detour` เลิกใช้ใน sing-box 1.14.0 และจะถูกนำออกใน sing-box 1.16.0 โปรดใช้ `external_ui_http_client` แทน
+
+</Callout>
 
 <Callout type="info" title="การเปลี่ยนแปลงใน sing-box 1.15.0">
 
@@ -113,7 +159,15 @@ URL ดาวน์โหลดไฟล์ ZIP สำหรับ UI ภาย�
 
 tag ของ outbound ที่ใช้ดาวน์โหลด UI ภายนอก
 
-จะใช้ outbound เริ่มต้นหากว่างเปล่า
+#### external_ui_update_interval
+
+<Callout type="info" title="ตั้งแต่ sing-box 1.15.0" />
+
+ช่วงเวลาการอัปเดตสำหรับ UI ภายนอก ปิดใช้งานโดยค่าเริ่มต้น (ละเว้นฟิลด์นี้หรือตั้งเป็น `0` / `0s` เพื่อปิดการอัปเดตอัตโนมัติ)
+
+ช่วงเวลาขั้นต่ำคือหนึ่งชั่วโมง
+
+เมื่อเปิดใช้งาน `cache_file.enabled` การเปลี่ยน `external_ui_download_url` จะทำให้ดาวน์โหลด UI ภายนอกใหม่อีกครั้ง
 
 #### secret
 

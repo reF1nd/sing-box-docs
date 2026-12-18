@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // sau {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // sau {}
 
   ... // Câmpuri de conectare
 }
@@ -204,6 +207,10 @@ Ignoră regiunile DERP furnizate de serverul de coordonare.
 
 [Câmpuri de conectare](/configuration/shared/dial/) utilizate pentru conexiunile directe către alte noduri.
 
+`wireguard_dialer.udp_gso` controlează UDP GSO pentru socketurile directe ale partenerilor (și socketurile UDP `wireguard_dialer.detour`), independent de câmpurile de conectare de nivel superior.
+
+`wireguard_dialer.detour` intră în conflict cu `listen_port` și `relay_server_port`.
+
 #### listen_port
 
 <Callout type="info" title="Începând cu sing-box 1.14.0" />
@@ -220,6 +227,18 @@ Portul pe care se ascultă conexiunile releu de intrare de la alte noduri Tailsc
 
 Puncte finale statice de anunțat pentru serverul releu.
 
+#### tcp_congestion_control
+
+Selectează algoritmul de control al congestiei pentru emițătorul local din stiva TCP internă Go a acestui punct final.
+
+Valori disponibile: `reno`, `cubic`, `bbr`. Omiterea câmpului folosește valoarea implicită, BBR (în acest fork). Valorile goale și `none` nu sunt acceptate.
+
+Afectează doar conexiunile TCP terminate sau inițiate de stiva TCP internă Go a acestui punct final. Nu afectează TCP-ul din kernel, traficul TCP redirecționat la nivel L3, UDP sau QUIC interior. Partenerii pot selecta algoritmi diferiți. Setarea afectează doar datele trimise de acest punct final; de exemplu, când acest punct final servește drept nod de ieșire sau router de subrețea, controlează datele TCP trimise de stiva sa internă înapoi către partenerii tailnet.
+
+Permis atât cu `system_interface: false`, cât și cu `system_interface: true`, dar se aplică doar conexiunilor gestionate de stiva TCP internă Go. Activarea interfeței de sistem nu face ca această setare să afecteze TCP-ul din kernel.
+
+Schimbarea algoritmilor nu garantează un debit mai mare; testați pe calea reală de rețea.
+
 #### system_interface
 
 Creează o interfață TUN de sistem pentru Tailscale.
@@ -227,6 +246,22 @@ Creează o interfață TUN de sistem pentru Tailscale.
 #### system_interface_name
 
 Nume personalizat pentru interfața TUN. Implicit se folosește `tailscale` (sau `utun` pe macOS).
+
+#### system_interface_gso
+
+<Callout type="info">
+
+Acceptat doar pe Linux.
+
+</Callout>
+
+Încearcă să activeze descărcarea generică a segmentării (generic segmentation offload) pentru interfața de sistem.
+
+Activat implicit când `system_interface` este `true`. Setați la `false` pentru a dezactiva.
+
+Această opțiune nu are niciun efect când `system_interface` este `false`.
+
+Aceasta controlează interfața de sistem. Pentru socketurile UDP folosite pentru a ajunge la parteneri, consultați `wireguard_dialer.udp_gso` ([Câmpuri de conectare](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ Implicit se folosește `Taildrop`.
 
 Permite deconectarea punctului final atunci când este necesar.
 
+Conexiunile active de ieșire (inclusiv ieșirile derivate prin opțiunea de etichetă `exit_node`), interogările în desfășurare de la un [server DNS Tailscale](/configuration/dns/server/tailscale/) care face referire la acest punct final și cererile în desfășurare de la un [furnizor de certificate Tailscale](/configuration/shared/certificate-provider/tailscale/) mențin activitatea la cerere și amână suspendarea până la starea de inactivitate. `ssh_server` și `taildrop_directory` nu mențin lease-uri permanente cât timp sunt inactive.
+
+#### inner_domain_resolver
+
+Setează rezolverul DNS utilizat pentru rezolvarea numelor de domeniu de destinație ale conexiunilor care trec prin tunelul Tailscale.
+
+Este utilizat și pentru a rezolva destinațiile de tip domeniu nerezolvate atunci când acest punct final este selectat pentru redirecționare L3.
+
+Această opțiune utilizează același format ca [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Când nu este setată, se aplică regulile existente de rutare DNS și DNS-ul implicit.
+
+Această opțiune nu afectează rezolvarea adresei planului de control, care continuă să utilizeze `domain_resolver` din câmpurile de conectare.
+
 ### Câmpuri de conectare [#dial-fields]
 
 <Callout type="info">
 
-Câmpurile de conectare din punctele finale Tailscale controlează doar modul de conectare la planul de control și nu au legătură cu conexiunile efective.
+Câmpurile de conectare din punctele finale Tailscale controlează doar modul în care se conectează la planul de control și nu au legătură cu conexiunile efective. Conexiunile UDP directe cu partenerii (inclusiv `udp_gso`) sunt configurate prin [wireguard_dialer](#wireguard_dialer).
 
 </Callout>
 

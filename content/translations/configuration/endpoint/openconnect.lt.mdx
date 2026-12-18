@@ -20,7 +20,10 @@ title: OpenConnect klientas
   "type": "openconnect",
   "tag": "oc-client",
 
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // arba {}
   "name": "",
 
   ... // UDP NAT laukai
@@ -130,11 +133,49 @@ Kai turinys yra tik vienas elementas, JSON masyvo [] žymės galima nenurodyti.
 
 ### Laukai [#fields]
 
+#### tcp_congestion_control
+
+Pasirenka šio galinio taško vidinio Go TCP steko vietinio siuntėjo perkrovos valdiklį.
+
+Galimos reikšmės: `reno`, `cubic`, `bbr`. Praleidus šį lauką naudojama numatytoji reikšmė – BBR (šiame šakojime). Tuščios reikšmės ir `none` nepalaikomi.
+
+Turi įtakos tik TCP ryšiams, kuriuos užbaigia arba inicijuoja šio galinio taško vidinis Go TCP stekas. Tai neturi įtakos branduolio TCP, L3 lygmenyje persiunčiamam TCP, UDP ar vidiniam QUIC. Nustatymas veikia tik šio galinio taško siunčiamus duomenis, pavyzdžiui, įkėlimus per TCP ryšius, kuriuos jis inicijuoja per tunelį. Per tunelį gaunamų duomenų siuntimo tempą reguliuoja nuotolinis TCP siuntėjas.
+
+Leidžiama naudoti tiek su `system: false`, tiek su `system: true`, tačiau taikoma tik ryšiams, kuriuos apdoroja vidinis Go TCP stekas. Įjungus sistemos sąsają, šis nustatymas nepradeda veikti branduolio TCP.
+
+Algoritmo keitimas negarantuoja didesnio pralaidumo; išbandykite realiame tinklo kelyje.
+
 #### system
 
 Naudoti sistemos sąsają.
 
 Reikia privilegijų, be to, ji negali konfliktuoti su esamomis sistemos sąsajomis.
+
+#### gso
+
+<Callout type="info">
+
+Palaikoma tik Linux sistemoje.
+
+</Callout>
+
+Bando įjungti bendrąjį segmentavimo iškrovimą (GSO) sistemos sąsajai.
+
+Pagal numatytuosius nustatymus įjungta, kai `system` yra `true`. Nustatykite `false`, kad išjungtumėte.
+
+Ši parinktis neturi jokio poveikio, kai `system` yra `false`.
+
+#### inner_domain_resolver
+
+Nustato DNS sprendiklį, naudojamą paskirties domenų vardams, kai šis galinis taškas pasirenkamas kaip išeinantis. Taikoma TCP ir UDP.
+
+Jis taip pat naudojamas dar neišspręstų paskirties domenų vardams nustatyti, kai šis galinis taškas pasirenkamas L3 persiuntimui.
+
+Ši parinktis naudoja tą patį formatą kaip [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kai nenustatyta, taikomos esamos DNS maršrutizavimo taisyklės ir numatytasis DNS. IP paskirties adresams domenų sprendimas nereikalingas.
+
+Ši parinktis neturi įtakos VPN serverio adreso sprendimui – jam toliau naudojamas `domain_resolver` iš Dial laukų.
 
 #### name
 
@@ -635,6 +676,8 @@ Nesuderinama su `form_entries.value`.
 <Callout type="info" title="Nuo sing-box 1.15.0" />
 
 Leisti prireikus atjungti galinį tašką.
+
+Aktyvūs išeinantys ryšiai ir vykdomos užklausos iš šį galinį tašką nurodančio [OpenConnect DNS serverio](/configuration/dns/server/openconnect/) palaiko aktyvumą pagal poreikį (`on_demand`) ir atideda pristabdymą, kol galinis taškas tampa neveiklus; laukimo neveikiant (`keep-idle`) politikos atnaujinimai taip pat perduodami susieto DNS transporto sprendikliams.
 
 ### UDP NAT laukai [#udp-nat-fields]
 

@@ -2,9 +2,9 @@
 title: WireGuard
 ---
 
-<Callout type="error" title="Forældet i sing-box 1.11.0">
+<Callout type="error" title="Fjernet i sing-box 1.13.0">
 
-WireGuard-outbound er forældet og fjernes i sing-box 1.13.0, se [Migrering](/migration/#migrate-wireguard-outbound-to-endpoint).
+WireGuard-udgående blev markeret som forældet i sing-box 1.11.0 og fjernet i sing-box 1.13.0. Brug [WireGuard-slutpunkt](/configuration/endpoint/wireguard/) i stedet (hvor indstillinger såsom `gso` understøttes), og se [Migrering](/migration/#migrate-wireguard-outbound-to-endpoint).
 
 </Callout>
 
@@ -90,7 +90,7 @@ Tilpasset grænsefladenavn til systemgrænsefladen.
 
 <Callout type="error" title="Forældet i sing-box 1.11.0">
 
-GSO aktiveres automatisk, når det er tilgængeligt.
+GSO aktiveres automatisk, når det er tilgængeligt. WireGuard-udgående blev fjernet i sing-box 1.13.0; konfigurer `gso` på [WireGuard-slutpunkt](/configuration/endpoint/wireguard/) i stedet.
 
 </Callout>
 

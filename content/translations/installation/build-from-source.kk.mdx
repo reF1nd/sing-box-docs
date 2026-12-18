@@ -49,6 +49,8 @@ TAGS="tag_a tag_b" make
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+Windows жүйесінде `make` және `make install` командалары сәйкес `wintun.dll` файлын `sing-box.exe` жанына автоматты түрде орналастырады. Егер `go build` командасын тікелей іске қосып, Windows TUN мүмкіндігін қоссаңыз, мақсатты архитектураға (`amd64`, `arm64` немесе `386`) арналған `wintun.dll` файлын `sing-box.exe` орналасқан каталогқа орналастырыңыз (мысалы, `go run ./cmd/internal/stage_wintun <arch> <output_dir>` арқылы).
+
 ## Құрастыру тегтері [#build-tags]
 
 | Құрастыру тегі                     | Әдепкі бойынша қосулы | Сипаттама                                                                                                                                                                                                                                                                                                                  |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api`                   | ✅                    | Clash API қолдауымен құрастыру; қараңыз: [Clash API](/configuration/experimental/clash-api/).                                                                                                                                                                                                                              |
 | `with_v2ray_api`                   | ❌                    | V2Ray API қолдауымен құрастыру; қараңыз: [V2Ray API](/configuration/experimental/v2ray-api/).                                                                                                                                                                                                                              |
 | `with_gvisor`                      | ❌                    | Ескірген `gvisor` / `mixed` [Tun стектері](/configuration/inbound/tun/#stack) үшін қажет gVisor қолдауымен құрастыру.                                                                                                                                                                                                      |
+| `with_ebpf`                        | ❌     | Linux немесе Android жүйесінде тәжірибелік eBPF кірісіне арналған таза Go орындалу ортасын құрастыру. [eBPF кірісі](/configuration/inbound/ebpf/) бөлімін қараңыз. |
 | `with_tailscale`                   | ✅                    | Tailscale қолдауымен құрастыру; қараңыз: [Tailscale соңғы нүктесі](/configuration/endpoint/tailscale/), [Tailscale DNS сервері](/configuration/dns/server/tailscale/), [Tailscale сертификат провайдері](/configuration/shared/certificate-provider/tailscale/), [Tailcat кіріс](/configuration/inbound/tailcat/), [Tailcat шығыс](/configuration/outbound/tailcat/) және [DERP қызметі](/configuration/service/derp/). |
 | `with_netbird`                     | ✅                    | NetBird қолдауымен құрастыру; қараңыз: [NetBird соңғы нүктесі](/configuration/endpoint/netbird/) және [NetBird DNS сервері](/configuration/dns/server/netbird/).                                                                                                                                                           |
 | `with_naive_outbound`              | ✅                    | NaiveProxy шығыс қосылымы қолдауымен құрастыру; қараңыз: [NaiveProxy шығыс](/configuration/outbound/naive/).                                                                                                                                                                                                               |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0`             | ✅                    | Құрастырудың `-checklinkname=0` байланыстырушы жалаушасын пайдаланатынын көрсетеді. `badlinkname` тегімен бірге қажет.                                                                                                                                                                                                     |
 
 Не қосып жатқаныңызды нақты білмесеңіз, әдепкі құрастыру тегтерінің тізімін өзгерту ұсынылмайды.
+
+### eBPF
+
+`with_ebpf` құрастыру тегі Linux және Android жүйелерінде eBPF кірісін қосады.
+Ендірілген нысандарды sing-ebpf ұсынады; қалыпты құрастырулар cgo,
+Android NDK, clang немесе libbpf талап етпейді.
+SFL жұмыс үстелі Linux бумалау құрастырулары `cmd/internal/build_boxdd` арқылы `with_ebpf` тегін автоматты түрде қосады.
+
+Бастапқы код, нысандарды генерациялау және ABI қолдауы
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md) жобасына тиесілі.
+Орналастыру үшін [Ядро талаптары](/manual/misc/ebpf-kernel-requirements/) бөлімін қараңыз.
 
 ## Байланыстырушы жалаушалары [#linker-flags]
 
@@ -91,7 +105,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | Файл | Сипаттама |
 |------|-----------|
 | `release/DEFAULT_BUILD_TAGS` | Linux (кең таралған архитектуралар), Darwin және Android үшін әдепкі. |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Windows үшін әдепкі (`with_purego` кіреді). |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Windows `amd64` және `arm64` үшін әдепкі (`with_purego` қамтылады). Қалыпты Windows `386` және ескі Windows 7 құрастырулары `with_naive_outbound`/`with_purego` тегтерін қамтымайды және `release/DEFAULT_BUILD_TAGS_OTHERS` пайдаланады (Windows 7 қосымша түрде `with_usbip` тегін алып тастайды). |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | Басқа платформалар үшін әдепкі (`with_naive_outbound` жоқ). |
 | `release/LDFLAGS` | Қажетті байланыстырушы жалаушалары (жоғарыдан қараңыз). |
 

@@ -12,6 +12,7 @@ title: Полета за слушане
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Полета за слушане
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ title: Полета за слушане
 
 По подразбиране се използва `75s`.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="От sing-box 1.13.0" />
+
+Брой проверки за TCP keep-alive.
+
+Използва системната стойност по подразбиране, ако не е зададено или е зададено на `0`.
+
+#### udp_gso
+
+Позволява общо разтоварване на сегментирането (Generic Segmentation Offload) за UDP отговори към клиенти на тези входящи, включително QUIC транспорти на база quic-go.
+
+Пропускането на това поле или задаването му на `true` запазва автоматичното откриване. Задаването му на `false` деактивира сегментирането при изпращане, като запазва обикновеното пакетно изпращане и получаване на UDP.
+Това не контролира GRO от страната на получаване или опцията `gso` на TUN. Протоколите, използващи други мрежови механизми, не се контролират от тази опция.
+
+`SING_BOX_DISABLE_GSO=true`, прочитано при стартиране на процеса, деактивира GSO глобално за sing UDP, quic-go, WireGuard, Tailscale и NetBird.
+`QUIC_GO_DISABLE_GSO=true` продължава да деактивира GSO само в quic-go. `udp_gso: true` не може да отмени тези забрани или ограниченията на платформата.
+
 #### udp_fragment
 
 Активира UDP фрагментация.
@@ -222,3 +243,11 @@ title: Полета за слушане
 
 Тази опция се използва за съвместимост с клиенти, които
 не поддържат получаването на UDP пакети с адреси на домейни, като например Surge.
+
+#### proxy_protocol
+
+Анализира [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) в заглавката на връзката.
+
+#### proxy_protocol_accept_no_header
+
+Приема връзки без Proxy Protocol заглавка.

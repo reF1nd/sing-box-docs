@@ -102,7 +102,7 @@ URL ของ [DERP map](https://pkg.go.dev/tailscale.com/tailcfg#DERPMap)
 
 <Callout type="info">
 
-ฟิลด์ Dial ในขาออก Tailcat ใช้ควบคุมเฉพาะวิธีการเชื่อมต่อไปยังเซิร์ฟเวอร์ DERP เท่านั้น และไม่เกี่ยวข้องกับการเชื่อมต่อจริง
+ฟิลด์ Dial ในขาออก Tailcat ควบคุมเฉพาะวิธีการเชื่อมต่อกับเซิร์ฟเวอร์ DERP เท่านั้น และไม่เกี่ยวข้องกับการเชื่อมต่อจริง ยกเว้น `udp_gso` ซึ่งควบคุมซ็อกเก็ต UDP ของ magicsock ด้วย
 
 </Callout>
 

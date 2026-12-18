@@ -74,7 +74,7 @@ title: ルールアクション
 
 <Callout type="info">
 
-`auto_redirect`が有効なLinuxでのみサポートされます。
+Linux TUN は `auto_redirect` が有効な場合にカーネルバイパスをサポートします。Linux および Android 上の [eBPF インバウンド](/configuration/inbound/ebpf/)も、インターセプト前に限定された静的バイパスルールセットを適用できます。
 
 </Callout>
 
@@ -89,7 +89,7 @@ title: ルールアクション
 
 `bypass`は、事前マッチにおいて自動リダイレクト接続に対しカーネルレベルでsing-boxをバイパスします。
 
-自動リダイレクト以外の接続と確立済みの接続では、`outbound`が指定されている場合は`route`と同じ動作になります。指定されていない場合、このルールはスキップされます。
+接続が通常のユーザースペースルーティングに到達した際、`outbound` が指定されていれば動作は `route` と同じになり、指定されていなければルールはスキップされます。
 
 #### outbound
 
@@ -101,7 +101,7 @@ title: ルールアクション
 
 ターゲットアウトバウンドのタグ。
 
-指定しない場合、このルールは自動リダイレクトからの[事前マッチ](/configuration/shared/pre-match/)でのみマッチし、それ以外のコンテキストではスキップされます。
+指定されていない場合、ルールは auto redirect からの[プリマッチ](/configuration/shared/pre-match/)中、または [eBPF インバウンド](/configuration/inbound/ebpf/)がカーネルにインストールできる場合にのみ適用され、その他のコンテキストではスキップされます。
 
 #### route-optionsフィールド
 
@@ -134,7 +134,7 @@ tun以外の接続と確立済みの接続は、単に閉じられます。
 TCPおよびUDP接続の場合:
 
 - `default`: TCP接続にはTCP RSTで、UDPパケットにはICMPポート到達不能で応答します。
-- `drop`: パケットを破棄します。
+- `drop`: パケットを破棄します。[eBPF インバウンド](/configuration/inbound/ebpf/#static-pre-match)の TC データプレーンによってコンパイルされると、明示的な `drop` ルールは TCP RST や ICMP エラーを送信せずに、一致する宛先ポートをカーネル内で静かにドロップします。
 
 ICMPエコーリクエストの場合:
 

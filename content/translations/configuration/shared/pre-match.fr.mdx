@@ -29,7 +29,7 @@ Lorsqu’une règle correspond à une action qui nécessite plus de données de 
 
 #### reject
 
-Rejette avec un TCP RST ou un ICMP unreachable.
+Rejette avec un TCP RST ou un ICMP unreachable. Les règles TC statiques `drop` compilées par l'[entrée eBPF](/configuration/inbound/ebpf/#static-pre-match) abandonnent silencieusement les paquets sans générer de TCP RST ni d'erreurs ICMP.
 
 Voir [reject](/configuration/route/rule_action/#reject) pour plus de détails.
 
@@ -50,11 +50,10 @@ Cibles prises en charge :
 - Connexions ICMP : sortants Direct et Bridge, et points de terminaison.
 - Connexions TCP et UDP : sortants Bridge, et points de terminaison.
 
-Le transfert L3 s’applique aussi lorsqu’aucune règle ne correspond et que le sortant par défaut est une cible
-prise en charge ; pour les groupes de sortants, le sortant actuellement sélectionné est utilisé.
+Le transfert L3 s'applique également lorsqu'aucune règle ne correspond et que le sortant par défaut est une cible
+prise en charge ; pour les groupes de sortants, le sortant actuellement sélectionné est utilisé.
 
-Les destinations FakeIP nécessitent une action `resolve` effectuée lors de la pré-correspondance,
-sinon les connexions sont rejetées.
+Pour les destinations de domaine non résolues restaurées depuis FakeIP ou remplacées par l'inspection de protocole, le résolveur de domaine de la sortie sélectionnée est utilisé : WireGuard, Tailscale, OpenConnect, OpenVPN, MASQUE, IKEv2 et SSTP utilisent `inner_domain_resolver`, NetBird utilise sa recherche de flux native adossée à `inner_domain_resolver`, tandis que Direct et Bridge utilisent `domain_resolver`. Une action `resolve` antérieure sans `route_only` a la priorité et peut remplacer ce comportement. Le trafic ciblant l'adresse de tunnel locale active propre à un point de terminaison est traité localement plutôt que d'être rebouclé dans le transfert L3 (à l'exception du redirecteur DNS de NetBird, qui continue à travers la pile de périphérique NetBird).
 
 Voir [route](/configuration/route/rule_action/#route) pour plus de détails.
 
@@ -74,14 +73,13 @@ Voir [sniff](/configuration/route/rule_action/#sniff) pour plus de détails.
 
 <Callout type="info">
 
-Pris en charge uniquement sous Linux avec `auto_redirect` activé.
+TUN sous Linux prend en charge le contournement par le noyau lorsque `auto_redirect` est activé. L'[entrée eBPF](/configuration/inbound/ebpf/) sous Linux et Android peut également appliquer un ensemble limité de règles de contournement statiques avant l'interception (compilées au démarrage et recompilées dynamiquement lors des mises à jour de règles ou d'ensembles de règles dans ce fork).
 
 </Callout>
 
 Contourne sing-box et se connecte directement au niveau du noyau.
 
-Si `outbound` n’est pas indiqué, la règle ne correspond que lors de la pré-correspondance d’auto redirect
-et est ignorée dans les autres contextes.
+Sans `outbound`, une règle s'applique uniquement lors de la pré-correspondance de redirection automatique ou lorsque l'entrée eBPF peut l'installer dans le noyau.
 
 Dans tous les autres contextes, bypass avec `outbound` se comporte comme l’action `route`.
 

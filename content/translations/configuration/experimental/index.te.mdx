@@ -16,7 +16,9 @@ title: ప్రయోగాత్మకం
   "experimental": {
     "cache_file": {},
     "clash_api": {},
-    "v2ray_api": {}
+    "observability": {},
+    "v2ray_api": {},
+    "urltest_unified_delay": false
   }
 }
 ```
@@ -27,4 +29,9 @@ title: ప్రయోగాత్మకం
 |--------------|---------------------------------------------------------|
 | `cache_file` | [కాష్ ఫైల్](/configuration/experimental/cache-file/)    |
 | `clash_api`  | [Clash API](/configuration/experimental/clash-api/)     |
+| `observability` | [అబ్జర్వబిలిటీ](/configuration/experimental/observability/) |
 | `v2ray_api`  | [V2Ray API](/configuration/experimental/v2ray-api/)     |
+
+#### urltest_unified_delay
+
+ప్రారంభించినప్పుడు, URL పరీక్షలు TCP/TLS హ్యాండ్‌షేక్ సెటప్ సమయాన్ని చేర్చడానికి బదులుగా, అదే స్థాపించబడిన కనెక్షన్ ద్వారా రెండవ HTTP అభ్యర్థనను పంపి దాని లేటెన్సీని నివేదిస్తాయి.

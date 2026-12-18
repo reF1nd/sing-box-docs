@@ -2,9 +2,9 @@
 title: WireGuard
 ---
 
-<Callout type="error" title="Przestarzałe w sing-box 1.11.0">
+<Callout type="error" title="Usunięto w sing-box 1.13.0">
 
-Połączenie wychodzące WireGuard jest przestarzałe i zostanie usunięte w sing-box 1.13.0, zobacz [Migracja](/migration/#migrate-wireguard-outbound-to-endpoint).
+Element wychodzący WireGuard został uznany za przestarzały w sing-box 1.11.0 i usunięty w sing-box 1.13.0. Użyj zamiast tego [Punktu końcowego WireGuard](/configuration/endpoint/wireguard/) (gdzie obsługiwane są opcje takie jak `gso`) i sprawdź [Migracja](/migration/#migrate-wireguard-outbound-to-endpoint).
 
 </Callout>
 
@@ -90,7 +90,7 @@ Niestandardowa nazwa interfejsu dla interfejsu systemowego.
 
 <Callout type="error" title="Przestarzałe w sing-box 1.11.0">
 
-Funkcja GSO będzie włączana automatycznie, gdy jest dostępna.
+GSO jest włączane automatycznie, gdy jest dostępne. Element wychodzący WireGuard został usunięty w sing-box 1.13.0; skonfiguruj zamiast tego `gso` w [Punkcie końcowym WireGuard](/configuration/endpoint/wireguard/).
 
 </Callout>
 

@@ -56,6 +56,7 @@ O conjunto de regras remoto é armazenado em cache se `experimental.cache_file.e
   "type": "remote",
   "tag": "", // ou []
   "format": "source", // ou binary
+  "path": "",
   "url": "",
   "initial_path": "",
   "http_client": "", // ou {}
@@ -113,11 +114,9 @@ Formato do arquivo do conjunto de regras, `source` ou `binary`.
 
 Opcional quando `path` ou `url` usa `json` ou `srs` como extensão.
 
-### Campos locais
-
 #### path
 
-**Obrigatório**
+**Obrigatório para conjuntos de regras locais**
 
 <Callout type="info">
 
@@ -126,6 +125,10 @@ Opcional quando `path` ou `url` usa `json` ou `srs` como extensão.
 </Callout>
 
 Caminho do arquivo do conjunto de regras.
+
+Para conjuntos de regras remotos, o conteúdo baixado é armazenado neste caminho enquanto os metadados de cache são armazenados em `cache.db`. Quando vazio, o próprio conteúdo é armazenado em `cache.db`.
+
+Conflita com `initial_path` para conjuntos de regras remotos.
 
 ### Campos remotos
 
@@ -141,7 +144,9 @@ URL de download do conjunto de regras.
 
 Caminho do arquivo com o conteúdo inicial do conjunto de regras.
 
-Usado na inicialização quando não há nenhum conjunto de regras em cache disponível.
+Requer cache de conjuntos de regras em `cache.db`. Ele é lido uma única vez na inicialização apenas quando não há conjunto de regras em cache disponível, para que a inicialização não seja bloqueada pelo download inicial. O conjunto de regras ainda é atualizado em segundo plano imediatamente após a inicialização.
+
+Conflita com `path`.
 
 #### http_client
 

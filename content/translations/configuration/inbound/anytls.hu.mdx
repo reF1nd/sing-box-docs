@@ -18,7 +18,17 @@ title: AnyTLS
     }
   ],
   "padding_scheme": [],
-  "tls": {}
+  "tls": {},
+  "fallback": {
+    "server": "127.0.0.1",
+    "server_port": 8080
+  },
+  "fallback_for_alpn": {
+    "http/1.1": {
+      "server": "127.0.0.1",
+      "server_port": 8081
+    }
+  }
 }
 ```
 
@@ -57,3 +67,21 @@ Alapértelmezett kitöltési séma:
 #### tls
 
 TLS-konfiguráció, lásd: [TLS](/configuration/shared/tls/#inbound).
+
+#### fallback
+
+<Callout type="error">
+
+Nincs bizonyíték arra, hogy a GFW a HTTP-válaszok alapján észlelné és blokkolná az AnyTLS-szervereket, ráadásul a szabványos http/s port megnyitása a szerveren sokkal nagyobb árulkodó jel.
+
+</Callout>
+
+Tartalék (fallback) szerver konfigurációja. Letiltva, ha a `fallback` és a `fallback_for_alpn` üres.
+
+#### fallback_for_alpn
+
+Tartalékszerver-konfiguráció a megadott ALPN-hez.
+
+Ha nem üres, a szerver elutasítja azokat a TLS-visszalépési kéréseket, amelyek ALPN-je nem szerepel ebben a táblázatban.
+
+TLS-t igényel. Ha nincs egyeztetett ALPN, a `fallback` kerül használatra; alapértelmezett tartalékszerver hiányában a kapcsolat elutasításra kerül. Az eredeti kérésadatokat a kiválasztott tartalékszerverhez továbbítja.

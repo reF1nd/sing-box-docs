@@ -48,7 +48,10 @@ El punt final `ikev2-server` és un servidor IKEv2/IPsec ([RFC 7296](https://dat
   "advertise_routes": [],
   "dns": [],
   "split_dns_domains": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // o {}
   "name": "",
   "mtu": 0,
 
@@ -126,6 +129,12 @@ Si és una cadena, és l’etiqueta d’un [Proveïdor de certificats](/configur
 Si és un objecte, és un proveïdor de certificats en línia. Consulta [Proveïdor de certificats](/configuration/shared/certificate-provider/) per als tipus i camps disponibles.
 
 Entra en conflicte amb `certificate`, `certificate_path`, `key` i `key_path`.
+
+El certificat se sol·licita amb la identitat de nom de domini que demana el client (el seu `remote_id`) com a nom de servidor.
+Quan el client no sol·licita cap identitat o sol·licita una identitat que no és un nom de domini, el nom de servidor està buit,
+de manera que el proveïdor ha de servir un certificat sense nom de servidor, per exemple [default_server_name](/configuration/shared/certificate-provider/acme/#default_server_name) del proveïdor ACME.
+
+Quan un punt final `ikev2-server` es carrega des d’un [Proveïdor](/configuration/provider/) dinàmic (`remote` o `local`), no s’admeten objectes `certificate_provider` en línia; en el seu lloc, fes referència a una etiqueta `certificate_provider` compartida.
 
 #### pre_shared_key
 
@@ -240,11 +249,47 @@ Els noms sota aquests dominis es resolen amb els servidors DNS enviats.
 
 Requereix `dns`.
 
+#### tcp_congestion_control
+
+Selecciona el controlador de congestió per a l’emissor local de la pila TCP de Go interna d’aquest punt final.
+
+Valors disponibles: `reno`, `cubic`, `bbr`. Ometre el camp utilitza el valor predeterminat, BBR (en aquest fork). Els valors buits i `none` no són compatibles.
+
+Només afecta les connexions TCP terminades o iniciades per la pila TCP de Go interna d’aquest punt final. No afecta el TCP del nucli, el TCP reexpedit en L3, l’UDP ni el QUIC intern. Els parells poden seleccionar algorismes diferents; per exemple, configura aquest camp al servidor per controlar les dades de baixada TCP que la seva pila interna envia al client.
+
+Es permet tant amb `system: false` com amb `system: true`, però només s’aplica a les connexions gestionades per la pila TCP de Go interna. Activar la interfície del sistema no fa que aquesta configuració afecti el TCP del nucli.
+
+Canviar d’algorisme no garanteix un rendiment més alt; fes proves a la ruta de xarxa real.
+
 #### system
 
 Utilitza una interfície del sistema.
 
 Requereix privilegis i no pot entrar en conflicte amb les interfícies del sistema existents.
+
+#### gso
+
+<Callout type="info">
+
+Només és compatible amb Linux.
+
+</Callout>
+
+Intenta activar la descàrrega genèrica de segmentació per a la interfície del sistema.
+
+Activada per defecte quan `system` és `true`. Estableix el valor a `false` per desactivar-la.
+
+Aquesta opció no té efecte quan `system` és `false`.
+
+#### inner_domain_resolver
+
+Estableix el resolutor DNS utilitzat per als noms de domini de destinació quan aquest punt final se selecciona com a sortida. S’aplica a TCP i UDP.
+
+També s’utilitza per resoldre destinacions de domini no resoltes quan aquest punt final se selecciona per a la reexpedició L3.
+
+Aquesta opció utilitza el mateix format que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Quan no està configurada, s’apliquen les regles d’encaminament DNS existents i el DNS per defecte. Les destinacions IP no requereixen resolució de domini.
 
 #### name
 

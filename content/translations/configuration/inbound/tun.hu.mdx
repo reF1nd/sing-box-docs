@@ -4,6 +4,7 @@ title: Tun
 
 <Callout type="info" title="Változások a sing-box 1.15.0 verziójában">
 
+- ➕ [auto_redirect_disable_mark_mode](#auto_redirect_disable_mark_mode)
 - ➕ [multi_queue](#multi_queue)
 - ⏳ [stack](#stack)
 
@@ -114,6 +115,7 @@ Csak Linux, Windows és macOS rendszeren támogatott.
   "iproute2_table_index": 2022,
   "iproute2_rule_index": 9000,
   "auto_redirect": true,
+  "auto_redirect_disable_mark_mode": false,
   "auto_redirect_input_mark": "0x2023",
   "auto_redirect_output_mark": "0x2024",
   "auto_redirect_reset_mark": "0x2025",
@@ -378,6 +380,20 @@ Az `auto_redirect` teljes mértékben támogatott Androidon a grafikus kliens ro
 Az `auto_redirect` automatikusan kompatibilitási szabályokat is beszúr az OpenWrt fw4 táblájába, így routereken minden további konfiguráció nélkül működik.
 
 Ütközik a `route.default_mark` és a `[dialOptions].routing_mark` mezőkkel.
+
+#### auto_redirect_disable_mark_mode
+
+<Callout type="info" title="A sing-box 1.15.0 verziója óta" />
+
+<Callout type="info">
+
+Csak Linux rendszeren támogatott engedélyezett `auto_route` és `auto_redirect` mellett.
+
+</Callout>
+
+Letiltja a kapcsolatjelölés-alapú (connection mark) útválasztást az `auto_redirect` számára.
+
+Ütközik a `route_address_set` és a `route_exclude_address_set` mezőkkel.
 
 #### auto_redirect_input_mark
 

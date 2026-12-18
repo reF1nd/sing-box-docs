@@ -34,7 +34,10 @@ title: SSTPクライアント
     "client_key_path": ""
   },
   "mppe": false,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // または {}
   "name": "",
   "mtu": 1500,
   "on_demand": false,
@@ -101,6 +104,15 @@ Windowsドメインを含めることができます。
 
 EAP-TLSおよびPEAP用のTLS設定。
 
+`eap_tls` を省略した場合、内部TLSハンドシェイクは外部の `tls` 設定から適用可能な証明書検証設定（`disable_sni`、`certificate_server_name`、`insecure`、`certificate`、`certificate_path`、`certificate_sha256`、`certificate_public_key_sha256`、および `certificate_pin_sha256` を含む）を継承します。`eap_tls` を明示的に設定した場合、代わりに独立した内部TLS設定が使用されます。
+
+| 設定 | 内部TLSの実際の動作 |
+|---|---|
+| `eap_tls` を省略 | 外部 `tls` から適用可能な証明書検証設定を継承 |
+| 外部 `tls.certificate_server_name` を設定し、`eap_tls` を省略 | 内部TLSに継承 |
+| 外部 `tls.certificate_pin_sha256` を設定し、`eap_tls` を省略 | 内部TLSに継承 |
+| `eap_tls` を明示的に設定 | 外部 `tls` を継承せず、独立した `eap_tls` 設定を使用 |
+
 #### eap_tls.server_name
 
 内側のTLSサーバ証明書の検証に使用するサーバ名。
@@ -143,11 +155,51 @@ PEM形式のクライアント秘密鍵のパス。
 
 PPPネゴシエーション中にMicrosoft Point-to-Point Encryption（MPPE）を要求します。
 
+#### tcp_congestion_control
+
+このエンドポイントの内部Go TCPスタックにおける、ローカル送信側の輻輳制御アルゴリズムを選択します。
+
+指定可能な値: `reno`、`cubic`、`bbr`。このフィールドを省略すると、デフォルトの BBR が使用されます（このフォークの場合）。空の値および `none` はサポートされていません。
+
+このエンドポイントの内部Go TCPスタックによって終端または開始されるTCP接続にのみ影響します。カーネルTCP、L3で転送されるTCP、UDP、および内部QUICには影響しません。ピアごとに異なるアルゴリズムを選択できます。たとえば、サーバーの内部スタックからクライアントに送信されるTCPダウンロードデータを制御するには、サーバー側でこのフィールドを設定してください。
+
+`system: false` と `system: true` のいずれでも指定できますが、内部Go TCPスタックで処理される接続にのみ適用されます。システムインターフェースを有効にしても、この設定がカーネルTCPに影響することはありません。
+
+アルゴリズムを変更してもスループットが向上するとは限りません。実際のネットワーク経路でテストしてください。
+
 #### system
 
 システムインターフェイスを使用します。
 
 特権が必要で、既存のシステムインターフェイスと競合してはなりません。
+
+エンドポイント自身のアクティブなローカルトンネルアドレス宛てのトラフィックは、トンネル経由で送り返されるのではなくローカルで（ループバック/ホストフロー経由で）処理され、直接的な自己ダイヤルループは拒否されます。
+
+#### gso
+
+<Callout type="info">
+
+Linuxでのみサポートされます。
+
+</Callout>
+
+システムインターフェースのGeneric Segmentation Offload（GSO）の有効化を試みます。
+
+`system` が `true` の場合、デフォルトで有効です。無効にするには `false` に設定してください。
+
+`system` が `false` の場合、このオプションは効果がありません。
+
+#### inner_domain_resolver
+
+このエンドポイントがアウトバウンドとして選択されたときに、宛先ドメイン名の解決に使用するDNSリゾルバーを設定します。TCPとUDPに適用されます。
+
+このエンドポイントがL3転送用に選択された場合、未解決のドメイン宛先の解決にも使用されます。
+
+このオプションは [domain_resolver](/configuration/shared/dial/#domain_resolver) と同じ形式を使用します。
+
+未設定の場合、既存のDNSルーティングルールおよびデフォルトDNSが適用されます。IP宛先ではドメイン解決は必要ありません。
+
+このオプションはSSTPサーバーアドレスの解決には影響せず、引き続きダイヤルフィールドの `domain_resolver` が使用されます。
 
 #### name
 
@@ -165,6 +217,11 @@ PPPネゴシエーション中にMicrosoft Point-to-Point Encryption（MPPE）�
 
 必要に応じてエンドポイントの切断を許可します。
 
+- コールドスタート時のアウトバウンドダイヤル（およびルーティングされた非ローカルトラフィック）は、ダイヤル前にSSTPトンネルを自動的に起動して確立します。空の宛先に対する機能プローブは、一時停止中のエンドポイントを起動しません。
+- エンドポイントを経由するアクティブなTCPおよびUDP接続はオンデマンドのアクティブ状態を維持し、接続が閉じてエンドポイントがアイドル状態になるまで一時停止を延期します。
+- 同じエンドポイントを参照する複数の [SSTP DNSサーバー](/configuration/dns/server/sstp/) は、DNSクエリの実行中に独立してアクティブ状態を維持し、アイドル維持ポリシーの変更は関連付けられたすべてのDNSトランスポートに伝播されます。
+- エンドポイント自身のアクティブなローカルトンネルアドレス宛ての自己アクセスは、リモートトンネルを起動状態に保たずにローカルで処理されます。
+
 ### UDP NATフィールド
 
 詳細は[UDP NATフィールド](/configuration/shared/udp-nat/)を参照してください。
@@ -172,3 +229,15 @@ PPPネゴシエーション中にMicrosoft Point-to-Point Encryption（MPPE）�
 ### ダイヤルフィールド
 
 詳細は[ダイヤルフィールド](/configuration/shared/dial/)を参照してください。
+
+## ルーティング（`preferred_by`）
+
+[`preferred_by`](/configuration/route/rule/#preferred_by) ルーティングルールから参照された場合:
+
+- 設定後、ネゴシエートされたトンネルルート、ピアアドレス、広告されたDNSサーバーアドレス、および広告された検索ドメインに一致します。
+- ルーティングループを防ぐため、解決されたアンダーレイVPNサーバーのIPアドレスを明示的に除外します。
+- トンネルが閉じると、すべての一致をクリアします。
+
+## プロバイダーサポート
+
+[プロバイダー](/configuration/provider/) から読み込まれる場合、`sstp-client` は [`override_dialer`](/configuration/provider/override_dialer/) および [`override_endpoint.on_demand`](/configuration/provider/override_endpoint/) をサポートします。

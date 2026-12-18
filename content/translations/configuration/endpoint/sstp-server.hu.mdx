@@ -38,7 +38,10 @@ Az `sstp-server` végpont egy [SSTP](https://learn.microsoft.com/en-us/openspecs
   "dns": [],
   "search_domains": [],
   "wins": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // vagy {}
   "name": "",
   "mtu": 1500,
 
@@ -61,6 +64,8 @@ A `listen_port` az SSTP TCP-portja. Alapértelmezett értéke `443`.
 TLS-konfiguráció, lásd: [TLS](/configuration/shared/tls/#inbound).
 
 Az EAP-TLS és a PEAP ugyanazt a szervertanúsítványt használja, mint az SSTP.
+
+Amikor egy `sstp-server` végpontot egy dinamikus [Szolgáltató](/configuration/provider/) (`remote` vagy `local`) tölt be, a beágyazott (inline) `tls.certificate_provider` objektumok nem támogatottak; ehelyett hivatkozzon egy megosztott `certificate_provider` címkére (ugyanez a korlátozás érvényes az `ikev2-server` végpontra is).
 
 #### address
 
@@ -118,11 +123,47 @@ A klienseknek leküldendő DNS-keresési tartományok.
 
 A klienseknek leküldendő Windows Internet Name Service (WINS) szerverek IPv4-címei.
 
+#### tcp_congestion_control
+
+Kiválasztja a helyi küldő torlódásvezérlő algoritmusát ennek a végpontnak a belső Go TCP-vermében.
+
+Elérhető értékek: `reno`, `cubic`, `bbr`. A mező elhagyása az alapértelmezett BBR értéket használja (ebben a forkban). Az üres értékek és a `none` nem támogatottak.
+
+Csak az ennek a végpontnak a belső Go TCP-verme által lezárt vagy kezdeményezett TCP-kapcsolatokat érinti. Nem érinti a kernel TCP-t, az L3-szinten továbbított TCP-t, az UDP-t és a belső QUIC-ot. A felek eltérő algoritmusokat választhatnak; például a szerveren állítsa be ezt a mezőt a belső verme által a kliensnek küldött TCP letöltési adatok szabályozásához.
+
+Mind `system: false`, mind `system: true` esetén engedélyezett, de kizárólag a belső Go TCP-verem által kezelt kapcsolatokra vonatkozik. A rendszerinterfész engedélyezésével ez a beállítás továbbra sem érinti a kernel TCP-t.
+
+Az algoritmus módosítása nem garantál nagyobb átviteli sebességet; tesztelje a tényleges hálózati útvonalon.
+
 #### system
 
 Rendszerinterfész használata.
 
 Rendszergazdai jogosultságot igényel, és nem ütközhet meglévő rendszerinterfészekkel.
+
+#### gso
+
+<Callout type="info">
+
+Csak Linux rendszeren támogatott.
+
+</Callout>
+
+Megpróbálja engedélyezni az általános szegmentálási tehermentesítést (generic segmentation offload) a rendszerinterfészen.
+
+Alapértelmezés szerint engedélyezett, ha a `system` értéke `true`. Állítsa `false` értékre a letiltáshoz.
+
+Ez az opció nincs hatással, ha a `system` értéke `false`.
+
+#### inner_domain_resolver
+
+Beállítja a cél domainneveinek feloldásához használt DNS-feloldót, amikor ez a végpont kimenőként van kiválasztva. TCP-re és UDP-re egyaránt vonatkozik.
+
+Akkor is ezt használja a feloldatlan domain típusú célok feloldására, amikor ezt a végpontot L3-továbbításra választják ki.
+
+Ez az opció a [domain_resolver](/configuration/shared/dial/#domain_resolver) mezővel azonos formátumot használ.
+
+Ha nincs megadva, a meglévő DNS-útválasztási szabályok és az alapértelmezett DNS érvényesülnek. Az IP-célok nem igényelnek domainfeloldást.
 
 #### name
 
@@ -139,3 +180,11 @@ Alapértelmezés szerint `1500`.
 ### UDP NAT-mezők [#udp-nat-fields]
 
 Részletekért lásd: [UDP NAT-mezők](/configuration/shared/udp-nat/).
+
+## Útválasztás (`preferred_by`)
+
+Ha egy [`preferred_by`](/configuration/route/rule/#preferred_by) útválasztási szabály hivatkozik rá:
+
+- Egyezik az online, csatlakozott kliensekhez jelenleg kiosztott IP-címekkel.
+- Egy kliensalagút lezárásakor törli az egyezéseket.
+- Nem egyezik domainnevekkel.

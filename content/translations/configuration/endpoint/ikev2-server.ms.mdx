@@ -48,7 +48,10 @@ Titik akhir `ikev2-server` ialah pelayan IKEv2/IPsec ([RFC 7296](https://datatra
   "advertise_routes": [],
   "dns": [],
   "split_dns_domains": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // atau {}
   "name": "",
   "mtu": 0,
 
@@ -126,6 +129,12 @@ Apabila rentetan, tag bagi [Penyedia Sijil](/configuration/shared/certificate-pr
 Apabila objek, penyedia sijil sebaris. Lihat [Penyedia Sijil](/configuration/shared/certificate-provider/) untuk jenis dan medan yang tersedia.
 
 Bercanggah dengan `certificate`, `certificate_path`, `key` dan `key_path`.
+
+Sijil diminta menggunakan identiti nama domain yang diminta oleh klien (`remote_id` klien tersebut) sebagai nama pelayan.
+Apabila klien tidak meminta sebarang identiti atau meminta identiti bukan domain, nama pelayan adalah kosong,
+oleh itu pembekal mesti menyediakan sijil tanpa nama pelayan, contohnya [default_server_name](/configuration/shared/certificate-provider/acme/#default_server_name) bagi pembekal ACME.
+
+Apabila titik akhir `ikev2-server` dimuatkan daripada [Pembekal](/configuration/provider/) dinamik (`remote` atau `local`), objek `certificate_provider` sebaris tidak disokong; rujuk tag `certificate_provider` kongsi sebagai gantinya.
 
 #### pre_shared_key
 
@@ -240,11 +249,47 @@ Nama di bawah domain ini diselesaikan menggunakan pelayan DNS yang dihantar.
 
 Memerlukan `dns`.
 
+#### tcp_congestion_control
+
+Memilih pengawal kesesakan bagi penghantar setempat dalam tindanan TCP Go dalaman titik akhir ini.
+
+Nilai tersedia: `reno`, `cubic`, `bbr`. Mengabaikan medan ini akan menggunakan lalai, iaitu BBR (dalam fork ini). Nilai kosong dan `none` tidak disokong.
+
+Hanya menjejaskan sambungan TCP yang ditamatkan atau dimulakan oleh tindanan TCP Go dalaman titik akhir ini. Ia tidak menjejaskan TCP kernel, TCP yang dimajukan pada L3, UDP, atau QUIC dalaman. Rakan setara boleh memilih algoritma yang berbeza; contohnya, konfigurasikan medan ini pada pelayan untuk mengawal data muat turun TCP yang dihantar oleh tindanan dalamannya kepada klien.
+
+Dibenarkan sama ada dengan `system: false` atau `system: true`, tetapi hanya terpakai pada sambungan yang dikendalikan oleh tindanan TCP Go dalaman. Mendayakan antara muka sistem tidak menyebabkan tetapan ini menjejaskan TCP kernel.
+
+Menukar algoritma tidak menjamin daya pemprosesan yang lebih tinggi; uji pada laluan rangkaian sebenar.
+
 #### system
 
 Gunakan antara muka sistem.
 
 Memerlukan keistimewaan dan tidak boleh bercanggah dengan antara muka sistem sedia ada.
+
+#### gso
+
+<Callout type="info">
+
+Hanya disokong pada Linux.
+
+</Callout>
+
+Cuba dayakan pemunggahan segmentasi generik untuk antara muka sistem.
+
+Didayakan secara lalai apabila `system` bernilai `true`. Tetapkan kepada `false` untuk melumpuhkannya.
+
+Pilihan ini tidak memberi kesan apabila `system` bernilai `false`.
+
+#### inner_domain_resolver
+
+Tetapkan penyelesai DNS yang digunakan untuk nama domain destinasi apabila titik akhir ini dipilih sebagai keluar. Terpakai pada TCP dan UDP.
+
+Ia juga digunakan untuk menyelesaikan destinasi domain yang belum diselesaikan apabila titik akhir ini dipilih untuk pemajuan L3.
+
+Pilihan ini menggunakan format yang sama seperti [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Apabila tidak ditetapkan, peraturan penghalaan DNS sedia ada dan DNS lalai akan digunakan. Destinasi IP tidak memerlukan penyelesaian domain.
 
 #### name
 

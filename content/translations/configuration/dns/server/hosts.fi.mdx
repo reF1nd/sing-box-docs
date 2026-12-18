@@ -53,6 +53,8 @@ Esimerkki:
 
 Ennalta määritetyt isäntänimet.
 
+Kukin tietue yhdistää verkkotunnuksen joko yhteen tai useampaan IP-osoitteeseen tai toiseen verkkotunnukseen (alias).
+
 Esimerkki:
 
 ```json
@@ -62,7 +64,8 @@ Esimerkki:
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

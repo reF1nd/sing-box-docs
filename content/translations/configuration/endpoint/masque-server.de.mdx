@@ -16,6 +16,7 @@ Der `masque-server`-Endpunkt ist ein Server für IP-Proxying über HTTP ([RFC 94
   ... // Listen-Felder
 
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "",
@@ -28,7 +29,10 @@ Der `masque-server`-Endpunkt ist ein Server für IP-Proxying über HTTP ([RFC 94
   "path": "",
   "address": [],
   "advertise_routes": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // oder {}
   "name": "",
   "mtu": 1280,
 
@@ -59,6 +63,22 @@ Standardmäßig werden alle Versionen verwendet.
 
 Für `3` ist TLS erforderlich.
 
+#### h3_congestion_control
+
+Wählt den Überlastungsregler (Congestion Controller) für den lokalen Sender bei HTTP/3-Verbindungen aus. Gilt nur für HTTP/3.
+
+Verfügbare Werte: `new_reno`, `cubic`, `bbr`, `none`.
+
+Wird das Feld weggelassen, wird sowohl auf Client- als auch auf Serverseite standardmäßig BBR verwendet (in diesem Fork). BBR nutzt das Profil Standard; Profil- und Bandbreitenparameter werden nicht bereitgestellt. Die Einstellung wirkt sich nur auf das lokale Senden aus, sodass die beiden Peers unterschiedliche Algorithmen wählen können.
+
+Wenn konfiguriert, muss `version` `3` enthalten. Die Standard-Versionsliste enthält `3`. Builds ohne QUIC-Unterstützung lehnen diese Einstellung ab.
+
+Dieses Feld ändert den Versions-Fallback nicht. Der Client-Fallback wird weiterhin über `disable_version_fallback` gesteuert; nach einem Fallback auf HTTP/1 oder HTTP/2 hat die Einstellung keine Auswirkung.
+
+`none` umgeht das äußere Überlastungsfenster (Congestion Window) und das Pacing nur für QUIC-DATAGRAM-Pakete, die IP-Datenverkehr tragen. Steuerungs-Streams, der Handshake und zuverlässige Capsules behalten die normale Überlastungssteuerung bei. Der Capsule-Fallback bleibt verfügbar, wenn DATAGRAM nicht unterstützt wird. Ausgenommene Pakete behalten ACK-/Verlustverfolgung, Pfad-MTU- und Ressourcenbegrenzungen bei und verwenden Not-ECT.
+
+Vor der Verwendung von `none` sicherstellen, dass der getunnelte Datenverkehr über eine geeignete Überlastungssteuerung verfügt oder die Bereitstellung ein angemessenes Verkehrsmanagement bietet. UDP oder KCP allein stellen dies nicht sicher. Eine geringere Latenz ist nicht garantiert. Beide Gegenstellen konfigurieren, um beide Senderichtungen auszunehmen.
+
 #### users
 
 HTTP-Benutzer:innen, die über den `Authorization`-Header verifiziert werden.
@@ -69,6 +89,62 @@ Wenn leer, ist keine Authentifizierung erforderlich.
 
 Liste der IP-Präfixe innerhalb von [address](#address), die für den Benutzer reserviert sind.
 
+`users[].address` verwendet das einheitliche `VPNServerUser`-CIDR-Präfixschema (akzeptiert einen einzelnen CIDR-String oder eine Liste von CIDR-Präfixen). `/32` (IPv4) oder `/128` (IPv6) verwenden, um eine feste Hostadresse zu reservieren, oder ein größeres maskiertes CIDR-Präfix (etwa `/28`), um einen dedizierten Adresspool pro Benutzer zu reservieren. Wird `address` weggelassen oder auf `[]` gesetzt, wird der gemeinsame dynamische Pool verwendet.
+
+- Das Setzen von `users[].address` erfordert ein nicht leeres `username`. Mehrere Einträge mit demselben `username` dürfen keine widersprüchlichen `address`-Listen definieren.
+- Jedes Präfix muss ein gültiges maskiertes Netzwerkpräfix (mit gelöschten Host-Bits) sein, das in einem konfigurierten `address`-Pool der obersten Ebene derselben IP-Familie enthalten ist, und muss mindestens eine zuweisbare Adresse enthalten (ausgenommen die eigene Adresse des Servers, die Netzwerkadresse und die IPv4-Broadcast-Adresse).
+- Reservierte Benutzer-Adresspools dürfen sich zwischen verschiedenen Benutzern nicht überschneiden.
+- Reservierte Benutzerpräfixe sind vom gemeinsamen dynamischen Allocator ausgeschlossen und können von anderen Sitzungen nicht beansprucht oder als Quelladressen verwendet werden (auch nicht über `advertise_routes`), selbst wenn der zugehörige Benutzer offline ist.
+- Hat ein Benutzer einen reservierten Pool für eine IP-Familie, beziehen Sitzungen dieses Benutzers ihre Adressen ausschließlich aus dessen Pool; steht über keine der konfigurierten Familien eine Adresse zur Verfügung (etwa weil eine `/32`- oder `/128`-Reservierung bereits von einer aktiven Sitzung belegt ist), wird die neue Sitzung mit `503 Service Unavailable` abgelehnt. In Dual-Stack-Konfigurationen behält die Reservierung von Präfixen für nur eine IP-Familie die gemeinsame dynamische Zuweisung für die andere Familie bei.
+- Sendet ein Client ein explizites RFC-9484-`ADDRESS_REQUEST` für eine Host-IP (`/32` oder `/128`), schaltet der Server die Sitzung auf diese IP um, sofern sie im passenden Pool zuweisbar, für den Benutzer zulässig (innerhalb des eigenen Pools, falls für diese Familie konfiguriert, sonst außerhalb aller reservierten Pools anderer Benutzer) und derzeit nicht von einer anderen Sitzung belegt ist; andernfalls lehnt der Server die Anfrage gemäß RFC 9484 ab und behält bestehende Zuweisungen bei. Bei dynamischen oder anonymen Sitzungen wird eine vom Client angeforderte IP beim Schließen der Sitzung wieder an den Pool freigegeben, statt dauerhaft reserviert zu werden.
+- Aktive Adresszuweisungen bleiben an die zugehörige Sitzung gebunden und werden nur von dieser Sitzung beim Adresswechsel oder Trennen der Verbindung freigegeben.
+
+Beispiel für einen Feldausschnitt (für eine lauffähige Konfiguration Listen- und TLS-Felder ergänzen):
+
+```json
+{
+  "type": "masque-server",
+  "address": [
+    "10.80.1.1/24",
+    "fd00::1/64"
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "password": "<password>",
+      "address": [
+        "10.80.1.8/32",
+        "fd00::8/128"
+      ]
+    },
+    {
+      "username": "bob",
+      "password": "<password>",
+      "address": [
+        "10.80.1.16/28"
+      ]
+    },
+    {
+      "username": "other",
+      "password": "<password>"
+    }
+  ]
+}
+```
+
+<Callout type="warn" title="Migration von älteren reinen IP-Adressen">
+
+Reine IP-Strings in `users[].address` werden nicht mehr akzeptiert; feste Host-Reservierungen in `/32`- oder `/128`-CIDR-Präfixe umwandeln:
+
+| Alter Wert | Neuer CIDR-Wert |
+|---|---|
+| `"10.80.1.8"` | `"10.80.1.8/32"` |
+| `"fd00::8"` | `"fd00::8/128"` |
+| `["10.80.1.8", "fd00::8"]` | `["10.80.1.8/32", "fd00::8/128"]` |
+| Benutzerpool mit mehreren Adressen | Gültiges, maskiertes CIDR-Präfix (beispielsweise `"10.80.1.16/28"`) |
+
+</Callout>
+
 #### users.allowed_routes
 
 Liste der IP-Präfixe, die der Benutzer dem Server ankündigen darf.
@@ -76,6 +152,8 @@ Liste der IP-Präfixe, die der Benutzer dem Server ankündigen darf.
 Angekündigte Routen werden auf diese Präfixe beschränkt, wobei das Tunnelnetzwerk ausgenommen ist.
 
 Standardmäßig werden keine angekündigten Routen akzeptiert.
+
+Das Setzen von `users[].allowed_routes` erfordert ein nicht leeres `username`, und mehrere Einträge mit demselben `username` dürfen keine widersprüchlichen nicht leeren `allowed_routes`-Listen definieren. Jeder Eintrag muss ein maskiertes Netzwerkpräfix sein, das nicht vollständig innerhalb eines `address`-Pools des Servers liegt, und zulässige Routen dürfen sich zwischen verschiedenen Benutzern nicht überschneiden. Supernetz-Präfixe, die das Tunnelnetzwerk enthalten, werden akzeptiert, wobei das Tunnelnetzwerk von der effektiven zulässigen Menge abgezogen wird; die für eine Sitzung tatsächlich akzeptierten Routen entsprechen der Schnittmenge aus den vom Client angekündigten Routen und der effektiven zulässigen Menge des Benutzers.
 
 #### tls
 
@@ -105,11 +183,51 @@ Datenverkehr von Clients zu anderen Zielen wird abgelehnt.
 
 Standardmäßig werden alle Adressen angekündigt.
 
+#### tcp_congestion_control
+
+Wählt den Überlastungsregler (Congestion Controller) für den lokalen Sender im internen Go-TCP-Stack dieses Endpunkts aus.
+
+Verfügbare Werte: `reno`, `cubic`, `bbr`. Wird das Feld weggelassen, wird standardmäßig BBR verwendet (in diesem Fork). Leere Werte und `none` werden nicht unterstützt.
+
+Betrifft nur TCP-Verbindungen, die vom internen Go-TCP-Stack dieses Endpunkts terminiert oder initiiert werden. Es betrifft nicht Kernel-TCP, auf L3 weitergeleitetes TCP, UDP oder inneres QUIC. Gegenstellen können unterschiedliche Algorithmen wählen; beispielsweise kann dieses Feld auf dem Server konfiguriert werden, um die von seinem internen Stack an den Client gesendeten TCP-Download-Daten zu steuern.
+
+Sowohl mit `system: false` als auch mit `system: true` zulässig, gilt jedoch nur für Verbindungen, die vom internen Go-TCP-Stack verarbeitet werden. Das Aktivieren der Systemschnittstelle bewirkt nicht, dass diese Einstellung Kernel-TCP beeinflusst.
+
+Gilt für HTTP/1, HTTP/2 und HTTP/3, auch nach einem Versions-Fallback. Erfordert keinen Build mit QUIC-Unterstützung. Dieses Feld ist unabhängig von `h3_congestion_control`, das die äußere HTTP/3-Überlastung steuert, und kann mit dessen Wert `none` kombiniert werden.
+
+Ein Wechsel des Algorithmus garantiert keinen höheren Durchsatz; auf dem tatsächlichen Netzwerkpfad testen.
+
 #### system
 
 Verwendet eine Systemschnittstelle.
 
 Erfordert Privilegien und darf nicht mit vorhandenen Systemschnittstellen kollidieren.
+
+#### gso
+
+<Callout type="info">
+
+Nur unter Linux unterstützt.
+
+</Callout>
+
+Versucht, Generic Segmentation Offload (GSO) für die Systemschnittstelle zu aktivieren.
+
+Standardmäßig aktiviert, wenn `system` auf `true` gesetzt ist. Zum Deaktivieren auf `false` setzen.
+
+Diese Option hat keine Auswirkung, wenn `system` auf `false` gesetzt ist.
+
+#### inner_domain_resolver
+
+Legt den DNS-Resolver fest, der für Ziel-Domainnamen verwendet wird, wenn dieser Endpunkt als Ausgehend ausgewählt wird. Gilt für TCP und UDP.
+
+Er wird auch zum Auflösen unaufgelöster Domain-Ziele verwendet, wenn dieser Endpunkt für die L3-Weiterleitung ausgewählt wird.
+
+Diese Option verwendet dasselbe Format wie [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Wenn nicht gesetzt, gelten die vorhandenen DNS-Routing-Regeln und der Standard-DNS. IP-Ziele erfordern keine Domain-Auflösung.
+
+Dieser Resolver löst auch Domainnamen im Feld `target` des CONNECT-IP-Anfragepfads auf. Die aufgelösten Adressen unterliegen weiterhin `advertise_routes`.
 
 #### name
 
@@ -138,3 +256,12 @@ Details findest du unter [QUIC-Felder](/configuration/shared/quic/).
 ### UDP-NAT-Felder [#udp-nat-fields]
 
 Details findest du unter [UDP-NAT-Felder](/configuration/shared/udp-nat/).
+
+## Routing (`preferred_by`)
+
+Wenn von einer [`preferred_by`](/configuration/route/rule/#preferred_by)-Routing-Regel referenziert:
+
+- Nur aktiv, nachdem der Server-Endpunkt gestartet wurde.
+- Stimmt mit IP-Adressen überein, die derzeit Online-Client-Sitzungen zugewiesen sind, sowie mit aktiven Routen, die von verbundenen Clients angekündigt werden (unter Beachtung der TCP-, UDP- und ICMP-Protokollfilter; Anfragen mit unbekanntem oder nicht angegebenem Netzwerk stimmen nur mit Routen mit Wildcard-Protokoll überein).
+- Stimmt nicht mit den eigenen Tunneladressen des Servers oder offline reservierten `users[].address`-Präfixen überein und entfernt Übereinstimmungen sofort, wenn die Client-Sitzung geschlossen wird.
+- Stimmt nicht mit Domainnamen überein.

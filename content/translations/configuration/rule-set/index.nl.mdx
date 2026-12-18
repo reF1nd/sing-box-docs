@@ -56,6 +56,7 @@ Externe regelsets worden gecachet als `experimental.cache_file.enabled` is inges
   "type": "remote",
   "tag": "", // of []
   "format": "source", // of binary
+  "path": "",
   "url": "",
   "initial_path": "",
   "http_client": "", // of {}
@@ -113,11 +114,9 @@ Indeling van het regelsetbestand, `source` of `binary`.
 
 Optioneel wanneer `path` of `url` de extensie `json` of `srs` gebruikt.
 
-### Lokale velden [#local-fields]
-
 #### path
 
-**Vereist**
+**Vereist voor lokale regelsets**
 
 <Callout type="info">
 
@@ -126,6 +125,10 @@ Het bestand wordt bij wijzigingen automatisch opnieuw geladen.
 </Callout>
 
 Bestandspad van de regelset.
+
+Voor externe regelsets wordt gedownloade inhoud op dit pad opgeslagen terwijl cachemetadata in `cache.db` wordt opgeslagen. Wanneer leeg, wordt de inhoud zelf in `cache.db` opgeslagen.
+
+Conflicteert met `initial_path` voor externe regelsets.
 
 ### Externe velden [#remote-fields]
 
@@ -141,7 +144,9 @@ Download-URL van de regelset.
 
 Bestandspad van de initiële regelsetinhoud.
 
-Wordt gebruikt bij het opstarten wanneer er geen gecachete regelset beschikbaar is.
+Vereist caching van regelsets in `cache.db`. Wordt bij het opstarten slechts eenmaal gelezen wanneer er geen regelset in de cache beschikbaar is, zodat het opstarten niet wordt geblokkeerd door de initiële download. De regelset wordt na het opstarten alsnog direct op de achtergrond bijgewerkt.
+
+Conflicteert met `path`.
 
 #### http_client
 

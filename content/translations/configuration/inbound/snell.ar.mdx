@@ -15,6 +15,7 @@ title: Snell
 
   "version": 5,
   "psk": "password",
+  "multi_user_authentication": "userkey",
   "users": [
     {
       "name": "sekai",
@@ -35,7 +36,7 @@ title: Snell
   ... // حقول الاستماع
 
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "users": [
     {
       "name": "sekai",
@@ -56,30 +57,35 @@ title: Snell
 
 **مطلوب**
 
-إصدار بروتوكول Snell، أحد `5` `6`.
+إصدار بروتوكول Snell، إحدى القيمتَين `5` أو `6`.
 
-يدعم الإصدار `5` تشويش HTTP ‏(`obfs_mode`)؛ ويستبدله الإصدار `6`
-بتشكيل حركة المرور (`mode`) ويتطلب `psk` بطول من 12 إلى 255 بايت.
+يدعم الإصدار `5` تعتيم HTTP ووضع QUIC Proxy. يستبدل الإصدار `6`
+التعتيم بتشكيل حركة المرور (traffic shaping) ويتطلب مفاتيح PSK بطول يتراوح بين 12 و255 بايت.
 
-<Callout type="info">
-
-نظرًا لأننا لا ندعم عمدًا وضع وكيل QUIC في Snell v5، فإن بروتوكول النقل في v5
-مطابق فعليًا لـ v4، لذا لا يتم توفير خادم v4 أو عميل v5 منفصل.
-
-</Callout>
+للتوافق مع Surge، يستمع وارد الإصدار `6` أيضًا على UDP عبر منفذ Snell
+ويقبل تنسيق النقل القديم لـ v5 QUIC Proxy. وتستمر حركة مرور UDP القياسية في الإصدار v6
+في استخدام UDP عبر TCP.
 
 #### psk
 
-**مطلوب**
-
-المفتاح المشترك مسبقًا.
+مطلوب في وضع المستخدم الواحد ووضع تعدد المستخدمين `userkey`. ويجب حذفه في
+وضع تعدد المستخدمين `psk`.
 
 #### users
 
 مستخدمو Snell.
 
-عند تعيينه، يعمل الخادم في وضع تعدد المستخدمين: يحتوي كل إدخال على `name` (اختياري، يُستخدم في
-السجلات) و`userkey` (مفتاح المستخدم).
+مع `multi_user_authentication: userkey`، يجب أن يحتوي كل مستخدم على `userkey` وألا
+يحتوي على `psk`. مع `multi_user_authentication: psk`، يجب أن يحتوي كل مستخدم
+على `psk` مستقل وألا يحتوي على `userkey`.
+
+#### multi_user_authentication
+
+وضع مصادقة تعدد المستخدمين، إحدى القيمتَين `userkey` أو `psk`. القيمة الافتراضية هي
+`userkey`. هذا الخيار صالح فقط عند ضبط `users`.
+
+يدعم وضع `psk` الإصدار v5، والإصدار v6 مع `default` / `unshaped`. ويُرفَض مع الإصدار v6
+عند استخدام `unsafe-raw`، حيث لا يستخدم البروتوكول مفتاح PSK تشفيريًا.
 
 #### obfs_mode
 
@@ -88,6 +94,9 @@ title: Snell
 وضع تشويش HTTP، أحد `none` `http`.
 
 يُستخدم `none` افتراضيًا.
+
+تعتيم TLS simple-obfs غير مدعوم عمدًا. استخدم وارد
+[ShadowTLS](/configuration/inbound/shadowtls/) أمام Snell عند الحاجة إلى تمويه TLS.
 
 #### mode
 

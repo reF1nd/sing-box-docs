@@ -19,7 +19,10 @@ title: OpenVPN 伺服器
 
   ... // 監聽欄位
 
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // 或 {}
   "name": "",
   "mtu": 1500,
   "mode": "tls",
@@ -116,11 +119,47 @@ title: OpenVPN 伺服器
 
 ### 欄位
 
+#### tcp_congestion_control
+
+選擇此端點內部 Go TCP 堆疊中本端傳送方的擁塞控制演算法。
+
+可用值：`reno`、`cubic`、`bbr`。省略此欄位將使用預設值 BBR（於此分支版本中）。不支援空值及 `none`。
+
+僅影響由此端點內部 Go TCP 堆疊終結或發起的 TCP 連線，不會影響核心 TCP、在 L3 轉發的 TCP、UDP 或內層 QUIC。對端可選擇不同演算法；例如，可在伺服器上設定此欄位，以控制其內部堆疊傳送至用戶端的 TCP 下載資料。
+
+無論是 `system: false` 還是 `system: true` 皆可設定，但僅適用於由內部 Go TCP 堆疊處理的連線。啟用系統介面不會使此設定影響核心 TCP。
+
+更換演算法不保證能提高吞吐量；請在實際網絡路徑上進行測試。
+
 #### system
 
 使用系統介面。
 
 需要特權，且不能與現有的系統介面衝突。
+
+#### gso
+
+<Callout type="info">
+
+僅支援 Linux。
+
+</Callout>
+
+嘗試為系統介面啟用通用分段卸載（GSO）。
+
+當 `system` 為 `true` 時，預設啟用。設為 `false` 可停用。
+
+當 `system` 為 `false` 時，此選項不生效。
+
+#### inner_domain_resolver
+
+設定將此端點選作出站時，用於解析目標域名的 DNS 解析器。適用於 TCP 與 UDP。
+
+當此端點被選作 L3 轉發時，亦會用於解析尚未解析的域名目標。
+
+此選項使用與 [domain_resolver](/configuration/shared/dial/#domain_resolver) 相同的格式。
+
+未設定時，將套用現有的 DNS 路由規則與預設 DNS。IP 目標無需進行域名解析。
 
 #### name
 

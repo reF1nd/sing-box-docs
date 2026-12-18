@@ -4,6 +4,7 @@ title: Tun
 
 <Callout type="info" title="sing-box 1.15.0 中的變更">
 
+- ➕ [auto_redirect_disable_mark_mode](#auto_redirect_disable_mark_mode)
 - ➕ [multi_queue](#multi_queue)
 - ⏳ [stack](#stack)
 
@@ -114,6 +115,7 @@ title: Tun
   "iproute2_table_index": 2022,
   "iproute2_rule_index": 9000,
   "auto_redirect": true,
+  "auto_redirect_disable_mark_mode": false,
   "auto_redirect_input_mark": "0x2023",
   "auto_redirect_output_mark": "0x2024",
   "auto_redirect_reset_mark": "0x2025",
@@ -380,6 +382,20 @@ VPN 預設優先於 tun。如要讓 tun 經過 VPN，請啟用 `route.override_a
 `auto_redirect` 也會自動將相容性規則插入 OpenWrt 的 fw4 表中，即無需額外設定即可在路由器上運作。
 
 與 `route.default_mark` 和 `[dialOptions].routing_mark` 衝突。
+
+#### auto_redirect_disable_mark_mode
+
+<Callout type="info" title="自 sing-box 1.15.0 起" />
+
+<Callout type="info">
+
+僅支援 Linux，且須啟用 `auto_route` 與 `auto_redirect`。
+
+</Callout>
+
+為 `auto_redirect` 停用以連線標記為基礎的路由。
+
+與 `route_address_set` 及 `route_exclude_address_set` 衝突。
 
 #### auto_redirect_input_mark
 

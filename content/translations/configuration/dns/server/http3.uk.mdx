@@ -16,6 +16,7 @@ title: DNS через HTTP3 (DoH3)
         "server_port": 443,
         
         "path": "",
+        "method": "",
         "headers": {},
         
         "tls": {},
@@ -55,6 +56,14 @@ title: DNS через HTTP3 (DoH3)
 Шлях DNS-сервера.
 
 За замовчуванням використовується `/dns-query`.
+
+#### method
+
+HTTP-метод DNS-сервера.
+
+Підтримуються лише `GET` і `POST`.
+
+Типово використовується `POST`.
 
 #### headers
 

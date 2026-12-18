@@ -74,7 +74,7 @@ Lihat field `route-options` di bawah.
 
 <Callout type="info">
 
-Hanya didukung di Linux dengan `auto_redirect` diaktifkan.
+Linux TUN mendukung bypass kernel dengan `auto_redirect` diaktifkan. [eBPF inbound](/configuration/inbound/ebpf/) di Linux dan Android juga dapat menerapkan sekumpulan terbatas aturan bypass statis sebelum intersepsi.
 
 </Callout>
 
@@ -89,9 +89,7 @@ Hanya didukung di Linux dengan `auto_redirect` diaktifkan.
 
 `bypass` melewati sing-box di tingkat kernel untuk koneksi auto redirect pada pra-pencocokan.
 
-Untuk koneksi non-auto-redirect dan koneksi yang sudah terbentuk,
-jika `outbound` ditentukan, perilakunya sama dengan `route`;
-jika tidak, aturan akan dilewati.
+Ketika koneksi mencapai perutean userspace biasa, jika `outbound` ditentukan, perilakunya sama dengan `route`; jika tidak, aturan akan dilewati.
 
 #### outbound
 
@@ -103,8 +101,7 @@ jika tidak, aturan akan dilewati.
 
 Tag outbound target.
 
-Jika tidak ditentukan, aturan hanya cocok pada [pra-pencocokan](/configuration/shared/pre-match/)
-dari auto redirect, dan akan dilewati dalam konteks lain.
+Jika tidak ditentukan, aturan hanya berlaku selama [pre-match](/configuration/shared/pre-match/) dari auto redirect atau ketika [eBPF inbound](/configuration/inbound/ebpf/) dapat menginstalnya di kernel, dan akan dilewati dalam konteks lain.
 
 #### Field route-options [#route-options-fields-1]
 
@@ -137,7 +134,7 @@ Untuk koneksi non-TUN dan koneksi yang sudah terbentuk, koneksi hanya akan ditut
 Untuk koneksi TCP dan UDP:
 
 - `default`: Membalas dengan TCP RST untuk koneksi TCP, dan ICMP port unreachable untuk paket UDP.
-- `drop`: Membuang paket.
+- `drop`: Membuang paket. Saat dikompilasi oleh data plane TC [eBPF inbound](/configuration/inbound/ebpf/#static-pre-match), aturan `drop` eksplisit menjatuhkan port tujuan yang cocok secara diam-diam di kernel tanpa mengirim TCP RST atau kesalahan ICMP.
 
 Untuk permintaan ICMP echo:
 

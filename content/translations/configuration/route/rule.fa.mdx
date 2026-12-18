@@ -100,6 +100,7 @@ title: قانون مسیریابی
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: قانون مسیریابی
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: قانون مسیریابی
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ tagهای [ورودی](/configuration/inbound/).
 #### domain_regex
 
 تطبیق دامنه با عبارت منظم.
+
+#### domain_match_strategy
+
+انتخاب می‌کند که کدام نام میزبان توسط شروط دامنه (`domain`، `domain_suffix`، `domain_keyword`، `domain_regex` و تطابق دامنه `preferred_by`) در این قانون تطبیق داده شود. قوانین منطقی راهبرد خود را به قوانین فرزند که راهبردی مشخص نکرده‌اند منتقل می‌کنند.
+
+مقادیر در دسترس:
+
+- `as_is` (پیش‌فرض): به ارث بردن [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (یا راهبرد قانون منطقی والد).
+- `prefer_sniffhost`: نام میزبان کاوش‌شده (sniffed) در اولویت است و در صورت نبود به دامنه مقصد اصلی بازمی‌گردد.
+- `prefer_fqdn`: دامنه مقصد اصلی در اولویت است و در صورت نبود به نام میزبان کاوش‌شده بازمی‌گردد.
+- `fqdn_only`: فقط با دامنه مقصد اصلی مطابقت دارد.
+- `sniffhost_only`: فقط با نام میزبان کاوش‌شده مطابقت دارد.
 
 #### geosite
 
@@ -433,7 +449,7 @@ GeoIP منسوخ شده است و در sing-box 1.12.0 حذف خواهد شد؛ 
 
 <Callout type="info">
 
-فقط در کلاینت‌های گرافیکی Android و سکوهای Apple پشتیبانی می‌شود.
+فقط در کلاینت‌های گرافیکی روی پلتفرم‌های Android و Apple و در هسته Android پشتیبانی می‌شود.
 
 </Callout>
 

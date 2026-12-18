@@ -5,7 +5,7 @@ title: WireGuard
 <Callout type="info" title="Zmeny v sing-box 1.15.0">
 
 - ➕ [peers.tag](#peerstag)
-- ⏳ [peers.allowed_ips](#peersallowed_ips)
+- ➕ [peers.allowed_ips](#peersallowed_ips) (zachované vo forku reF1nd s podporou kombinovania so značkami náprotivkov)
 - ➕ [on_demand](#on_demand)
 - ➕ [Voľby tagu](#tag-options)
 
@@ -26,24 +26,24 @@ title: WireGuard
   "type": "wireguard",
   "tag": "wg-ep",
   
+  // "tcp_congestion_control": "bbr",
   "system": false,
   "name": "",
+  "gso": false,
   "mtu": 1408,
   "address": [],
   "private_key": "",
   "listen_port": 10000,
   "peers": [
     {
-      "tag": "",
+      "tag": "peer-a",
       "address": "127.0.0.1",
       "port": 10001,
       "public_key": "",
       "pre_shared_key": "",
+      "allowed_ips": ["10.1.0.0/16"],
       "persistent_keepalive_interval": 0,
-      "reserved": [0, 0, 0],
-
-      // Zastarané
-      "allowed_ips": []
+      "reserved": [0, 0, 0]
     }
   ],
 
@@ -51,6 +51,7 @@ title: WireGuard
 
   "workers": 0,
   "on_demand": false,
+  "inner_domain_resolver": "", // alebo {}
  
   ... // Polia vytáčania
 }
@@ -64,15 +65,45 @@ Zátvorky poľa JSON `[]` možno vynechať, ak obsah tvorí iba jedna položka
 
 ### Polia [#fields]
 
+#### tcp_congestion_control
+
+Vyberie algoritmus riadenia preťaženia pre lokálneho odosielateľa v internom Go TCP zásobníku tohto koncového bodu.
+
+Dostupné hodnoty: `reno`, `cubic`, `bbr`. Vynechanie poľa použije predvolenú hodnotu BBR (v tomto forku). Prázdne hodnoty a `none` nie sú podporované.
+
+Ovplyvňuje iba pripojenia TCP ukončené alebo iniciované interným Go TCP zásobníkom tohto koncového bodu. Neovplyvňuje TCP jadra, TCP preposielaný na vrstve L3, UDP ani vnútorný QUIC. Náprotivky môžu zvoliť rôzne algoritmy. Toto nastavenie ovplyvňuje iba dáta odosielané týmto koncovým bodom: nahrávanie dát cez pripojenia TCP, ktoré iniciuje cez tunel, a keď náprotivky smerujú prevádzku cez tento koncový bod, aj dáta TCP, ktoré jeho interný zásobník odosiela späť týmto náprotivkom.
+
+Povolené pre `system: false` aj `system: true`, no vzťahuje sa iba na pripojenia spracúvané interným Go TCP zásobníkom. Zapnutie systémového rozhrania nespôsobí, že by toto nastavenie ovplyvňovalo TCP jadra.
+
+Zmena algoritmu nezaručuje vyššiu priepustnosť; otestujte to na skutočnej sieťovej trase.
+
 #### system
 
 Použije systémové rozhranie.
 
 Vyžaduje oprávnenia a nesmie kolidovať s existujúcimi systémovými rozhraniami.
 
+Pri viacnáprotivkovom sieťovaní na vrstve L3, kde náprotivky priamo pristupujú k službám naviazaným na adresy rozhrania WireGuard tohto koncového bodu (pričom sa zachová skutočná zdrojová IP adresa tunela každého náprotivku), nakonfigurujte pre tieto náprotivky explicitné `peers[].allowed_ips`, aby boli zodpovedajúce prichádzajúce pakety doručené priamo do systémového rozhrania namiesto presmerovania do používateľského zásobníka náprotivku.
+
 #### name
 
 Vlastný názov rozhrania pre systémové rozhranie.
+
+#### gso
+
+<Callout type="info">
+
+Podporované iba v Linuxe.
+
+</Callout>
+
+Pokúsi sa zapnúť generické odľahčenie segmentácie (generic segmentation offload) pre systémové rozhranie.
+
+Predvolene zapnuté, keď je `system` nastavené na `true`. Nastavením na `false` sa vypne.
+
+Táto možnosť nemá žiadny účinok, keď je `system` nastavené na `false`.
+
+Táto možnosť ovláda systémové rozhranie. Informácie o sokete UDP používanom na spojenie s náprotivkami nájdete pri položke `udp_gso` v časti [Polia vytáčania](/configuration/shared/dial/#udp_gso).
 
 #### mtu
 
@@ -109,9 +140,9 @@ Zoznam partnerov (peerov) WireGuard.
 
 <Callout type="info" title="Od sing-box 1.15.0" />
 
-Tag partnera.
+Značka náprotivku používaná v [možnostiach značky](#tag-options) (`peer`) na explicitný výber náprotivku v odchádzajúcich odkazoch.
 
-Koliduje s `allowed_ips`.
+Ak je uvedená, musí byť neprázdna a v rámci koncového bodu jedinečná. Dá sa konfigurovať spolu s [peers.allowed_ips](#peersallowed_ips). V režime explicitného smerovania (keď ktorýkoľvek náprotivok uvádza `allowed_ips`) musia náprotivky, ktoré vynechajú `allowed_ips`, nakonfigurovať neprázdne `tag`.
 
 #### peers.address
 
@@ -133,14 +164,17 @@ Predzdieľaný kľúč (pre-shared key) partnera WireGuard.
 
 #### peers.allowed_ips
 
-<Callout type="error" title="Zastarané v sing-box 1.15.0">
+<Callout type="info" title="Zachované vo forku reF1nd">
 
-`allowed_ips` je zastarané a bude odstránené v sing-box 1.17.0,
-pozrite [Migrácia](/migration/#migrate-wireguard-allowed-ips).
+Na rozdiel od upstream sing-box 1.15.0 (ktorý vyraďuje `allowed_ips` na odstránenie vo verzii 1.17.0), fork reF1nd natrvalo zachováva `peers[].allowed_ips` bez upozornenia o zastaraní a podporuje jeho kombinovanie s [peers.tag](#peerstag) v rámci toho istého koncového bodu. Pozri [Povolené IP adresy WireGuard a výber náprotivku](/migration/#migrate-wireguard-allowed-ips).
 
 </Callout>
 
-Povolené IP adresy pre WireGuard.
+Zoznam prefixov IP smerovaných do tohto náprotivku a prijímaných z neho (CryptoKey Routing, zhoda najdlhšieho prefixu).
+
+- **Všetky náprotivky vynechávajú `allowed_ips`** (režim kompatibilný s upstreamom): prvý náprotivok automaticky dostane `0.0.0.0/0` a `::/0` a ďalšie náprotivky používajú nezávislé používateľské zásobníky náprotivkov.
+- **Ktorýkoľvek náprotivok uvádza neprázdne `allowed_ips`** (režim explicitného / zmiešaného smerovania): prvý náprotivok už nedostáva implicitné predvolené trasy. Náprotivky s `allowed_ips` sa zúčastňujú na hlavnej smerovacej tabuľke tunela (vrátane doručovania cez rozhranie `system: true` a zhody `preferred_by`); náprotivky vynechávajúce `allowed_ips` musia nastaviť neprázdne `tag` a fungujú ako čisto značkou vyberané odchádzajúce náprotivky.
+- Náprotivok môže uviesť `allowed_ips` aj `tag`. Explicitné prázdne polia (`allowed_ips: []`) alebo `null` sú odmietnuté.
 
 #### peers.persistent_keepalive_interval
 
@@ -163,6 +197,18 @@ Predvolene sa použije počet jadier CPU.
 <Callout type="info" title="Od sing-box 1.15.0" />
 
 Umožňuje v prípade potreby koncový bod odpojiť.
+
+#### inner_domain_resolver
+
+Nastaví DNS resolver používaný na preklad cieľových názvov domén pripojení prechádzajúcich cez tunel WireGuard.
+
+Používa sa tiež na preklad nepreložených doménových cieľov, keď je tento koncový bod vybraný na preposielanie na vrstve L3.
+
+Táto možnosť používa rovnaký formát ako [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Ak nie je nastavená, použijú sa existujúce pravidlá smerovania DNS a predvolené DNS.
+
+Táto možnosť neovplyvňuje preklad adries náprotivkov WireGuard, ktorý naďalej používa `domain_resolver` z polí vytáčania.
 
 ### Polia UDP NAT [#udp-nat-fields]
 
@@ -188,4 +234,44 @@ Spôsob použitia pozrite v [Voľbách tagu](/configuration/shared/tag-options/)
 
 Tag partnera, ktorý sa má použiť.
 
-Predvolene sa používa prvý partner.
+Keď všetky náprotivky vynechajú `allowed_ips`, vynechanie `peer` predvolene smeruje cez prvý náprotivok. Keď je nakonfigurované explicitné `allowed_ips`, bežné odchádzajúce odkazy smerujú cez explicitnú tabuľku `allowed_ips` koncového bodu, zatiaľ čo zadanie `peer` smeruje nelokálne ciele dynamicky podľa preloženej cieľovej IP adresy (prevádzka smerujúca na vlastné aktívne tunelové adresy tohto koncového bodu sa naďalej spracúva ako prvá lokálne):
+
+- Ciele vlastnené vybraným náprotivkom v tabuľke `allowed_ips` najdlhšieho prefixu tohto koncového bodu používajú hlavné tunelové zariadenie (vrátane `system: true`).
+- Ostatné vzdialené ciele (nezhodujúce sa alebo vlastnené iným náprotivkom) používajú nezávislý používateľský zásobník daného náprotivku.
+- Pre náprotivky, ktoré konfigurujú `allowed_ips` aj `tag`, je ich nezávislý používateľský zásobník obmedzený **iba na odchádzajúci smer** (vytvára sa oneskorene na požiadanie; nevyžiadané prichádzajúce pripojenia zo zdrojových IP adries mimo `allowed_ips` sa zahadzujú). Náprotivky vynechávajúce `allowed_ips` si zachovávajú pôvodné obojsmerné správanie zásobníka náprotivku z upstreamu.
+- Nepripojené asociácie UDP smerujú každý vzdialený datagram podľa cieľa cez hlavné sokety a sokety náprotivkov (zdrojové porty sa môžu líšiť medzi zásobníkmi alebo rodinami IP); zápis na vlastné lokálne tunelové adresy tohto koncového bodu cez nadviazanú vzdialenú asociáciu UDP je odmietnutý.
+
+### Generovanie konfigurácie Cloudflare WARP WireGuard
+
+Zariadenie Cloudflare WARP môžete zaregistrovať a vypísať pripravený úryvok JSON pre koncový bod `wireguard` cez CLI (s explicitne nastaveným `mtu: 1280`, predvoleným portom náprotivku `2408`, vynechaným `allowed_ips` na použitie predvoleného režimu smerovania a dekódovanými bajtmi `reserved` z `client_id`, ak sú poskytnuté):
+
+```bash
+sing-box generate warp-wireguard --accept-tos
+```
+
+Pre vonkajší koncový bod IPv6 (`-6`/`--ipv6`), licenciu WARP+ (`--license <key>`) alebo Cloudflare Zero Trust (`--jwt <token>`, vzájomne sa vylučuje s `--license`):
+
+```bash
+sing-box generate warp-wireguard -6 --accept-tos
+sing-box generate warp-wireguard --license <warp-plus-license> --accept-tos
+sing-box generate warp-wireguard --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Predvolene je registrácia bezstavová. Uvedením `--account-file <path>` (oprávnenia `0600` v systémoch Unix a chránený DACL iba pre vlastníka v systéme Windows) sa uložia prihlasovacie údaje na neskoršie obnovenie konfigurácie, priradenie licencie, obmenu kľúča/prepnutie tunela (`--re-enroll`) alebo zrušenie registrácie zariadenia v cloude (`--delete`):
+
+```bash
+# Registrácia a uloženie prihlasovacích údajov
+sing-box generate warp-wireguard --account-file warp.json --accept-tos
+
+# Opätovné použitie uloženého účtu na prepnutie rodiny vonkajšieho koncového bodu, priradenie WARP+ alebo premenovanie
+sing-box generate warp-wireguard --account-file warp.json -6
+sing-box generate warp-wireguard --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Obmena kľúča WireGuard (alebo prepnutie existujúceho súboru účtu MASQUE na WireGuard)
+sing-box generate warp-wireguard --account-file warp.json --re-enroll
+
+# Zrušenie registrácie zariadenia v Cloudflare a odstránenie lokálneho súboru účtu
+sing-box generate warp-wireguard --account-file warp.json --delete
+```
+
+`stdout` obsahuje súkromný kľúč koncového bodu a `--account-file` navyše obsahuje správcovský token Cloudflare — oboje uchovávajte v tajnosti. Keď Cloudflare pridelí iba lokálne adresy IPv4 alebo iba IPv6, vytáčanie nepridelenej rodiny adries v používateľskom zásobníku nahlási chýbajúcu lokálnu adresu.

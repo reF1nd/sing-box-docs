@@ -16,6 +16,7 @@ title: DNS over HTTPS (DoH)
         "server_port": 443,
         
         "path": "",
+        "method": "",
         "headers": {},
         
         "tls": {},
@@ -55,6 +56,14 @@ DNS सर्वर का पोर्ट।
 DNS सर्वर का पाथ।
 
 डिफ़ॉल्ट रूप से `/dns-query` इस्तेमाल होगा।
+
+#### method
+
+DNS सर्वर की HTTP विधि।
+
+केवल `GET` और `POST` समर्थित हैं।
+
+डिफ़ॉल्ट रूप से `POST` का उपयोग किया जाएगा।
 
 #### headers
 

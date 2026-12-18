@@ -22,10 +22,13 @@ title: NetBird
   "relay_dialer": {},
   "wireguard_dialer": {},
   "listen_port": 0,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
   "name": "",
   "mtu": 1280,
   "on_demand": false,
+  "inner_domain_resolver": "", // 또는 {}
 
   ... // UDP NAT Fields
   ... // Dial Fields
@@ -91,6 +94,8 @@ WireGuard 키 교환에 ML-KEM을 사용합니다.
 
 다른 피어와의 직접 연결에 사용하는 [다이얼 필드](/configuration/shared/dial/)입니다.
 
+`wireguard_dialer.udp_gso`는 최상위 Dial 필드와 독립적으로 직접 피어 소켓(및 `wireguard_dialer.detour` UDP 소켓)의 UDP GSO를 제어합니다.
+
 #### listen_port
 
 수신 대기할 UDP 포트입니다.
@@ -99,11 +104,39 @@ WireGuard 키 교환에 ML-KEM을 사용합니다.
 
 `wireguard_dialer.detour`와 충돌합니다.
 
+#### tcp_congestion_control
+
+이 엔드포인트의 내부 Go TCP 스택(파생된 `exit_node` 아웃바운드 포함)에서 로컬 송신자용 혼잡 제어기를 선택합니다.
+
+사용 가능한 값: `reno`, `cubic`, `bbr`. 필드를 생략하면 기본값인 BBR이 사용됩니다(이 포크 기준). 빈 값과 `none`은 지원되지 않습니다.
+
+이 엔드포인트의 내부 Go TCP 스택에서 종료되거나 시작된 TCP 연결에만 영향을 미칩니다. 커널 TCP, L3에서 전달되는 TCP, UDP 또는 내부 QUIC에는 영향을 주지 않습니다. 피어는 다른 알고리즘을 선택할 수 있습니다.
+
+`system: false` 또는 `system: true` 모두와 함께 사용할 수 있지만, 내부 Go TCP 스택에서 처리되는 연결에만 적용됩니다. 시스템 인터페이스를 활성화해도 이 설정이 커널 TCP에 영향을 미치지는 않습니다.
+
 #### system
 
 시스템 인터페이스를 사용합니다.
 
 권한이 필요하며 기존 시스템 인터페이스와 충돌하지 않아야 합니다.
+
+엔드포인트 자체의 활성 로컬 터널 주소를 대상으로 하는 트래픽은 터널을 통해 다시 전송되지 않고 (루프백/호스트 플로우를 통해) 로컬에서 처리되며, 오프라인이거나 일시 중단되면 소유권이 취소됩니다. NetBird DNS 포워더의 TCP/UDP 주소와 포트는 계속 NetBird 장치 스택을 통과하며 일반 로컬 자체 액세스에 의해 가로채이지 않습니다. 연결되지 않은 원격 UDP 연결은 (NetBird DNS 포워더를 제외하고) 일반 로컬 터널 주소로 다시 쓸 수 없으며, 직접 로컬 자체 액세스는 유휴 원격 활동 임대를 유지하지 않습니다.
+
+#### gso
+
+<Callout type="info">
+
+Linux에서만 지원됩니다.
+
+</Callout>
+
+시스템 인터페이스에 대해 generic segmentation offload 활성화를 시도합니다.
+
+`system`이 `true`인 경우 기본적으로 활성화됩니다. 비활성화하려면 `false`로 설정하세요.
+
+`system`이 `false`인 경우 이 옵션은 효과가 없습니다.
+
+이 설정은 시스템 인터페이스를 제어합니다. 피어에 연결하는 데 사용되는 UDP 소켓은 `wireguard_dialer.udp_gso`([Dial 필드](/configuration/shared/dial/#udp_gso))를 참조하세요.
 
 #### name
 
@@ -121,6 +154,20 @@ WireGuard 키 교환에 ML-KEM을 사용합니다.
 
 필요할 때 엔드포인트의 연결 해제를 허용합니다.
 
+활성 아웃바운드 연결(파생된 `exit_node` 태그 옵션 아웃바운드 포함), 이 엔드포인트를 참조하는 [NetBird DNS 서버](/configuration/dns/server/netbird/)의 처리 중인 쿼리, 그리고 활성 패킷 트래픽은 유휴 상태가 될 때까지 일시 중단을 연기합니다. 장치 일시 중지는 강제 깨우기를 수행하지 않습니다.
+
+#### inner_domain_resolver
+
+NetBird 터널을 통과하는 연결의 대상 도메인 이름을 확인하는 데 사용할 DNS 리졸버를 설정합니다.
+
+이는 L3 전달을 위해 미해결 도메인 대상을 확인할 때 NetBird의 네이티브 플로우 조회에서도 사용됩니다(`route_only`가 없는 이전 `resolve` 작업이 여전히 우선순위를 가집니다).
+
+이 옵션은 [domain_resolver](/configuration/shared/dial/#domain_resolver)와 동일한 형식을 사용합니다.
+
+설정하지 않으면 기존 DNS 라우팅 규칙과 기본 DNS가 적용됩니다.
+
+이 옵션은 관리/제어 플레인 주소 확인(Dial 필드의 `domain_resolver`를 계속 사용)이나 피어로부터 수신되는 DNS 요청에는 영향을 주지 않습니다.
+
 ### UDP NAT 필드
 
 자세한 내용은 [UDP NAT 필드](/configuration/shared/udp-nat/)를 참조하십시오.
@@ -129,7 +176,7 @@ WireGuard 키 교환에 ML-KEM을 사용합니다.
 
 <Callout type="info">
 
-NetBird 엔드포인트의 다이얼 필드는 컨트롤 플레인에 연결하는 방식만 제어합니다.
+NetBird 엔드포인트의 Dial 필드는 제어 평면(control plane)에 연결하는 방식을 제어하며, 중첩된 다이얼러가 자체 `domain_resolver`를 지정하지 않는 한 최상위 `domain_resolver`는 `relay_dialer` 및 `wireguard_dialer`에도 상속됩니다. 직접 피어 UDP 연결(`udp_gso` 포함)은 [wireguard_dialer](#wireguard_dialer)를 통해, 릴레이 연결은 [relay_dialer](#relay_dialer)를 통해 구성합니다. 지원되는 언더레이 소켓은 자동으로 eBPF 셀프 바이패스(self-bypass)에 참여합니다.
 
 </Callout>
 

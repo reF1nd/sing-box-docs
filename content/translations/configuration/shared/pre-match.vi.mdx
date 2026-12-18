@@ -29,7 +29,7 @@ Khi một quy tắc khớp với một hành động cần nhiều dữ liệu k
 
 #### reject
 
-Từ chối bằng TCP RST / ICMP không thể truy cập.
+Từ chối bằng TCP RST / ICMP không thể truy cập. Các quy tắc TC `drop` tĩnh do [inbound eBPF](/configuration/inbound/ebpf/#static-pre-match) biên dịch sẽ âm thầm loại bỏ các gói tin mà không tạo TCP RST hay lỗi ICMP.
 
 Xem [reject](/configuration/route/rule_action/#reject) để biết chi tiết.
 
@@ -50,11 +50,10 @@ Các đích được hỗ trợ:
 - Kết nối ICMP: Outbound Direct và Bridge, cùng các endpoint.
 - Kết nối TCP và UDP: Outbound Bridge, cùng các endpoint.
 
-Chuyển tiếp L3 cũng áp dụng khi không có quy tắc nào khớp và outbound mặc định là một đích
-được hỗ trợ; đối với nhóm outbound, outbound đang được chọn sẽ được sử dụng.
+Chuyển tiếp L3 cũng áp dụng khi không có quy tắc nào khớp và đầu ra mặc định là một mục tiêu được hỗ trợ;
+đối với nhóm đầu ra, đầu ra đang được chọn sẽ được sử dụng.
 
-Đích FakeIP yêu cầu một hành động `resolve` được thực hiện trong giai đoạn khớp trước,
-nếu không kết nối sẽ bị từ chối.
+Đối với các đích tên miền chưa được phân giải được khôi phục từ FakeIP hoặc được ghi đè bởi quá trình nhận diện giao thức (sniffing), bộ phân giải tên miền của outbound được chọn sẽ được sử dụng: WireGuard, Tailscale, OpenConnect, OpenVPN, MASQUE, IKEv2 và SSTP sử dụng `inner_domain_resolver`, NetBird sử dụng tra cứu luồng gốc (native flow lookup) dựa trên `inner_domain_resolver`, trong khi Direct và Bridge sử dụng `domain_resolver`. Một hành động `resolve` trước đó không có `route_only` được ưu tiên và có thể ghi đè hành vi này. Lưu lượng nhắm tới địa chỉ đường hầm cục bộ đang hoạt động của chính điểm cuối được xử lý cục bộ thay vì lặp ngược vào chuyển tiếp L3 (ngoại trừ trình chuyển tiếp DNS của NetBird, vốn tiếp tục đi qua ngăn xếp thiết bị NetBird).
 
 Xem [route](/configuration/route/rule_action/#route) để biết chi tiết.
 
@@ -74,14 +73,13 @@ Xem [sniff](/configuration/route/rule_action/#sniff) để biết chi tiết.
 
 <Callout type="info">
 
-Chỉ hỗ trợ trên Linux khi bật `auto_redirect`.
+TUN trên Linux hỗ trợ bỏ qua ở cấp kernel khi bật `auto_redirect`. [Inbound eBPF](/configuration/inbound/ebpf/) trên Linux và Android cũng có thể áp dụng một tập hợp hạn chế các quy tắc bỏ qua tĩnh trước khi chặn lưu lượng (được biên dịch khi khởi động và biên dịch lại động khi cập nhật quy tắc hoặc bộ quy tắc trong bản fork này).
 
 </Callout>
 
 Bỏ qua sing-box và kết nối trực tiếp ở cấp nhân.
 
-Nếu không chỉ định `outbound`, quy tắc chỉ khớp trong giai đoạn khớp trước từ tự động chuyển hướng,
-và sẽ bị bỏ qua trong các ngữ cảnh khác.
+Khi không có `outbound`, một quy tắc chỉ áp dụng trong quá trình đối khớp trước (pre-match) của auto redirect hoặc khi inbound eBPF có thể cài đặt nó vào kernel.
 
 Trong mọi ngữ cảnh khác, bypass kèm `outbound` hoạt động giống hành động `route`.
 

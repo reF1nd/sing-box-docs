@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // atau {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // Usang
@@ -93,11 +97,35 @@ Bertentangan dengan `optimistic`.
 
 Membuat cache setiap server DNS independen untuk keperluan khusus. Jika diaktifkan, performa akan sedikit menurun.
 
+#### round_robin_cache
+
+Putar urutan alamat respons yang di-cache secara round robin.
+
 #### cache_capacity
 
 Kapasitas cache LRU.
 
 Nilai kurang dari 1024 akan diabaikan.
+
+#### min_cache_ttl
+
+TTL cache DNS minimum dalam detik.
+
+Nilai TTL di bawah nilai ini akan ditingkatkan sebelum respons di-cache dan dikembalikan.
+
+`0` menonaktifkan batas TTL minimum.
+
+#### max_cache_ttl
+
+TTL cache DNS maksimum dalam detik.
+
+Nilai TTL di atas nilai ini akan dikurangi sebelum respons di-cache dan dikembalikan.
+
+`0` menonaktifkan batas TTL maksimum. Membiarkan kedua opsi tidak diatur akan mempertahankan TTL yang diperoleh dari respons DNS.
+
+Jika `min_cache_ttl` lebih besar dari `max_cache_ttl` yang bukan nol, `min_cache_ttl` digunakan sebagai kedua batas tersebut.
+
+Tindakan `rewrite_ttl` di tingkat aturan diterapkan setelah batas ini dan memiliki prioritas lebih tinggi.
 
 #### optimistic
 
@@ -143,6 +171,14 @@ Menyimpan pemetaan balik alamat IP setelah merespons kueri DNS untuk menyediakan
 
 Karena proses ini bergantung pada tindakan me-resolve nama domain oleh aplikasi sebelum membuat permintaan, hal ini dapat
 bermasalah di lingkungan seperti macOS, di mana DNS diproksikan dan di-cache oleh sistem.
+
+#### allow_resolver_discovery
+
+Izinkan kueri penemuan resolver mengikuti aturan DNS dan pemilihan server normal.
+
+Dinonaktifkan secara default. Saat dinonaktifkan, kueri SVCB yang namanya diawali dengan `_dns.` (tidak peka huruf besar/kecil), seperti `_dns.resolver.arpa.`, menerima respons berhasil kosong (`NOERROR`) sebelum aturan DNS atau server upstream diperiksa.
+
+Atur ke `true` untuk menghapus penolakan bawaan ini. Aturan DNS tetap dapat menolak kueri tersebut. Jenis dan nama kueri lainnya tidak terpengaruh.
 
 #### client_subnet
 

@@ -20,6 +20,8 @@ Ieșirea `direct` trimite solicitările direct.
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Câmpuri de conectare
 }
@@ -47,6 +49,21 @@ Câmpurile de suprascriere a destinației sunt învechite în sing-box 1.11.0 ș
 
 Suprascrie portul de destinație al conexiunii.
 
+#### direct_domain_strategy
+
+Valori disponibile: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (sau gol / `as_is` pentru a păstra adresele ca atare).
+
+Controlează ordonarea sau filtrarea familiilor de adrese IP la conectarea prin această ieșire `direct`. Dacă adresele de destinație nu sunt încă rezolvate, destinațiile de tip domeniu sunt rezolvate mai întâi prin `domain_resolver` (sau DNS-ul implicit); `prefer_ipv4` / `prefer_ipv6` reordonează stabil adresele după familie, în timp ce `ipv4_only` / `ipv6_only` filtrează adresele și eșuează dacă niciuna nu se potrivește.
+
+#### proxy_protocol
+
+Scrie [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) în antetul conexiunii.
+
+Valoarea protocolului poate fi `1` sau `2`.
+
 ### Câmpuri de conectare [#dial-fields]
+
+Câmpul `domain_resolver` este utilizat și pentru a rezolva destinațiile de tip domeniu nerezolvate
+atunci când Direct este selectat pentru redirecționare ICMP L3.
 
 Consultați [Câmpuri de conectare](/configuration/shared/dial/) pentru detalii.

@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ TLS қосу.
 Қолдау көрсетілетін өрістер:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ TLS қосу.
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 Қолдау көрсетілмейтін өрістер:
@@ -277,9 +282,21 @@ ClientHello ішінде сервер атауын жібермеу.
 
 #### server_name
 
-`insecure` берілмеген болса, қайтарылған сертификаттардағы хост атауын тексеруге пайдаланылады.
+`certificate_server_name` немесе `insecure` берілмеген жағдайда қайтарылған сертификаттардағы хост атауын тексеру үшін қолданылады.
 
 Сондай-ақ IP мекенжайы болмаса, виртуалды хостингті қолдау үшін клиенттің қол алысуына қосылады.
+
+#### certificate_server_name
+
+<Callout type="info" title="sing-box 1.14.0 нұсқасынан бастап" />
+
+**Тек клиент**
+
+Қайтарылған сертификаттардағы хост атауын тексеру үшін қолданылатын сервер атауын қайта анықтайды.
+
+`server_name` өрісінен айырмашылығы, бұл параметр ClientHello ішінде жіберілетін сервер атауына (SNI) әсер етпейді.
+
+Бос болса, сертификаттың хост атауын тексеру үшін `server_name` қолданылады.
 
 #### insecure
 
@@ -362,6 +379,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # Қашықтағы серверден алынған сертификат үшін
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**Тек клиент**
+
+Тұтас DER кодталған сертификаттың оналтылық пішімдегі бір SHA-256 саусақ ізі (fingerprint).
+Бас әріптер, кіші әріптер, қос нүкте бөлгіштері және шеттеріндегі бос орындар қабылданады.
+
+Сәйкес келетін соңғы (leaf) сертификат хост атауын, жарамдылық мерзімін немесе жүйелік сенім тізбегін тексермей-ақ қабылданады.
+Тізбектегі сәйкес келетін CA сертификаты сенім якоры (trust anchor) ретінде пайдаланылады; содан кейін соңғы сертификаттың тізбегі, хост атауы, жарамдылық мерзімі және server-auth мақсаты тексеріледі.
+Бекітілген CA қозғалтқыш алған тізбекте болуы тиіс; жүйелік қозғалтқыштар операциялық жүйе құрастырған тізбекті ұсынуы мүмкін.
+
+`certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` және қосулы `reality` параметрлерімен өзара үйлеспейді; оларды бірге баптау қате болып табылады.
+`insecure: true` параметрімен бірге қолдануға болады, бұл бекітілген кілт (pin) тексерісін айналып өтпейді.
+Go TLS, uTLS, Apple/Windows TLS және Apple HTTP қозғалтқыштарында қолдау көрсетіледі.
+Go TLS және uTLS `disable_sni` параметріне де рұқсат береді; CA бекітулері мақсатты хост атауын бұрынғыдай тексереді.
+
+Саусақ ізін келесі командамен жасаңыз:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

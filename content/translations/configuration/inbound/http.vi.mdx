@@ -12,6 +12,7 @@ title: HTTP
   ... // Trường Listen
   
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "admin",
@@ -42,6 +43,18 @@ Các giá trị khả dụng: `1`, `2`, `3`.
 Mặc định sử dụng `1` và `2`.
 
 Bắt buộc có TLS cho `3`.
+
+#### h3_congestion_control
+
+Chọn thuật toán kiểm soát tắc nghẽn cho phía gửi cục bộ đối với các kết nối HTTP/3. Chỉ áp dụng cho HTTP/3.
+
+Các giá trị khả dụng: `new_reno`, `cubic`, `bbr`. Proxy HTTP từ chối `none` khi khởi động.
+
+Nếu bỏ qua trường này, giá trị mặc định là BBR trên cả máy khách và máy chủ (trong bản fork này). BBR sử dụng cấu hình Standard; các tham số về cấu hình và băng thông không được hiển thị. Thiết lập này chỉ ảnh hưởng đến việc gửi cục bộ, vì vậy hai peer có thể chọn các thuật toán khác nhau.
+
+Khi được cấu hình, `version` phải bao gồm `3`. Danh sách phiên bản mặc định không bao gồm `3`; hãy bật tường minh. Các bản dựng không có hỗ trợ QUIC sẽ từ chối cài đặt này.
+
+Trường này không thay đổi cơ chế hạ phiên bản dự phòng. Việc hạ phiên bản dự phòng ở máy khách vẫn do `disable_version_fallback` kiểm soát; cài đặt này không có tác dụng sau khi chuyển về HTTP/1 hoặc HTTP/2.
 
 #### tls
 

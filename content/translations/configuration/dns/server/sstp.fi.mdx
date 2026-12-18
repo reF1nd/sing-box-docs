@@ -33,6 +33,8 @@ title: SSTP
 
 DNS-kyselyt lähetetään päätepisteen kautta SSTP-palvelimen ilmoittamille DNS-palvelimille.
 
+Kun viitattu päätepiste käyttää `on_demand`-asetusta, aktiiviset DNS-kyselyt herättävät päätepisteen, ja useat samaan päätepisteeseen viittaavat `sstp`-DNS-palvelimet ylläpitävät aktiivisuutta toisistaan riippumatta kyselyiden ollessa käynnissä.
+
 #### accept_default_resolvers
 
 Käytä VPN:n DNS-palvelimia ilmoitettujen hakualueiden ulkopuolisissa kyselyissä.

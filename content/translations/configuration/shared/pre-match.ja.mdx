@@ -29,7 +29,7 @@ TCP接続では接続データが何もなく、UDP接続では最初のパケ�
 
 #### reject
 
-TCP RST / ICMP unreachableで拒否します。
+TCP RST / ICMP unreachableで拒否します。[eBPF インバウンド](/configuration/inbound/ebpf/#static-pre-match)によってコンパイルされた静的 TC `drop` ルールは、TCP RST や ICMP エラーを生成せずにパケットを静かにドロップします。
 
 詳細は[reject](/configuration/route/rule_action/#reject)を参照してください。
 
@@ -49,11 +49,9 @@ L3からL4への変換を経由せずに、接続をL3で指定したアウト�
 - ICMP接続: DirectおよびBridgeアウトバウンドとエンドポイント。
 - TCPおよびUDP接続: Bridgeアウトバウンドとエンドポイント。
 
-どのルールにもマッチせず、デフォルトのアウトバウンドがサポートされる転送先である場合にもL3転送が適用されます。
-アウトバウンドグループの場合は、現在選択されているアウトバウンドが使用されます。
+一致するルールがなく、デフォルトアウトバウンドがサポートされているターゲットである場合にもL3転送が適用されます。アウトバウンドグループの場合、現在選択されているアウトバウンドが使用されます。
 
-FakeIPの宛先では、事前マッチで`resolve`アクションを実行する必要があります。
-実行しない場合、接続は拒否されます。
+FakeIP から復元された、またはプロトコルスニッフィングによって上書きされた未解決のドメイン宛先については、選択されたアウトバウンドのドメインリゾルバが使用されます。WireGuard、Tailscale、OpenConnect、OpenVPN、MASQUE、IKEv2、SSTP は `inner_domain_resolver` を使用し、NetBird は `inner_domain_resolver` をバックエンドとするネイティブフロールックアップを使用し、Direct と Bridge は `domain_resolver` を使用します。`route_only` のない先行の `resolve` アクションが優先され、この動作を上書きできます。エンドポイント自身のアクティブなローカルトンネルアドレス宛てのトラフィックは、L3 転送へループバックされるのではなくローカルで処理されます（引き続き NetBird デバイススタックを通過する NetBird の DNS フォワーダーを除く）。
 
 詳細は[route](/configuration/route/rule_action/#route)を参照してください。
 
@@ -73,14 +71,13 @@ TCP接続では、事前マッチは常にそのルールで停止します。
 
 <Callout type="info">
 
-`auto_redirect`が有効なLinuxでのみサポートされます。
+Linux TUN は `auto_redirect` が有効な場合にカーネルバイパスをサポートします。Linux および Android 上の [eBPF インバウンド](/configuration/inbound/ebpf/)も、インターセプト前に限定された静的バイパスルールセットを適用できます（このフォークでは起動時にコンパイルされ、ルールまたはルールセットの更新時に動的に再コンパイルされます）。
 
 </Callout>
 
 sing-boxをバイパスし、カーネルレベルで直接接続します。
 
-`outbound`が指定されていない場合、このルールはauto redirectからの事前マッチでのみマッチし、
-それ以外のコンテキストではスキップされます。
+`outbound` がない場合、ルールは auto redirect のプリマッチ中、または eBPF インバウンドがカーネルにインストールできる場合にのみ適用されます。
 
 それ以外のすべてのコンテキストでは、`outbound`を指定したbypassは`route`アクションと同様に動作します。
 

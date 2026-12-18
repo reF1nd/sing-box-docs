@@ -46,7 +46,10 @@ El endpoint `ikev2-client` es un cliente IKEv2/IPsec ([RFC 7296](https://datatra
   "dpd_interval": "2m",
   "ike_lifetime": "4h",
   "child_lifetime": "2h",
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // o {}
   "name": "",
   "mtu": 0,
   "on_demand": false,
@@ -254,11 +257,49 @@ Duración máxima de una Child SA.
 
 Se usa `2h` de forma predeterminada.
 
+#### tcp_congestion_control
+
+Selecciona el controlador de congestión para el emisor local en la pila TCP interna de Go de este endpoint.
+
+Valores disponibles: `reno`, `cubic`, `bbr`. Si se omite el campo, se usa el valor predeterminado, BBR (en este fork). No se admiten valores vacíos ni `none`.
+
+Solo afecta a las conexiones TCP terminadas o iniciadas por la pila TCP interna de Go de este endpoint. No afecta al TCP del kernel, al TCP reenviado en L3, a UDP ni a QUIC interno. Los pares pueden seleccionar algoritmos diferentes; por ejemplo, configura este campo en el servidor para controlar los datos de descarga TCP que su pila interna envía al cliente.
+
+Se permite con `system: false` o `system: true`, pero solo se aplica a las conexiones gestionadas por la pila TCP interna de Go. Habilitar la interfaz del sistema no hace que esta configuración afecte al TCP del kernel.
+
+Cambiar de algoritmo no garantiza un mayor rendimiento; pruébalo en la ruta de red real.
+
 #### system
 
 Usa la interfaz del sistema.
 
 Requiere privilegios y no puede entrar en conflicto con las interfaces del sistema existentes.
+
+#### gso
+
+<Callout type="info">
+
+Solo compatible con Linux.
+
+</Callout>
+
+Intenta habilitar la descarga de segmentación genérica para la interfaz del sistema.
+
+Habilitado de forma predeterminada cuando `system` es `true`. Establécelo en `false` para deshabilitarlo.
+
+Esta opción no tiene efecto cuando `system` es `false`.
+
+#### inner_domain_resolver
+
+Establece el resolvedor DNS utilizado para los nombres de dominio de destino cuando se selecciona este endpoint como saliente. Se aplica a TCP y UDP.
+
+También se utiliza para resolver destinos de dominio sin resolver cuando se selecciona este endpoint para el reenvío L3.
+
+Esta opción utiliza el mismo formato que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Cuando no está configurada, se aplican las reglas de enrutamiento DNS existentes y el DNS predeterminado. Los destinos IP no requieren resolución de dominio.
+
+Esta opción no afecta a la resolución de direcciones del servidor VPN, que sigue utilizando `domain_resolver` de los campos de marcación.
 
 #### name
 

@@ -16,6 +16,7 @@ El punt final `masque-server` és un servidor intermediari IP sobre HTTP ([RFC 9
   ... // Camps d'escolta
 
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "",
@@ -28,7 +29,10 @@ El punt final `masque-server` és un servidor intermediari IP sobre HTTP ([RFC 9
   "path": "",
   "address": [],
   "advertise_routes": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // o {}
   "name": "",
   "mtu": 1280,
 
@@ -59,6 +63,22 @@ Per defecte s’utilitzen totes les versions.
 
 `3` requereix TLS.
 
+#### h3_congestion_control
+
+Selecciona el controlador de congestió de l’emissor local per a les connexions HTTP/3. Només s’aplica a HTTP/3.
+
+Valors disponibles: `new_reno`, `cubic`, `bbr`, `none`.
+
+Ometre el camp utilitza BBR de manera predeterminada tant al client com al servidor (en aquest fork). BBR utilitza el perfil Standard; els paràmetres de perfil i d'amplada de banda no estan exposats. La configuració només afecta l'enviament local, de manera que els dos parells poden seleccionar algoritmes diferents.
+
+Quan està configurat, `version` ha d’incloure `3`. La llista de versions per defecte inclou `3`. Les compilacions sense compatibilitat amb QUIC rebutgen aquesta configuració.
+
+Aquest camp no canvia el retrocés de versió. El retrocés del client continua controlat per `disable_version_fallback`; la configuració no té efecte després del retrocés a HTTP/1 o HTTP/2.
+
+`none` omet la finestra de congestió externa i el control de ritme (pacing) només per als paquets QUIC DATAGRAM que transporten trànsit IP. Els fluxos de control, l’encaixada de mans i les càpsules fiables conserven el control de congestió normal. El retrocés a càpsules continua disponible quan DATAGRAM no és compatible. Els paquets exempts conserven el seguiment d’ACK i de pèrdues, els límits de MTU de ruta i de recursos, i utilitzen Not-ECT.
+
+Abans d’utilitzar `none`, assegura’t que el trànsit que passa pel túnel tingui un control de congestió adequat o que el desplegament ofereixi una gestió del trànsit adequada. UDP o KCP per si sols no demostren que sigui així. No es garanteix una latència més baixa. Configura tots dos parells per eximir totes dues direccions d’enviament.
+
 #### users
 
 Usuaris HTTP, verificats mitjançant la capçalera `Authorization`.
@@ -69,6 +89,62 @@ Si és buit, no cal autenticació.
 
 Llista de prefixos IP dins d’[address](#address) reservats per a l’usuari.
 
+`users[].address` utilitza l’esquema unificat de prefixos CIDR `VPNServerUser` (accepta una única cadena CIDR o una llista de prefixos CIDR). Utilitza `/32` (IPv4) o `/128` (IPv6) per reservar una adreça d’amfitrió fixa, o un prefix CIDR amb màscara més gran (com ara `/28`) per reservar un grup d’adreces dedicat per usuari. Si s’omet `address` o s’estableix a `[]`, s’utilitza el grup dinàmic compartit.
+
+- Establir `users[].address` requereix un `username` no buit. Diverses entrades que comparteixin el mateix `username` no poden definir llistes `address` en conflicte.
+- Cada prefix ha de ser un prefix de xarxa amb màscara vàlid (amb els bits d’amfitrió a zero) contingut dins d’un grup `address` de nivell superior configurat de la mateixa família IP, i ha d’incloure com a mínim una adreça assignable (excloent-hi la pròpia adreça del servidor, l’adreça de xarxa i l’adreça de difusió IPv4).
+- Els grups d’adreces d’usuari reservats no es poden solapar entre usuaris.
+- Els prefixos d’usuari reservats s’excluen de l’assignador dinàmic compartit i no poden ser reclamats ni utilitzats com a adreces d’origen per altres sessions (fins i tot mitjançant `advertise_routes`), fins i tot mentre l’usuari propietari està fora de línia.
+- Quan un usuari té un grup reservat per a una família IP, les sessions d’aquest usuari assignen adreces exclusivament des d’aquest grup; si no hi ha cap adreça disponible en cap família configurada (per exemple, una reserva `/32` o `/128` ja està ocupada per una sessió activa), la nova sessió es rebutja amb `503 Service Unavailable`. En configuracions de doble pila, reservar prefixos per a una sola família IP manté l’assignació dinàmica compartida per a l’altra família.
+- Quan un client envia un `ADDRESS_REQUEST` explícit segons RFC 9484 per a una IP d’amfitrió (`/32` o `/128`), el servidor canvia la sessió a aquesta IP si és assignable dins del grup corresponent, permesa per a l’usuari (dins del grup propi de l’usuari quan està configurat per a aquesta família, o fora de tots els grups reservats d’altres usuaris en cas contrari) i no està ocupada actualment per una altra sessió; en cas contrari, el servidor rebutja la sol·licitud segons RFC 9484 tot conservant les assignacions existents. En sessions dinàmiques o anònimes, una IP sol·licitada pel client s’allibera de tornada al grup quan es tanca la sessió en lloc de quedar reservada permanentment.
+- Les assignacions d’adreces actives romanen vinculades a la seva sessió propietària i només són alliberades per aquesta sessió en canviar d’adreça o en desconnectar-se.
+
+Exemple de fragment de camps (afegeix els camps d’escolta i TLS per a una configuració executable):
+
+```json
+{
+  "type": "masque-server",
+  "address": [
+    "10.80.1.1/24",
+    "fd00::1/64"
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "password": "<password>",
+      "address": [
+        "10.80.1.8/32",
+        "fd00::8/128"
+      ]
+    },
+    {
+      "username": "bob",
+      "password": "<password>",
+      "address": [
+        "10.80.1.16/28"
+      ]
+    },
+    {
+      "username": "other",
+      "password": "<password>"
+    }
+  ]
+}
+```
+
+<Callout type="warn" title="Migració des d’adreces IP simples heretades">
+
+Les cadenes IP simples a `users[].address` ja no s’accepten; converteix les reserves d’amfitrió fixes a prefixos CIDR `/32` o `/128`:
+
+| Valor heretat | Nou valor CIDR |
+|---|---|
+| `"10.80.1.8"` | `"10.80.1.8/32"` |
+| `"fd00::8"` | `"fd00::8/128"` |
+| `["10.80.1.8", "fd00::8"]` | `["10.80.1.8/32", "fd00::8/128"]` |
+| Grup d’usuari de múltiples adreces | Prefix CIDR vàlid amb màscara (per exemple `"10.80.1.16/28"`) |
+
+</Callout>
+
 #### users.allowed_routes
 
 Llista de prefixos IP que l’usuari pot anunciar al servidor.
@@ -76,6 +152,8 @@ Llista de prefixos IP que l’usuari pot anunciar al servidor.
 Les rutes anunciades es limiten a aquests prefixos, excloent-ne la xarxa del túnel.
 
 Per defecte, no s’accepta cap ruta anunciada.
+
+Establir `users[].allowed_routes` requereix un `username` no buit, i diverses entrades que comparteixin el mateix `username` no poden definir llistes `allowed_routes` no buides en conflicte. Cada entrada ha de ser un prefix de xarxa amb màscara que no estigui completament contingut dins d’un grup `address` del servidor, i les rutes permeses no es poden solapar entre usuaris diferents. S’accepten prefixos de superxarxa que continguin la xarxa del túnel, amb la xarxa del túnel restada del conjunt permès efectiu; les rutes realment acceptades per a una sessió són la intersecció entre les rutes anunciades pel client i el conjunt permès efectiu de l’usuari.
 
 #### tls
 
@@ -105,11 +183,51 @@ Es rebutja el trànsit dels clients cap a altres destinacions.
 
 Per defecte s’anuncien totes les adreces.
 
+#### tcp_congestion_control
+
+Selecciona el controlador de congestió per a l’emissor local de la pila TCP de Go interna d’aquest punt final.
+
+Valors disponibles: `reno`, `cubic`, `bbr`. Ometre el camp utilitza el valor predeterminat, BBR (en aquest fork). Els valors buits i `none` no són compatibles.
+
+Només afecta les connexions TCP terminades o iniciades per la pila TCP de Go interna d’aquest punt final. No afecta el TCP del nucli, el TCP reexpedit en L3, l’UDP ni el QUIC intern. Els parells poden seleccionar algorismes diferents; per exemple, configura aquest camp al servidor per controlar les dades de baixada TCP que la seva pila interna envia al client.
+
+Es permet tant amb `system: false` com amb `system: true`, però només s’aplica a les connexions gestionades per la pila TCP de Go interna. Activar la interfície del sistema no fa que aquesta configuració afecti el TCP del nucli.
+
+S’aplica a HTTP/1, HTTP/2 i HTTP/3, fins i tot després d’un retrocés de versió. No requereix una compilació amb compatibilitat amb QUIC. Aquest camp és independent de `h3_congestion_control`, que controla la congestió HTTP/3 externa, i es pot combinar amb el seu valor `none`.
+
+Canviar d’algorisme no garanteix un rendiment més alt; fes proves a la ruta de xarxa real.
+
 #### system
 
 Utilitza una interfície del sistema.
 
 Requereix privilegis i no pot entrar en conflicte amb les interfícies del sistema existents.
+
+#### gso
+
+<Callout type="info">
+
+Només és compatible amb Linux.
+
+</Callout>
+
+Intenta activar la descàrrega genèrica de segmentació per a la interfície del sistema.
+
+Activada per defecte quan `system` és `true`. Estableix el valor a `false` per desactivar-la.
+
+Aquesta opció no té efecte quan `system` és `false`.
+
+#### inner_domain_resolver
+
+Estableix el resolutor DNS utilitzat per als noms de domini de destinació quan aquest punt final se selecciona com a sortida. S’aplica a TCP i UDP.
+
+També s’utilitza per resoldre destinacions de domini no resoltes quan aquest punt final se selecciona per a la reexpedició L3.
+
+Aquesta opció utilitza el mateix format que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Quan no està configurada, s’apliquen les regles d’encaminament DNS existents i el DNS per defecte. Les destinacions IP no requereixen resolució de domini.
+
+Aquest resolutor també resol els noms de domini del `target` de la ruta de sol·licitud CONNECT-IP. Les adreces resoltes continuen subjectes a `advertise_routes`.
 
 #### name
 
@@ -138,3 +256,12 @@ Consulta [Camps QUIC](/configuration/shared/quic/) per a més detalls.
 ### Camps de NAT UDP [#udp-nat-fields]
 
 Consulta [Camps de NAT UDP](/configuration/shared/udp-nat/) per a més detalls.
+
+## Encaminament (`preferred_by`)
+
+Quan es referencia en una regla d’encaminament [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Actiu només després que s’hagi iniciat el punt final del servidor.
+- Coincideix amb les adreces IP assignades actualment a sessions de client en línia i amb les rutes actives anunciades pels clients connectats (respectant els filtres de protocol TCP, UDP i ICMP; les sol·licituds amb una xarxa desconeguda o no especificada només coincideixen amb rutes de protocol comodí).
+- No coincideix amb les pròpies adreces de túnel del servidor ni amb els prefixos `users[].address` reservats fora de línia, i elimina les coincidències immediatament quan es tanca la sessió del client.
+- No coincideix amb noms de domini.

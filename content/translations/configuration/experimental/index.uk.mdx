@@ -16,7 +16,9 @@ title: Експериментальне
   "experimental": {
     "cache_file": {},
     "clash_api": {},
-    "v2ray_api": {}
+    "observability": {},
+    "v2ray_api": {},
+    "urltest_unified_delay": false
   }
 }
 ```
@@ -27,4 +29,9 @@ title: Експериментальне
 |--------------|----------------------------|
 | `cache_file` | [Файл кешу](/configuration/experimental/cache-file/) |
 | `clash_api`  | [Clash API](/configuration/experimental/clash-api/)   |
+| `observability` | [Спостережуваність](/configuration/experimental/observability/) |
 | `v2ray_api`  | [V2Ray API](/configuration/experimental/v2ray-api/)   |
+
+#### urltest_unified_delay
+
+Коли увімкнено, перевірки URL надсилають другий HTTP-запит через те саме встановлене з'єднання та повідомляють його затримку замість урахування часу рукостискання TCP/TLS.

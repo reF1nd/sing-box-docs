@@ -100,6 +100,7 @@ title: Pravilo usmerjanja
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Pravilo usmerjanja
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Pravilo usmerjanja
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ Ujemanje z domeno po ključni besedi.
 #### domain_regex
 
 Ujemanje z domeno po regularnem izrazu.
+
+#### domain_match_strategy
+
+Izbere, katero ime gostitelja se ujema z domenskimi pogoji (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` in domenskim ujemanjem `preferred_by`) v tem pravilu. Logična pravila posredujejo svojo strategijo podrejenim pravilom, ki je ne določijo.
+
+Razpoložljive vrednosti:
+
+- `as_is` (privzeto): podeduje [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (ali strategijo nadrejenega logičnega pravila).
+- `prefer_sniffhost`: daje prednost prepoznanemu imenu gostitelja, sicer uporabi izvorno ciljno domeno.
+- `prefer_fqdn`: daje prednost izvorni ciljni domeni, sicer uporabi prepoznano ime gostitelja.
+- `fqdn_only`: ujema se samo z izvorno ciljno domeno.
+- `sniffhost_only`: ujema se samo s prepoznanim imenom gostitelja.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Ujemanje z načinom Clash.
 
 <Callout type="info">
 
-Podprto samo v grafičnih odjemalcih za Android in platforme Apple.
+Podprto samo v grafičnih odjemalcih na platformah Android in Apple ter v jedru Android.
 
 </Callout>
 

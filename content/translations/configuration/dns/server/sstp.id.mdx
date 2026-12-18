@@ -33,6 +33,8 @@ Tag dari [Endpoint Klien SSTP](/configuration/endpoint/sstp-client/).
 
 Kueri DNS dikirim melalui endpoint ke server DNS yang diiklankan oleh server SSTP.
 
+Saat endpoint yang direferensikan menggunakan `on_demand`, kueri DNS aktif akan membangunkan endpoint tersebut dan beberapa server DNS `sstp` yang mereferensikan endpoint yang sama akan menahan aktivitas secara independen selama kueri masih berlangsung.
+
 #### accept_default_resolvers
 
 Gunakan server DNS VPN untuk kueri di luar domain pencarian yang diiklankan.

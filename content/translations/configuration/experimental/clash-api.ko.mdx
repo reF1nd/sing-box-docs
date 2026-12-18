@@ -4,7 +4,15 @@ title: Clash API
 
 <Callout type="info" title="sing-box 1.15.0의 변경 사항">
 
+- ➕ [external_ui_update_interval](#external_ui_update_interval)
 - ⚠️ [external_ui_download_detour](#external_ui_download_detour)
+
+</Callout>
+
+<Callout type="info" title="sing-box 1.14.0의 변경 사항">
+
+- ➕ [external_ui_http_client](#external_ui_http_client)
+- ⏳ [external_ui_download_detour](#external_ui_download_detour)
 
 </Callout>
 
@@ -35,7 +43,8 @@ title: Clash API
   "external_controller": "127.0.0.1:9090",
   "external_ui": "",
   "external_ui_download_url": "",
-  "external_ui_download_detour": "", // 또는 {}
+  "external_ui_http_client": "", // 또는 {}
+  "external_ui_update_interval": "",
   "secret": "",
   "default_mode": "",
   "access_control_allow_origin": [],
@@ -43,6 +52,7 @@ title: Clash API
 
   // 사용 중단 예정
 
+  "external_ui_download_detour": "", // 또는 {}
   "store_mode": false,
   "store_selected": false,
   "store_fakeip": false,
@@ -70,9 +80,10 @@ title: Clash API
 
 ```json
 {
-  "external_controller": "0.0.0.0:9090",
-  "external_ui": "dashboard"
-  // "external_ui_download_detour": "direct"
+  "external_controller": "127.0.0.1:9090",
+  "external_ui": "dashboard",
+  "external_ui_http_client": "my-http-client",
+  "secret": "replace-with-a-long-secret"
 }
 ```
 
@@ -82,6 +93,14 @@ title: Clash API
 <Callout type="info">
 
 내용이 하나뿐인 경우 JSON 배열 []을 생략할 수 있습니다.
+
+</Callout>
+
+<Callout type="info" title="관측 가능성 API">
+
+[실험적 관측 가능성](/configuration/experimental/observability/)이 활성화되면 전용
+`/observability/v1` HTTP API가 이 컨트롤러에 마운트되며
+동일한 `secret`으로 보호됩니다.
 
 </Callout>
 
@@ -102,7 +121,34 @@ sing-box는 이를 `http://{{external-controller}}/ui`에서 제공합니다.
 
 비어 있으면 `https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip`이 사용됩니다.
 
+#### external_ui_http_client
+
+<Callout type="info" title="sing-box 1.14.0부터" />
+
+외부 UI를 다운로드하기 위한 HTTP 클라이언트입니다.
+
+자세한 내용은 [HTTP 클라이언트 필드](/configuration/shared/http-client/)를 참조하세요.
+
+비어 있으면 기본 HTTP 클라이언트가 사용됩니다:
+[`route.default_http_client`](/configuration/route/#default_http_client)로 선택된 클라이언트이거나, 기본 태그가 지정되지 않은 경우 최상위 `http_clients`의 첫 번째 항목입니다.
+
+외부 UI 다운로드가 활성화되면 UI 파일이 이미 존재하더라도 시작 시 클라이언트 구성이 검증됩니다.
+이 필드는 `external_ui_download_detour`와 함께 사용할 수 없습니다.
+
+<Callout type="error" title="sing-box 1.14.0에서 암시적 기본값 사용 중단됨">
+
+클라이언트와 기존 다운로드 detour가 모두 구성되지 않으면 기본 아웃바운드를 사용하는 암시적 HTTP 클라이언트로 폴백합니다.
+이 폴백은 sing-box 1.14.0에서 사용 중단되었으며 sing-box 1.16.0에서 제거될 예정입니다. `http_clients`를 정의하거나 이 필드를 명시적으로 구성하세요.
+
+</Callout>
+
 #### external_ui_download_detour
+
+<Callout type="error" title="sing-box 1.14.0에서 사용 중단됨">
+
+`external_ui_download_detour`는 sing-box 1.14.0에서 사용 중단되었으며 sing-box 1.16.0에서 제거될 예정입니다. 대신 `external_ui_http_client`를 사용하세요.
+
+</Callout>
 
 <Callout type="info" title="sing-box 1.15.0의 변경 사항">
 
@@ -112,7 +158,15 @@ sing-box는 이를 `http://{{external-controller}}/ui`에서 제공합니다.
 
 외부 UI를 다운로드할 때 사용할 아웃바운드의 태그입니다.
 
-비어 있으면 기본 아웃바운드가 사용됩니다.
+#### external_ui_update_interval
+
+<Callout type="info" title="sing-box 1.15.0부터" />
+
+외부 UI의 업데이트 간격입니다. 기본적으로 비활성화되어 있습니다(자동 업데이트를 비활성화하려면 이 필드를 생략하거나 `0` / `0s`로 설정).
+
+최소 간격은 1시간입니다.
+
+`cache_file.enabled`가 활성화된 경우 `external_ui_download_url`을 변경하면 외부 UI가 다시 다운로드됩니다.
 
 #### secret
 

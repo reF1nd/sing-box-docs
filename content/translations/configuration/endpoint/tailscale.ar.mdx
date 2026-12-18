@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // أو {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // أو {}
 
   ... // حقول الاتصال
 }
@@ -204,6 +207,10 @@ title: Tailscale
 
 [حقول الاتصال](/configuration/shared/dial/) المستخدمة للاتصالات المباشرة بالعقد الأخرى.
 
+يتحكم `wireguard_dialer.udp_gso` في UDP GSO لمقابس الأقران المباشرة (ومقابس UDP الخاصة بـ `wireguard_dialer.detour`)، بشكل مستقل عن حقول الاتصال على المستوى الأعلى.
+
+يتعارض `wireguard_dialer.detour` مع `listen_port` و`relay_server_port`.
+
 #### listen_port
 
 <Callout type="info" title="منذ sing-box 1.14.0" />
@@ -220,6 +227,18 @@ title: Tailscale
 
 نقاط النهاية الثابتة للإعلان عنها لخادم الترحيل.
 
+#### tcp_congestion_control
+
+يحدد متحكم الازدحام للمرسل المحلي في مكدس Go TCP الداخلي الخاص بنقطة النهاية هذه.
+
+القيم المتاحة: `reno`، `cubic`، `bbr`. يؤدي حذف الحقل إلى استخدام القيمة الافتراضية BBR (في هذا التفرع). القيم الفارغة و`none` غير مدعومة.
+
+يؤثر فقط في اتصالات TCP التي ينهيها أو ينشئها مكدس Go TCP الداخلي الخاص بنقطة النهاية هذه. ولا يؤثر في TCP الخاص بالنواة، أو TCP المُعاد توجيهه عند الطبقة L3، أو UDP، أو QUIC الداخلي. يمكن للأقران اختيار خوارزميات مختلفة. يؤثر هذا الإعداد فقط في البيانات التي ترسلها نقطة النهاية هذه؛ على سبيل المثال، عندما تعمل نقطة النهاية هذه كعقدة خروج (exit node) أو موجِّه شبكة فرعية (subnet router)، فإنه يتحكم في بيانات TCP التي يرسلها مكدسها الداخلي مرة أخرى إلى أقران tailnet.
+
+مسموح به مع `system_interface: false` أو `system_interface: true`، لكنه ينطبق فقط على الاتصالات التي يعالجها مكدس Go TCP الداخلي. لا يؤدي تفعيل واجهة النظام إلى جعل هذا الإعداد يؤثر في TCP الخاص بالنواة.
+
+لا يضمن تغيير الخوارزميات معدل نقل أعلى؛ لذا اختبره على مسار الشبكة الفعلي.
+
 #### system_interface
 
 إنشاء واجهة TUN للنظام لصالح Tailscale.
@@ -227,6 +246,22 @@ title: Tailscale
 #### system_interface_name
 
 اسم واجهة TUN مخصص. افتراضيًا، يُستخدم `tailscale` (أو `utun` على macOS).
+
+#### system_interface_gso
+
+<Callout type="info">
+
+مدعوم على Linux فقط.
+
+</Callout>
+
+محاولة تفعيل التفريغ العام للتجزئة (Generic Segmentation Offload) لواجهة النظام.
+
+مُفعَّل افتراضيًا عندما يكون `system_interface` مضبوطًا على `true`. اضبطه على `false` لتعطيله.
+
+ليس لهذا الخيار أي تأثير عندما يكون `system_interface` مضبوطًا على `false`.
+
+يتحكم هذا الخيار في واجهة النظام. بالنسبة إلى مقابس UDP المستخدمة للوصول إلى الأقران، راجع `wireguard_dialer.udp_gso` ([حقول الاتصال](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ title: Tailscale
 
 السماح بفصل نقطة النهاية (endpoint) عند الضرورة.
 
+تحتفظ اتصالات الصادر النشطة (بما في ذلك الصادرات المشتقة عبر خيار الوسم `exit_node`)، والاستعلامات قيد التنفيذ من [خادم Tailscale DNS](/configuration/dns/server/tailscale/) يشير إلى نقطة النهاية هذه، والطلبات قيد التنفيذ من [مزود شهادات Tailscale](/configuration/shared/certificate-provider/tailscale/) بحالة النشاط عند الطلب (on-demand) وتؤجل التعليق حتى الخمول. لا يحتفظ `ssh_server` و`taildrop_directory` بحجوزات زمنية (leases) دائمة أثناء الخمول.
+
+#### inner_domain_resolver
+
+يحدد محلل DNS المستخدم لحلّ أسماء النطاقات الوجهة للاتصالات التي تمر عبر نفق Tailscale.
+
+يُستخدم أيضًا لحلّ وجهات النطاقات غير المحلولة عند اختيار نقطة النهاية هذه لإعادة التوجيه في الطبقة L3.
+
+يستخدم هذا الخيار التنسيق نفسه المستخدم في [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+عند عدم ضبطه، تُطبَّق قواعد توجيه DNS الحالية وDNS الافتراضي.
+
+لا يؤثر هذا الخيار في حلّ عنوان مستوى التحكم، إذ يستمر في استخدام `domain_resolver` من حقول الاتصال.
+
 ### حقول الاتصال [#dial-fields]
 
 <Callout type="info">
 
-تتحكم حقول الاتصال في نقاط نهاية Tailscale فقط في كيفية الاتصال بمستوى التحكم (control plane) ولا علاقة لها بالاتصالات الفعلية.
+تتحكم حقول الاتصال في نقاط نهاية Tailscale فقط في كيفية اتصالها بمستوى التحكم، ولا علاقة لها بالاتصالات الفعلية. تُضبط اتصالات UDP المباشرة مع الأقران (بما في ذلك `udp_gso`) عبر [wireguard_dialer](#wireguard_dialer).
 
 </Callout>
 

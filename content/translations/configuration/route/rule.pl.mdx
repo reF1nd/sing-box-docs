@@ -100,6 +100,7 @@ title: Reguła routingu
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Reguła routingu
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Reguła routingu
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ Dopasowuje domenę za pomocą słowa kluczowego.
 #### domain_regex
 
 Dopasowuje domenę za pomocą wyrażenia regularnego.
+
+#### domain_match_strategy
+
+Wybiera, która nazwa hosta jest dopasowywana przez warunki domenowe (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` oraz dopasowywanie domen `preferred_by`) w tej regule. Reguły logiczne przekazują swoją strategię regułom podrzędnym, które nie określają własnej.
+
+Dostępne wartości:
+
+- `as_is` (domyślnie): dziedziczy [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (lub strategię nadrzędnej reguły logicznej).
+- `prefer_sniffhost`: preferuj rozpoznaną (sniffed) nazwę hosta, w przeciwnym razie użyj oryginalnej domeny docelowej.
+- `prefer_fqdn`: preferuj oryginalną domenę docelową, w przeciwnym razie użyj rozpoznanej nazwy hosta.
+- `fqdn_only`: dopasowuj wyłącznie oryginalną domenę docelową.
+- `sniffhost_only`: dopasowuj wyłącznie rozpoznaną nazwę hosta.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Dopasowuje tryb Clash.
 
 <Callout type="info">
 
-Obsługiwane wyłącznie w klientach graficznych na platformach Android i Apple.
+Obsługiwane tylko w klientach graficznych na platformach Android i Apple oraz w rdzeniu Android.
 
 </Callout>
 

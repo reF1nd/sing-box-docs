@@ -35,11 +35,12 @@ title: Snell
   "server": "127.0.0.1",
   "server_port": 1080,
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "userkey": "",
   "reuse": false,
   "network": "tcp",
   "mode": "",
+  "quic_proxy_mode": false,
 
   ... // Dial-Felder
 }
@@ -63,18 +64,17 @@ Der Serverport.
 
 **Erforderlich**
 
-Die Version des Snell-Protokolls, entweder `4` oder `6`.
+Die Snell-Protokollversion, eine von `1` `2` `3` `4` `5` `6`.
 
-Version `4` unterstützt HTTP-Verschleierung (`obfs_mode` / `obfs_host`); Version `6`
-ersetzt diese durch Traffic Shaping (`mode`) und erfordert einen `psk` mit 12 bis 255
-Byte.
+| Version | TCP | UDP |
+|---------|-----|-----|
+| 1, 2 | Ja | Nein |
+| 3 | Ja | UDP over TCP |
+| 4 | Ja | UDP over TCP |
+| 5 | Ja | QUIC Proxy für QUIC; sonst UDP over TCP |
+| 6 | Ja | UDP over TCP; optionale QUIC-Proxy-Kompatibilität |
 
-<Callout type="info">
-
-Da wir den QUIC-Proxy-Modus von Snell v5 bewusst nicht unterstützen, ist das v5-Leitungsprotokoll
-praktisch identisch mit v4. Daher werden kein separater v4-Server und kein v5-Client bereitgestellt.
-
-</Callout>
+Die Versionen 4 und 5 verwenden dasselbe TCP-Wire-Protokoll. Version 5 fügt nur den QUIC Proxy Mode hinzu.
 
 #### psk
 
@@ -82,13 +82,17 @@ praktisch identisch mit v4. Daher werden kein separater v4-Server und kein v5-Cl
 
 Der Pre-Shared Key.
 
+Version 6 erfordert einen PSK zwischen 12 und 255 Byte.
+
 #### userkey
 
 Der Benutzerschlüssel zur Authentifizierung bei einem Mehrbenutzerserver.
 
 #### reuse
 
-Aktiviert die Wiederverwendung von Verbindungen (den `CONNECT`-Befehl von Snell v2).
+Verbindungswiederverwendung aktivieren.
+
+Nur für Snell-Protokollversion `4` oder höher unterstützt.
 
 #### network
 
@@ -96,19 +100,24 @@ Aktiviertes Netzwerk
 
 Entweder `tcp` oder `udp`.
 
-Standardmäßig sind beide aktiviert.
+TCP ist bei v1/v2 standardmäßig aktiviert. TCP und UDP sind bei
+v3-v6 standardmäßig aktiviert. UDP kann bei v1/v2 nicht aktiviert werden.
 
 #### obfs_mode
 
-**Nur Version 4**
+**Nur Version 1-5**
 
-HTTP-Verschleierungsmodus, entweder `none` oder `http`.
+Simple-obfs-Modus. v1-v3 unterstützen `http` und `tls`; v4/v5 unterstützen `http`.
 
 Standardmäßig wird `none` verwendet.
 
+TLS-simple-obfs ist absichtlich auf die ältere v1-v3-Kompatibilität beschränkt und wird
+für v4/v5 nicht unterstützt. Einen [ShadowTLS](/configuration/outbound/shadowtls/)-Detour
+verwenden, wenn TLS-Tarnung erforderlich ist.
+
 #### obfs_host
 
-**Nur Version 4**
+**Nur Version 1-5**
 
 Der HTTP-`Host`-Header, der gesendet wird, wenn `obfs_mode` den Wert `http` hat.
 
@@ -121,6 +130,18 @@ Standardmäßig wird `bing.com` verwendet.
 Traffic-Shaping-Modus, einer der Werte `default`, `unshaped` oder `unsafe-raw`.
 
 Standardmäßig wird `default` verwendet.
+
+#### quic_proxy_mode
+
+**Nur Version 6**
+
+Aktiviert den älteren Snell-v5-QUIC-Proxy-Mode für QUIC-Datenverkehr, während anderer
+UDP-Datenverkehr auf dem Snell-v6-UDP-over-TCP-Pfad bleibt.
+
+Standardmäßig deaktiviert. Dies ist eine Kompatibilitätsoption für Surge-Clients, die
+den QUIC Proxy Mode mit einem Snell-v6-Knoten verwenden, obwohl das standardmäßige
+Snell-v6-Protokoll diesen Modus nicht unterstützt. Der Server muss den entsprechenden
+UDP-Listener auf dem Snell-Port bereitstellen.
 
 ### Dial-Felder [#dial-fields]
 

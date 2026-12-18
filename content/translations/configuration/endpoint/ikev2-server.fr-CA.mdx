@@ -48,7 +48,10 @@ Le point de terminaison `ikev2-server` est un serveur IKEv2/IPsec ([RFC 7296](ht
   "advertise_routes": [],
   "dns": [],
   "split_dns_domains": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // ou {}
   "name": "",
   "mtu": 0,
 
@@ -126,6 +129,12 @@ S’il s’agit d’une chaîne, l’étiquette d’un [fournisseur de certifica
 S’il s’agit d’un objet, un fournisseur de certificats intégré. Voir [Fournisseur de certificats](/configuration/shared/certificate-provider/) pour les types et champs disponibles.
 
 Incompatible avec `certificate`, `certificate_path`, `key` et `key_path`.
+
+Le certificat est demandé avec l’identité de nom de domaine demandée par le client (son `remote_id`) comme nom de serveur.
+Lorsque le client ne demande aucune identité ou demande une identité qui n’est pas un nom de domaine, le nom de serveur est vide;
+le fournisseur doit donc servir un certificat sans nom de serveur, par exemple [default_server_name](/configuration/shared/certificate-provider/acme/#default_server_name) du fournisseur ACME.
+
+Lorsqu’un point de terminaison `ikev2-server` est chargé à partir d’un [Fournisseur](/configuration/provider/) dynamique (`remote` ou `local`), les objets `certificate_provider` intégrés ne sont pas pris en charge; référencez plutôt une étiquette `certificate_provider` partagée.
 
 #### pre_shared_key
 
@@ -240,11 +249,47 @@ Les noms situés sous ces domaines sont résolus avec les serveurs DNS envoyés.
 
 Nécessite `dns`.
 
+#### tcp_congestion_control
+
+Sélectionne l’algorithme de contrôle de congestion pour l’émetteur local dans la pile TCP Go interne de ce point de terminaison.
+
+Valeurs disponibles : `reno`, `cubic`, `bbr`. Omettre le champ utilise la valeur par défaut, BBR (dans cet embranchement). Les valeurs vides et `none` ne sont pas prises en charge.
+
+Ne s’applique qu’aux connexions TCP terminées ou initiées par la pile TCP Go interne de ce point de terminaison. Cela n’a aucune incidence sur le TCP du noyau, le TCP transféré à la couche 3 (L3), l’UDP ou le QUIC interne. Les pairs peuvent choisir des algorithmes différents; par exemple, configurez ce champ sur le serveur pour contrôler les données TCP de téléchargement envoyées au client par sa pile interne.
+
+Autorisé avec `system: false` ou `system: true`, mais s’applique uniquement aux connexions traitées par la pile TCP Go interne. L’activation de l’interface système ne fait pas en sorte que ce paramètre s’applique au TCP du noyau.
+
+Changer d’algorithme ne garantit pas un débit supérieur; testez sur le chemin réseau réel.
+
 #### system
 
 Utilise une interface système.
 
 Nécessite des privilèges et ne doit pas entrer en conflit avec des interfaces système existantes.
+
+#### gso
+
+<Callout type="info">
+
+Pris en charge uniquement sur Linux.
+
+</Callout>
+
+Tente d’activer le délestage de segmentation générique (GSO) pour l’interface système.
+
+Activé par défaut lorsque `system` vaut `true`. Définir à `false` pour désactiver.
+
+Cette option n’a aucun effet lorsque `system` vaut `false`.
+
+#### inner_domain_resolver
+
+Définit le résolveur DNS utilisé pour les noms de domaine de destination lorsque ce point de terminaison est sélectionné comme sortant. S’applique à TCP et à UDP.
+
+Il est également utilisé pour résoudre les destinations de domaine non résolues lorsque ce point de terminaison est sélectionné pour le transfert de couche 3 (L3).
+
+Cette option utilise le même format que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Lorsqu’elle n’est pas définie, les règles de routage DNS existantes et le DNS par défaut s’appliquent. Les destinations IP ne nécessitent pas de résolution de domaine.
 
 #### name
 

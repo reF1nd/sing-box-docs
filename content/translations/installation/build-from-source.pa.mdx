@@ -49,6 +49,8 @@ TAGS="tag_a tag_b" make
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+Windows 'ਤੇ, `make` ਅਤੇ `make install` ਆਪਣੇ-ਆਪ ਮੇਲ ਖਾਂਦੀ `wintun.dll` ਨੂੰ `sing-box.exe` ਦੇ ਨਾਲ ਰੱਖ ਦਿੰਦੇ ਹਨ। ਜੇ ਤੁਸੀਂ ਸਿੱਧਾ `go build` ਚਲਾਉਂਦੇ ਹੋ ਅਤੇ Windows TUN ਨੂੰ ਸਮਰੱਥ ਕਰਦੇ ਹੋ, ਤਾਂ ਆਪਣੇ target architecture (`amd64`, `arm64`, ਜਾਂ `386`) ਲਈ `wintun.dll` ਨੂੰ ਉਸੇ ਡਾਇਰੈਕਟਰੀ ਵਿੱਚ ਰੱਖੋ ਜਿੱਥੇ `sing-box.exe` ਹੈ (ਉਦਾਹਰਨ ਲਈ `go run ./cmd/internal/stage_wintun <arch> <output_dir>` ਰਾਹੀਂ)।
+
 ## ਬਿਲਡ ਟੈਗ [#build-tags]
 
 | ਬਿਲਡ ਟੈਗ                             | ਡਿਫ਼ੌਲਟ ਤੌਰ 'ਤੇ ਸਮਰੱਥ | ਵੇਰਵਾ                                                                                                                                                                                                                                                                                                                    |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api`                   | ✅                    | Clash API ਸਮਰਥਨ ਨਾਲ ਬਿਲਡ ਕਰੋ, [Clash API](/configuration/experimental/clash-api/) ਦੇਖੋ।                                                                                                                                                                                                                                         |
 | `with_v2ray_api`                   | ❌                    | V2Ray API ਸਮਰਥਨ ਨਾਲ ਬਿਲਡ ਕਰੋ, [V2Ray API](/configuration/experimental/v2ray-api/) ਦੇਖੋ।                                                                                                                                                                                                                                         |
 | `with_gvisor`                      | ❌                    | gVisor ਸਮਰਥਨ ਨਾਲ ਬਿਲਡ ਕਰੋ, ਪੁਰਾਣੇ `gvisor` / `mixed` [Tun ਸਟੈਕਾਂ](/configuration/inbound/tun/#stack) ਲਈ ਲੋੜੀਂਦਾ।                                                                                                                                                                   |
+| `with_ebpf`                        | ❌     | Linux ਜਾਂ Android 'ਤੇ ਪ੍ਰਯੋਗਾਤਮਕ eBPF ਇਨਬਾਊਂਡ ਲਈ ਸ਼ੁੱਧ-Go ਰਨਟਾਈਮ ਬਣਾਓ। [eBPF ਇਨਬਾਊਂਡ](/configuration/inbound/ebpf/) ਵੇਖੋ। |
 | `with_tailscale`                   | ✅                    | Tailscale ਸਮਰਥਨ ਨਾਲ ਬਿਲਡ ਕਰੋ, [Tailscale ਐਂਡਪੁਆਇੰਟ](/configuration/endpoint/tailscale/), [Tailscale DNS ਸਰਵਰ](/configuration/dns/server/tailscale/), [Tailscale ਸਰਟੀਫ਼ਿਕੇਟ ਪ੍ਰਦਾਤਾ](/configuration/shared/certificate-provider/tailscale/), [Tailcat ਇਨਬਾਊਂਡ](/configuration/inbound/tailcat/), [Tailcat ਆਊਟਬਾਊਂਡ](/configuration/outbound/tailcat/) ਅਤੇ [DERP ਸੇਵਾ](/configuration/service/derp/) ਦੇਖੋ। |
 | `with_netbird`                     | ✅                    | NetBird ਸਮਰਥਨ ਨਾਲ ਬਿਲਡ ਕਰੋ, [NetBird ਐਂਡਪੁਆਇੰਟ](/configuration/endpoint/netbird/) ਅਤੇ [NetBird DNS ਸਰਵਰ](/configuration/dns/server/netbird/) ਦੇਖੋ। |
 | `with_naive_outbound`              | ✅                    | NaiveProxy ਆਊਟਬਾਊਂਡ ਸਮਰਥਨ ਨਾਲ ਬਿਲਡ ਕਰੋ, [NaiveProxy ਆਊਟਬਾਊਂਡ](/configuration/outbound/naive/) ਦੇਖੋ।                                                                                                                                                                                                                             |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0`             | ✅                    | ਦਰਸਾਉਂਦਾ ਹੈ ਕਿ ਬਿਲਡ `-checklinkname=0` ਲਿੰਕਰ ਫ਼ਲੈਗ ਵਰਤਦਾ ਹੈ। `badlinkname` ਨਾਲ ਲੋੜੀਂਦਾ ਹੈ।                                                                                                                                                                                                                            |
 
 ਜਦੋਂ ਤੱਕ ਤੁਹਾਨੂੰ ਸੱਚਮੁੱਚ ਪਤਾ ਨਾ ਹੋਵੇ ਕਿ ਤੁਸੀਂ ਕੀ ਜੋੜ ਰਹੇ ਹੋ, ਡਿਫ਼ੌਲਟ ਬਿਲਡ ਟੈਗ ਸੂਚੀ ਨੂੰ ਬਦਲਣ ਦੀ ਸਿਫ਼ਾਰਸ਼ ਨਹੀਂ ਕੀਤੀ ਜਾਂਦੀ।
+
+### eBPF
+
+`with_ebpf` ਬਿਲਡ ਟੈਗ Linux ਅਤੇ Android 'ਤੇ eBPF ਇਨਬਾਊਂਡ ਨੂੰ ਸਮਰੱਥ ਕਰਦਾ ਹੈ।
+ਐਮਬੇਡ ਕੀਤੇ ਆਬਜੈਕਟ sing-ebpf ਦੁਆਰਾ ਪ੍ਰਦਾਨ ਕੀਤੇ ਜਾਂਦੇ ਹਨ; ਆਮ ਬਿਲਡਾਂ ਨੂੰ cgo,
+Android NDK, clang ਜਾਂ libbpf ਦੀ ਲੋੜ ਨਹੀਂ ਹੁੰਦੀ।
+SFL ਡੈਸਕਟਾਪ Linux ਪੈਕੇਜਿੰਗ ਬਿਲਡ `cmd/internal/build_boxdd` ਰਾਹੀਂ ਸਵੈਚਲਿਤ ਤੌਰ 'ਤੇ `with_ebpf` ਜੋੜਦੇ ਹਨ।
+
+ਮੂਲ ਸਰੋਤ, ਆਬਜੈਕਟ ਜਨਰੇਸ਼ਨ ਅਤੇ ABI ਰੱਖ-ਰਖਾਅ
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md) ਨਾਲ ਸਬੰਧਤ ਹਨ।
+ਡਿਪਲਾਇਮੈਂਟ ਲਈ [ਕਰਨਲ ਲੋੜਾਂ](/manual/misc/ebpf-kernel-requirements/) ਵੇਖੋ।
 
 ## ਲਿੰਕਰ ਫ਼ਲੈਗ [#linker-flags]
 
@@ -91,7 +105,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | ਫ਼ਾਈਲ | ਵੇਰਵਾ |
 |------|-------------|
 | `release/DEFAULT_BUILD_TAGS` | Linux (ਆਮ ਆਰਕੀਟੈਕਚਰ), Darwin ਅਤੇ Android ਲਈ ਡਿਫ਼ੌਲਟ। |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Windows ਲਈ ਡਿਫ਼ੌਲਟ (`with_purego` ਸ਼ਾਮਲ ਹੈ)। |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Windows `amd64` ਅਤੇ `arm64` ਲਈ ਡਿਫੌਲਟ (`with_purego` ਸ਼ਾਮਲ ਹੈ)। ਆਮ Windows `386` ਅਤੇ Windows 7 legacy builds ਵਿੱਚ `with_naive_outbound`/`with_purego` ਸ਼ਾਮਲ ਨਹੀਂ ਹੁੰਦੇ ਅਤੇ ਇਹ `release/DEFAULT_BUILD_TAGS_OTHERS` ਦੀ ਵਰਤੋਂ ਕਰਦੇ ਹਨ (Windows 7 ਵਾਧੂ ਤੌਰ 'ਤੇ `with_usbip` ਨੂੰ ਵੀ ਛੱਡ ਦਿੰਦਾ ਹੈ)। |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | ਹੋਰ ਪਲੇਟਫ਼ਾਰਮਾਂ ਲਈ ਡਿਫ਼ੌਲਟ (`with_naive_outbound` ਨਹੀਂ)। |
 | `release/LDFLAGS` | ਲੋੜੀਂਦੇ ਲਿੰਕਰ ਫ਼ਲੈਗ (ਉੱਪਰ ਦੇਖੋ)। |
 

@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // ডায়াল ফিল্ড
@@ -58,6 +59,12 @@ AnyTLS পাসওয়ার্ড।
 
 [AnyTLS ক্লায়েন্ট মেটাডেটা](/manual/misc/anytls-client-metadata/) দেখুন।
 
+বাদ দিলে সামঞ্জস্যের জন্য `sing-anytls/0.0.13 sing-box/<version>` পাঠায়। এটি একটি পুরোনো আইডেন্টিটি, পুনর্লিখিত লাইব্রেরির ভার্সন নয়। স্পষ্ট খালি স্ট্রিং দিলে ক্লায়েন্ট পরিচিতি ছাড়াই একটি খালি `client=` সেটিং পাঠায়।
+
+#### disable_reuse
+
+TLS সংযোগের পুনঃব্যবহার নিষ্ক্রিয় করুন। ডিফল্ট: false।
+
 #### tls
 
 **আবশ্যক**
@@ -67,3 +74,5 @@ TLS কনফিগারেশন, দেখুন [TLS](/configuration/shared/
 ### ডায়াল ফিল্ড [#dial-fields]
 
 বিস্তারিত জানতে [ডায়াল ফিল্ড](/configuration/shared/dial/) দেখুন।
+
+`tcp_fast_open` সমর্থিত।

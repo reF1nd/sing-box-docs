@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ title: Shadowsocks
 #### multiplex
 
 Για λεπτομέρειες, ανατρέξτε στην [Πολυπλεξία](/configuration/shared/multiplex/#inbound).
+
+#### obfs_mode
+
+Λειτουργία συσκότισης (obfuscation) Simple-obfs για συνδέσεις TCP. Τα εγγενή πακέτα UDP δεν συσκοτίζονται.
+
+Μία από τις τιμές `http` `tls`, ή κενό για απενεργοποίηση.
+
+#### obfs_host
+
+Γίνεται δεκτό για συμβατότητα διαμόρφωσης· αυτό το πεδίο δεν έχει κανένα αποτέλεσμα στα εισερχόμενα.
+
+Το όνομα κεντρικού υπολογιστή καμουφλάζ ορίζεται από το πρόγραμμα-πελάτης. Ο διακομιστής δεν επικυρώνει το HTTP Host ή το TLS SNI.

@@ -21,7 +21,14 @@ title: Selector
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "default": "proxy-c",
+  "use_all_providers": false,
   "interrupt_exist_connections": false
 }
 ```
@@ -42,9 +49,23 @@ Selektorem można obecnie sterować wyłącznie przez [Clash API](/configuration
 
 </Callout>
 
-**Wymagane**
-
 Lista tagów połączeń wychodzących do wyboru.
+
+#### providers
+
+Lista tagów [Dostawcy](/configuration/provider/) do wyboru.
+
+#### use_all_providers
+
+Uwzględnia elementy wychodzące ze wszystkich dostawców. Domyślnie `false`.
+
+#### exclude
+
+Wyrażenie regularne wykluczające do filtrowania węzłów `providers`. Priorytet wyrażenia wykluczającego jest wyższy niż wyrażenia uwzględniającego.
+
+#### include
+
+Wyrażenie regularne uwzględniające do filtrowania węzłów `providers`.
 
 #### default
 
@@ -54,7 +75,11 @@ Lista tagów połączeń wychodzących do wyboru.
 
 </Callout>
 
-Domyślny tag połączenia wychodzącego. Jeśli puste, używane jest pierwsze połączenie wychodzące.
+Element wychodzący do wybrania podczas uruchamiania. W przypadku członka dostawcy użyj jego pełnego tagu, na przykład `provider-a/node-1`. Dostawca musi należeć do grupy, a członek musi przejść filtry `include` i `exclude`.
+
+Członek wybrany przez API lub przywrócony z [pliku pamięci podręcznej](/configuration/experimental/cache-file/) ma pierwszeństwo, jeśli jest dostępny. W przeciwnym razie selektor używa `default` lub pierwszego członka, jeśli `default` jest puste. Jeśli skonfigurowany członek dostawcy nadal nie istnieje po załadowaniu wszystkich dostawców, selektor zapisuje ostrzeżenie i stosuje to samo rozwiązanie awaryjne. Grupa bez dostępnych członków używa `Compatible`.
+
+Po uruchomieniu aktualizacja dostawcy zachowuje bieżący wybór, dopóki jest on dostępny. Jawny wybór zaczyna ponownie obowiązywać, jeśli jego członek powróci.
 
 #### interrupt_exist_connections
 

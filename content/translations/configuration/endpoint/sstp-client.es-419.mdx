@@ -34,7 +34,10 @@ El endpoint `sstp-client` es un cliente [SSTP](https://learn.microsoft.com/en-us
     "client_key_path": ""
   },
   "mppe": false,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // o {}
   "name": "",
   "mtu": 1500,
   "on_demand": false,
@@ -101,6 +104,15 @@ Métodos de autenticación PPP por orden de preferencia.
 
 Configuración de TLS para EAP-TLS y PEAP.
 
+Cuando se omite `eap_tls`, el handshake TLS interno hereda los ajustes de verificación de certificados aplicables de la configuración `tls` externa (incluidos `disable_sni`, `certificate_server_name`, `insecure`, `certificate`, `certificate_path`, `certificate_sha256`, `certificate_public_key_sha256` y `certificate_pin_sha256`). Cuando `eap_tls` se establece explícitamente, utiliza en su lugar una configuración TLS interna independiente.
+
+| Configuración | Comportamiento efectivo de TLS interno |
+|---|---|
+| `eap_tls` omitido | Hereda los ajustes de verificación de certificados aplicables de `tls` externa |
+| `tls.certificate_server_name` externa establecida, `eap_tls` omitido | Heredado por TLS interno |
+| `tls.certificate_pin_sha256` externa establecida, `eap_tls` omitido | Heredado por TLS interno |
+| `eap_tls` configurado explícitamente | Utiliza ajustes independientes de `eap_tls` sin heredar `tls` externa |
+
 #### eap_tls.server_name
 
 Nombre del servidor para verificar el certificado del servidor TLS interno.
@@ -143,11 +155,51 @@ La ruta de la clave privada del cliente, en formato PEM.
 
 Solicita el cifrado punto a punto de Microsoft (MPPE) durante la negociación PPP.
 
+#### tcp_congestion_control
+
+Selecciona el controlador de congestión para el emisor local en la pila TCP interna de Go de este endpoint.
+
+Valores disponibles: `reno`, `cubic`, `bbr`. Si se omite el campo, se usa el valor predeterminado, BBR (en este fork). No se admiten valores vacíos ni `none`.
+
+Solo afecta a las conexiones TCP terminadas o iniciadas por la pila TCP interna de Go de este endpoint. No afecta al TCP del kernel, al TCP reenviado en L3, a UDP ni a QUIC interno. Los pares pueden seleccionar algoritmos diferentes; por ejemplo, configura este campo en el servidor para controlar los datos de descarga TCP que su pila interna envía al cliente.
+
+Se permite con `system: false` o `system: true`, pero solo se aplica a las conexiones gestionadas por la pila TCP interna de Go. Habilitar la interfaz del sistema no hace que esta configuración afecte al TCP del kernel.
+
+Cambiar de algoritmo no garantiza un mayor rendimiento; pruébalo en la ruta de red real.
+
 #### system
 
 Usa la interfaz del sistema.
 
 Requiere privilegios y no puede entrar en conflicto con las interfaces del sistema existentes.
+
+El tráfico dirigido a la propia dirección de túnel local activa del endpoint se gestiona localmente (mediante flujo de bucle invertido/host) en lugar de enviarse de vuelta a través del túnel, y se rechazan los bucles directos de automarcación.
+
+#### gso
+
+<Callout type="info">
+
+Solo compatible con Linux.
+
+</Callout>
+
+Intenta habilitar la descarga de segmentación genérica para la interfaz del sistema.
+
+Habilitado de forma predeterminada cuando `system` es `true`. Establécelo en `false` para deshabilitarlo.
+
+Esta opción no tiene efecto cuando `system` es `false`.
+
+#### inner_domain_resolver
+
+Establece el resolvedor DNS utilizado para los nombres de dominio de destino cuando se selecciona este endpoint como saliente. Se aplica a TCP y UDP.
+
+También se utiliza para resolver destinos de dominio sin resolver cuando se selecciona este endpoint para el reenvío L3.
+
+Esta opción utiliza el mismo formato que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Cuando no está configurada, se aplican las reglas de enrutamiento DNS existentes y el DNS predeterminado. Los destinos IP no requieren resolución de dominio.
+
+Esta opción no afecta a la resolución de direcciones del servidor SSTP, que sigue utilizando `domain_resolver` de los campos de marcación.
 
 #### name
 
@@ -165,6 +217,11 @@ Se usa `1500` de forma predeterminada.
 
 Permite desconectar el endpoint cuando sea necesario.
 
+- La marcación saliente de arranque en frío (y el tráfico no local enrutado) despierta y establece automáticamente el túnel SSTP antes de marcar; los sondeos de capacidad sin destino no despiertan un endpoint suspendido.
+- Las conexiones TCP y UDP activas a través del endpoint mantienen la actividad bajo demanda y posponen la suspensión hasta que se cierren y el endpoint quede inactivo.
+- Varios [servidores DNS SSTP](/configuration/dns/server/sstp/) que hacen referencia al mismo endpoint mantienen la actividad de forma independiente mientras hay consultas DNS en curso, y las actualizaciones de la política de espera en inactividad (keep-idle) se propagan a todos los transportes DNS asociados.
+- El acceso propio dirigido a la dirección de túnel local activa del mismo endpoint se gestiona localmente sin mantener despierto el túnel remoto.
+
 ### Campos de UDP NAT
 
 Consulta [Campos de UDP NAT](/configuration/shared/udp-nat/) para más detalles.
@@ -172,3 +229,15 @@ Consulta [Campos de UDP NAT](/configuration/shared/udp-nat/) para más detalles.
 ### Campos de marcación
 
 Consulta [Campos de marcación](/configuration/shared/dial/) para más detalles.
+
+## Enrutamiento (`preferred_by`)
+
+Cuando se referencia desde una regla de enrutamiento [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Coincide con las rutas del túnel negociadas, las direcciones de los pares, las direcciones de servidores DNS anunciadas y los dominios de búsqueda anunciados una vez configurado.
+- Excluye explícitamente la dirección IP resuelta del servidor VPN subyacente para evitar bucles de enrutamiento.
+- Borra todas las coincidencias cuando se cierra el túnel.
+
+## Compatibilidad con proveedores
+
+Cuando se carga desde un [Proveedor](/configuration/provider/), `sstp-client` admite [`override_dialer`](/configuration/provider/override_dialer/) y [`override_endpoint.on_demand`](/configuration/provider/override_endpoint/).

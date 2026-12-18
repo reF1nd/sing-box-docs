@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ A [címkebeállítások](/configuration/shared/tag-options/) támogatottak.
 
 </Callout>
 
-**Kötelező**
-
 A tesztelendő outbound címkék listája.
+
+#### providers
+
+A tesztelendő [Szolgáltató](/configuration/provider/) címkék listája.
+
+#### exclude
+
+Kizáró reguláris kifejezés a `providers` csomópontok szűréséhez.
+
+#### include
+
+Befoglaló reguláris kifejezés a `providers` csomópontok szűréséhez.
 
 #### url
 
@@ -57,6 +78,26 @@ A tesztelési tűréshatár ezredmásodpercben. Üres érték esetén `50`.
 #### idle_timeout
 
 Az üresjárati időkorlát. Üres érték esetén `30m`.
+
+#### use_all_providers
+
+Annak megadása, hogy minden szolgáltatót használjon-e a teszteléshez. Üresen hagyva a `false` kerül használatra.
+
+#### fallback
+
+Tartalék (fallback) kiválasztási konfiguráció.
+
+Engedélyezéskor a legalacsonyabb késleltetésű kimenő helyett a konfigurációs sorrend szerinti első elérhető kimenő kerül kiválasztásra.
+
+##### fallback.enabled
+
+Engedélyezi a tartalék kiválasztást.
+
+##### fallback.max_delay
+
+A maximálisan elfogadható késleltetés (időtartam, például `"1s"` vagy `"500ms"`).
+
+Az ennél nagyobb késleltetésű kimenő kimarad. Ha minden elérhető kimenő meghaladja ezt az értéket, akkor a kihagyottak közül a legalacsonyabb késleltetésű kerül kiválasztásra.
 
 #### interrupt_exist_connections
 

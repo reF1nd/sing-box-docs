@@ -74,7 +74,7 @@ Pogledajte polja `route-options` u nastavku.
 
 <Callout type="info">
 
-Podržano samo na Linuxu s omogućenim `auto_redirect`.
+Linux TUN podržava zaobilaženje u kernelu (kernel bypass) kada je omogućeno `auto_redirect`. [eBPF inbound](/configuration/inbound/ebpf/) na sustavima Linux i Android također može primijeniti ograničeni skup statičkih pravila zaobilaženja prije presretanja.
 
 </Callout>
 
@@ -89,9 +89,7 @@ Podržano samo na Linuxu s omogućenim `auto_redirect`.
 
 `bypass` zaobilazi sing-box na razini jezgre za `auto_redirect` veze u predpodudaranju.
 
-Za veze koje ne koriste `auto_redirect` i za već uspostavljene veze,
-ako je navedeno `outbound`, ponašanje je isto kao kod `route`;
-u suprotnom se pravilo preskače.
+Kada veza dođe do uobičajenog usmjeravanja u korisničkom prostoru (userspace), ako je naveden `outbound`, ponašanje je isto kao kod `route`; u suprotnom će pravilo biti preskočeno.
 
 #### outbound
 
@@ -103,8 +101,7 @@ u suprotnom se pravilo preskače.
 
 Oznaka ciljne odlazne veze.
 
-Ako nije navedeno, pravilo se podudara samo u [predpodudaranju](/configuration/shared/pre-match/)
-iz `auto_redirect`, a u drugim kontekstima bit će preskočeno.
+Ako nije navedeno, pravilo se primjenjuje samo tijekom [pre-match](/configuration/shared/pre-match/) faze iz automatskog preusmjeravanja (auto redirect) ili kada ga [eBPF inbound](/configuration/inbound/ebpf/) može instalirati u kernel, a u drugim kontekstima će biti preskočeno.
 
 #### Polja za route-options [#route-options-fields-1]
 
@@ -137,7 +134,7 @@ Veze koje nisu tun i već uspostavljene veze jednostavno će biti zatvorene.
 Za TCP i UDP veze:
 
 - `default`: Odgovara s TCP RST za TCP veze i ICMP port unreachable za UDP pakete.
-- `drop`: Odbacuje pakete.
+- `drop`: Odbacuje pakete. Kada ga kompilira TC podatkovna ravnina [eBPF inbounda](/configuration/inbound/ebpf/#static-pre-match), eksplicitna `drop` pravila tiho odbacuju podudarne odredišne portove u kernelu bez slanja TCP RST paketa ili ICMP pogrešaka.
 
 Za ICMP echo zahtjeve:
 

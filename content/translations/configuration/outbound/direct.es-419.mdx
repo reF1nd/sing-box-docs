@@ -20,6 +20,8 @@ El saliente `direct` envía las solicitudes directamente.
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Campos de marcación
 }
@@ -47,6 +49,21 @@ Los campos de anulación de destino están obsoletos en sing-box 1.11.0 y se eli
 
 Anula el puerto de destino de la conexión.
 
+#### direct_domain_strategy
+
+Valores disponibles: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (o vacío / `as_is` para mantener las direcciones tal cual).
+
+Controla el orden o el filtrado por familia de direcciones IP al marcar a través de este saliente `direct`. Si las direcciones de destino aún no están resueltas, los destinos de dominio se resuelven primero mediante `domain_resolver` (o el DNS predeterminado); `prefer_ipv4` / `prefer_ipv6` reordenan las direcciones de forma estable por familia, mientras que `ipv4_only` / `ipv6_only` filtran las direcciones y fallan si ninguna coincide.
+
+#### proxy_protocol
+
+Escribe el [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) en el encabezado de la conexión.
+
+El valor del protocolo puede ser `1` o `2`.
+
 ### Campos de marcación
+
+El campo `domain_resolver` también se utiliza para resolver destinos de dominio sin resolver
+cuando se selecciona Direct para el reenvío L3 ICMP.
 
 Consulta [Campos de marcación](/configuration/shared/dial/) para más detalles.

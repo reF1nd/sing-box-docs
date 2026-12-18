@@ -53,6 +53,8 @@ title: Hosts
 
 רשומות hosts מוגדרות מראש.
 
+כל רשומה ממפה שם דומיין לכתובת IP אחת או יותר, או לשם דומיין אחר (כינוי).
+
 דוגמה:
 
 ```json
@@ -62,7 +64,8 @@ title: Hosts
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

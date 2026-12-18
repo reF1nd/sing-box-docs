@@ -38,7 +38,10 @@ Der `sstp-server`-Endpunkt ist ein [SSTP](https://learn.microsoft.com/en-us/open
   "dns": [],
   "search_domains": [],
   "wins": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // oder {}
   "name": "",
   "mtu": 1500,
 
@@ -61,6 +64,8 @@ Details findest du unter [Listen-Felder](/configuration/shared/listen/).
 TLS-Konfiguration, siehe [TLS](/configuration/shared/tls/#inbound).
 
 EAP-TLS und PEAP verwenden dasselbe Serverzertifikat wie SSTP.
+
+Wenn ein `sstp-server`-Endpunkt aus einem dynamischen [Anbieter](/configuration/provider/) (`remote` oder `local`) geladen wird, werden Inline-`tls.certificate_provider`-Objekte nicht unterstützt; stattdessen ein gemeinsames `certificate_provider`-Tag referenzieren (dieselbe Einschränkung gilt für `ikev2-server`).
 
 #### address
 
@@ -118,11 +123,47 @@ DNS-Suchdomänen, die an Clients übermittelt werden.
 
 IPv4-Adressen der WINS-Server (Windows Internet Name Service), die an Clients übermittelt werden.
 
+#### tcp_congestion_control
+
+Wählt den Überlastungsregler (Congestion Controller) für den lokalen Sender im internen Go-TCP-Stack dieses Endpunkts aus.
+
+Verfügbare Werte: `reno`, `cubic`, `bbr`. Wird das Feld weggelassen, wird standardmäßig BBR verwendet (in diesem Fork). Leere Werte und `none` werden nicht unterstützt.
+
+Betrifft nur TCP-Verbindungen, die vom internen Go-TCP-Stack dieses Endpunkts terminiert oder initiiert werden. Es betrifft nicht Kernel-TCP, auf L3 weitergeleitetes TCP, UDP oder inneres QUIC. Gegenstellen können unterschiedliche Algorithmen wählen; beispielsweise kann dieses Feld auf dem Server konfiguriert werden, um die von seinem internen Stack an den Client gesendeten TCP-Download-Daten zu steuern.
+
+Sowohl mit `system: false` als auch mit `system: true` zulässig, gilt jedoch nur für Verbindungen, die vom internen Go-TCP-Stack verarbeitet werden. Das Aktivieren der Systemschnittstelle bewirkt nicht, dass diese Einstellung Kernel-TCP beeinflusst.
+
+Ein Wechsel des Algorithmus garantiert keinen höheren Durchsatz; auf dem tatsächlichen Netzwerkpfad testen.
+
 #### system
 
 Verwendet eine Systemschnittstelle.
 
 Erfordert Privilegien und darf nicht mit vorhandenen Systemschnittstellen kollidieren.
+
+#### gso
+
+<Callout type="info">
+
+Nur unter Linux unterstützt.
+
+</Callout>
+
+Versucht, Generic Segmentation Offload (GSO) für die Systemschnittstelle zu aktivieren.
+
+Standardmäßig aktiviert, wenn `system` auf `true` gesetzt ist. Zum Deaktivieren auf `false` setzen.
+
+Diese Option hat keine Auswirkung, wenn `system` auf `false` gesetzt ist.
+
+#### inner_domain_resolver
+
+Legt den DNS-Resolver fest, der für Ziel-Domainnamen verwendet wird, wenn dieser Endpunkt als Ausgehend ausgewählt wird. Gilt für TCP und UDP.
+
+Er wird auch zum Auflösen unaufgelöster Domain-Ziele verwendet, wenn dieser Endpunkt für die L3-Weiterleitung ausgewählt wird.
+
+Diese Option verwendet dasselbe Format wie [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Wenn nicht gesetzt, gelten die vorhandenen DNS-Routing-Regeln und der Standard-DNS. IP-Ziele erfordern keine Domain-Auflösung.
 
 #### name
 
@@ -139,3 +180,11 @@ Standardmäßig wird `1500` verwendet.
 ### UDP-NAT-Felder [#udp-nat-fields]
 
 Details findest du unter [UDP-NAT-Felder](/configuration/shared/udp-nat/).
+
+## Routing (`preferred_by`)
+
+Wenn von einer [`preferred_by`](/configuration/route/rule/#preferred_by)-Routing-Regel referenziert:
+
+- Stimmt mit IP-Adressen überein, die derzeit verbundenen Online-Clients zugewiesen sind.
+- Löscht Übereinstimmungen, wenn ein Client-Tunnel geschlossen wird.
+- Stimmt nicht mit Domainnamen überein.

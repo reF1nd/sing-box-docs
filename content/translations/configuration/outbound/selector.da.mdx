@@ -21,7 +21,14 @@ title: Selector
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "default": "proxy-c",
+  "use_all_providers": false,
   "interrupt_exist_connections": false
 }
 ```
@@ -42,9 +49,23 @@ Selector kan i øjeblikket kun styres gennem [Clash API](/configuration/experime
 
 </Callout>
 
-**Påkrævet**
-
 Liste over outbound-tags, der kan vælges imellem.
+
+#### providers
+
+Liste over [Udbyder](/configuration/provider/)-tags, der skal vælges.
+
+#### use_all_providers
+
+Inkluder udgående fra alle udbydere. Standard er `false`.
+
+#### exclude
+
+Regulært udtryk til ekskludering for at filtrere `providers`-noder. Ekskluderingsudtrykket har højere prioritet end inkluderingsudtrykket.
+
+#### include
+
+Regulært udtryk til inkludering for at filtrere `providers`-noder.
 
 #### default
 
@@ -54,7 +75,11 @@ Liste over outbound-tags, der kan vælges imellem.
 
 </Callout>
 
-Standardtag for outbound. Den første outbound bruges, hvis feltet er tomt.
+Den udgående, der skal vælges ved opstart. For et udbydermedlem skal du bruge dets fulde tag, såsom `provider-a/node-1`. Udbyderen skal tilhøre gruppen, og medlemmet skal bestå `include`- og `exclude`-filtrene.
+
+Et medlem, der er valgt via API'et eller gendannet fra [cachefilen](/configuration/experimental/cache-file/), har forrang, når det er tilgængeligt. Ellers bruger vælgeren `default`, eller det første medlem, hvis `default` er tom. Hvis det konfigurerede udbydermedlem stadig mangler, efter at alle udbydere er indlæst, logger vælgeren en advarsel og anvender samme fallback. En gruppe uden tilgængelige medlemmer bruger `Compatible`.
+
+Efter opstart bevarer en udbyderopdatering det aktuelle valg, så længe det er tilgængeligt. Et eksplicit valg træder i kraft igen, hvis dets medlem vender tilbage.
 
 #### interrupt_exist_connections
 

@@ -34,7 +34,10 @@ Az `sstp-client` végpont egy [SSTP](https://learn.microsoft.com/en-us/openspecs
     "client_key_path": ""
   },
   "mppe": false,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // vagy {}
   "name": "",
   "mtu": 1500,
   "on_demand": false,
@@ -101,6 +104,15 @@ PPP-hitelesítési módszerek prioritási sorrendben.
 
 Az EAP-TLS és a PEAP TLS-beállításai.
 
+Ha az `eap_tls` el van hagyva, a belső TLS-kézfogás örökli az alkalmazható tanúsítvány-ellenőrzési beállításokat a külső `tls` konfigurációból (beleértve a `disable_sni`, `certificate_server_name`, `insecure`, `certificate`, `certificate_path`, `certificate_sha256`, `certificate_public_key_sha256` és `certificate_pin_sha256` mezőket). Ha az `eap_tls` kifejezetten meg van adva, ehelyett független belső TLS-konfigurációt használ.
+
+| Konfiguráció | Tényleges belső TLS-viselkedés |
+|---|---|
+| `eap_tls` elhagyva | Örökli az alkalmazható tanúsítvány-ellenőrzési beállításokat a külső `tls` konfigurációból |
+| Külső `tls.certificate_server_name` megadva, `eap_tls` elhagyva | A belső TLS örökli |
+| Külső `tls.certificate_pin_sha256` megadva, `eap_tls` elhagyva | A belső TLS örökli |
+| `eap_tls` kifejezetten konfigurálva | Független `eap_tls` beállításokat használ a külső `tls` öröklése nélkül |
+
 #### eap_tls.server_name
 
 A belső TLS szervertanúsítvány ellenőrzéséhez használt szervernév.
@@ -143,11 +155,51 @@ A kliens privát kulcsának elérési útja, PEM formátumban.
 
 Microsoft pont-pont titkosítás (MPPE) kérése a PPP-egyeztetés során.
 
+#### tcp_congestion_control
+
+Kiválasztja a helyi küldő torlódásvezérlő algoritmusát ennek a végpontnak a belső Go TCP-vermében.
+
+Elérhető értékek: `reno`, `cubic`, `bbr`. A mező elhagyása az alapértelmezett BBR értéket használja (ebben a forkban). Az üres értékek és a `none` nem támogatottak.
+
+Csak az ennek a végpontnak a belső Go TCP-verme által lezárt vagy kezdeményezett TCP-kapcsolatokat érinti. Nem érinti a kernel TCP-t, az L3-szinten továbbított TCP-t, az UDP-t és a belső QUIC-ot. A felek eltérő algoritmusokat választhatnak; például a szerveren állítsa be ezt a mezőt a belső verme által a kliensnek küldött TCP letöltési adatok szabályozásához.
+
+Mind `system: false`, mind `system: true` esetén engedélyezett, de kizárólag a belső Go TCP-verem által kezelt kapcsolatokra vonatkozik. A rendszerinterfész engedélyezésével ez a beállítás továbbra sem érinti a kernel TCP-t.
+
+Az algoritmus módosítása nem garantál nagyobb átviteli sebességet; tesztelje a tényleges hálózati útvonalon.
+
 #### system
 
 Rendszerinterfész használata.
 
 Rendszergazdai jogosultságot igényel, és nem ütközhet meglévő rendszerinterfészekkel.
+
+A végpont saját, aktív helyi alagútcímére irányuló forgalmat helyben dolgozza fel (loopback/gazdaforgalmi útvonalon), nem küldi vissza az alagúton keresztül, és a közvetlen önmagára irányuló tárcsázási hurkokat elutasítja.
+
+#### gso
+
+<Callout type="info">
+
+Csak Linux rendszeren támogatott.
+
+</Callout>
+
+Megpróbálja engedélyezni az általános szegmentálási tehermentesítést (generic segmentation offload) a rendszerinterfészen.
+
+Alapértelmezés szerint engedélyezett, ha a `system` értéke `true`. Állítsa `false` értékre a letiltáshoz.
+
+Ez az opció nincs hatással, ha a `system` értéke `false`.
+
+#### inner_domain_resolver
+
+Beállítja a cél domainneveinek feloldásához használt DNS-feloldót, amikor ez a végpont kimenőként van kiválasztva. TCP-re és UDP-re egyaránt vonatkozik.
+
+Akkor is ezt használja a feloldatlan domain típusú célok feloldására, amikor ezt a végpontot L3-továbbításra választják ki.
+
+Ez az opció a [domain_resolver](/configuration/shared/dial/#domain_resolver) mezővel azonos formátumot használ.
+
+Ha nincs megadva, a meglévő DNS-útválasztási szabályok és az alapértelmezett DNS érvényesülnek. Az IP-célok nem igényelnek domainfeloldást.
+
+Ez az opció nem érinti az SSTP-szerver címének feloldását, amely továbbra is a Dial-mezők `domain_resolver` beállítását használja.
 
 #### name
 
@@ -165,6 +217,11 @@ Alapértelmezés szerint `1500`.
 
 Lehetővé teszi a végpont bontását, amikor szükséges.
 
+- A hidegindítású kimenő tárcsázás (és az ide irányított, nem helyi forgalom) automatikusan felébreszti és létrehozza az SSTP-alagutat a tárcsázás előtt; az üres célú képességfelmérő (capability probe) kérések nem ébresztenek fel felfüggesztett végpontot.
+- A végponton áthaladó aktív TCP- és UDP-kapcsolatok fenntartják az igény szerinti (on-demand) aktivitást, és elhalasztják a felfüggesztést, amíg le nem zárulnak és a végpont tétlenné nem válik.
+- Több, ugyanarra a végpontra hivatkozó [SSTP DNS-szerver](/configuration/dns/server/sstp/) egymástól függetlenül fenntartja az aktivitást a DNS-lekérdezések ideje alatt, és a tétlenségi (keep-idle) szabályzat módosításai minden csatolt DNS-átvitelre továbbítódnak.
+- A végpont saját, aktív helyi alagútcímére irányuló önhozzáférés helyben történik anélkül, hogy ébren tartaná a távoli alagutat.
+
 ### UDP NAT-mezők [#udp-nat-fields]
 
 Részletekért lásd: [UDP NAT-mezők](/configuration/shared/udp-nat/).
@@ -172,3 +229,15 @@ Részletekért lásd: [UDP NAT-mezők](/configuration/shared/udp-nat/).
 ### Dial-mezők [#dial-fields]
 
 Részletekért lásd: [Dial-mezők](/configuration/shared/dial/).
+
+## Útválasztás (`preferred_by`)
+
+Ha egy [`preferred_by`](/configuration/route/rule/#preferred_by) útválasztási szabály hivatkozik rá:
+
+- A konfigurálás után egyezik a kialkudott alagútútvonalakkal, a partnercímekkel, a meghirdetett DNS-szervercímekkel és a meghirdetett keresési domainekkel.
+- Kifejezetten kizárja a feloldott, mögöttes VPN-szerver IP-címét az útválasztási hurkok elkerülése érdekében.
+- Az alagút lezárásakor törli az összes egyezést.
+
+## Szolgáltató-támogatás
+
+Amikor egy [Szolgáltató](/configuration/provider/) tölti be, az `sstp-client` támogatja az [`override_dialer`](/configuration/provider/override_dialer/) és az [`override_endpoint.on_demand`](/configuration/provider/override_endpoint/) beállításokat.

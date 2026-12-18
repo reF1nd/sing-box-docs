@@ -103,7 +103,7 @@ Xem [Ứng dụng khách HTTP](/configuration/shared/http-client/) để biết 
 
 <Callout type="info">
 
-Trường Dial trong các outbound Tailcat chỉ kiểm soát cách kết nối tới máy chủ DERP và không ảnh hưởng đến các kết nối thực tế.
+Các trường Dial trong đầu ra Tailcat chỉ kiểm soát cách nó kết nối tới máy chủ DERP và không liên quan đến các kết nối thực tế, ngoại trừ `udp_gso`, vốn cũng kiểm soát các socket UDP của magicsock.
 
 </Callout>
 

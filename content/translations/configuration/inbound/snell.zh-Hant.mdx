@@ -15,6 +15,7 @@ title: Snell
 
   "version": 5,
   "psk": "password",
+  "multi_user_authentication": "userkey",
   "users": [
     {
       "name": "sekai",
@@ -35,7 +36,7 @@ title: Snell
   ... // 監聽欄位
 
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "users": [
     {
       "name": "sekai",
@@ -56,27 +57,35 @@ title: Snell
 
 **必填**
 
-Snell 協定版本，可選 `5` `6`。
+Snell 協定版本，可為 `5` `6` 之一。
 
-版本 `5` 支援 HTTP 混淆（`obfs_mode`）；版本 `6` 則以流量整形（`mode`）取代，並要求 `psk` 長度為 12 至 255 位元組。
+版本 `5` 支援 HTTP 混淆與 QUIC Proxy Mode。版本 `6` 以流量整形取代混淆，
+並要求 12 至 255 位元組的 PSK。
 
-<Callout type="info">
-
-由於我們刻意不支援 Snell v5 的 QUIC 代理模式，v5 的線上協定實際上與 v4 相同，因此不另外提供 v4 伺服器或 v5 用戶端。
-
-</Callout>
+為了與 Surge 相容，版本 `6` 入站也會在 Snell 連接埠上監聽 UDP，
+並接受舊版 v5 QUIC Proxy 線路格式。標準 v6 UDP 流量
+仍會繼續使用 UDP over TCP。
 
 #### psk
 
-**必填**
-
-預先共用金鑰。
+在單一使用者模式與 `userkey` 多使用者模式下為必填。在
+`psk` 多使用者模式下必須省略。
 
 #### users
 
 Snell 使用者。
 
-設定後，伺服器將以多使用者模式執行：每個項目包含 `name`（選填，用於日誌）和 `userkey`（使用者金鑰）。
+當 `multi_user_authentication: userkey` 時，每位使用者必須包含 `userkey`，且
+不得包含 `psk`。當 `multi_user_authentication: psk` 時，每位使用者必須
+包含獨立的 `psk`，且不得包含 `userkey`。
+
+#### multi_user_authentication
+
+多使用者驗證模式，可為 `userkey` 或 `psk`。預設為
+`userkey`。此選項僅在設定了 `users` 時有效。
+
+`psk` 模式支援 v5 以及 v6 的 `default` / `unshaped`。不支援用於 v6 的
+`unsafe-raw`，因為該協定不會在密碼學上使用 PSK。
 
 #### obfs_mode
 
@@ -85,6 +94,9 @@ Snell 使用者。
 HTTP 混淆模式，可選 `none` `http`。
 
 預設使用 `none`。
+
+刻意不支援 TLS simple-obfs。若需要 TLS 偽裝，請在 Snell 前方使用 [ShadowTLS](/configuration/inbound/shadowtls/)
+入站。
 
 #### mode
 

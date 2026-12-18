@@ -22,6 +22,7 @@ title: ฟิลด์ Dial
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ➕ [tcp_keep_alive](#tcp_keep_alive)
 - ➕ [tcp_keep_alive_interval](#tcp_keep_alive_interval)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 - ➕ [bind_address_no_port](#bind_address_no_port)
 
 </Callout>
@@ -61,6 +62,8 @@ title: ฟิลด์ Dial
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
 
   "domain_resolver": "", // หรือ {}
@@ -93,7 +96,7 @@ title: ฟิลด์ Dial
 
 tag ของ outbound ต้นทาง
 
-หากเปิดใช้งาน ฟิลด์อื่นๆ ทั้งหมดจะถูกละเว้น
+หากเปิดใช้งาน ฟิลด์ dial อื่นๆ ของ socket จะถูกละเว้น `udp_gso` ยังคงใช้กับ transport แบบ quic-go ของ outbound นี้เอง, UDP detour ของ `wireguard_dialer` ใน Tailscale และ NetBird และ UDP socket ของ Tailcat
 
 #### bind_interface
 
@@ -204,6 +207,22 @@ tag ของ outbound ต้นทาง
 ช่วงเวลาของ TCP keep alive
 
 ใช้ `75s` โดยค่าเริ่มต้น
+
+#### tcp_keep_alive_count
+
+จำนวนครั้งการส่งโพรบ TCP keep-alive
+
+ใช้ค่าเริ่มต้นของระบบหากไม่ได้ตั้งค่าหรือตั้งเป็น `0`
+
+#### udp_gso
+
+อนุญาต Generic Segmentation Offload สำหรับการส่ง UDP ไปยังปลายทางระยะไกลบน outbound นี้ รวมถึง transport แบบ QUIC ที่ใช้ quic-go, endpoint ของ WireGuard, socket ของ `wireguard_dialer` ใน Tailscale และ NetBird และ UDP socket ของ Tailcat
+
+การละเว้นฟิลด์นี้หรือตั้งค่าเป็น `true` จะคงการตรวจจับอัตโนมัติไว้ การตั้งค่าเป็น `false` จะปิดการแบ่งส่วนข้อมูลตอนส่ง (send segmentation) ในขณะที่ยังคงการส่งและรับ UDP แบบเป็นชุด (batch) ตามปกติ ตัวเลือกนี้ไม่ได้ควบคุม GRO ฝั่งรับหรือตัวเลือก `gso` ของ TUN โปรโตคอลที่ใช้เอนจินเครือข่ายอื่นจะไม่ได้รับการควบคุมจากตัวเลือกนี้
+
+`SING_BOX_DISABLE_GSO=true` ซึ่งจะถูกอ่านตอนเริ่มโปรเซส จะปิดใช้งาน GSO ทั้งระบบสำหรับ sing UDP, quic-go, WireGuard, Tailscale และ NetBird ส่วน `QUIC_GO_DISABLE_GSO=true` ยังคงปิดใช้งาน GSO เฉพาะใน quic-go เท่านั้น `udp_gso: true` ไม่สามารถลบล้างข้อห้ามเหล่านี้หรือข้อจำกัดของแพลตฟอร์มได้
+
+เมื่อใช้ `detour` ตัว outbound ต้นทางที่สร้าง UDP socket จริงจะเป็นผู้ควบคุมนโยบาย GSO ของ socket นั้น ตัวเลือกนี้ยังสามารถปิดใช้งาน transport แบบ quic-go ของ outbound ปัจจุบันเอง หรือ UDP detour ของ `wireguard_dialer` ใน Tailscale/NetBird ได้ สำหรับ endpoint ของ Tailscale และ NetBird การทำ UDP GSO ของ peer โดยตรงจะถูกควบคุมโดย `wireguard_dialer.udp_gso` เท่านั้น (ไม่ใช่ Dial Fields ระดับบนสุด) ส่วน Tailcat จะสร้าง UDP socket ของตัวเองโดยตรงเสมอ ดังนั้น `udp_gso` ระดับบนสุดจึงมีผลเสมอไม่ว่าจะมี `detour` หรือไม่ก็ตาม
 
 #### udp_fragment
 

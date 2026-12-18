@@ -29,7 +29,7 @@ Bir kural, mevcut olandan daha fazla bağlantı verisi gerektiren bir eylemle e�
 
 #### reject
 
-TCP RST / ICMP erişilemez ile reddeder.
+TCP RST / ICMP erişilemez ile reddeder. [eBPF gelen (inbound)](/configuration/inbound/ebpf/#static-pre-match) tarafından derlenen statik TC `drop` kuralları, TCP RST veya ICMP hataları üretmeden paketleri sessizce düşürür.
 
 Ayrıntılar için [reject](/configuration/route/rule_action/#reject) bölümüne bakın.
 
@@ -48,9 +48,10 @@ Desteklenen hedefler:
 - ICMP bağlantıları: Direct ve Bridge giden bağlantıları ile uç noktalar.
 - TCP ve UDP bağlantıları: Bridge giden bağlantıları ile uç noktalar.
 
-Hiçbir kural eşleşmediğinde ve varsayılan giden bağlantı desteklenen bir hedef olduğunda da L3 iletimi uygulanır; giden bağlantı grupları için o anda seçili olan giden bağlantı kullanılır.
+L3 iletimi, hiçbir kural eşleşmediğinde ve varsayılan giden desteklenen bir hedef olduğunda da
+uygulanır; giden grupları için o anda seçili giden kullanılır.
 
-FakeIP hedefleri ön eşlemede bir `resolve` eylemi gerçekleştirilmesini gerektirir; aksi hâlde bağlantılar reddedilir.
+FakeIP'den geri yüklenen veya protokol koklama (sniffing) ile geçersiz kılınan çözümlenmemiş alan adı hedefleri için seçilen gidenin alan adı çözümleyicisi kullanılır: WireGuard, Tailscale, OpenConnect, OpenVPN, MASQUE, IKEv2 ve SSTP `inner_domain_resolver` kullanır; NetBird `inner_domain_resolver` tarafından desteklenen yerel akış aramasını kullanır; Direct ve Bridge ise `domain_resolver` kullanır. `route_only` içermeyen daha önceki bir `resolve` eylemi önceliklidir ve bu davranışı geçersiz kılabilir. Bir uç noktanın kendi etkin yerel tünel adresini hedefleyen trafik, L3 iletimine geri döndürülmek yerine yerel olarak işlenir (NetBird cihaz yığını üzerinden devam eden NetBird DNS ileticisi hariç).
 
 Ayrıntılar için [route](/configuration/route/rule_action/#route) bölümüne bakın.
 
@@ -70,13 +71,13 @@ Ayrıntılar için [sniff](/configuration/route/rule_action/#sniff) bölümüne 
 
 <Callout type="info">
 
-Yalnızca `auto_redirect` etkinleştirilmiş Linux sistemlerde desteklenir.
+Linux TUN, `auto_redirect` etkinleştirildiğinde çekirdek (kernel) bypass'ını destekler. Linux ve Android üzerindeki [eBPF gelen (inbound)](/configuration/inbound/ebpf/) da yakalamadan önce sınırlı bir statik bypass kuralları kümesi uygulayabilir (bu çatalda başlangıçta derlenir ve kural veya kural kümesi güncellemelerinde dinamik olarak yeniden derlenir).
 
 </Callout>
 
 sing-box’ı atlar ve çekirdek düzeyinde doğrudan bağlanır.
 
-`outbound` belirtilmezse kural yalnızca otomatik yönlendirmeden gelen ön eşlemede eşleşir ve diğer bağlamlarda atlanır.
+`outbound` olmadan bir kural yalnızca auto redirect ön eşleştirmesi (pre-match) sırasında veya eBPF gelen (inbound) bunu çekirdeğe yükleyebildiğinde geçerli olur.
 
 Diğer tüm bağlamlarda `outbound` ile bypass, `route` eylemi gibi davranır.
 

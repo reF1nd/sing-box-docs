@@ -58,6 +58,7 @@ title: 라우팅
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // 또는 {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ Linux, Windows 및 macOS에서만 지원됩니다.
 
 `process_name`, `process_path` 또는 `process_path_regex` 규칙이 있으면 프로세스 경로 검색이 자동으로 활성화됩니다.
 
+Android CLI에서는 소켓 UID가 먼저 애플리케이션 패키지를 식별합니다. 로깅과 패키지/사용자 규칙은
+식별된 애플리케이션에 대해 procfs 파일 디스크립터 스캔을 강제하지 않고 이 식별 정보를 사용합니다.
+실행 파일 경로가 없을 수도 있습니다. `process_name`, `process_path` 또는 `process_path_regex`를 사용하는 규칙은
+일치 확인에 필요한 경우 여전히 전체 경로를 해석합니다. 패키지 매핑이 없는 네이티브 프로세스는
+최선 노력 방식으로 경로 정보를 얻기 위해 수명이 짧은 스냅샷을 사용합니다.
+
 #### find_neighbor
 
 <Callout type="info" title="sing-box 1.14.0부터" />
@@ -187,7 +194,7 @@ Linux 및 macOS에서만 지원됩니다.
 
 <Callout type="info" title="sing-box 1.14.0부터" />
 
-원격 규칙 세트가 사용하는 기본 [HTTP 클라이언트](/configuration/shared/http-client/)의 태그입니다.
+리소스 다운로드에 사용되는 기본 [HTTP 클라이언트](/configuration/shared/http-client/)의 태그입니다.
 
 비어 있고 `http_clients`가 정의된 경우 첫 번째 HTTP 클라이언트가 사용됩니다.
 
@@ -196,6 +203,17 @@ Linux 및 macOS에서만 지원됩니다.
 자세한 내용은 [다이얼 필드](/configuration/shared/dial/#domain_resolver)를 참조하십시오.
 
 `outbound.domain_resolver`로 재정의할 수 있습니다.
+
+#### default_domain_match_strategy
+
+규칙에 [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy)가 설정되지 않은 경우, 도메인 라우팅 규칙(및 소스 룰셋)에서 일치시킬 호스트 이름을 선택하는 기본 전략입니다.
+
+사용 가능한 값:
+
+- `as_is` / `prefer_sniffhost`(기본값): 스니핑된 호스트 이름을 우선 사용하고, 없을 경우 원래 대상 도메인으로 폴백합니다.
+- `prefer_fqdn`: 원래 대상 도메인을 우선 사용하고, 없을 경우 스니핑된 호스트 이름으로 폴백합니다.
+
+`fqdn_only`와 `sniffhost_only`는 개별 규칙에서만 허용되며 `default_domain_match_strategy`로 사용할 수 없습니다.
 
 #### default_network_strategy
 

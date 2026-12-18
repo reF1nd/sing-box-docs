@@ -5,7 +5,7 @@ title: WireGuard
 <Callout type="info" title="sing-box 1.15.0での変更">
 
 - ➕ [peers.tag](#peerstag)
-- ⏳ [peers.allowed_ips](#peersallowed_ips)
+- ➕ [peers.allowed_ips](#peersallowed_ips) （reF1ndフォークで保持され、ピアタグとの混在に対応）
 - ➕ [on_demand](#on_demand)
 - ➕ [タグオプション](#tag-options)
 
@@ -26,24 +26,24 @@ title: WireGuard
   "type": "wireguard",
   "tag": "wg-ep",
   
+  // "tcp_congestion_control": "bbr",
   "system": false,
   "name": "",
+  "gso": false,
   "mtu": 1408,
   "address": [],
   "private_key": "",
   "listen_port": 10000,
   "peers": [
     {
-      "tag": "",
+      "tag": "peer-a",
       "address": "127.0.0.1",
       "port": 10001,
       "public_key": "",
       "pre_shared_key": "",
+      "allowed_ips": ["10.1.0.0/16"],
       "persistent_keepalive_interval": 0,
-      "reserved": [0, 0, 0],
-
-      // 非推奨
-      "allowed_ips": []
+      "reserved": [0, 0, 0]
     }
   ],
 
@@ -51,6 +51,7 @@ title: WireGuard
 
   "workers": 0,
   "on_demand": false,
+  "inner_domain_resolver": "", // または {}
  
   ... // ダイヤルフィールド
 }
@@ -64,15 +65,45 @@ title: WireGuard
 
 ### フィールド
 
+#### tcp_congestion_control
+
+このエンドポイントの内部Go TCPスタックにおける、ローカル送信側の輻輳制御アルゴリズムを選択します。
+
+指定可能な値: `reno`、`cubic`、`bbr`。このフィールドを省略すると、デフォルトの BBR が使用されます（このフォークの場合）。空の値および `none` はサポートされていません。
+
+このエンドポイントの内部Go TCPスタックによって終端または開始されるTCP接続にのみ影響します。カーネルTCP、L3で転送されるTCP、UDP、および内部QUICには影響しません。ピアごとに異なるアルゴリズムを選択できます。この設定はこのエンドポイントが送信するデータにのみ影響します。つまり、トンネル経由で開始するTCP接続のアップロードデータ、およびピアがこのエンドポイント経由でトラフィックをルーティングする際に内部スタックからそれらのピアへ返送されるTCPデータです。
+
+`system: false` と `system: true` のいずれでも指定できますが、内部Go TCPスタックで処理される接続にのみ適用されます。システムインターフェースを有効にしても、この設定がカーネルTCPに影響することはありません。
+
+アルゴリズムを変更してもスループットが向上するとは限りません。実際のネットワーク経路でテストしてください。
+
 #### system
 
 システムインターフェイスを使用します。
 
 特権が必要で、既存のシステムインターフェイスと競合してはなりません。
 
+複数のピアがこのエンドポイントのWireGuardインターフェースアドレスにバインドされたサービスへ直接到達し（各ピアの実際のトンネル送信元IPを保持する）マルチピアL3ネットワーク構成では、一致したインバウンドパケットがユーザー空間ピアスタックにリダイレクトされずシステムインターフェースへ直接配信されるよう、それらのピアに明示的な `peers[].allowed_ips` を設定してください。
+
 #### name
 
 システムインターフェイスのカスタムインターフェイス名。
+
+#### gso
+
+<Callout type="info">
+
+Linuxでのみサポートされます。
+
+</Callout>
+
+システムインターフェースのGeneric Segmentation Offload（GSO）の有効化を試みます。
+
+`system` が `true` の場合、デフォルトで有効です。無効にするには `false` に設定してください。
+
+`system` が `false` の場合、このオプションは効果がありません。
+
+このオプションはシステムインターフェースを制御します。ピアへの接続に使用されるUDPソケットについては、[ダイヤルフィールド](/configuration/shared/dial/#udp_gso)の `udp_gso` を参照してください。
 
 #### mtu
 
@@ -109,9 +140,9 @@ WireGuardピアのリスト。
 
 <Callout type="info" title="sing-box 1.15.0以降" />
 
-ピアのタグ。
+ピアのタグです。アウトバウンド参照でピアを明示的に選択するために [タグオプション](#tag-options)（`peer`）で使用されます。
 
-`allowed_ips`と競合します。
+指定する場合は空でない文字列でなければならず、エンドポイント内で一意である必要があります。[peers.allowed_ips](#peersallowed_ips) と同時に設定できます。明示的ルーティングモード（いずれかのピアが `allowed_ips` を指定している場合）では、`allowed_ips` を省略したピアには空でない `tag` を設定する必要があります。
 
 #### peers.address
 
@@ -133,14 +164,17 @@ WireGuardピアの事前共有鍵。
 
 #### peers.allowed_ips
 
-<Callout type="error" title="sing-box 1.15.0で非推奨">
+<Callout type="info" title="reF1ndフォークで保持">
 
-`allowed_ips`は非推奨となり、sing-box 1.17.0で削除される予定です。
-[移行](/migration/#migrate-wireguard-allowed-ips)を参照してください。
+`allowed_ips` を非推奨として1.17.0での削除を予定している上流のsing-box 1.15.0とは異なり、reF1ndフォークでは非推奨警告なしで `peers[].allowed_ips` を恒久的に保持し、同じエンドポイント内で [peers.tag](#peerstag) と混在させることができます。[WireGuardの許可IPとピア選択](/migration/#migrate-wireguard-allowed-ips)を参照してください。
 
 </Callout>
 
-WireGuardの許可されたIP。
+このピアへルーティングし、このピアから受け入れるIPプレフィックスのリストです（CryptoKey Routing、最長プレフィックス一致）。
+
+- **すべてのピアが `allowed_ips` を省略**（アップストリーム互換モード）: 最初のピアは自動的に `0.0.0.0/0` と `::/0` を受け取り、後続のピアは独立したユーザー空間ピアスタックを使用します。
+- **いずれかのピアが空でない `allowed_ips` を指定**（明示的 / 混合ルーティングモード）: 最初のピアは暗黙のデフォルトルートを受け取らなくなります。`allowed_ips` を指定したピアはプライマリトンネルのルーティングテーブルに参加します（`system: true` でのインターフェース配信と `preferred_by` マッチングを含む）。`allowed_ips` を省略したピアは空でない `tag` を設定する必要があり、純粋なタグ選択のアウトバウンドピアとして動作します。
+- 1つのピアに `allowed_ips` と `tag` の両方を指定できます。明示的な空配列（`allowed_ips: []`）または `null` は拒否されます。
 
 #### peers.persistent_keepalive_interval
 
@@ -163,6 +197,18 @@ WireGuardのワーカー数。
 <Callout type="info" title="sing-box 1.15.0以降" />
 
 必要に応じてエンドポイントの切断を許可します。
+
+#### inner_domain_resolver
+
+WireGuardトンネルを通過する接続の宛先ドメイン名の解決に使用するDNSリゾルバーを設定します。
+
+このエンドポイントがL3転送用に選択された場合、未解決のドメイン宛先の解決にも使用されます。
+
+このオプションは [domain_resolver](/configuration/shared/dial/#domain_resolver) と同じ形式を使用します。
+
+未設定の場合、既存のDNSルーティングルールおよびデフォルトDNSが適用されます。
+
+このオプションはWireGuardピアアドレスの解決には影響せず、引き続きダイヤルフィールドの `domain_resolver` が使用されます。
 
 ### UDP NATフィールド
 
@@ -188,4 +234,44 @@ WireGuardのワーカー数。
 
 使用するピアのタグ。
 
-デフォルトでは最初のピアが使用されます。
+すべてのピアが `allowed_ips` を省略している場合、`peer` を省略するとデフォルトで最初のピアを経由してルーティングされます。明示的な `allowed_ips` が設定されている場合、通常のアウトバウンド参照はエンドポイントの明示的な `allowed_ips` テーブルを経由してルーティングされ、`peer` を指定すると非ローカル宛先を解決済みの宛先IPごとに動的にルーティングします（このエンドポイント自身のアクティブなトンネルアドレス宛てのトラフィックは引き続きローカルで優先処理されます）:
+
+- エンドポイントの最長プレフィックス `allowed_ips` テーブルで選択したピアに属する宛先は、プライマリトンネルデバイス（`system: true` を含む）を使用します。
+- その他のリモート宛先（未一致または別のピアに属するもの）は、そのピアの独立したユーザー空間スタックを使用します。
+- `allowed_ips` と `tag` の両方を設定したピアでは、その独立したユーザー空間スタックは**アウトバウンド専用**に制限されます（必要時に遅延作成され、`allowed_ips` 外の送信元IPからの未要求インバウンド接続は破棄されます）。`allowed_ips` を省略したピアは上流の双方向ピアスタック動作を保持します。
+- 未接続のUDPアソシエーションは、各リモートデータグラムを宛先ごとにプライマリソケットとピアソケット間で振り分けます（送信元ポートはスタック間またはIPファミリー間で異なる場合があります）。確立済みのリモートUDPアソシエーションから、このエンドポイント自身のローカルトンネルアドレスへ書き込むことは拒否されます。
+
+### Cloudflare WARP WireGuard設定の生成
+
+CLI経由でCloudflare WARPデバイスを登録し、そのまま使える `wireguard` エンドポイントのJSONスニペットを出力できます（`mtu: 1280` とデフォルトのピアポート `2408` を明示的に設定し、デフォルトのルーティングモードを使用するため `allowed_ips` を省略し、`client_id` が返された場合は `reserved` バイトにデコードします）:
+
+```bash
+sing-box generate warp-wireguard --accept-tos
+```
+
+IPv6外部エンドポイント（`-6`/`--ipv6`）、WARP+ライセンス（`--license <key>`）、またはCloudflare Zero Trust（`--jwt <token>`、`--license` とは排他）を使用する場合:
+
+```bash
+sing-box generate warp-wireguard -6 --accept-tos
+sing-box generate warp-wireguard --license <warp-plus-license> --accept-tos
+sing-box generate warp-wireguard --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+デフォルトでは登録処理はステートレスです。`--account-file <path>`（Unixでは `0600` パーミッション、Windowsでは所有者専用の保護されたDACL）を指定すると、後からの設定更新、ライセンス紐づけ、鍵ローテーション/トンネル切り替え（`--re-enroll`）、またはクラウド上のデバイス登録解除（`--delete`）のために認証情報を永続化できます:
+
+```bash
+# デバイスを登録して認証情報を保存
+sing-box generate warp-wireguard --account-file warp.json --accept-tos
+
+# 保存したアカウントを再利用して外部エンドポイントファミリーの切り替え、WARP+の紐づけ、名前変更を実施
+sing-box generate warp-wireguard --account-file warp.json -6
+sing-box generate warp-wireguard --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# WireGuard鍵をローテーション（または既存のMASQUEアカウントファイルをWireGuardに切り替え）
+sing-box generate warp-wireguard --account-file warp.json --re-enroll
+
+# Cloudflare上でデバイスの登録を解除し、ローカルのアカウントファイルを削除
+sing-box generate warp-wireguard --account-file warp.json --delete
+```
+
+`stdout` にはエンドポイントの秘密鍵が含まれ、`--account-file` にはさらにCloudflare管理用のベアラートークンも含まれるため、どちらも機密情報として厳重に管理してください。CloudflareがIPv4のみまたはIPv6のみのローカルアドレスを割り当てた場合、ユーザー空間スタック上で未割り当てのアドレスファミリーへダイヤルすると、ローカルアドレスが見つからない旨のエラーが報告されます。

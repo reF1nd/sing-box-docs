@@ -56,6 +56,7 @@ Set aturan jarak jauh akan disimpan di cache jika `experimental.cache_file.enabl
   "type": "remote",
   "tag": "", // atau []
   "format": "source", // atau binary
+  "path": "",
   "url": "",
   "initial_path": "",
   "http_client": "", // atau {}
@@ -113,11 +114,9 @@ Format berkas set aturan, `source` atau `binary`.
 
 Opsional ketika `path` atau `url` menggunakan ekstensi `json` atau `srs`.
 
-### Field Lokal [#local-fields]
-
 #### path
 
-**Wajib**
+**Wajib untuk rule-set lokal**
 
 <Callout type="info">
 
@@ -126,6 +125,10 @@ Akan dimuat ulang secara otomatis jika berkas dimodifikasi.
 </Callout>
 
 Jalur berkas set aturan.
+
+Untuk rule-set jarak jauh, konten yang diunduh disimpan di jalur ini sementara metadata cache disimpan di `cache.db`. Saat kosong, konten itu sendiri disimpan di `cache.db`.
+
+Bertentangan dengan `initial_path` untuk rule-set jarak jauh.
 
 ### Field Jarak Jauh [#remote-fields]
 
@@ -141,7 +144,9 @@ URL unduhan set aturan.
 
 Jalur berkas konten awal set aturan.
 
-Digunakan saat mulai ketika tidak ada set aturan yang tersimpan di cache.
+Memerlukan caching rule-set di `cache.db`. Ini hanya dibaca sekali saat startup ketika tidak ada rule-set ter-cache yang tersedia, sehingga startup tidak terblokir oleh unduhan awal. Rule-set tetap diperbarui di latar belakang segera setelah startup.
+
+Bertentangan dengan `path`.
 
 #### http_client
 

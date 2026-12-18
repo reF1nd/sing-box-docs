@@ -57,6 +57,12 @@ le permite utilizatorilor să seteze o valoare personalizată.
 Întrucât implementarea open-source a serverului nu utilizează aceste informații și
 nu au nicio utilizare legitimă, aceasta nu este considerată o modificare incompatibilă.
 
+### 2026-08-05
+
+Pentru compatibilitate, metadatele integrate ale clientului sunt acum utilizate atunci când
+`client_metadata` este omis. Un șir gol explicit continuă să trimită o
+valoare goală.
+
 ## Recomandări [#recommendations]
 
 Recomandăm ca protocolul AnyTLS să elimine metadatele clientului sau să le înlocuiască

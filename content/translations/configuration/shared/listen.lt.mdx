@@ -12,6 +12,7 @@ title: Listen laukai
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Listen laukai
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ TCP keep-alive intervalas.
 
 Numatytoji reikšmė – `75s`.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="Nuo sing-box 1.13.0" />
+
+TCP keep-alive zondavimo bandymų skaičius.
+
+Naudoja numatytąją sistemos reikšmę, jei nenustatyta arba nustatyta į `0`.
+
+#### udp_gso
+
+Leidžia bendrąjį segmentavimo iškrovimą (GSO) UDP atsakymams klientams šiuo įeinančiu ryšiu, įskaitant quic-go pagrįstus QUIC transportus.
+
+Praleidus šį lauką arba nustačius jį į `true`, išlaikomas automatinis aptikimas. Nustačius į `false`, siuntimo segmentavimas išjungiamas, išsaugant įprastus UDP paketų grupinius siuntimus ir priėmimus.
+Tai nevaldo priėmimo pusės GRO ar TUN parinkties `gso`. Ši parinktis nevaldo protokolų, naudojančių kitus tinklo variklius.
+
+`SING_BOX_DISABLE_GSO=true`, nuskaitomas paleidžiant procesą, visuotinai išjungia GSO sing UDP, quic-go, WireGuard, Tailscale ir NetBird.
+`QUIC_GO_DISABLE_GSO=true` ir toliau išjungia GSO tik quic-go. `udp_gso: true` negali nepaisyti šių draudimų ar platformos apribojimų.
+
 #### udp_fragment
 
 Įjungti UDP fragmentavimą.
@@ -222,3 +243,11 @@ atsakyme bus siunčiamas pradinis paketo adresas vietoj susieto domeno.
 
 Ši parinktis skirta suderinamumui su klientais, kurie
 nepalaiko UDP paketų su domenų adresais gavimo, pvz., Surge.
+
+#### proxy_protocol
+
+Nagrinėja [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) ryšio antraštėje.
+
+#### proxy_protocol_accept_no_header
+
+Priima ryšius be Proxy Protocol antraštės.

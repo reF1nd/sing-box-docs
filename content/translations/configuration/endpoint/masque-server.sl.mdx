@@ -16,6 +16,7 @@ Končna točka `masque-server` je strežnik za posredovanje IP prek HTTP ([RFC 9
   ... // Polja za poslušanje
 
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "",
@@ -28,7 +29,10 @@ Končna točka `masque-server` je strežnik za posredovanje IP prek HTTP ([RFC 9
   "path": "",
   "address": [],
   "advertise_routes": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // ali {}
   "name": "",
   "mtu": 1280,
 
@@ -59,6 +63,22 @@ Privzeto se uporabijo vse različice.
 
 Za `3` je potreben TLS.
 
+#### h3_congestion_control
+
+Izbere krmilnik preobremenitve lokalnega pošiljatelja za povezave HTTP/3. Velja samo za HTTP/3.
+
+Razpoložljive vrednosti: `new_reno`, `cubic`, `bbr`, `none`.
+
+Če polje izpustite, se privzeto uporabi BBR tako na odjemalcu kot na strežniku (v tem forku). BBR uporablja profil Standard; parametri profila in pasovne širine niso izpostavljeni. Nastavitev vpliva le na lokalno pošiljanje, zato lahko oba vrstnika izbereta različna algoritma.
+
+Ko je konfigurirano, mora `version` vključevati `3`. Privzeti seznam različic vključuje `3`. Gradnje brez podpore za QUIC to nastavitev zavrnejo.
+
+To polje ne spremeni preklopa na nižjo različico. Preklop odjemalca ostaja pod nadzorom `disable_version_fallback`; po preklopu na HTTP/1 ali HTTP/2 nastavitev nima učinka.
+
+`none` obide zunanje okno preobremenitve in uravnavanje tempa pošiljanja samo za pakete QUIC DATAGRAM, ki prenašajo promet IP. Nadzorni tokovi, rokovanje in zanesljive kapsule ohranijo normalen nadzor preobremenitve. Nadomestni način s kapsulami ostaja na voljo, ko DATAGRAM ni podprt. Izvzeti paketi ohranijo sledenje potrditvam ACK in izgubi paketov, MTU poti in omejitve virov ter uporabljajo Not-ECT.
+
+Pred uporabo vrednosti `none` se prepričajte, da ima tunelirani promet ustrezen nadzor preobremenitve ali da postavitev zagotavlja ustrezno upravljanje prometa. Samo UDP ali KCP ne zadostujeta. Nižja zakasnitev ni zagotovljena. Če želite izvzeti obe smeri pošiljanja, konfigurirajte oba vrstnika.
+
 #### users
 
 Uporabniki HTTP, preverjeni z glavo `Authorization`.
@@ -69,6 +89,62 @@ Uporabniki HTTP, preverjeni z glavo `Authorization`.
 
 Seznam predpon IP znotraj [address](#address), rezerviranih za uporabnika.
 
+`users[].address` uporablja poenoteno shemo predpon CIDR `VPNServerUser` (sprejema en sam niz CIDR ali seznam predpon CIDR). Uporabite `/32` (IPv4) ali `/128` (IPv6) za rezervacijo fiksnega naslova gostitelja ali večjo maskirano predpono CIDR (na primer `/28`) za rezervacijo namenskega nabora naslovov za posameznega uporabnika. Če `address` izpustite ali nastavite na `[]`, se uporabi skupni dinamični nabor.
+
+- Nastavitev `users[].address` zahteva neprazen `username`. Več vnosov z istim `username` ne sme definirati nasprotujočih si seznamov `address`.
+- Vsaka predpona mora biti veljavna maskirana omrežna predpona (z ničelnimi biti gostitelja), ki jo v celoti vsebuje konfigurirani nabor `address` na najvišji ravni iste družine IP, in mora vključevati vsaj en dodeljiv naslov (brez lastnega naslova strežnika, omrežnega naslova in oddajnega naslova IPv4).
+- Rezervirani nabori naslovov uporabnikov se med uporabniki ne smejo prekrivati.
+- Rezervirane uporabniške predpone so izključene iz skupnega dinamičnega dodeljevalnika in jih druge seje ne morejo prevzeti ali uporabljati kot izvorne naslove (vključno prek `advertise_routes`), niti kadar je lastniški uporabnik brez povezave.
+- Kadar ima uporabnik rezerviran nabor za družino IP, se seje tega uporabnika dodeljujejo izključno iz njegovega nabora; če noben naslov ni na voljo v nobeni konfigurirani družini (na primer, če je rezervacijo `/32` ali `/128` že zasedla aktivna seja), je nova seja zavrnjena s `503 Service Unavailable`. V konfiguracijah z dvojnim skladom rezervacija predpon samo za eno družino IP ohrani skupno dinamično dodeljevanje za drugo družino.
+- Kadar odjemalec pošlje izrecno zahtevo RFC 9484 `ADDRESS_REQUEST` za naslov IP gostitelja (`/32` ali `/128`), strežnik preklopi sejo na ta IP, če je dodeljiv znotraj ustreznega nabora, dovoljen za uporabnika (znotraj uporabnikovega lastnega nabora, če je konfiguriran za to družino, sicer pa zunaj vseh rezerviranih naborov drugih uporabnikov) in ga trenutno ne zaseda druga seja; sicer strežnik zahtevo zavrne v skladu z RFC 9484 in ohrani obstoječe dodelitve. Pri dinamičnih ali anonimnih sejah se IP, ki ga je zahteval odjemalec, ob zaprtju seje sprosti nazaj v nabor, namesto da bi ostal trajno rezerviran.
+- Aktivne dodelitve naslovov ostanejo vezane na svojo lastniško sejo in jih sprosti le ta seja ob zamenjavi naslova ali prekinitvi povezave.
+
+Primer izseka polj (za delujočo konfiguracijo dodajte polja za poslušanje in TLS):
+
+```json
+{
+  "type": "masque-server",
+  "address": [
+    "10.80.1.1/24",
+    "fd00::1/64"
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "password": "<password>",
+      "address": [
+        "10.80.1.8/32",
+        "fd00::8/128"
+      ]
+    },
+    {
+      "username": "bob",
+      "password": "<password>",
+      "address": [
+        "10.80.1.16/28"
+      ]
+    },
+    {
+      "username": "other",
+      "password": "<password>"
+    }
+  ]
+}
+```
+
+<Callout type="warn" title="Selitev s starejših golih naslovov IP">
+
+Goli nizi IP v `users[].address` niso več sprejeti; pretvorite fiksne rezervacije gostiteljev v predpone CIDR `/32` ali `/128`:
+
+| Stara vrednost | Nova vrednost CIDR |
+|---|---|
+| `"10.80.1.8"` | `"10.80.1.8/32"` |
+| `"fd00::8"` | `"fd00::8/128"` |
+| `["10.80.1.8", "fd00::8"]` | `["10.80.1.8/32", "fd00::8/128"]` |
+| Nabor z več naslovi za uporabnika | Veljavna maskirana predpona CIDR (na primer `"10.80.1.16/28"`) |
+
+</Callout>
+
 #### users.allowed_routes
 
 Seznam predpon IP, ki jih uporabnik sme oglaševati strežniku.
@@ -76,6 +152,8 @@ Seznam predpon IP, ki jih uporabnik sme oglaševati strežniku.
 Oglaševane poti so omejene na te predpone, pri čemer je omrežje tunela izključeno.
 
 Privzeto se ne sprejme nobena oglaševana pot.
+
+Nastavitev `users[].allowed_routes` zahteva neprazen `username`, več vnosov z istim `username` pa ne sme definirati nasprotujočih si nepraznih seznamov `allowed_routes`. Vsak vnos mora biti maskirana omrežna predpona, ki ni v celoti vsebovana znotraj strežnikovega nabora `address`, dovoljene poti pa se med različnimi uporabniki ne smejo prekrivati. Predpone nadomrežja, ki vsebujejo omrežje tunela, so sprejete, pri čemer se omrežje tunela odšteje od dejanskega dovoljenega nabora; poti, ki so dejansko sprejete za sejo, predstavljajo presek odjemalčevih objavljenih poti in uporabnikovega dejanskega dovoljenega nabora.
 
 #### tls
 
@@ -105,11 +183,51 @@ Promet odjemalcev do drugih ciljev se zavrne.
 
 Privzeto se oglašujejo vsi naslovi.
 
+#### tcp_congestion_control
+
+Izbere krmilnik preobremenitve za lokalnega pošiljatelja v notranjem skladu Go TCP te končne točke.
+
+Razpoložljive vrednosti: `reno`, `cubic`, `bbr`. Če polje izpustite, se uporabi privzeta vrednost BBR (v tem forku). Prazne vrednosti in `none` niso podprti.
+
+Vpliva samo na povezave TCP, ki jih zaključi ali vzpostavi notranji sklad Go TCP te končne točke. Ne vpliva na jedrni TCP, TCP, posredovan na ravni L3, UDP ali notranji QUIC. Vrstnika lahko izbereta različna algoritma; na primer, to polje konfigurirajte na strežniku, da nadzorujete podatke TCP pri prenosu k odjemalcu, ki jih pošilja njegov notranji sklad.
+
+Dovoljeno pri `system: false` ali `system: true`, vendar velja samo za povezave, ki jih obravnava notranji sklad Go TCP. Omogočanje sistemskega vmesnika ne povzroči, da bi ta nastavitev vplivala na jedrni TCP.
+
+Velja za HTTP/1, HTTP/2 in HTTP/3, tudi po preklopu na nižjo različico. Ne zahteva gradnje s podporo za QUIC. To polje je neodvisno od `h3_congestion_control`, ki nadzoruje zunanjo preobremenitev HTTP/3, in se lahko uporablja skupaj z njegovo vrednostjo `none`.
+
+Sprememba algoritma ne zagotavlja večje prepustnosti; preizkusite jo na dejanski omrežni poti.
+
 #### system
 
 Uporabi sistemski vmesnik.
 
 Zahteva privilegije in ne sme biti v sporu z obstoječimi sistemskimi vmesniki.
+
+#### gso
+
+<Callout type="info">
+
+Podprto samo v sistemu Linux.
+
+</Callout>
+
+Poskusi omogočiti splošno razbremenitev segmentacije za sistemski vmesnik.
+
+Privzeto omogočeno, ko je `system` nastavljen na `true`. Nastavite na `false`, da onemogočite.
+
+Ta možnost nima učinka, ko je `system` nastavljen na `false`.
+
+#### inner_domain_resolver
+
+Nastavi razreševalnik DNS, ki se uporablja za ciljna domenska imena, ko je ta končna točka izbrana kot odhodna. Velja za TCP in UDP.
+
+Uporablja se tudi za razreševanje še nerazrešenih domenskih ciljev, ko je ta končna točka izbrana za posredovanje na ravni L3.
+
+Ta možnost uporablja isto obliko zapisa kot [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Če ni nastavljena, veljajo obstoječa pravila usmerjanja DNS in privzeti DNS. Cilji IP ne zahtevajo razreševanja domen.
+
+Ta razreševalnik razrešuje tudi domenska imena v polju `target` poti zahteve CONNECT-IP. Za razrešene naslove še naprej velja `advertise_routes`.
 
 #### name
 
@@ -138,3 +256,12 @@ Podrobnosti so v [Polja QUIC](/configuration/shared/quic/).
 ### Polja UDP NAT [#udp-nat-fields]
 
 Podrobnosti so v [Polja UDP NAT](/configuration/shared/udp-nat/).
+
+## Usmerjanje (`preferred_by`)
+
+Kadar se nanjo sklicuje pravilo usmerjanja [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Aktivno šele po zagonu strežniške končne točke.
+- Ujema se z naslovi IP, ki so trenutno dodeljeni spletnim sejam odjemalcev, in z aktivnimi potmi, ki jih objavijo povezani odjemalci (ob upoštevanju filtrov protokolov TCP, UDP in ICMP; zahteve z neznanim ali nedoločenim omrežjem se ujemajo samo s potmi z nadomestnim znakom za protokol).
+- Ne ujema se z lastnimi naslovi tunela strežnika ali predponami `users[].address`, rezerviranimi za uporabnike brez povezave, in ujemanja odstrani takoj, ko se seja odjemalca zapre.
+- Ne ujema se z domenskimi imeni.

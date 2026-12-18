@@ -16,6 +16,7 @@ title: DNS over HTTPS (DoH)
         "server_port": 443,
         
         "path": "",
+        "method": "",
         "headers": {},
         
         "tls": {},
@@ -55,6 +56,14 @@ Varsayılan olarak `443` kullanılır.
 DNS sunucusunun yolu.
 
 Varsayılan olarak `/dns-query` kullanılır.
+
+#### method
+
+DNS sunucusunun HTTP yöntemi.
+
+Yalnızca `GET` ve `POST` desteklenir.
+
+Varsayılan olarak `POST` kullanılır.
 
 #### headers
 

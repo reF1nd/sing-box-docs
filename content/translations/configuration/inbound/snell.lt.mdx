@@ -15,6 +15,7 @@ title: Snell
 
   "version": 5,
   "psk": "password",
+  "multi_user_authentication": "userkey",
   "users": [
     {
       "name": "sekai",
@@ -35,7 +36,7 @@ title: Snell
   ... // Listen laukai
 
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "users": [
     {
       "name": "sekai",
@@ -56,29 +57,35 @@ Išsamiau žr. [Listen laukai](/configuration/shared/listen/).
 
 **Privaloma**
 
-Snell protokolo versija: viena iš `5` `6`.
+Snell protokolo versija, viena iš `5` `6`.
 
-`5` versija palaiko HTTP maskavimą (`obfs_mode`); `6` versija ją pakeičia
-srauto formavimu (`mode`) ir reikalauja 12–255 baitų `psk`.
+Versija `5` palaiko HTTP maskavimą ir QUIC tarpinio serverio režimą (QUIC Proxy Mode). Versija `6` pakeičia
+maskavimą srauto formavimu (traffic shaping) ir reikalauja 12–255 baitų PSK.
 
-<Callout type="info">
-
-Kadangi sąmoningai nepalaikome Snell v5 QUIC tarpinio serverio režimo, v5 tinklo protokolas
-iš esmės sutampa su v4, todėl atskiro v4 serverio ar v5 kliento nėra.
-
-</Callout>
+Suderinamumui su Surge, versijos `6` įeinantis serveris taip pat klausosi UDP Snell
+prievade bei priima senesnį v5 QUIC Proxy tinklo formatą. Standartinis v6 UDP srautas
+ir toliau naudoja UDP per TCP.
 
 #### psk
 
-**Privaloma**
-
-Iš anksto bendrinamas raktas (pre-shared key).
+Privaloma vieno naudotojo ir `userkey` kelių naudotojų režimuose. Privaloma praleisti
+`psk` kelių naudotojų režime.
 
 #### users
 
 Snell naudotojai.
 
-Nustačius, serveris veikia kelių naudotojų režimu: kiekvienas įrašas turi `name` (neprivalomas, naudojamas žurnaluose) ir `userkey` (naudotojo raktas).
+Naudojant `multi_user_authentication: userkey`, kiekvienas naudotojas privalo turėti `userkey` ir
+negali turėti `psk`. Naudojant `multi_user_authentication: psk`, kiekvienas naudotojas privalo
+turėti nepriklausomą `psk` ir negali turėti `userkey`.
+
+#### multi_user_authentication
+
+Kelių naudotojų autentifikavimo režimas, vienas iš `userkey` arba `psk`. Numatytasis –
+`userkey`. Ši parinktis galioja tik tada, kai sukonfigūruotas `users`.
+
+`psk` režimas palaiko v5 ir v6 `default` / `unshaped`. Jis atmetamas v6
+`unsafe-raw` atveju, kai protokolas kriptografiškai nenaudoja PSK.
 
 #### obfs_mode
 
@@ -87,6 +94,9 @@ Nustačius, serveris veikia kelių naudotojų režimu: kiekvienas įrašas turi 
 HTTP maskavimo režimas: vienas iš `none` `http`.
 
 Numatytoji reikšmė – `none`.
+
+TLS simple-obfs sąmoningai nepalaikomas. Kai reikalingas TLS maskavimas, prieš Snell naudokite [ShadowTLS](/configuration/inbound/shadowtls/)
+įeinantį serverį.
 
 #### mode
 

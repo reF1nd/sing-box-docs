@@ -100,6 +100,7 @@ title: Routeregel
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Routeregel
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Routeregel
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ Komt overeen met het domein via een trefwoord.
 #### domain_regex
 
 Komt overeen met het domein via een reguliere expressie.
+
+#### domain_match_strategy
+
+Selecteert welke hostnaam wordt gebruikt door domeinvoorwaarden (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` en domeinmatching van `preferred_by`) in deze regel. Logische regels geven hun strategie door aan onderliggende regels die er zelf geen opgeven.
+
+Beschikbare waarden:
+
+- `as_is` (standaard): Neem [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) over (of de strategie van de bovenliggende logische regel).
+- `prefer_sniffhost`: Geef de voorkeur aan de via sniffing verkregen hostnaam en val terug op het oorspronkelijke bestemmingsdomein.
+- `prefer_fqdn`: Geef de voorkeur aan het oorspronkelijke bestemmingsdomein en val terug op de via sniffing verkregen hostnaam.
+- `fqdn_only`: Kom alleen overeen met het oorspronkelijke bestemmingsdomein.
+- `sniffhost_only`: Kom alleen overeen met de via sniffing verkregen hostnaam.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Komt overeen met Clash-modus.
 
 <Callout type="info">
 
-Alleen ondersteund in grafische clients op Android en Apple-platforms.
+Alleen ondersteund in grafische clients op Android- en Apple-platforms en in de Android-core.
 
 </Callout>
 

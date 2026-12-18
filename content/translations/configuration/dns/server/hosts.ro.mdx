@@ -53,6 +53,8 @@ Exemplu:
 
 Gazde predefinite.
 
+Fiecare intrare asociază un nume de domeniu fie cu una sau mai multe adrese IP, fie cu un alt nume de domeniu (alias).
+
 Exemplu:
 
 ```json
@@ -62,7 +64,8 @@ Exemplu:
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

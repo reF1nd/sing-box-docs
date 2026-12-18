@@ -74,7 +74,7 @@ Xem các trường `route-options` bên dưới.
 
 <Callout type="info">
 
-Chỉ hỗ trợ trên Linux khi bật `auto_redirect`.
+TUN trên Linux hỗ trợ bỏ qua ở cấp kernel khi bật `auto_redirect`. [Inbound eBPF](/configuration/inbound/ebpf/) trên Linux và Android cũng có thể áp dụng một tập hợp hạn chế các quy tắc bỏ qua tĩnh trước khi chặn lưu lượng.
 
 </Callout>
 
@@ -89,9 +89,7 @@ Chỉ hỗ trợ trên Linux khi bật `auto_redirect`.
 
 `bypass` bỏ qua sing-box ở cấp nhân cho các kết nối tự động chuyển hướng trong giai đoạn khớp trước.
 
-Đối với các kết nối không tự động chuyển hướng và các kết nối đã thiết lập,
-nếu chỉ định `outbound`, hành vi giống như `route`;
-nếu không, quy tắc sẽ bị bỏ qua.
+Khi một kết nối đi tới quá trình định tuyến không gian người dùng thông thường, nếu `outbound` được chỉ định, hành vi sẽ giống như `route`; nếu không, quy tắc sẽ bị bỏ qua.
 
 #### outbound
 
@@ -103,8 +101,7 @@ nếu không, quy tắc sẽ bị bỏ qua.
 
 Tag của outbound đích.
 
-Nếu không được chỉ định, quy tắc chỉ khớp trong [khớp trước](/configuration/shared/pre-match/)
-từ tự động chuyển hướng và sẽ bị bỏ qua trong các ngữ cảnh khác.
+Nếu không được chỉ định, quy tắc chỉ áp dụng trong quá trình [đối khớp trước](/configuration/shared/pre-match/) từ auto redirect hoặc khi [inbound eBPF](/configuration/inbound/ebpf/) có thể cài đặt nó vào kernel, và sẽ bị bỏ qua trong các ngữ cảnh khác.
 
 #### Các trường route-options [#route-options-fields-1]
 
@@ -137,7 +134,7 @@ Phương thức được chỉ định sẽ được dùng để từ chối k�
 Đối với kết nối TCP và UDP:
 
 - `default`: Trả lời bằng TCP RST cho kết nối TCP, và ICMP port unreachable cho gói UDP.
-- `drop`: Hủy gói tin.
+- `drop`: Hủy gói tin. Khi được biên dịch bởi mặt phẳng dữ liệu TC của [inbound eBPF](/configuration/inbound/ebpf/#static-pre-match), các quy tắc `drop` tường minh sẽ âm thầm loại bỏ các cổng đích khớp trong kernel mà không gửi TCP RST hay lỗi ICMP.
 
 Đối với yêu cầu ICMP echo:
 

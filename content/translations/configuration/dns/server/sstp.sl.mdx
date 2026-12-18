@@ -33,6 +33,8 @@ Oznaka [odjemalske končne točke SSTP](/configuration/endpoint/sstp-client/).
 
 Poizvedbe DNS se prek končne točke pošiljajo strežnikom DNS, ki jih oglašuje strežnik SSTP.
 
+Ko referencirana končna točka uporablja `on_demand`, aktivne poizvedbe DNS prebudijo končno točko, več strežnikov DNS vrste `sstp`, ki se sklicujejo na isto končno točko, pa med potekom poizvedb neodvisno ohranja aktivnost.
+
 #### accept_default_resolvers
 
 Strežnike DNS omrežja VPN uporabi za poizvedbe zunaj oglaševanih iskalnih domen.

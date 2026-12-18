@@ -110,7 +110,7 @@ Katso lisätietoja kohdasta [HTTP-asiakas](/configuration/shared/http-client/).
 
 <Callout type="info">
 
-Tailcat-inboundien Dial-kentät ohjaavat vain yhteyden muodostamista DERP-palvelimiin eivätkä liity varsinaisiin yhteyksiin.
+Tailcat-saapuvien Dial-kentät ohjaavat vain sitä, miten ne yhdistävät DERP-palvelimiin, eivätkä ne vaikuta varsinaisiin yhteyksiin, lukuun ottamatta `udp_gso`-asetusta, joka ohjaa myös magicsockin UDP-pistokkeita.
 
 </Callout>
 

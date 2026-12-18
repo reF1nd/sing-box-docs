@@ -16,7 +16,9 @@ title: ପରୀକ୍ଷାମୂଳକ
   "experimental": {
     "cache_file": {},
     "clash_api": {},
-    "v2ray_api": {}
+    "observability": {},
+    "v2ray_api": {},
+    "urltest_unified_delay": false
   }
 }
 ```
@@ -27,4 +29,9 @@ title: ପରୀକ୍ଷାମୂଳକ
 |--------------|----------------------------|
 | `cache_file` | [କ୍ୟାଶ୍ ଫାଇଲ୍](/configuration/experimental/cache-file/) |
 | `clash_api`  | [Clash API](/configuration/experimental/clash-api/)   |
+| `observability` | [ପର୍ଯ୍ୟବେକ୍ଷଣଯୋଗ୍ୟତା](/configuration/experimental/observability/) |
 | `v2ray_api`  | [V2Ray API](/configuration/experimental/v2ray-api/)   |
+
+#### urltest_unified_delay
+
+ସକ୍ରିୟ ଥିବାବେଳେ, URL ପରୀକ୍ଷାଗୁଡ଼ିକ ସମାନ ସ୍ଥାପିତ ସଂଯୋଗ ଉପରେ ଏକ ଦ୍ୱିତୀୟ HTTP ଅନୁରୋଧ ପଠାଏ ଏବଂ TCP/TLS ହ୍ୟାଣ୍ଡସେକ୍ ସେଟଅପ୍ ସମୟ ଅନ୍ତର୍ଭୁକ୍ତ କରିବା ବଦଳରେ ଏହାର ଲେଟେନ୍ସି ରିପୋର୍ଟ କରେ।

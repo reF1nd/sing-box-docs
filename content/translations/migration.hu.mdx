@@ -126,16 +126,19 @@ A sing-box 1.15.0 verziójától a TLS-darabolás módját a [`fragment`](/confi
 - HTTP/2 esetén másolja át a `stream_receive_window` értékét a `connection_receive_window` beállításba, majd felezze meg a `stream_receive_window` értékét.
 - QUIC esetén nevezze át a `quic_session_receive_window` beállítást `connection_receive_window` névre.
 
-### A WireGuard engedélyezett IP-k átállítása [#migrate-wireguard-allowed-ips]
+### WireGuard engedélyezett IP-címek és partnerválasztás [#migrate-wireguard-allowed-ips]
 
-A sing-box 1.15.0 verziójától a WireGuard-társak kiválasztása az `allowed_ips` helyett a
-[peer](/configuration/endpoint/wireguard/#peer) címkebeállítással történik.
+Az upstream sing-box 1.15.0 verzióban a WireGuard-partnerek áttérnek a
+[peer](/configuration/endpoint/wireguard/#peer) címkeopcióra, és elavulttá teszik az `allowed_ips` mezőt.
+A reF1nd forkban **a `peers[].allowed_ips` elavultsági figyelmeztetés nélkül véglegesen megmarad**, és ugyanazon a végponton belül kombinálható a `peers[].tag` mezővel:
 
-Távolítsa el az `allowed_ips` mezőt a társakból. Az elsőtől eltérő társak használatához
-állítsa be rajtuk a `tag` mezőt, és adja meg a `peer` címkebeállítást.
+- A meglévő, kifejezett többpartneres `allowed_ips` konfigurációk átállás nélkül továbbra is működnek.
+- Az `allowed_ips` elhagyása minden partnernél megegyezik az upstream sing-box 1.15.0 viselkedésével (az első partner megkapja a `0.0.0.0/0` és `::/0` tartományokat; a többi partner a `tag` segítségével választható ki).
+- Többpartneres `system: true` L3-hálózatok esetén (ahol több partner éri el a WireGuard-interfészcímre kötött szolgáltatásokat, megőrizve valódi forrás alagút-IP-címüket) tartsa meg a kifejezett `allowed_ips` beállítást ezeknél a partnereknél – az upstream, mindent elhagyó címkés módra való átállás esetén a nem első partnerek a rendszerinterfész helyett felhasználói terű partnervermeken keresztül haladnak.
+- Közvetlenül hozzáadhatja a `tag` mezőt az `allowed_ips` értékkel rendelkező partnerekhez (amelyek felhasználói terű partnerverme csak kimenő), és/vagy hozzáadhat tisztán `tag`-alapú kilépési partnereket az `allowed_ips` elhagyásával ugyanazon a végponton belül.
 
-<Tabs items={["Elavult", "Átállított"]}>
-<Tab value="Elavult">
+<Tabs items={["Kifejezett útvonalak", "Upstream-kompatibilis kiválasztás", "Vegyes útválasztás"]}>
+<Tab value="Kifejezett útvonalak">
 
 ```json
 {
@@ -143,14 +146,16 @@ Távolítsa el az `allowed_ips` mezőt a társakból. Az elsőtől eltérő tár
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -158,7 +163,7 @@ Távolítsa el az `allowed_ips` mezőt a társakból. Az elsőtől eltérő tár
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -167,7 +172,7 @@ Távolítsa el az `allowed_ips` mezőt a társakból. Az elsőtől eltérő tár
 ```
 
 </Tab>
-<Tab value="Átállított">
+<Tab value="Upstream-kompatibilis kiválasztás">
 
 ```json
 {
@@ -197,6 +202,60 @@ Távolítsa el az `allowed_ips` mezőt a társakból. Az elsőtől eltérő tár
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="Vegyes útválasztás">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

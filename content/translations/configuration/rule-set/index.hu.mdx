@@ -56,6 +56,7 @@ A távoli szabálykészlet gyorsítótárazásra kerül, ha az `experimental.cac
   "type": "remote",
   "tag": "", // vagy []
   "format": "source", // vagy binary
+  "path": "",
   "url": "",
   "initial_path": "",
   "http_client": "", // vagy {}
@@ -113,11 +114,9 @@ A szabálykészlet-fájl formátuma: `source` vagy `binary`.
 
 Opcionális, ha a `path` vagy az `url` kiterjesztése `json` vagy `srs`.
 
-### Helyi mezők [#local-fields]
-
 #### path
 
-**Kötelező**
+**Helyi szabálykészletekhez kötelező**
 
 <Callout type="info">
 
@@ -126,6 +125,10 @@ A fájl módosítás után automatikusan újratöltődik.
 </Callout>
 
 A szabálykészlet fájl elérési útja.
+
+Távoli szabálykészletek esetén a letöltött tartalom ezen az útvonalon, míg a gyorsítótár-metaadatok a `cache.db` fájlban tárolódnak. Üresen hagyva maga a tartalom is a `cache.db` fájlban tárolódik.
+
+Távoli szabálykészletek esetén ütközik az `initial_path` mezővel.
 
 ### Távoli mezők [#remote-fields]
 
@@ -141,7 +144,9 @@ A szabálykészlet letöltési URL-címe.
 
 A kezdeti szabálykészlet-tartalom fájl elérési útja.
 
-Indításkor használatos, amikor nem áll rendelkezésre gyorsítótárazott szabálykészlet.
+Szabálykészlet-gyorsítótárazást igényel a `cache.db` fájlban. Csak egyszer, indításkor olvassa be, ha nem áll rendelkezésre gyorsítótárazott szabálykészlet, így a kezdeti letöltés nem blokkolja az indítást. A szabálykészlet az indítás után azonnal frissül a háttérben.
+
+Ütközik a `path` mezővel.
 
 #### http_client
 

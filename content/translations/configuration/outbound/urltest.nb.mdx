@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ title: URLTest
 
 </Callout>
 
-**Påkrevd**
-
 Liste over outbound-tagger som skal testes.
+
+#### providers
+
+Liste over [Leverandør](/configuration/provider/)-tagger som skal testes.
+
+#### exclude
+
+Regulært uttrykk for ekskludering for å filtrere `providers`-noder.
+
+#### include
+
+Regulært uttrykk for inkludering for å filtrere `providers`-noder.
 
 #### url
 
@@ -57,6 +78,26 @@ Testtoleranse i millisekunder. `50` brukes hvis feltet er tomt.
 #### idle_timeout
 
 Tidsavbrudd ved inaktivitet. `30m` brukes hvis feltet er tomt.
+
+#### use_all_providers
+
+Om alle leverandører skal brukes til testing. `false` brukes hvis feltet er tomt.
+
+#### fallback
+
+Konfigurasjon for tilbakefallsvalg.
+
+Når dette er aktivert, velges den første tilgjengelige utgående i konfigurasjonsrekkefølge i stedet for å velge den utgående med lavest forsinkelse.
+
+##### fallback.enabled
+
+Aktiver tilbakefallsvalg.
+
+##### fallback.max_delay
+
+Maksimal akseptabel forsinkelse (varighet, for eksempel `"1s"` eller `"500ms"`).
+
+En utgående som har høyere forsinkelse enn denne verdien, hoppes over. Hvis alle tilgjengelige utgående overskrider verdien, velges den overhoppede utgående med lavest forsinkelse.
 
 #### interrupt_exist_connections
 

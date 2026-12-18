@@ -16,6 +16,7 @@ Le point de terminaison `masque-server` est un serveur de proxy IP sur HTTP ([RF
   ... // Champs d’écoute
 
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "",
@@ -28,7 +29,10 @@ Le point de terminaison `masque-server` est un serveur de proxy IP sur HTTP ([RF
   "path": "",
   "address": [],
   "advertise_routes": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // ou {}
   "name": "",
   "mtu": 1280,
 
@@ -59,6 +63,22 @@ Toutes les versions sont utilisées par défaut.
 
 TLS est requis pour `3`.
 
+#### h3_congestion_control
+
+Sélectionne l'algorithme de contrôle de congestion de l'émetteur local pour les connexions HTTP/3. S'applique uniquement à HTTP/3.
+
+Valeurs disponibles : `new_reno`, `cubic`, `bbr`, `none`.
+
+Si le champ est omis, BBR est utilisé par défaut côté client comme côté serveur (dans ce fork). BBR utilise le profil Standard ; les paramètres de profil et de bande passante ne sont pas exposés. Ce réglage n'affecte que l'envoi local, les deux pairs peuvent donc sélectionner des algorithmes différents.
+
+Lorsqu'il est configuré, `version` doit inclure `3`. La liste de versions par défaut inclut `3`. Les compilations sans prise en charge QUIC rejettent ce paramètre.
+
+Ce champ ne modifie pas le repli de version. Le repli côté client reste contrôlé par `disable_version_fallback` ; ce paramètre n'a aucun effet après un repli vers HTTP/1 ou HTTP/2.
+
+`none` contourne la fenêtre de congestion externe et le cadencement (pacing) uniquement pour les paquets QUIC DATAGRAM transportant du trafic IP. Les flux de contrôle, la négociation (handshake) et les capsules fiables conservent un contrôle de congestion normal. Le repli par capsules reste disponible lorsque DATAGRAM n'est pas pris en charge. Les paquets exemptés conservent le suivi ACK/pertes, les limites de MTU de chemin et de ressources, et utilisent Not-ECT.
+
+Avant d'utiliser `none`, assurez-vous que le trafic encapsulé dispose d'un contrôle de congestion approprié ou que le déploiement fournit une gestion de trafic adaptée. UDP ou KCP seuls ne suffisent pas à le garantir. Une latence plus faible n'est pas garantie. Configurez les deux pairs pour exempter les deux sens d'émission.
+
 #### users
 
 Utilisateurs HTTP, vérifiés au moyen de l’en-tête `Authorization`.
@@ -69,6 +89,62 @@ Aucune authentification n’est requise si ce champ est vide.
 
 Liste des préfixes IP compris dans [address](#address) réservés à l’utilisateur.
 
+`users[].address` utilise le schéma de préfixe CIDR unifié `VPNServerUser` (acceptant une seule chaîne CIDR ou une liste de préfixes CIDR). Utilisez `/32` (IPv4) ou `/128` (IPv6) pour réserver une adresse hôte fixe, ou un préfixe CIDR masqué plus grand (tel que `/28`) pour réserver un pool d'adresses dédié par utilisateur. Omettre `address` ou le définir sur `[]` utilise le pool dynamique partagé.
+
+- La définition de `users[].address` nécessite un champ `username` non vide. Plusieurs entrées partageant le même `username` ne peuvent pas définir de listes `address` conflictuelles.
+- Chaque préfixe doit être un préfixe réseau masqué valide (avec les bits d'hôte à zéro) contenu dans un pool `address` de niveau supérieur configuré de la même famille IP, et doit inclure au moins une adresse assignable (en excluant l'adresse propre du serveur, l'adresse réseau et l'adresse de diffusion IPv4).
+- Les pools d'adresses utilisateur réservés ne doivent pas se chevaucher entre utilisateurs.
+- Les préfixes utilisateur réservés sont exclus de l'allocateur dynamique partagé et ne peuvent pas être revendiqués ni utilisés comme adresses source par d'autres sessions (y compris via `advertise_routes`), même lorsque l'utilisateur propriétaire est hors ligne.
+- Lorsqu'un utilisateur dispose d'un pool réservé pour une famille IP, ses sessions allouent exclusivement depuis ce pool ; si aucune adresse n'est disponible sur aucune des familles configurées (par exemple si une réservation `/32` ou `/128` est déjà occupée par une session active), la nouvelle session est rejetée avec `503 Service Unavailable`. Dans les configurations double pile, réserver des préfixes pour une seule famille IP conserve l'allocation dynamique partagée pour l'autre famille.
+- Lorsqu'un client envoie une requête RFC 9484 `ADDRESS_REQUEST` explicite pour une IP hôte (`/32` ou `/128`), le serveur bascule la session vers cette IP si elle est assignable dans le pool correspondant, autorisée pour l'utilisateur (à l'intérieur de son propre pool lorsqu'il est configuré pour cette famille, ou en dehors de tous les pools réservés des autres utilisateurs sinon) et non occupée actuellement par une autre session ; sinon, le serveur rejette la requête conformément à la RFC 9484 tout en conservant les attributions existantes. Pour les sessions dynamiques ou anonymes, une IP demandée par le client est restituée au pool à la fermeture de la session au lieu d'être réservée de façon permanente.
+- Les allocations d'adresses actives restent liées à leur session propriétaire et ne sont libérées par cette session que lors d'un changement d'adresse ou d'une déconnexion.
+
+Exemple d'extrait de champ (ajoutez les champs d’écoute et TLS pour une configuration exécutable) :
+
+```json
+{
+  "type": "masque-server",
+  "address": [
+    "10.80.1.1/24",
+    "fd00::1/64"
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "password": "<password>",
+      "address": [
+        "10.80.1.8/32",
+        "fd00::8/128"
+      ]
+    },
+    {
+      "username": "bob",
+      "password": "<password>",
+      "address": [
+        "10.80.1.16/28"
+      ]
+    },
+    {
+      "username": "other",
+      "password": "<password>"
+    }
+  ]
+}
+```
+
+<Callout type="warn" title="Migration depuis les anciennes adresses IP nues">
+
+Les chaînes IP nues dans `users[].address` ne sont plus acceptées ; convertissez les réservations d'hôte fixes en préfixes CIDR `/32` ou `/128` :
+
+| Ancienne valeur | Nouvelle valeur CIDR |
+|---|---|
+| `"10.80.1.8"` | `"10.80.1.8/32"` |
+| `"fd00::8"` | `"fd00::8/128"` |
+| `["10.80.1.8", "fd00::8"]` | `["10.80.1.8/32", "fd00::8/128"]` |
+| Pool utilisateur multi-adresses | Préfixe CIDR valide et masqué (par exemple `"10.80.1.16/28"`) |
+
+</Callout>
+
 #### users.allowed_routes
 
 Liste des préfixes IP que l’utilisateur est autorisé à annoncer au serveur.
@@ -76,6 +152,8 @@ Liste des préfixes IP que l’utilisateur est autorisé à annoncer au serveur.
 Les routes annoncées sont limitées à ces préfixes, à l’exclusion du réseau du tunnel.
 
 Par défaut, aucune route annoncée n’est acceptée.
+
+La définition de `users[].allowed_routes` nécessite un champ `username` non vide, et plusieurs entrées partageant le même `username` ne peuvent pas définir de listes `allowed_routes` non vides conflictuelles. Chaque entrée doit être un préfixe réseau masqué qui n'est pas entièrement contenu dans un pool `address` du serveur, et les routes autorisées ne doivent pas se chevaucher entre différents utilisateurs. Les préfixes de super-réseau contenant le réseau du tunnel sont acceptés, le réseau du tunnel étant soustrait de l'ensemble autorisé effectif ; les routes réellement acceptées pour une session correspondent à l'intersection entre les routes annoncées par le client et l'ensemble autorisé effectif de l'utilisateur.
 
 #### tls
 
@@ -105,11 +183,51 @@ Le trafic des clients vers d’autres destinations est rejeté.
 
 Toutes les adresses sont annoncées par défaut.
 
+#### tcp_congestion_control
+
+Sélectionne l'algorithme de contrôle de congestion pour l'émetteur local dans la pile TCP Go interne de ce point de terminaison.
+
+Valeurs disponibles : `reno`, `cubic`, `bbr`. Si le champ est omis, la valeur par défaut est BBR (dans ce fork). Les valeurs vides et `none` ne sont pas prises en charge.
+
+N'affecte que les connexions TCP terminées ou initiées par la pile TCP Go interne de ce point de terminaison. Cela n'affecte pas le TCP du noyau, le TCP transféré en L3, l'UDP ni le QUIC interne. Les pairs peuvent sélectionner des algorithmes différents ; par exemple, configurez ce champ sur le serveur pour contrôler les données TCP descendantes envoyées par sa pile interne au client.
+
+Autorisé avec `system: false` ou `system: true`, mais ne s'applique qu'aux connexions gérées par la pile TCP Go interne. L'activation de l'interface système n'applique pas ce paramètre au TCP du noyau.
+
+S'applique à HTTP/1, HTTP/2 et HTTP/3, y compris après un repli de version. Ne nécessite pas de compilation avec la prise en charge QUIC. Ce champ est indépendant de `h3_congestion_control`, qui contrôle la congestion HTTP/3 externe, et peut être combiné avec sa valeur `none`.
+
+Changer d'algorithme ne garantit pas un débit plus élevé ; testez sur le chemin réseau réel.
+
 #### system
 
 Utilise une interface système.
 
 Nécessite des privilèges et ne doit pas entrer en conflit avec des interfaces système existantes.
+
+#### gso
+
+<Callout type="info">
+
+Pris en charge uniquement sur Linux.
+
+</Callout>
+
+Tente d'activer le déchargement de segmentation générique (GSO) pour l'interface système.
+
+Activé par défaut lorsque `system` vaut `true`. Définissez cette option sur `false` pour la désactiver.
+
+Cette option n'a aucun effet lorsque `system` vaut `false`.
+
+#### inner_domain_resolver
+
+Définit le résolveur DNS utilisé pour les noms de domaine de destination lorsque ce point de terminaison est sélectionné comme sortant. S'applique à TCP et UDP.
+
+Il est également utilisé pour résoudre les destinations par domaine non résolues lorsque ce point de terminaison est sélectionné pour le transfert L3.
+
+Cette option utilise le même format que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Lorsqu'elle n'est pas définie, les règles de routage DNS existantes et le DNS par défaut s'appliquent. Les destinations IP ne nécessitent pas de résolution de domaine.
+
+Ce résolveur résout également les noms de domaine dans le paramètre `target` du chemin de requête CONNECT-IP. Les adresses résolues restent soumises à `advertise_routes`.
 
 #### name
 
@@ -138,3 +256,12 @@ Voir [Champs QUIC](/configuration/shared/quic/) pour plus de détails.
 ### Champs UDP NAT [#udp-nat-fields]
 
 Voir [Champs UDP NAT](/configuration/shared/udp-nat/) pour plus de détails.
+
+## Routage (`preferred_by`)
+
+Lorsqu'il est référencé par une règle de routage [`preferred_by`](/configuration/route/rule/#preferred_by) :
+
+- Actif uniquement après le démarrage du point de terminaison serveur.
+- Correspond aux adresses IP actuellement attribuées aux sessions clientes en ligne et aux routes actives annoncées par les clients connectés (en respectant les filtres de protocole TCP, UDP et ICMP ; les requêtes dont le réseau est inconnu ou non spécifié ne correspondent qu'aux routes à protocole générique).
+- Ne correspond pas aux adresses de tunnel propres au serveur ni aux préfixes `users[].address` réservés hors ligne, et retire immédiatement les correspondances lorsque la session cliente se ferme.
+- Ne correspond pas aux noms de domaine.

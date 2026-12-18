@@ -48,7 +48,10 @@ title: خادم IKEv2
   "advertise_routes": [],
   "dns": [],
   "split_dns_domains": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // أو {}
   "name": "",
   "mtu": 0,
 
@@ -126,6 +129,12 @@ Set-VpnConnectionIPsecConfiguration -ConnectionName <name> -AuthenticationTransf
 وعندما يكون كائنًا، يمثّل موفّر شهادات مضمّنًا. راجع [موفّر الشهادات](/configuration/shared/certificate-provider/) لمعرفة الأنواع والحقول المتاحة.
 
 يتعارض مع `certificate` و `certificate_path` و `key` و `key_path`.
+
+تُطلب الشهادة باستخدام هوية اسم النطاق التي طلبها العميل (قيمة `remote_id` الخاصة به) بوصفها اسم الخادم.
+عندما لا يطلب العميل أي هوية أو يطلب هوية ليست اسم نطاق، يكون اسم الخادم فارغًا،
+لذا يجب على المزود تقديم شهادة بدون اسم خادم، مثل [default_server_name](/configuration/shared/certificate-provider/acme/#default_server_name) في مزود ACME.
+
+عند تحميل نقطة نهاية `ikev2-server` من [مزود](/configuration/provider/) ديناميكي (`remote` أو `local`)، لا تُدعم كائنات `certificate_provider` المضمَّنة؛ لذا يجب الإشارة إلى وسم `certificate_provider` مشترك بدلًا من ذلك.
 
 #### pre_shared_key
 
@@ -240,11 +249,47 @@ Set-VpnConnectionIPsecConfiguration -ConnectionName <name> -AuthenticationTransf
 
 يتطلب `dns`.
 
+#### tcp_congestion_control
+
+يحدد متحكم الازدحام للمرسل المحلي في مكدس Go TCP الداخلي الخاص بنقطة النهاية هذه.
+
+القيم المتاحة: `reno`، `cubic`، `bbr`. يؤدي حذف الحقل إلى استخدام القيمة الافتراضية BBR (في هذا التفرع). القيم الفارغة و`none` غير مدعومة.
+
+يؤثر فقط في اتصالات TCP التي ينهيها أو ينشئها مكدس Go TCP الداخلي الخاص بنقطة النهاية هذه. ولا يؤثر في TCP الخاص بالنواة، أو TCP المُعاد توجيهه عند الطبقة L3، أو UDP، أو QUIC الداخلي. يمكن للأقران اختيار خوارزميات مختلفة؛ على سبيل المثال، اضبط هذا الحقل على الخادم للتحكم في بيانات تنزيل TCP التي يرسلها مكدسه الداخلي إلى العميل.
+
+مسموح به مع `system: false` أو `system: true`، لكنه ينطبق فقط على الاتصالات التي يعالجها مكدس Go TCP الداخلي. لا يؤدي تفعيل واجهة النظام إلى جعل هذا الإعداد يؤثر في TCP الخاص بالنواة.
+
+لا يضمن تغيير الخوارزميات معدل نقل أعلى؛ لذا اختبره على مسار الشبكة الفعلي.
+
 #### system
 
 استخدام واجهة النظام.
 
 يتطلب صلاحيات مرتفعة ولا يمكن أن يتعارض مع واجهات النظام الموجودة.
+
+#### gso
+
+<Callout type="info">
+
+مدعوم على Linux فقط.
+
+</Callout>
+
+محاولة تفعيل التفريغ العام للتجزئة (Generic Segmentation Offload) لواجهة النظام.
+
+مُفعَّل افتراضيًا عندما يكون `system` مضبوطًا على `true`. اضبطه على `false` لتعطيله.
+
+ليس لهذا الخيار أي تأثير عندما يكون `system` مضبوطًا على `false`.
+
+#### inner_domain_resolver
+
+يحدد محلل DNS المستخدم لأسماء النطاقات الوجهة عند اختيار نقطة النهاية هذه كصادر. ينطبق على TCP وUDP.
+
+يُستخدم أيضًا لحلّ وجهات النطاقات غير المحلولة عند اختيار نقطة النهاية هذه لإعادة التوجيه في الطبقة L3.
+
+يستخدم هذا الخيار التنسيق نفسه المستخدم في [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+عند عدم ضبطه، تُطبَّق قواعد توجيه DNS الحالية وDNS الافتراضي. لا تتطلب وجهات IP حلّ النطاق.
 
 #### name
 

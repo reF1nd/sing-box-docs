@@ -58,6 +58,7 @@ title: 路由
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // 或 {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,11 @@ title: 路由
 
 当存在 `process_name`、`process_path` 或 `process_path_regex` 规则时，进程路径搜索会自动启用。
 
+Android 命令行模式优先通过 socket UID 识别应用包名。仅为日志或包名/用户规则进行查询时，
+不会为已识别的应用强制扫描进程文件描述符；可执行文件路径可能为空。
+`process_name`、`process_path` 和 `process_path_regex` 规则在需要匹配路径时仍会查询完整路径。
+无法映射包名的原生进程使用短期缓存补充路径信息。
+
 #### find_neighbor
 
 <Callout type="info" title="自 sing-box 1.14.0 起" />
@@ -187,7 +193,7 @@ title: 路由
 
 <Callout type="info" title="自 sing-box 1.14.0 起" />
 
-远程规则集使用的默认 [HTTP 客户端](/configuration/shared/http-client/) 的标签。
+资源下载使用的默认 [HTTP 客户端](/configuration/shared/http-client/) 的标签。
 
 如果为空且 `http_clients` 已定义，将使用第一个 HTTP 客户端。
 
@@ -196,6 +202,17 @@ title: 路由
 详情参阅 [拨号字段](/configuration/shared/dial/#domain_resolver)。
 
 可以被 `outbound.domain_resolver` 覆盖。
+
+#### default_domain_match_strategy
+
+当路由规则（以及源格式规则集中的规则）未设置 [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy) 时，域名匹配条件默认采用的域名选择策略。
+
+可用值：
+
+- `as_is` / `prefer_sniffhost`（默认）：优先使用嗅探到的域名，其次回退到原始目标域名。
+- `prefer_fqdn`：优先使用原始目标域名，其次回退到嗅探到的域名。
+
+`fqdn_only` 与 `sniffhost_only` 仅允许在单条规则上配置，不能用作 `default_domain_match_strategy`。
 
 #### default_network_strategy
 

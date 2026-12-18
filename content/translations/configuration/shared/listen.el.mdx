@@ -12,6 +12,7 @@ title: Πεδία Listen
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Πεδία Listen
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ title: Πεδία Listen
 
 Από προεπιλογή χρησιμοποιείται `75s`.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="Από το sing-box 1.13.0" />
+
+Πλήθος ανιχνεύσεων (probes) διατήρησης σύνδεσης TCP (keep-alive).
+
+Χρησιμοποιεί την προεπιλογή συστήματος εάν δεν έχει οριστεί ή έχει οριστεί σε `0`.
+
+#### udp_gso
+
+Επιτρέπει τη γενική εκφόρτωση κατάτμησης (Generic Segmentation Offload) για αποκρίσεις UDP προς προγράμματα-πελάτες σε αυτό το εισερχόμενο, συμπεριλαμβανομένων των μεταφορών QUIC που βασίζονται στο quic-go.
+
+Η παράλειψη αυτού του πεδίου ή ο ορισμός του σε `true` διατηρεί τον αυτόματο εντοπισμό. Ο ορισμός του σε `false` απενεργοποιεί την κατάτμηση αποστολής, διατηρώντας παράλληλα τις κανονικές μαζικές αποστολές και λήψεις UDP.
+Αυτό δεν ελέγχει το GRO στη λήψη ούτε την επιλογή `gso` του TUN. Πρωτόκολλα που χρησιμοποιούν άλλες μηχανές δικτύωσης δεν ελέγχονται από αυτήν την επιλογή.
+
+Η μεταβλητή `SING_BOX_DISABLE_GSO=true`, η οποία διαβάζεται κατά την εκκίνηση της διεργασίας, απενεργοποιεί καθολικά το GSO για sing UDP, quic-go, WireGuard, Tailscale και NetBird.
+Το `QUIC_GO_DISABLE_GSO=true` συνεχίζει να απενεργοποιεί το GSO μόνο στο quic-go. Το `udp_gso: true` δεν μπορεί να παρακάμψει αυτούς τους περιορισμούς ή τους περιορισμούς πλατφόρμας.
+
 #### udp_fragment
 
 Ενεργοποίηση κατακερματισμού UDP.
@@ -220,3 +241,11 @@ title: Πεδία Listen
 Αν είναι ενεργοποιημένο, για αιτήματα διακομιστή μεσολάβησης UDP προς ένα όνομα τομέα, στην απόκριση αποστέλλεται η αρχική διεύθυνση πακέτου αντί του αντιστοιχισμένου τομέα.
 
 Αυτή η επιλογή χρησιμοποιείται για συμβατότητα με προγράμματα-πελάτες που δεν υποστηρίζουν λήψη πακέτων UDP με διευθύνσεις τομέα, όπως το Surge.
+
+#### proxy_protocol
+
+Ανάλυση [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) στην κεφαλίδα σύνδεσης.
+
+#### proxy_protocol_accept_no_header
+
+Αποδοχή συνδέσεων χωρίς κεφαλίδα Proxy Protocol.

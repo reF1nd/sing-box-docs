@@ -12,6 +12,14 @@ Android (prin funcția de control la distanță) sau prin
 
 Serverul acceptă și solicitări [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md).
 
+Clientul integrat `sing-box api` poate interoga acest serviciu. Pentru diagnosticarea eBPF
+în timpul rulării, utilizați `sing-box api ebpf`; adăugați `--deep` pentru inspectarea la cerere a
+programelor și map-urilor deținute. Consultați [Depanare eBPF](/manual/misc/ebpf-troubleshooting/).
+
+Când [observabilitatea experimentală](/configuration/experimental/observability/) este activată,
+API-ul HTTP dedicat `/observability/v1` este de asemenea montat pe acest ascultător și utilizează
+același `secret` și aceeași configurație TLS.
+
 ### Structură [#structure]
 
 ```json

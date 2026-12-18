@@ -22,6 +22,7 @@ title: ડાયલ ફીલ્ડ
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ➕ [tcp_keep_alive](#tcp_keep_alive)
 - ➕ [tcp_keep_alive_interval](#tcp_keep_alive_interval)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 - ➕ [bind_address_no_port](#bind_address_no_port)
 
 </Callout>
@@ -61,6 +62,8 @@ title: ડાયલ ફીલ્ડ
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
 
   "domain_resolver": "", // અથવા {}
@@ -93,7 +96,7 @@ title: ડાયલ ફીલ્ડ
 
 અપસ્ટ્રીમ આઉટબાઉન્ડનો ટૅગ.
 
-સક્ષમ કરવા પર, અન્ય તમામ ફીલ્ડ અવગણવામાં આવશે.
+જો સક્ષમ હોય, તો અન્ય સોકેટ ડાયલ ફીલ્ડ્સ અવગણવામાં આવે છે. `udp_gso` હજુ પણ આ આઉટબાઉન્ડના પોતાના quic-go ટ્રાન્સપોર્ટ, Tailscale અને NetBird ના `wireguard_dialer` UDP ડિટોર્સ, અને Tailcat UDP સોકેટ્સ પર લાગુ થાય છે.
 
 #### bind_interface
 
@@ -204,6 +207,22 @@ TCP keep alive પ્રારંભિક સમયગાળો.
 TCP keep alive અંતરાલ.
 
 ડિફૉલ્ટ રૂપે `75s` વપરાશે.
+
+#### tcp_keep_alive_count
+
+TCP keep-alive પ્રોબ ગણતરી.
+
+જો સેટ ન હોય અથવા `0` પર સેટ હોય તો સિસ્ટમ ડિફોલ્ટનો ઉપયોગ કરે છે.
+
+#### udp_gso
+
+આ આઉટબાઉન્ડ પર રિમોટ્સ તરફ UDP મોકલવા માટે જેનેરિક સેગ્મેન્ટેશન ઑફલોડની મંજૂરી આપો, જેમાં quic-go આધારિત QUIC ટ્રાન્સપોર્ટ્સ, WireGuard એન્ડપોઇન્ટ્સ, Tailscale અને NetBird ના `wireguard_dialer` સોકેટ્સ, અને Tailcat UDP સોકેટ્સનો સમાવેશ થાય છે.
+
+આ ફીલ્ડને છોડી દેવાથી અથવા તેને `true` પર સેટ કરવાથી આપમેળે શોધ જળવાઈ રહે છે. તેને `false` પર સેટ કરવાથી સામાન્ય UDP બેચ મોકલવા અને પ્રાપ્ત કરવાનું જાળવી રાખીને મોકલવાનું સેગ્મેન્ટેશન અક્ષમ થાય છે. આ રીસીવ-સાઇડ GRO અથવા TUN `gso` વિકલ્પને નિયંત્રિત કરતું નથી. અન્ય નેટવર્કિંગ એન્જિનનો ઉપયોગ કરતા પ્રોટોકોલ્સ આ વિકલ્પ દ્વારા નિયંત્રિત થતા નથી.
+
+પ્રક્રિયા શરૂઆત વખતે વંચાતું `SING_BOX_DISABLE_GSO=true` એ sing UDP, quic-go, WireGuard, Tailscale અને NetBird માટે વૈશ્વિક સ્તરે GSO ને અક્ષમ કરે છે. `QUIC_GO_DISABLE_GSO=true` ફક્ત quic-go માં જ GSO ને અક્ષમ કરવાનું ચાલુ રાખે છે. `udp_gso: true` આ પ્રતિબંધો અથવા પ્લેટફોર્મ મર્યાદાઓને ઓવરરાઇડ કરી શકતું નથી.
+
+`detour` સાથે, વાસ્તવિક UDP સોકેટ બનાવતું અપસ્ટ્રીમ આઉટબાઉન્ડ તેની GSO નીતિને નિયંત્રિત કરે છે. આ વિકલ્પ હજુ પણ વર્તમાન આઉટબાઉન્ડના પોતાના quic-go ટ્રાન્સપોર્ટ અથવા Tailscale/NetBird ના `wireguard_dialer` UDP ડિટોરને અક્ષમ કરી શકે છે. Tailscale અને NetBird એન્ડપોઇન્ટ્સ માટે, ડાયરેક્ટ પીઅર UDP GSO ફક્ત `wireguard_dialer.udp_gso` દ્વારા જ નિયંત્રિત થાય છે (ટોચના સ્તરના ડાયલ ફીલ્ડ્સ દ્વારા નહીં); Tailcat હંમેશા તેના UDP સોકેટ્સ સીધા જ બનાવે છે, તેથી તેનું ટોચના સ્તરનું `udp_gso` `detour` ને ધ્યાનમાં લીધા વિના લાગુ થાય છે.
 
 #### udp_fragment
 

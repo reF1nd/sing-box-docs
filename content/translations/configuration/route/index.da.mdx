@@ -58,6 +58,7 @@ title: Routing
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // eller {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ Aktiver søgning efter processti til logføring.
 
 Søgning efter processti aktiveres automatisk, når reglerne `process_name`, `process_path` eller `process_path_regex` findes.
 
+På Android CLI identificerer socket-UID'er først programpakker. Logføring og pakke-/brugerregler
+bruger denne identitet uden at tvinge en procfs-fildeskriptorscanning for identificerede programmer;
+eksekverbare stier kan mangle. Regler, der bruger `process_name`, `process_path` eller `process_path_regex`,
+opslår stadig fulde stier efter behov til matchning. Native processer uden en pakketilknytning
+bruger kortlivede øjebliksbilleder til bedst mulig stiinformation.
+
 #### find_neighbor
 
 <Callout type="info" title="Siden sing-box 1.14.0" />
@@ -187,7 +194,7 @@ Registreres automatisk fra almindelige DHCP-servere (dnsmasq, odhcpd, ISC dhcpd,
 
 <Callout type="info" title="Siden sing-box 1.14.0" />
 
-Tag for den standard-[HTTP-klient](/configuration/shared/http-client/), som bruges af eksterne regelsæt.
+Tag for standard-[HTTP-klienten](/configuration/shared/http-client/), der bruges til download af ressourcer.
 
 Hvis feltet er tomt, og `http_clients` er defineret, bruges den første HTTP-klient.
 
@@ -196,6 +203,17 @@ Hvis feltet er tomt, og `http_clients` er defineret, bruges den første HTTP-kli
 Se [Dial-felter](/configuration/shared/dial/#domain_resolver) for detaljer.
 
 Kan tilsidesættes af `outbound.domain_resolver`.
+
+#### default_domain_match_strategy
+
+Standardstrategi til valg af det værtsnavn, der matches af domæneroutingregler (og kilde-regelsæt), når en regel ikke angiver [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy).
+
+Tilgængelige værdier:
+
+- `as_is` / `prefer_sniffhost` (standard): Foretræk det sniffede værtsnavn, og fald tilbage til det oprindelige destinationsdomæne.
+- `prefer_fqdn`: Foretræk det oprindelige destinationsdomæne, og fald tilbage til det sniffede værtsnavn.
+
+`fqdn_only` og `sniffhost_only` er kun tilladt på individuelle regler og kan ikke bruges som `default_domain_match_strategy`.
 
 #### default_network_strategy
 

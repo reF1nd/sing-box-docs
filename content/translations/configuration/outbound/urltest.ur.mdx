@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ title: URLTest
 
 </Callout>
 
-**لازمی**
-
 جانچ کے لیے آؤٹ باؤنڈ ٹیگز کی فہرست۔
+
+#### providers
+
+ٹیسٹ کرنے کے لیے [پرووائیڈر](/configuration/provider/) ٹیگز کی فہرست۔
+
+#### exclude
+
+`providers` نوڈز کو فلٹر کرنے کے لیے اخراجی ریگولر ایکسپریشن۔
+
+#### include
+
+`providers` نوڈز کو فلٹر کرنے کے لیے شمولیتی ریگولر ایکسپریشن۔
 
 #### url
 
@@ -57,6 +78,26 @@ title: URLTest
 #### idle_timeout
 
 غیر فعال ٹائم آؤٹ۔ خالی ہونے پر `30m` استعمال ہوگا۔
+
+#### use_all_providers
+
+آیا ٹیسٹنگ کے لیے تمام پرووائیڈرز استعمال کیے جائیں۔ اگر خالی ہو تو `false` استعمال کیا جائے گا۔
+
+#### fallback
+
+فال بیک انتخاب کی ترتیب۔
+
+فعال ہونے پر، سب سے کم تاخیر والا آؤٹ باؤنڈ منتخب کرنے کے بجائے ترتیب کی فہرست کے لحاظ سے پہلا دستیاب آؤٹ باؤنڈ منتخب کیا جاتا ہے۔
+
+##### fallback.enabled
+
+فال بیک انتخاب فعال کریں۔
+
+##### fallback.max_delay
+
+قابلِ قبول زیادہ سے زیادہ تاخیر (دورانیہ، جیسے `"1s"` یا `"500ms"`)۔
+
+وہ آؤٹ باؤنڈ جس کی تاخیر اس قدر سے زیادہ ہو نظرانداز کر دیا جاتا ہے۔ اگر تمام دستیاب آؤٹ باؤنڈز اس قدر سے زیادہ ہوں، تو نظرانداز کیے گئے آؤٹ باؤنڈز میں سے سب سے کم تاخیر والا منتخب کیا جاتا ہے۔
 
 #### interrupt_exist_connections
 

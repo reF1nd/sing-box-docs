@@ -4,6 +4,7 @@ title: Tun
 
 <Callout type="info" title="sing-box 1.15.0 में बदलाव">
 
+- ➕ [auto_redirect_disable_mark_mode](#auto_redirect_disable_mark_mode)
 - ➕ [multi_queue](#multi_queue)
 - ⏳ [stack](#stack)
 
@@ -114,6 +115,7 @@ title: Tun
   "iproute2_table_index": 2022,
   "iproute2_rule_index": 9000,
   "auto_redirect": true,
+  "auto_redirect_disable_mark_mode": false,
   "auto_redirect_input_mark": "0x2023",
   "auto_redirect_output_mark": "0x2024",
   "auto_redirect_reset_mark": "0x2025",
@@ -395,6 +397,20 @@ Linux पर `auto_redirect` की हमेशा अनुशंसा की
 यह बिना किसी अतिरिक्त कॉन्फ़िगरेशन के राउटर पर काम करेगा।
 
 `route.default_mark` और `[dialOptions].routing_mark` के साथ असंगत।
+
+#### auto_redirect_disable_mark_mode
+
+<Callout type="info" title="sing-box 1.15.0 से" />
+
+<Callout type="info">
+
+केवल Linux पर `auto_route` और `auto_redirect` सक्षम होने पर समर्थित।
+
+</Callout>
+
+`auto_redirect` के लिए कनेक्शन मार्क आधारित रूटिंग अक्षम करें।
+
+`route_address_set` और `route_exclude_address_set` के साथ परस्पर विरोधी है।
 
 #### auto_redirect_input_mark
 

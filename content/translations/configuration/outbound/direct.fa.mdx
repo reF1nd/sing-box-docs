@@ -20,6 +20,8 @@ title: Direct
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // فیلدهای Dial
 }
@@ -47,6 +49,20 @@ title: Direct
 
 بازنویسی پورت مقصد اتصال.
 
+#### direct_domain_strategy
+
+مقادیر در دسترس: `prefer_ipv4`، `prefer_ipv6`، `ipv4_only`، `ipv6_only` (یا خالی / `as_is` برای نگه داشتن آدرس‌ها به همان صورت).
+
+ترتیب یا فیلتر کردن خانواده آدرس IP را هنگام شماره‌گیری از طریق این خروجی `direct` کنترل می‌کند. اگر آدرس‌های مقصد هنوز تحلیل نشده باشند، مقاصد دامنه ابتدا از طریق `domain_resolver` (یا DNS پیش‌فرض) تحلیل می‌شوند؛ `prefer_ipv4` / `prefer_ipv6` آدرس‌ها را به‌صورت پایدار بر اساس خانواده مرتب می‌کنند، در حالی که `ipv4_only` / `ipv6_only` آدرس‌ها را فیلتر می‌کنند و در صورت نبود هیچ تطابقی شکست می‌خورند.
+
+#### proxy_protocol
+
+نوشتن [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) در سرآیند اتصال.
+
+مقدار پروتکل می‌تواند `1` یا `2` باشد.
+
 ### فیلدهای Dial [#dial-fields]
+
+فیلد `domain_resolver` همچنین هنگام انتخاب Direct برای هدایت ICMP در L3 جهت تحلیل مقاصد دامنه تحلیل‌نشده استفاده می‌شود.
 
 برای جزئیات، [فیلدهای Dial](/configuration/shared/dial/) را ببینید.

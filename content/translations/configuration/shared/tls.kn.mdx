@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ TLS ಸಕ್ರಿಯಗೊಳಿಸಿ.
 ಬೆಂಬಲಿತ ಕ್ಷೇತ್ರಗಳು:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ TLS ಸಕ್ರಿಯಗೊಳಿಸಿ.
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 ಬೆಂಬಲಿಸದ ಕ್ಷೇತ್ರಗಳು:
@@ -277,9 +282,21 @@ ClientHello ನಲ್ಲಿ ಸರ್ವರ್ ಹೆಸರನ್ನು ಕಳ�
 
 #### server_name
 
-insecure ನೀಡದ ಹೊರತು ಹಿಂತಿರುಗಿಸಲಾದ ಪ್ರಮಾಣಪತ್ರಗಳಲ್ಲಿ ಹೋಸ್ಟ್‌ನೇಮ್ ಅನ್ನು ಪರಿಶೀಲಿಸಲು ಬಳಸಲಾಗುತ್ತದೆ.
+`certificate_server_name` ಅಥವಾ `insecure` ಅನ್ನು ನೀಡದಿದ್ದರೆ ಹಿಂತಿರುಗಿಸಿದ ಪ್ರಮಾಣಪತ್ರಗಳಲ್ಲಿನ ಹೋಸ್ಟ್‌ಹೆಸರನ್ನು ಪರಿಶೀಲಿಸಲು ಬಳಸಲಾಗುತ್ತದೆ.
 
 ಇದು IP ವಿಳಾಸವಲ್ಲದಿದ್ದರೆ ವರ್ಚುವಲ್ ಹೋಸ್ಟಿಂಗ್ ಅನ್ನು ಬೆಂಬಲಿಸಲು ಕ್ಲೈಂಟ್‌ನ ಹ್ಯಾಂಡ್‌ಶೇಕ್‌ನಲ್ಲಿಯೂ ಇದನ್ನು ಸೇರಿಸಲಾಗುತ್ತದೆ.
+
+#### certificate_server_name
+
+<Callout type="info" title="sing-box 1.14.0 ರಿಂದ" />
+
+**ಕ್ಲೈಂಟ್ ಮಾತ್ರ**
+
+ಹಿಂತಿರುಗಿಸಿದ ಪ್ರಮಾಣಪತ್ರಗಳಲ್ಲಿನ ಹೋಸ್ಟ್‌ಹೆಸರನ್ನು ಪರಿಶೀಲಿಸಲು ಬಳಸುವ ಸರ್ವರ್ ಹೆಸರನ್ನು ಅತಿಕ್ರಮಿಸುತ್ತದೆ.
+
+`server_name` ಗಿಂತ ಭಿನ್ನವಾಗಿ, ಈ ಆಯ್ಕೆಯು ClientHello (SNI) ನಲ್ಲಿ ಒಳಗೊಂಡಿರುವ ಸರ್ವರ್ ಹೆಸರಿನ ಮೇಲೆ ಪರಿಣಾಮ ಬೀರುವುದಿಲ್ಲ.
+
+ಖಾಲಿಯಾಗಿದ್ದರೆ, ಪ್ರಮಾಣಪತ್ರ ಹೋಸ್ಟ್‌ಹೆಸರು ಪರಿಶೀಲನೆಗಾಗಿ `server_name` ಅನ್ನು ಬಳಸಲಾಗುತ್ತದೆ.
 
 #### insecure
 
@@ -362,6 +379,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # ರಿಮೋಟ್ ಸರ್ವರ್‌ನಿಂದ ಪಡೆದ ಪ್ರಮಾಣಪತ್ರಕ್ಕಾಗಿ
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**ಕ್ಲೈಂಟ್ ಮಾತ್ರ**
+
+ಸಂಪೂರ್ಣ DER-ಎನ್‌ಕೋಡ್ ಮಾಡಿದ ಪ್ರಮಾಣಪತ್ರದ ಒಂದೇ SHA-256 ಫಿಂಗರ್‌ಪ್ರಿಂಟ್, ಹೆಕ್ಸಾಡೆಸಿಮಲ್ ಸ್ವರೂಪದಲ್ಲಿ.
+ದೊಡ್ಡಕ್ಷರ, ಸಣ್ಣಕ್ಷರ, ಕೋಲನ್ ವಿಭಜಕಗಳು ಮತ್ತು ಸುತ್ತಲಿನ ಖಾಲಿ ಜಾಗಗಳನ್ನು ಸ್ವೀಕರಿಸಲಾಗುತ್ತದೆ.
+
+ಹೊಂದಿಕೆಯಾಗುವ ಲೀಫ್ ಪ್ರಮಾಣಪತ್ರವನ್ನು ಅದರ ಹೋಸ್ಟ್‌ಹೆಸರು, ಮಾನ್ಯತಾ ಅವಧಿ ಅಥವಾ ಸಿಸ್ಟಮ್ ಟ್ರಸ್ಟ್ ಚೈನ್ ಅನ್ನು ಪರಿಶೀಲಿಸದೆಯೇ ಸ್ವೀಕರಿಸಲಾಗುತ್ತದೆ.
+ಚೈನ್‌ನಲ್ಲಿರುವ ಹೊಂದಿಕೆಯಾಗುವ CA ಪ್ರಮಾಣಪತ್ರವನ್ನು ಟ್ರಸ್ಟ್ ಆಂಕರ್ ಆಗಿ ಬಳಸಲಾಗುತ್ತದೆ; ನಂತರ ಲೀಫ್‌ನ ಚೈನ್, ಹೋಸ್ಟ್‌ಹೆಸರು, ಮಾನ್ಯತಾ ಅವಧಿ ಮತ್ತು ಸರ್ವರ್-ದೃಢೀಕರಣ ಬಳಕೆಯನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತದೆ.
+ಪಿನ್ ಮಾಡಿದ CA ಎಂಜಿನ್ ಪಡೆದ ಚೈನ್‌ನಲ್ಲಿ ಕಾಣಿಸಿಕೊಳ್ಳಬೇಕು; ಸಿಸ್ಟಮ್ ಎಂಜಿನ್‌ಗಳು ಆಪರೇಟಿಂಗ್ ಸಿಸ್ಟಮ್ ನಿರ್ಮಿಸಿದ ಚೈನ್ ಅನ್ನು ಒದಗಿಸಬಹುದು.
+
+`certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` ಮತ್ತು ಸಕ್ರಿಯಗೊಳಿಸಿದ `reality` ಯೊಂದಿಗೆ ಪರಸ್ಪರ ಪ್ರತ್ಯೇಕವಾಗಿದೆ; ಅವುಗಳನ್ನು ಒಟ್ಟಿಗೆ ಕಾನ್ಫಿಗರ್ ಮಾಡುವುದು ದೋಷವಾಗಿದೆ.
+`insecure: true` ನೊಂದಿಗೆ ಸಂಯೋಜಿಸಬಹುದು, ಆದರೆ ಅದು ಪಿನ್ ಪರಿಶೀಲನೆಯನ್ನು ಬೈಪಾಸ್ ಮಾಡುವುದಿಲ್ಲ.
+Go TLS, uTLS, Apple/Windows TLS ಮತ್ತು Apple HTTP ಎಂಜಿನ್‌ನಿಂದ ಬೆಂಬಲಿತವಾಗಿದೆ.
+Go TLS ಮತ್ತು uTLS `disable_sni` ಅನ್ನು ಸಹ ಅನುಮತಿಸುತ್ತವೆ; CA ಪಿನ್‌ಗಳು ಇನ್ನೂ ಗುರಿ ಹೋಸ್ಟ್‌ಹೆಸರನ್ನು ಪರಿಶೀಲಿಸುತ್ತವೆ.
+
+ಫಿಂಗರ್‌ಪ್ರಿಂಟ್ ಅನ್ನು ಇದರೊಂದಿಗೆ ರಚಿಸಿ:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

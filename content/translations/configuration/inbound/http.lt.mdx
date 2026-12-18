@@ -12,6 +12,7 @@ title: HTTP
   ... // Listen laukai
   
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "admin",
@@ -42,6 +43,18 @@ Galimos reikšmės: `1`, `2`, `3`.
 Pagal numatytuosius nustatymus naudojamos `1` ir `2`.
 
 `3` versijai būtinas TLS.
+
+#### h3_congestion_control
+
+Pasirenka vietinio siuntėjo perkrovos valdiklį HTTP/3 ryšiams. Taikoma tik HTTP/3.
+
+Galimos reikšmės: `new_reno`, `cubic`, `bbr`. HTTP tarpiniai serveriai paleidimo metu atmeta `none`.
+
+Praleidus šį lauką, tiek kliente, tiek serveryje pagal numatytuosius nustatymus naudojamas BBR (šiame šakojime). BBR naudoja Standard profilį; profilio ir pralaidumo parametrai nėra pateikiami. Šis nustatymas veikia tik vietinį siuntimą, todėl abu lygiaverčiai mazgai gali pasirinkti skirtingus algoritmus.
+
+Kai šis laukas sukonfigūruotas, `version` turi apimti `3`. Numatytajame versijų sąraše `3` nėra; įjunkite ją aiškiai. Dariniai be QUIC palaikymo atmeta šį nustatymą.
+
+Šis laukas nekeičia perėjimo prie žemesnės versijos. Kliento perėjimą prie žemesnės versijos toliau valdo `disable_version_fallback`; perėjus prie HTTP/1 arba HTTP/2, šis nustatymas neturi poveikio.
 
 #### tls
 

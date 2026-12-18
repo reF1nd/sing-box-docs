@@ -74,7 +74,7 @@ Voir les champs `route-options` ci-dessous.
 
 <Callout type="info">
 
-Pris en charge uniquement sous Linux avec `auto_redirect` activé.
+TUN sous Linux prend en charge le contournement par le noyau lorsque `auto_redirect` est activé. L'[entrée eBPF](/configuration/inbound/ebpf/) sur Linux et Android peut également appliquer un ensemble limité de règles de contournement statiques avant l'interception.
 
 </Callout>
 
@@ -89,9 +89,7 @@ Pris en charge uniquement sous Linux avec `auto_redirect` activé.
 
 `bypass` contourne sing-box au niveau du noyau pour les connexions auto redirect lors de la pré-correspondance.
 
-Pour les connexions qui ne passent pas par auto redirect et les connexions déjà établies,
-si `outbound` est indiqué, le comportement est le même que `route`;
-sinon, la règle est ignorée.
+Lorsqu'une connexion atteint le routage ordinaire en espace utilisateur, si `outbound` est spécifié, le comportement est le même que `route`; sinon, la règle sera ignorée.
 
 #### outbound
 
@@ -103,8 +101,7 @@ Les [options d’étiquette](/configuration/shared/tag-options/) sont prises en 
 
 Étiquette du sortant cible.
 
-S’il n’est pas indiqué, la règle ne correspond que lors de la [pré-correspondance](/configuration/shared/pre-match/)
-d’auto redirect et est ignorée dans les autres contextes.
+Si non spécifié, la règle s'applique uniquement lors de la [précorrespondance](/configuration/shared/pre-match/) issue de la redirection automatique ou lorsque l'[entrée eBPF](/configuration/inbound/ebpf/) peut l'installer dans le noyau, et sera ignorée dans les autres contextes.
 
 #### Champs route-options [#route-options-fields-1]
 
@@ -137,7 +134,7 @@ Les connexions autres que tun et les connexions déjà établies sont simplement
 Pour les connexions TCP et UDP :
 
 - `default` : répond par un TCP RST pour les connexions TCP et par un ICMP port unreachable pour les paquets UDP.
-- `drop` : abandonne les paquets.
+- `drop` : abandonne les paquets. Lorsqu'elles sont compilées par le plan de données TC de l'[entrée eBPF](/configuration/inbound/ebpf/#static-pre-match), les règles `drop` explicites abandonnent silencieusement les ports de destination correspondants dans le noyau sans envoyer de TCP RST ni d'erreurs ICMP.
 
 Pour les requêtes ICMP echo :
 

@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // Verbindingsvelden
@@ -58,6 +59,12 @@ Bij de controle blijven ten minste de eerste `n` inactieve sessies open. Standaa
 
 Zie [AnyTLS-clientmetadata](/manual/misc/anytls-client-metadata/).
 
+Wanneer weggelaten, wordt `sing-anytls/0.0.13 sing-box/<version>` verzonden voor compatibiliteit. Dit is een verouderde identiteit, niet de versie van de herschreven bibliotheek. Een expliciete lege string verzendt een lege `client=`-instelling zonder clientidentificatie.
+
+#### disable_reuse
+
+Schakel hergebruik van TLS-verbindingen uit. Standaard: false.
+
 #### tls
 
 **Vereist**
@@ -67,3 +74,5 @@ TLS-configuratie, zie [TLS](/configuration/shared/tls/#outbound).
 ### Verbindingsvelden [#dial-fields]
 
 Zie [Verbindingsvelden](/configuration/shared/dial/) voor meer informatie.
+
+`tcp_fast_open` wordt ondersteund.

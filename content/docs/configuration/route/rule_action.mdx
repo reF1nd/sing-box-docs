@@ -74,7 +74,9 @@ See `route-options` fields below.
 
 <Callout type="info">
 
-Only supported on Linux with `auto_redirect` enabled.
+Linux TUN supports kernel bypass with `auto_redirect` enabled.
+The [eBPF inbound](/configuration/inbound/ebpf/) on Linux and Android can
+also apply a limited set of static bypass rules before interception.
 
 </Callout>
 
@@ -89,7 +91,7 @@ Only supported on Linux with `auto_redirect` enabled.
 
 `bypass` bypasses sing-box at the kernel level for auto redirect connections in pre-match.
 
-For non-auto-redirect connections and already established connections,
+When a connection reaches ordinary userspace routing,
 if `outbound` is specified, the behavior is the same as `route`;
 otherwise, the rule will be skipped.
 
@@ -103,8 +105,9 @@ otherwise, the rule will be skipped.
 
 Tag of target outbound.
 
-If not specified, the rule only matches in [pre-match](/configuration/shared/pre-match/)
-from auto redirect, and will be skipped in other contexts.
+If not specified, the rule applies only during [pre-match](/configuration/shared/pre-match/)
+from auto redirect or when the [eBPF inbound](/configuration/inbound/ebpf/) can install it
+in the kernel, and will be skipped in other contexts.
 
 #### route-options Fields
 
@@ -137,7 +140,7 @@ For non-tun connections and already established connections, will just be closed
 For TCP and UDP connections:
 
 - `default`: Reply with TCP RST for TCP connections, and ICMP port unreachable for UDP packets.
-- `drop`: Drop packets.
+- `drop`: Drop packets. When compiled by the [eBPF inbound](/configuration/inbound/ebpf/#static-pre-match) TC data plane, explicit `drop` rules silently drop matching destination ports in the kernel without sending TCP RST or ICMP errors.
 
 For ICMP echo requests:
 

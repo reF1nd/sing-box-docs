@@ -31,13 +31,15 @@ title: NetBird
 
 Eticheta [punctului final NetBird](/configuration/endpoint/netbird/).
 
+Interogările în curs de la acest server DNS dețin o concesiune de activitate `on_demand` pe endpointul referit, trezindu-l atunci când este necesar (cu excepția cazului în care dispozitivul este în pauză) și amânând suspendarea până la finalizarea interogărilor active.
+
 #### accept_default_resolvers
 
 Folosește serverele de nume fără domenii de potrivire pentru celelalte interogări.
 
 #### accept_search_domain
 
-Încearcă pe rând fiecare domeniu de căutare la rezolvarea unui nume cu o singură etichetă.
+Încearcă pe rând fiecare domeniu de căutare la rezolvarea unui nume cu o singură etichetă, urmând lanțul activ de domenii de căutare anunțat de NetBird.
 
 ### Exemplu [#example]
 

@@ -5,7 +5,7 @@ title: WireGuard
 <Callout type="info" title="Spremembe v različici sing-box 1.15.0">
 
 - ➕ [peers.tag](#peerstag)
-- ⏳ [peers.allowed_ips](#peersallowed_ips)
+- ➕ [peers.allowed_ips](#peersallowed_ips) (ohranjeno v forku reF1nd s podporo za mešane oznake vrstnikov)
 - ➕ [on_demand](#on_demand)
 - ➕ [Možnosti oznake](#tag-options)
 
@@ -26,24 +26,24 @@ title: WireGuard
   "type": "wireguard",
   "tag": "wg-ep",
   
+  // "tcp_congestion_control": "bbr",
   "system": false,
   "name": "",
+  "gso": false,
   "mtu": 1408,
   "address": [],
   "private_key": "",
   "listen_port": 10000,
   "peers": [
     {
-      "tag": "",
+      "tag": "peer-a",
       "address": "127.0.0.1",
       "port": 10001,
       "public_key": "",
       "pre_shared_key": "",
+      "allowed_ips": ["10.1.0.0/16"],
       "persistent_keepalive_interval": 0,
-      "reserved": [0, 0, 0],
-
-      // Zastarelo
-      "allowed_ips": []
+      "reserved": [0, 0, 0]
     }
   ],
 
@@ -51,6 +51,7 @@ title: WireGuard
 
   "workers": 0,
   "on_demand": false,
+  "inner_domain_resolver": "", // ali {}
  
   ... // Polja za povezovanje
 }
@@ -64,15 +65,45 @@ Oznako polja JSON `[]` lahko izpustite, če vsebina vsebuje samo en element.
 
 ### Polja [#fields]
 
+#### tcp_congestion_control
+
+Izbere krmilnik preobremenitve za lokalnega pošiljatelja v notranjem skladu Go TCP te končne točke.
+
+Razpoložljive vrednosti: `reno`, `cubic`, `bbr`. Če polje izpustite, se uporabi privzeta vrednost BBR (v tem forku). Prazne vrednosti in `none` niso podprti.
+
+Vpliva samo na povezave TCP, ki jih zaključi ali vzpostavi notranji sklad Go TCP te končne točke. Ne vpliva na jedrni TCP, TCP, posredovan na ravni L3, UDP ali notranji QUIC. Vrstnika lahko izbereta različna algoritma. Nastavitev vpliva samo na podatke, ki jih pošilja ta končna točka: nalaganja prek povezav TCP, ki jih vzpostavi skozi tunel, in ko vrstniki usmerjajo promet skozi to končno točko, podatke TCP, ki jih njen notranji sklad pošilja nazaj tem vrstnikom.
+
+Dovoljeno pri `system: false` ali `system: true`, vendar velja samo za povezave, ki jih obravnava notranji sklad Go TCP. Omogočanje sistemskega vmesnika ne povzroči, da bi ta nastavitev vplivala na jedrni TCP.
+
+Sprememba algoritma ne zagotavlja večje prepustnosti; preizkusite jo na dejanski omrežni poti.
+
 #### system
 
 Uporabi sistemski vmesnik.
 
 Zahteva pravice in ne sme biti v sporu z obstoječimi sistemskimi vmesniki.
 
+Pri večvrstniškem omrežju na ravni L3, kjer vrstniki neposredno dostopajo do storitev, vezanih na naslove vmesnika WireGuard te končne točke (ob ohranitvi dejanskega izvornega naslova IP tunela vsakega vrstnika), za te vrstnike konfigurirajte izrecen `peers[].allowed_ips`, da se ujemajoči dohodni paketi dostavijo neposredno sistemskemu vmesniku, namesto da se preusmerijo v uporabniški sklad vrstnika.
+
 #### name
 
 Ime sistemskega vmesnika po meri.
+
+#### gso
+
+<Callout type="info">
+
+Podprto samo v sistemu Linux.
+
+</Callout>
+
+Poskusi omogočiti splošno razbremenitev segmentacije za sistemski vmesnik.
+
+Privzeto omogočeno, ko je `system` nastavljen na `true`. Nastavite na `false`, da onemogočite.
+
+Ta možnost nima učinka, ko je `system` nastavljen na `false`.
+
+To nadzoruje sistemski vmesnik. Za vtičnico UDP, ki se uporablja za povezavo z vrstniki, glejte `udp_gso` v razdelku [Polja za povezovanje](/configuration/shared/dial/#udp_gso).
 
 #### mtu
 
@@ -109,9 +140,9 @@ Seznam vrstnikov WireGuard.
 
 <Callout type="info" title="Od različice sing-box 1.15.0" />
 
-Oznaka vrstnika.
+Oznaka vrstnika, ki jo uporabljajo [Možnosti oznak](#tag-options) (`peer`) za izrecno izbiro vrstnika v odhodnih sklicih.
 
-V sporu z `allowed_ips`.
+Kadar je prisotna, mora biti neprazna in edinstvena znotraj končne točke. Konfigurirati jo je mogoče skupaj s [peers.allowed_ips](#peersallowed_ips). V izrecnem načinu usmerjanja (kadar kateri koli vrstnik določi `allowed_ips`) morajo vrstniki, ki izpustijo `allowed_ips`, konfigurirati neprazen `tag`.
 
 #### peers.address
 
@@ -133,14 +164,17 @@ Vnaprej deljeni ključ vrstnika WireGuard.
 
 #### peers.allowed_ips
 
-<Callout type="error" title="Opuščeno v različici sing-box 1.15.0">
+<Callout type="info" title="Ohranjeno v forku reF1nd">
 
-`allowed_ips` je opuščeno in bo odstranjeno v različici sing-box 1.17.0;
-glejte [Selitev](/migration/#migrate-wireguard-allowed-ips).
+Za razliko od izvirnega sing-box 1.15.0 (ki opušča `allowed_ips` z odstranitvijo v 1.17.0) fork reF1nd trajno ohranja `peers[].allowed_ips` brez opozorila o opustitvi in podpira njegovo mešanje s [peers.tag](#peerstag) znotraj iste končne točke. Glejte [Dovoljeni naslovi IP in izbira vrstnika WireGuard](/migration/#migrate-wireguard-allowed-ips).
 
 </Callout>
 
-Dovoljeni naslovi IP za WireGuard.
+Seznam predpon IP, ki se usmerjajo k temu vrstniku in sprejemajo od njega (CryptoKey Routing, ujemanje po najdaljši predponi).
+
+- **Vsi vrstniki izpustijo `allowed_ips`** (način, združljiv z izvirnim projektom): prvi vrstnik samodejno prejme `0.0.0.0/0` in `::/0`, naslednji vrstniki pa uporabljajo neodvisne uporabniške sklade vrstnikov.
+- **Kateri koli vrstnik določi neprazen `allowed_ips`** (izrecni / mešani način usmerjanja): prvi vrstnik ne prejme več implicitnih privzetih poti. Vrstniki z `allowed_ips` sodelujejo v glavni usmerjevalni tabeli tunela (vključno z dostavo na vmesnik `system: true` in ujemanjem `preferred_by`); vrstniki, ki izpustijo `allowed_ips`, morajo nastaviti neprazen `tag` in delujejo kot čisti odhodni vrstniki, izbrani z oznako.
+- Vrstnik lahko določi tako `allowed_ips` kot `tag`. Izrecno prazna polja (`allowed_ips: []`) ali `null` se zavrnejo.
 
 #### peers.persistent_keepalive_interval
 
@@ -163,6 +197,18 @@ Privzeto se uporablja število jeder procesorja.
 <Callout type="info" title="Od različice sing-box 1.15.0" />
 
 Dovoli, da se končna točka po potrebi odklopi.
+
+#### inner_domain_resolver
+
+Nastavi razreševalnik DNS, ki se uporablja za razreševanje ciljnih domenskih imen povezav, ki potekajo skozi tunel WireGuard.
+
+Uporablja se tudi za razreševanje še nerazrešenih domenskih ciljev, ko je ta končna točka izbrana za posredovanje na ravni L3.
+
+Ta možnost uporablja isto obliko zapisa kot [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Če ni nastavljena, veljajo obstoječa pravila usmerjanja DNS in privzeti DNS.
+
+Ta možnost ne vpliva na razreševanje naslova vrstnika WireGuard, ki še naprej uporablja `domain_resolver` iz polj za povezovanje.
 
 ### Polja UDP NAT [#udp-nat-fields]
 
@@ -188,4 +234,44 @@ Način uporabe je opisan v [Možnosti oznake](/configuration/shared/tag-options/
 
 Oznaka vrstnika za uporabo.
 
-Privzeto se uporablja prvi vrstnik.
+Ko vsi vrstniki izpustijo `allowed_ips`, izpustitev `peer` privzeto usmerja prek prvega vrstnika. Ko je konfiguriran izrecni `allowed_ips`, običajni odhodni sklici usmerjajo prek izrecne tabele `allowed_ips` končne točke, medtem ko določitev `peer` nelokalne cilje usmerja dinamično glede na razrešeni ciljni IP (promet, namenjen lastnim aktivnim naslovom tunela te končne točke, se še vedno najprej obravnava lokalno):
+
+- Cilji, ki pripadajo izbranemu vrstniku v tabeli `allowed_ips` končne točke z ujemanjem po najdaljši predponi, uporabljajo glavno tunelsko napravo (vključno s `system: true`).
+- Drugi oddaljeni cilji (neujeti ali v lasti drugega vrstnika) uporabljajo neodvisni uporabniški sklad tega vrstnika.
+- Za vrstnike, ki konfigurirajo tako `allowed_ips` kot `tag`, je njihov neodvisni uporabniški sklad omejen na **samo za odhodni promet** (ustvarjen šele na zahtevo; nezahtevane dohodne povezave z izvornih naslovov IP zunaj `allowed_ips` se zavržejo). Vrstniki, ki izpustijo `allowed_ips`, ohranijo dvosmerno vedenje sklada vrstnika izvirnega projekta.
+- Nepovezana združenja UDP usmerjajo vsak oddaljeni datagram glede na cilj med glavno napravo in vtičnicami vrstnikov (izvorna vrata se lahko med skladi ali družinami IP razlikujejo); pisanje na lastne lokalne naslove tunela te končne točke prek vzpostavljenega oddaljenega združenja UDP je zavrnjeno.
+
+### Ustvarjanje konfiguracije Cloudflare WARP WireGuard
+
+Prek CLI lahko registrirate napravo Cloudflare WARP in izpišete pripravljen izsek JSON za končno točko `wireguard` (pri čemer izrecno nastavi `mtu: 1280`, privzeta vrata vrstnika `2408`, izpusti `allowed_ips` za uporabo privzetega načina usmerjanja in dekodira bajte `reserved` iz `client_id`, če je podan):
+
+```bash
+sing-box generate warp-wireguard --accept-tos
+```
+
+Za zunanjo končno točko IPv6 (`-6`/`--ipv6`), licenco WARP+ (`--license <key>`) ali Cloudflare Zero Trust (`--jwt <token>`, ki se medsebojno izključuje z `--license`):
+
+```bash
+sing-box generate warp-wireguard -6 --accept-tos
+sing-box generate warp-wireguard --license <warp-plus-license> --accept-tos
+sing-box generate warp-wireguard --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Privzeto je registracija brez stanja. Podajte `--account-file <path>` (dovoljenja `0600` v sistemu Unix in zaščiten DACL samo za lastnika v sistemu Windows), da trajno shranite poverilnice za poznejše osveževanje konfiguracije, vezavo licence, zamenjavo ključa/preklop tunela (`--re-enroll`) ali preklic registracije naprave v oblaku (`--delete`):
+
+```bash
+# Registrirajte in shranite poverilnice
+sing-box generate warp-wireguard --account-file warp.json --accept-tos
+
+# Ponovno uporabite shranjeni račun za preklop družine zunanjih končnih točk, vezavo WARP+ ali preimenovanje
+sing-box generate warp-wireguard --account-file warp.json -6
+sing-box generate warp-wireguard --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Zamenjajte ključ WireGuard (ali preklopite obstoječo datoteko računa MASQUE na WireGuard)
+sing-box generate warp-wireguard --account-file warp.json --re-enroll
+
+# Prekličite registracijo naprave pri Cloudflare in izbrišite lokalno datoteko računa
+sing-box generate warp-wireguard --account-file warp.json --delete
+```
+
+`stdout` vsebuje zasebni ključ končne točke, `--account-file` pa poleg tega vsebuje upravljavski žeton nosilca Cloudflare — oba hranite zaupno. Kadar Cloudflare dodeli samo lokalne naslove IPv4 ali samo IPv6, bo povezovanje z nedodeljeno družino naslovov v uporabniškem skladu javilo manjkajoč lokalni naslov.

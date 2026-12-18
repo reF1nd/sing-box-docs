@@ -100,6 +100,7 @@ title: Quy tắc định tuyến
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Quy tắc định tuyến
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Quy tắc định tuyến
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ Khớp tên miền bằng từ khóa.
 #### domain_regex
 
 Khớp tên miền bằng biểu thức chính quy.
+
+#### domain_match_strategy
+
+Chọn tên miền nào được khớp bởi các điều kiện tên miền (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` và khớp tên miền `preferred_by`) trong quy tắc này. Các quy tắc logic truyền chiến lược của chúng cho các quy tắc con không chỉ định.
+
+Các giá trị khả dụng:
+
+- `as_is` (mặc định): Kế thừa [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (hoặc chiến lược của quy tắc logic cha).
+- `prefer_sniffhost`: Ưu tiên tên máy chủ dò tìm được (sniffed), dự phòng về tên miền đích gốc.
+- `prefer_fqdn`: Ưu tiên tên miền đích gốc, dự phòng về tên máy chủ dò tìm được.
+- `fqdn_only`: Chỉ khớp tên miền đích gốc.
+- `sniffhost_only`: Chỉ khớp tên máy chủ dò tìm được.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Khớp chế độ Clash.
 
 <Callout type="info">
 
-Chỉ hỗ trợ trong các ứng dụng khách đồ họa trên nền tảng Android và Apple.
+Chỉ hỗ trợ trong các ứng dụng khách đồ họa trên nền tảng Android và Apple cũng như trong nhân Android.
 
 </Callout>
 

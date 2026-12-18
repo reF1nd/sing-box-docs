@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // ou {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // Obsoleto
@@ -93,11 +97,35 @@ Entra em conflito com `optimistic`.
 
 Torna a cache de cada servidor DNS independente para fins especiais. Quando ativado, reduz ligeiramente o desempenho.
 
+#### round_robin_cache
+
+Roda a ordem dos endereços de resposta em cache segundo um esquema round robin.
+
 #### cache_capacity
 
 Capacidade da cache LRU.
 
 Os valores inferiores a 1024 são ignorados.
+
+#### min_cache_ttl
+
+TTL mínimo da cache de DNS, em segundos.
+
+Os valores de TTL inferiores a este valor são aumentados antes de uma resposta ser colocada em cache e devolvida.
+
+`0` desativa o limite mínimo de TTL.
+
+#### max_cache_ttl
+
+TTL máximo da cache de DNS, em segundos.
+
+Os valores de TTL superiores a este valor são reduzidos antes de uma resposta ser colocada em cache e devolvida.
+
+`0` desativa o limite máximo de TTL. Deixar ambas as opções por definir preserva o TTL derivado da resposta DNS.
+
+Se `min_cache_ttl` for superior a um `max_cache_ttl` não nulo, `min_cache_ttl` é utilizado como ambos os limites.
+
+Uma ação `rewrite_ttl` ao nível da regra é aplicada após estes limites e tem precedência sobre eles.
 
 #### optimistic
 
@@ -143,6 +171,14 @@ Guarda um mapeamento inverso de endereços IP após responder a uma consulta DNS
 
 Como este processo depende de uma aplicação resolver nomes de domínio antes de efetuar um pedido, pode
 causar problemas em ambientes como o macOS, onde o DNS é encaminhado por proxy e colocado em cache pelo sistema.
+
+#### allow_resolver_discovery
+
+Permite que as consultas de descoberta do resolvedor sigam as regras de DNS e a seleção de servidor normais.
+
+Desativado por predefinição. Quando desativado, as consultas SVCB cujos nomes começam por `_dns.` (sem distinção entre maiúsculas e minúsculas), como `_dns.resolver.arpa.`, recebem uma resposta bem-sucedida vazia (`NOERROR`) antes de as regras de DNS ou os servidores upstream serem consultados.
+
+Defina como `true` para remover esta rejeição integrada. As regras de DNS podem continuar a rejeitar estas consultas. Outros tipos e nomes de consulta não são afetados.
 
 #### client_subnet
 

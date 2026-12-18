@@ -12,6 +12,7 @@ title: Campos de escuta
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Campos de escuta
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ Intervalo do TCP keep alive.
 
 `75s` é usado por padrão.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="Desde o sing-box 1.13.0" />
+
+Contagem de sondagens TCP keep-alive.
+
+Usa o padrão do sistema se não for definida ou se for definida como `0`.
+
+#### udp_gso
+
+Permite o descarregamento genérico de segmentação (GSO) para respostas UDP a clientes nesta entrada, incluindo transportes QUIC baseados em quic-go.
+
+Omitir este campo ou defini-lo como `true` mantém a detecção automática. Defini-lo como `false` desativa a segmentação de envio preservando os envios e recebimentos UDP em lote comuns.
+Isso não controla o GRO no lado de recebimento nem a opção `gso` do TUN. Protocolos que usam outros mecanismos de rede não são controlados por esta opção.
+
+`SING_BOX_DISABLE_GSO=true`, lida na inicialização do processo, desabilita o GSO globalmente para sing UDP, quic-go, WireGuard, Tailscale e NetBird.
+`QUIC_GO_DISABLE_GSO=true` continua desativando o GSO apenas no quic-go. `udp_gso: true` não pode substituir essas proibições nem limitações da plataforma.
+
 #### udp_fragment
 
 Ativa a fragmentação UDP.
@@ -222,3 +243,11 @@ o endereço original do pacote é enviado na resposta em vez do domínio mapeado
 
 Esta opção é usada para compatibilidade com clientes que
 não suportam receber pacotes UDP com endereços de domínio, como o Surge.
+
+#### proxy_protocol
+
+Analisa o [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) no cabeçalho da conexão.
+
+#### proxy_protocol_accept_no_header
+
+Aceita conexões sem cabeçalho Proxy Protocol.

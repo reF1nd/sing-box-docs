@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // 或 {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // 或 {}
 
   ... // 撥號欄位
 }
@@ -204,6 +207,10 @@ title: Tailscale
 
 用於與其他節點直接連線的[撥號欄位](/configuration/shared/dial/)。
 
+`wireguard_dialer.udp_gso` 控制直連對端 socket（以及 `wireguard_dialer.detour` UDP socket）的 UDP GSO，獨立於頂層撥號欄位。
+
+`wireguard_dialer.detour` 與 `listen_port` 及 `relay_server_port` 衝突。
+
 #### listen_port
 
 <Callout type="info" title="自 sing-box 1.14.0 起" />
@@ -220,6 +227,18 @@ title: Tailscale
 
 要為中繼伺服器通告的靜態端點。
 
+#### tcp_congestion_control
+
+選擇此端點內部 Go TCP 堆疊中本機傳送端的壅塞控制演算法。
+
+可用值：`reno`、`cubic`、`bbr`。省略此欄位將使用預設值 BBR（在此分支版本中）。不支援空值與 `none`。
+
+僅影響由此端點內部 Go TCP 堆疊終止或發起的 TCP 連線，不影響核心 TCP、在 L3 轉送的 TCP、UDP 或內層 QUIC。對端可選擇不同的演算法。此設定僅影響由此端點傳送的資料；例如，當此端點作為出口節點或子網路路由器時，會控制其內部堆疊回傳至 tailnet 對端的 TCP 資料。
+
+無論 `system_interface: false` 或 `system_interface: true` 皆允許設定，但僅套用於由內部 Go TCP 堆疊處理的連線。啟用系統介面不會使此設定影響核心 TCP。
+
+變更演算法並不保證能提升吞吐量；請在實際網路路徑上進行測試。
+
 #### system_interface
 
 為 Tailscale 建立系統 TUN 介面。
@@ -227,6 +246,22 @@ title: Tailscale
 #### system_interface_name
 
 自訂 TUN 介面名稱。預設使用 `tailscale`（macOS 上為 `utun`）。
+
+#### system_interface_gso
+
+<Callout type="info">
+
+僅支援 Linux。
+
+</Callout>
+
+嘗試為系統介面啟用通用分段卸載。
+
+當 `system_interface` 為 `true` 時預設啟用。設為 `false` 可停用。
+
+當 `system_interface` 為 `false` 時，此選項沒有效果。
+
+此選項控制系統介面。關於用來連線至對端的 UDP socket，請參閱 `wireguard_dialer.udp_gso`（[撥號欄位](/configuration/shared/dial/#udp_gso)）。
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ UDP NAT 過期時間。
 
 允許端點在必要時中斷連線。
 
+作用中的出站連線（包含透過 `exit_node` 標籤選項衍生的出站）、參照此端點的 [Tailscale DNS 伺服器](/configuration/dns/server/tailscale/) 中正在進行的查詢，以及 [Tailscale 憑證提供者](/configuration/shared/certificate-provider/tailscale/) 中正在進行的請求，會維持按需活躍狀態並延後暫停，直到閒置為止。`ssh_server` 與 `taildrop_directory` 在閒置時不會持有永久租約。
+
+#### inner_domain_resolver
+
+設定用於解析通過 Tailscale 隧道之連線目標網域名稱的 DNS 解析器。
+
+當此端點被選用於 L3 轉送時，也會使用此解析器解析尚未解析的網域目標。
+
+此選項使用與 [domain_resolver](/configuration/shared/dial/#domain_resolver) 相同的格式。
+
+未設定時，套用現有的 DNS 路由規則與預設 DNS。
+
+此選項不影響控制平面位址的解析；控制平面位址仍使用撥號欄位中的 `domain_resolver`。
+
 ### 撥號欄位
 
 <Callout type="info">
 
-Tailscale 端點中的撥號欄位只控制其如何連線至控制平面，與實際連線無關。
+Tailscale 端點中的撥號欄位僅控制其如何連線至控制平面，與實際連線無關。直連對端的 UDP 連線（包含 `udp_gso`）由 [wireguard_dialer](#wireguard_dialer) 設定。
 
 </Callout>
 

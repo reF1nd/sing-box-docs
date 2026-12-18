@@ -20,6 +20,8 @@ title: Direct
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // ડાયલ ફીલ્ડ
 }
@@ -47,6 +49,20 @@ title: Direct
 
 કનેક્શનનો ગંતવ્ય પોર્ટ ઓવરરાઇડ કરો.
 
+#### direct_domain_strategy
+
+ઉપલબ્ધ મૂલ્યો: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (અથવા સરનામાંઓ જેમ છે તેમ રાખવા માટે ખાલી / `as_is`).
+
+આ `direct` આઉટબાઉન્ડ દ્વારા ડાયલ કરતી વખતે IP સરનામાં ફેમિલીના ક્રમ અથવા ફિલ્ટરિંગને નિયંત્રિત કરે છે. જો ગંતવ્ય સરનામાંઓ હજુ સુધી રિઝોલ્વ ન થયા હોય, તો ડોમેન ગંતવ્યો પહેલા `domain_resolver` (અથવા ડિફોલ્ટ DNS) દ્વારા રિઝોલ્વ કરવામાં આવે છે; `prefer_ipv4` / `prefer_ipv6` સરનામાંઓને ફેમિલી મુજબ સ્થિર રીતે ફરીથી ગોઠવે છે, જ્યારે `ipv4_only` / `ipv6_only` સરનામાંઓને ફિલ્ટર કરે છે અને જો કોઈ મેળ ન ખાય તો નિષ્ફળ જાય છે.
+
+#### proxy_protocol
+
+કનેક્શન હેડરમાં [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) લખો.
+
+પ્રોટોકોલ મૂલ્ય `1` અથવા `2` હોઈ શકે છે.
+
 ### ડાયલ ફીલ્ડ [#dial-fields]
+
+જ્યારે L3 ICMP ફોરવર્ડિંગ માટે Direct પસંદ કરવામાં આવે ત્યારે રિઝોલ્વ ન થયેલા ડોમેન ગંતવ્યોને રિઝોલ્વ કરવા માટે `domain_resolver` ફીલ્ડનો પણ ઉપયોગ થાય છે.
 
 વિગતો માટે [ડાયલ ફીલ્ડ](/configuration/shared/dial/) જુઓ.

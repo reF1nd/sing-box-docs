@@ -20,6 +20,8 @@ title: Direct
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Dial-felter
 }
@@ -47,6 +49,21 @@ Felter til tilsidesættelse af destination er forældede i sing-box 1.11.0 og fj
 
 Tilsidesæt forbindelsens destinationsport.
 
+#### direct_domain_strategy
+
+Tilgængelige værdier: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (eller tom / `as_is` for at beholde adresser, som de er).
+
+Styrer sortering eller filtrering af IP-adressefamilier ved opkald gennem denne `direct`-udgående. Hvis destinationsadresser endnu ikke er opslået, opslås domænedestinationer først via `domain_resolver` (eller standard-DNS); `prefer_ipv4` / `prefer_ipv6` omarrangerer adresser stabilt efter familie, mens `ipv4_only` / `ipv6_only` filtrerer adresser og fejler, hvis ingen matcher.
+
+#### proxy_protocol
+
+Skriv [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) i forbindelsesheaderen.
+
+Protokolværdien kan være `1` eller `2`.
+
 ### Dial-felter [#dial-fields]
+
+Feltet `domain_resolver` bruges også til at opslå ikke-opslåede domænedestinationer,
+når Direct vælges til L3 ICMP-videresendelse.
 
 Se [Dial-felter](/configuration/shared/dial/) for detaljer.

@@ -4,7 +4,15 @@ title: Clash API
 
 <Callout type="info" title="שינויים ב-sing-box 1.15.0">
 
+- ➕ [external_ui_update_interval](#external_ui_update_interval)
 - ⚠️ [external_ui_download_detour](#external_ui_download_detour)
+
+</Callout>
+
+<Callout type="info" title="שינויים ב-sing-box 1.14.0">
+
+- ➕ [external_ui_http_client](#external_ui_http_client)
+- ⏳ [external_ui_download_detour](#external_ui_download_detour)
 
 </Callout>
 
@@ -35,7 +43,8 @@ title: Clash API
   "external_controller": "127.0.0.1:9090",
   "external_ui": "",
   "external_ui_download_url": "",
-  "external_ui_download_detour": "", // או {}
+  "external_ui_http_client": "", // או {}
+  "external_ui_update_interval": "",
   "secret": "",
   "default_mode": "",
   "access_control_allow_origin": [],
@@ -43,6 +52,7 @@ title: Clash API
 
   // הוצא משימוש
 
+  "external_ui_download_detour": "", // או {}
   "store_mode": false,
   "store_selected": false,
   "store_fakeip": false,
@@ -70,9 +80,10 @@ title: Clash API
 
 ```json
 {
-  "external_controller": "0.0.0.0:9090",
-  "external_ui": "dashboard"
-  // "external_ui_download_detour": "direct"
+  "external_controller": "127.0.0.1:9090",
+  "external_ui": "dashboard",
+  "external_ui_http_client": "my-http-client",
+  "secret": "replace-with-a-long-secret"
 }
 ```
 
@@ -82,6 +93,14 @@ title: Clash API
 <Callout type="info">
 
 ניתן להשמיט את סימון מערך ה-JSON ‏[] כאשר התוכן כולל פריט אחד בלבד
+
+</Callout>
+
+<Callout type="info" title="API של נצפות">
+
+כאשר [נצפות ניסיונית](/configuration/experimental/observability/) מופעלת, ה-HTTP API הייעודי שלה
+`/observability/v1` מוצב (mounted) על בקר זה ומוגן באמצעות
+אותו `secret`.
 
 </Callout>
 
@@ -103,7 +122,34 @@ title: Clash API
 
 אם ריק, ייעשה שימוש ב-`https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip`.
 
+#### external_ui_http_client
+
+<Callout type="info" title="החל מ-sing-box 1.14.0" />
+
+לקוח HTTP להורדת ממשק משתמש חיצוני.
+
+ראו [שדות לקוח HTTP](/configuration/shared/http-client/) לפרטים.
+
+אם ריק, ייעשה שימוש בלקוח ה-HTTP המוגדר כברירת מחדל: הלקוח שנבחר על ידי
+[`route.default_http_client`](/configuration/route/#default_http_client), או הרשומה הראשונה ב-`http_clients` ברמה העליונה אם לא צוין תג ברירת מחדל.
+
+כאשר הורדת ממשק משתמש חיצוני מופעלת, תצורת הלקוח מאומתת בעת ההפעלה, גם אם קבצי הממשק כבר קיימים.
+לא ניתן לשלב שדה זה עם `external_ui_download_detour`.
+
+<Callout type="error" title="ברירת המחדל המרומזת הוצאה משימוש ב-sing-box 1.14.0">
+
+אם לא הוגדר לקוח וגם לא detour הורדה מדור קודם, ההורדות נופלות בחזרה ללקוח HTTP מרומז המשתמש ביוצא ברירת המחדל.
+נפילה זו הוצאה משימוש ב-sing-box 1.14.0 ותוסר ב-sing-box 1.16.0. הגדירו `http_clients` או הגדירו שדה זה במפורש.
+
+</Callout>
+
 #### external_ui_download_detour
+
+<Callout type="error" title="הוצא משימוש ב-sing-box 1.14.0">
+
+`external_ui_download_detour` הוצא משימוש ב-sing-box 1.14.0 ויוסר ב-sing-box 1.16.0, השתמשו ב-`external_ui_http_client` במקום זאת.
+
+</Callout>
 
 <Callout type="info" title="שינויים ב-sing-box 1.15.0">
 
@@ -113,7 +159,15 @@ title: Clash API
 
 ה-tag של ה-Outbound שדרכו יורד הממשק החיצוני.
 
-אם ריק, ייעשה שימוש ב-Outbound המוגדר כברירת מחדל.
+#### external_ui_update_interval
+
+<Callout type="info" title="החל מ-sing-box 1.15.0" />
+
+מרווח עדכון עבור ממשק המשתמש החיצוני. מושבת כברירת מחדל (השמיטו שדה זה או הגדירו ל-`0` / `0s` כדי להשבית עדכונים אוטומטיים).
+
+המרווח המזערי הוא שעה אחת.
+
+כאשר `cache_file.enabled` מופעל, שינוי `external_ui_download_url` גורם להורדה מחדש של ממשק המשתמש החיצוני.
 
 #### secret
 

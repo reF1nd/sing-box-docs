@@ -48,7 +48,10 @@ Koncový bod `ikev2-server` je server IKEv2/IPsec ([RFC 7296](https://datatracke
   "advertise_routes": [],
   "dns": [],
   "split_dns_domains": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // nebo {}
   "name": "",
   "mtu": 0,
 
@@ -126,6 +129,12 @@ V případě řetězce jde o tag sdíleného [poskytovatele certifikátů](/conf
 V případě objektu jde o vložený poskytovatel certifikátů. Dostupné typy a pole viz [Poskytovatel certifikátů](/configuration/shared/certificate-provider/).
 
 Koliduje s `certificate`, `certificate_path`, `key` a `key_path`.
+
+Certifikát je vyžádán s identitou názvu domény požadovanou klientem (jeho `remote_id`) jako názvem serveru.
+Pokud klient nepožaduje žádnou identitu nebo jinou než doménovou identitu, je název serveru prázdný,
+takže poskytovatel musí poskytnout certifikát bez něj, například [default_server_name](/configuration/shared/certificate-provider/acme/#default_server_name) poskytovatele ACME.
+
+Pokud je koncový bod `ikev2-server` načítán z dynamického [Poskytovatele](/configuration/provider/) (`remote` nebo `local`), nejsou inline objekty `certificate_provider` podporovány; místo toho odkažte na sdílenou značku `certificate_provider`.
 
 #### pre_shared_key
 
@@ -240,11 +249,47 @@ Názvy pod těmito doménami jsou překládány pomocí předaných DNS serverů
 
 Vyžaduje `dns`.
 
+#### tcp_congestion_control
+
+Vybere algoritmus řízení zahlcení pro lokálního odesílatele v interním Go TCP zásobníku tohoto koncového bodu.
+
+Dostupné hodnoty: `reno`, `cubic`, `bbr`. Vynechání pole použije výchozí hodnotu BBR (v tomto forku). Prázdné hodnoty a `none` nejsou podporovány.
+
+Ovlivňuje pouze TCP připojení ukončená nebo zahájená interním Go TCP zásobníkem tohoto koncového bodu. Neovlivňuje TCP v jádře, TCP předávané na L3, UDP ani vnitřní QUIC. Protějšky mohou zvolit různé algoritmy; například nastavte toto pole na serveru pro řízení stahovaných TCP dat odesílaných jeho interním zásobníkem klientovi.
+
+Povoleno s `system: false` i `system: true`, ale platí pouze pro připojení zpracovávaná interním Go TCP zásobníkem. Povolení systémového rozhraní nezpůsobí, že by toto nastavení ovlivňovalo TCP v jádře.
+
+Změna algoritmu nezaručuje vyšší propustnost; otestujte na skutečné síťové trase.
+
 #### system
 
 Použije systémové rozhraní.
 
 Vyžaduje oprávnění a nesmí kolidovat s existujícími systémovými rozhraními.
+
+#### gso
+
+<Callout type="info">
+
+Podporováno pouze v Linuxu.
+
+</Callout>
+
+Pokusí se povolit obecné odlehčení segmentace (GSO) pro systémové rozhraní.
+
+Ve výchozím nastavení je povoleno, pokud je `system` nastaveno na `true`. Pro zakázání nastavte na `false`.
+
+Tato volba nemá žádný účinek, pokud je `system` nastaveno na `false`.
+
+#### inner_domain_resolver
+
+Nastaví DNS resolver používaný pro cílové názvy domén, když je tento koncový bod vybrán jako odchozí. Platí pro TCP a UDP.
+
+Používá se také k překladu dosud nepřeložených doménových cílů, když je tento koncový bod vybrán pro předávání na L3.
+
+Tato volba používá stejný formát jako [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Pokud není nastavena, použijí se stávající pravidla směrování DNS a výchozí DNS. Cíle zadané IP adresou nevyžadují překlad domény.
 
 #### name
 

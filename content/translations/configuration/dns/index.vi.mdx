@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // hoặc {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // Không còn khuyến nghị sử dụng
@@ -93,11 +97,35 @@ Xung đột với `optimistic`.
 
 Làm cho bộ nhớ đệm của mỗi máy chủ DNS độc lập cho các mục đích đặc biệt. Nếu bật, hiệu năng sẽ giảm nhẹ.
 
+#### round_robin_cache
+
+Xoay vòng thứ tự các địa chỉ trong phản hồi được lưu vào bộ nhớ đệm theo cơ chế round robin.
+
 #### cache_capacity
 
 Dung lượng bộ nhớ đệm LRU.
 
 Giá trị nhỏ hơn 1024 sẽ bị bỏ qua.
+
+#### min_cache_ttl
+
+TTL tối thiểu của bộ nhớ đệm DNS, tính bằng giây.
+
+Các giá trị TTL thấp hơn giá trị này sẽ được tăng lên trước khi phản hồi được lưu vào bộ nhớ đệm và trả về.
+
+`0` tắt giới hạn TTL tối thiểu.
+
+#### max_cache_ttl
+
+TTL tối đa của bộ nhớ đệm DNS, tính bằng giây.
+
+Các giá trị TTL cao hơn giá trị này sẽ được giảm xuống trước khi phản hồi được lưu vào bộ nhớ đệm và trả về.
+
+`0` tắt giới hạn TTL tối đa. Để cả hai tùy chọn không được thiết lập sẽ giữ nguyên TTL lấy từ phản hồi DNS.
+
+Nếu `min_cache_ttl` lớn hơn `max_cache_ttl` khác không, `min_cache_ttl` sẽ được dùng làm cả hai giới hạn.
+
+Hành động `rewrite_ttl` ở cấp quy tắc được áp dụng sau các giới hạn này và có mức ưu tiên cao hơn.
 
 #### optimistic
 
@@ -143,6 +171,14 @@ Lưu ánh xạ ngược của địa chỉ IP sau khi phản hồi truy vấn DN
 
 Vì quá trình này dựa vào việc ứng dụng phân giải tên miền trước khi gửi yêu cầu, nó có thể
 gặp vấn đề trong các môi trường như macOS, nơi DNS được hệ thống proxy và lưu đệm.
+
+#### allow_resolver_discovery
+
+Cho phép các truy vấn khám phá trình phân giải tuân theo các quy tắc DNS và quy trình chọn máy chủ thông thường.
+
+Mặc định bị tắt. Khi tắt, các truy vấn SVCB có tên bắt đầu bằng `_dns.` (không phân biệt chữ hoa/thường), chẳng hạn như `_dns.resolver.arpa.`, sẽ nhận được phản hồi thành công rỗng (`NOERROR`) trước khi các quy tắc DNS hoặc máy chủ thượng nguồn được kiểm tra.
+
+Đặt thành `true` để bỏ cơ chế từ chối tích hợp sẵn này. Các quy tắc DNS vẫn có thể từ chối những truy vấn này. Các loại truy vấn và tên khác không bị ảnh hưởng.
 
 #### client_subnet
 

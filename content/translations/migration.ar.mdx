@@ -126,16 +126,19 @@ title: الترحيل
 - بالنسبة إلى HTTP/2، انسخ قيمة `stream_receive_window` إلى `connection_receive_window`، ثم اقسم `stream_receive_window` على اثنين.
 - بالنسبة إلى QUIC، أعد تسمية `quic_session_receive_window` إلى `connection_receive_window`.
 
-### ترحيل عناوين IP المسموح بها في WireGuard [#migrate-wireguard-allowed-ips]
+### عناوين IP المسموح بها في WireGuard واختيار القرين [#migrate-wireguard-allowed-ips]
 
-منذ sing-box 1.15.0، يُختار أقران WireGuard باستخدام خيار الوسم
-[peer](/configuration/endpoint/wireguard/#peer) بدلًا من `allowed_ips`.
+في المشروع الأصلي sing-box 1.15.0، تتحوّل أقران WireGuard إلى خيار الوسم
+[peer](/configuration/endpoint/wireguard/#peer) وتُهمل `allowed_ips`.
+في تفريعة reF1nd، **يُحتفَظ بالخيار `peers[].allowed_ips` بصورة دائمة دون تحذير إهمال** ويمكن دمجه مع `peers[].tag` في نقطة النهاية نفسها:
 
-أزل `allowed_ips` من الأقران. لاستخدام أقران غير القرين الأول،
-عيّن `tag` لها وحدّد خيار الوسم `peer`.
+- تستمر إعدادات `allowed_ips` الصريحة متعددة الأقران الحالية في العمل دون حاجة إلى ترحيل.
+- يطابق حذف `allowed_ips` من جميع الأقران سلوك المشروع الأصلي sing-box 1.15.0 (يحصل القرين الأول على `0.0.0.0/0` و`::/0`؛ وتُختار الأقران الأخرى عبر `tag`).
+- بالنسبة لشبكات الطبقة L3 متعددة الأقران مع `system: true` (حيث تصل عدة أقران إلى خدمات مرتبطة بعنوان واجهة WireGuard مع الحفاظ على عنوان IP المصدر الحقيقي لنفقها)، احتفظ بقيم `allowed_ips` الصريحة على أولئك الأقران — إذ إن الترحيل إلى وضع الوسم مع الحذف الكامل في المشروع الأصلي يوجِّه الأقران غير الأول عبر مكدسات الأقران في فضاء المستخدم بدلًا من واجهة النظام.
+- يمكنك إضافة `tag` مباشرةً إلى الأقران المزوَّدة بـ `allowed_ips` (التي يقتصر مكدسها في فضاء المستخدم على الصادر فقط)، و/أو إضافة أقران خروج تعتمد على الوسم فقط مع حذف `allowed_ips` في نقطة النهاية نفسها.
 
-<Tabs items={["مُهمَل", "بعد الترحيل"]}>
-<Tab value="مُهمَل">
+<Tabs items={["مسارات صريحة", "اختيار متوافق مع المشروع الأصلي", "توجيه مختلط"]}>
+<Tab value="مسارات صريحة">
 
 ```json
 {
@@ -143,14 +146,16 @@ title: الترحيل
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -158,7 +163,7 @@ title: الترحيل
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -167,7 +172,7 @@ title: الترحيل
 ```
 
 </Tab>
-<Tab value="بعد الترحيل">
+<Tab value="اختيار متوافق مع المشروع الأصلي">
 
 ```json
 {
@@ -197,6 +202,60 @@ title: الترحيل
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="توجيه مختلط">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

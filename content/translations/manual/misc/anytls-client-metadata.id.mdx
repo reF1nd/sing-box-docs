@@ -57,6 +57,10 @@ memungkinkan pengguna menetapkan nilai kustom.
 Karena implementasi server sumber terbuka tidak menggunakan informasi ini dan
 informasi ini tidak memiliki kegunaan yang sah, perubahan ini tidak dianggap sebagai perubahan yang merusak kompatibilitas.
 
+### 2026-08-05
+
+Untuk kompatibilitas, metadata klien bawaan sekarang digunakan saat `client_metadata` tidak disertakan. String kosong eksplisit tetap mengirim nilai kosong.
+
 ## Rekomendasi
 
 Kami merekomendasikan agar protokol AnyTLS menghapus metadata klien, atau menggantinya

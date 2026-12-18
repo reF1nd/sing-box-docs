@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // o {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // oppure {}
 
   ... // Campi di connessione
 }
@@ -204,6 +207,10 @@ Ignora le regioni DERP fornite dal server di coordinamento.
 
 [Campi di connessione](/configuration/shared/dial/) usati per le connessioni dirette ad altri nodi.
 
+`wireguard_dialer.udp_gso` controlla il GSO UDP per i socket diretti verso i peer (e per i socket UDP di `wireguard_dialer.detour`), indipendentemente dai campi di connessione di livello superiore.
+
+`wireguard_dialer.detour` è in conflitto con `listen_port` e `relay_server_port`.
+
 #### listen_port
 
 <Callout type="info" title="Da sing-box 1.14.0" />
@@ -220,6 +227,18 @@ La porta su cui ascoltare le connessioni relay in ingresso da altri nodi Tailsca
 
 Endpoint statici da annunciare per il server relay.
 
+#### tcp_congestion_control
+
+Seleziona l'algoritmo di controllo della congestione per il mittente locale nello stack TCP Go interno di questo endpoint.
+
+Valori disponibili: `reno`, `cubic`, `bbr`. Omettendo il campo viene utilizzato il valore predefinito, BBR (in questo fork). I valori vuoti e `none` non sono supportati.
+
+Influisce solo sulle connessioni TCP terminate o avviate dallo stack TCP Go interno di questo endpoint. Non influisce sul TCP del kernel, sul TCP inoltrato a livello L3, su UDP o sul QUIC interno. I peer possono selezionare algoritmi diversi. L'impostazione influisce solo sui dati inviati da questo endpoint; ad esempio, quando questo endpoint funge da exit node o router di sottorete, controlla i dati TCP inviati dal suo stack interno ai peer della tailnet.
+
+Consentito sia con `system_interface: false` sia con `system_interface: true`, ma si applica solo alle connessioni gestite dallo stack TCP Go interno. L'abilitazione dell'interfaccia di sistema non fa sì che questa impostazione influisca sul TCP del kernel.
+
+Cambiare algoritmo non garantisce un throughput più elevato; eseguire test sul percorso di rete effettivo.
+
 #### system_interface
 
 Crea un’interfaccia TUN di sistema per Tailscale.
@@ -227,6 +246,22 @@ Crea un’interfaccia TUN di sistema per Tailscale.
 #### system_interface_name
 
 Nome personalizzato dell’interfaccia TUN. Per impostazione predefinita viene usato `tailscale` (o `utun` su macOS).
+
+#### system_interface_gso
+
+<Callout type="info">
+
+Supportato solo su Linux.
+
+</Callout>
+
+Tenta di abilitare il generic segmentation offload per l'interfaccia di sistema.
+
+Abilitato per impostazione predefinita quando `system_interface` è `true`. Impostare su `false` per disabilitare.
+
+Questa opzione non ha effetto quando `system_interface` è `false`.
+
+Questa opzione controlla l'interfaccia di sistema. Per i socket UDP utilizzati per raggiungere i peer, vedere `wireguard_dialer.udp_gso` ([Campi di connessione](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ Per impostazione predefinita viene usato `Taildrop`.
 
 Consente di disconnettere l’endpoint quando necessario.
 
+Le connessioni in uscita attive (incluse le uscite derivate tramite l'opzione di tag `exit_node`), le query in corso da un [server DNS Tailscale](/configuration/dns/server/tailscale/) che fa riferimento a questo endpoint e le richieste in corso da un [fornitore di certificati Tailscale](/configuration/shared/certificate-provider/tailscale/) mantengono lo stato attivo su richiesta (on-demand) e rinviano la sospensione fino all'inattività. `ssh_server` e `taildrop_directory` non mantengono lease permanenti mentre sono inattivi.
+
+#### inner_domain_resolver
+
+Imposta il risolutore DNS utilizzato per risolvere i nomi di dominio di destinazione delle connessioni che attraversano il tunnel Tailscale.
+
+Viene utilizzato anche per risolvere le destinazioni di dominio non risolte quando questo endpoint viene selezionato per l'inoltro a livello L3.
+
+Questa opzione utilizza lo stesso formato di [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Quando non è impostata, si applicano le regole di routing DNS esistenti e il DNS predefinito.
+
+Questa opzione non influisce sulla risoluzione dell'indirizzo del piano di controllo, che continua a utilizzare `domain_resolver` dai campi di connessione.
+
 ### Campi di connessione [#dial-fields]
 
 <Callout type="info">
 
-Negli endpoint Tailscale, i campi di connessione controllano solo il modo in cui si connette al piano di controllo e non hanno nulla a che fare con le connessioni effettive.
+I Campi di connessione negli endpoint Tailscale controllano solo come ci si connette al piano di controllo e non hanno nulla a che vedere con le connessioni effettive. Le connessioni UDP dirette verso i peer (incluso `udp_gso`) vengono configurate tramite [wireguard_dialer](#wireguard_dialer).
 
 </Callout>
 

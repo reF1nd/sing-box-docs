@@ -15,6 +15,7 @@ title: Snell
 
   "version": 5,
   "psk": "password",
+  "multi_user_authentication": "userkey",
   "users": [
     {
       "name": "sekai",
@@ -35,7 +36,7 @@ title: Snell
   ... // Listen-mezők
 
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "users": [
     {
       "name": "sekai",
@@ -56,27 +57,35 @@ Részletekért lásd: [Listen-mezők](/configuration/shared/listen/).
 
 **Kötelező**
 
-A Snell protokoll verziója: `5` vagy `6`.
+A Snell-protokoll verziója, az `5` vagy `6` értékek egyike.
 
-Az `5`-ös verzió támogatja a HTTP obfuszkációt (`obfs_mode`); a `6`-os verzió ezt forgalomformázással (`mode`) váltja fel, és 12–255 bájtos `psk` kulcsot követel meg.
+Az `5` verzió támogatja a HTTP-obfuszkációt és a QUIC Proxy Mode módot. A `6` verzió az
+obfuszkációt forgalomalakítással váltja fel, és 12–255 bájtos PSK-kat igényel.
 
-<Callout type="info">
-
-Mivel szándékosan nem támogatjuk a Snell v5 QUIC proxymódját, a v5 hálózati protokoll gyakorlatilag megegyezik a v4-gyel, ezért nincs külön v4 szerver vagy v5 kliens.
-
-</Callout>
+A Surge-kompatibilitás érdekében a `6` verziójú bejövő UDP-n is figyel a Snell-porton,
+és elfogadja a régi v5 QUIC Proxy drótformátumot. A szabványos v6 UDP-forgalom
+továbbra is UDP over TCP megoldást használ.
 
 #### psk
 
-**Kötelező**
-
-Az előre megosztott kulcs (pre-shared key).
+Egyfelhasználós és `userkey` többfelhasználós módban kötelező. A `psk` többfelhasználós
+módban elhagyandó.
 
 #### users
 
-Snell felhasználók.
+Snell-felhasználók.
 
-Ha be van állítva, a szerver többfelhasználós módban fut: minden bejegyzés egy `name` (opcionális, a naplókban használatos) és egy `userkey` (a felhasználó kulcsa) mezővel rendelkezik.
+A `multi_user_authentication: userkey` beállításnál minden felhasználónak tartalmaznia kell a `userkey` mezőt,
+és nem tartalmazhatja a `psk` mezőt. A `multi_user_authentication: psk` beállításnál minden felhasználónak
+önálló `psk` mezőt kell tartalmaznia, és nem tartalmazhatja a `userkey` mezőt.
+
+#### multi_user_authentication
+
+Többfelhasználós hitelesítési mód, a `userkey` vagy `psk` értékek egyike. Alapértelmezés szerint
+`userkey`. Ez az opció csak a `users` konfigurálása esetén érvényes.
+
+A `psk` mód támogatja a v5, valamint a v6 `default` / `unshaped` módját. A v6 `unsafe-raw`
+mód esetén nem használható, mivel ott a protokoll nem alkalmazza kriptográfiai célra a PSK-t.
 
 #### obfs_mode
 
@@ -85,6 +94,9 @@ Ha be van állítva, a szerver többfelhasználós módban fut: minden bejegyzé
 HTTP obfuszkációs mód: `none` vagy `http`.
 
 Alapértelmezés szerint `none`.
+
+A TLS simple-obfs szándékosan nem támogatott. Ha TLS-álcázásra van szükség, használjon egy
+[ShadowTLS](/configuration/inbound/shadowtls/) bejövőt a Snell előtt.
 
 #### mode
 

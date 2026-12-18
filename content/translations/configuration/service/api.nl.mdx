@@ -12,6 +12,14 @@ Android (via de functie voor afstandsbediening), of via het
 
 De server accepteert ook [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md)-verzoeken.
 
+De meegeleverde `sing-box api`-client kan deze service bevragen. Gebruik voor eBPF-runtimediagnose
+`sing-box api ebpf`; voeg `--deep` toe voor inspectie op aanvraag van
+eigen programma's en maps. Zie [eBPF-probleemoplossing](/manual/misc/ebpf-troubleshooting/).
+
+Wanneer [experimentele waarneembaarheid](/configuration/experimental/observability/) is ingeschakeld,
+wordt de speciale `/observability/v1` HTTP-API ook op deze listener gekoppeld en gebruikt deze
+dezelfde `secret`- en TLS-configuratie.
+
 ### Structuur [#structure]
 
 ```json

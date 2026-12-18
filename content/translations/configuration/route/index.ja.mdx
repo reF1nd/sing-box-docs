@@ -58,6 +58,7 @@ title: ルート
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // または {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,8 @@ Linux、Windows、およびmacOSでのみサポートされています。
 
 `process_name`、`process_path`、または`process_path_regex`ルールが存在する場合、プロセスパスの検索は自動的に有効になります。
 
+Android CLIでは、ソケットUIDから最初にアプリケーションパッケージを識別します。ログ出力やパッケージ/ユーザールールでは、識別済みアプリケーションに対してprocfsファイルディスクリプタスキャンを強制せずこの識別情報を使用するため、実行ファイルパスが取得できない場合があります。`process_name`、`process_path`、または `process_path_regex` を使用するルールでは、マッチングに必要な場合に引き続き完全なパスを解決します。パッケージにマッピングされないネイティブプロセスでは、ベストエフォートでパス情報を取得するために短期間のスナップショットを使用します。
+
 #### find_neighbor
 
 <Callout type="info" title="sing-box 1.14.0以降" />
@@ -187,7 +190,7 @@ LinuxとmacOSでのみサポートされています。
 
 <Callout type="info" title="sing-box 1.14.0以降" />
 
-リモートルールセットが使用するデフォルトの[HTTPクライアント](/configuration/shared/http-client/)のタグ。
+リソースのダウンロードに使用するデフォルトの [HTTPクライアント](/configuration/shared/http-client/) のタグです。
 
 空で`http_clients`が定義されている場合は、最初のHTTPクライアントが使用されます。
 
@@ -196,6 +199,17 @@ LinuxとmacOSでのみサポートされています。
 詳細は[ダイヤルフィールド](/configuration/shared/dial/#domain_resolver)を参照してください。
 
 `outbound.domain_resolver`で上書きできます。
+
+#### default_domain_match_strategy
+
+ルールに [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy) が設定されていない場合に、ドメインルーティングルール（およびソース形式のルールセット）で一致対象とするホスト名を選択するためのデフォルト戦略です。
+
+利用可能な値:
+
+- `as_is` / `prefer_sniffhost`（デフォルト）: スニッフィングされたホスト名を優先し、利用できない場合は元の宛先ドメインにフォールバックします。
+- `prefer_fqdn`: 元の宛先ドメインを優先し、利用できない場合はスニッフィングされたホスト名にフォールバックします。
+
+`fqdn_only` および `sniffhost_only` は個別のルールでのみ許可され、`default_domain_match_strategy` としては使用できません。
 
 #### default_network_strategy
 

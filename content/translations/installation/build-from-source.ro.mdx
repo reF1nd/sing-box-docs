@@ -49,6 +49,8 @@ sau
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+Pe Windows, `make` și `make install` plasează automat fișierul `wintun.dll` corespunzător lângă `sing-box.exe`. Dacă rulați `go build` direct și activați Windows TUN, copiați `wintun.dll` pentru arhitectura țintă (`amd64`, `arm64` sau `386`) în același director cu `sing-box.exe` (de exemplu prin `go run ./cmd/internal/stage_wintun <arch> <output_dir>`).
+
 ## Etichete de compilare [#build-tags]
 
 | Etichetă de compilare              | Activată implicit    | Descriere                                                                                                                                                                                                                                                                                                                       |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api`                   | ✅     | Compilare cu suport Clash API; consultați [Clash API](/configuration/experimental/clash-api/).                                                                                                                                                                                                                                  |
 | `with_v2ray_api`                   | ❌    | Compilare cu suport V2Ray API; consultați [V2Ray API](/configuration/experimental/v2ray-api/).                                                                                                                                                                                                                                  |
 | `with_gvisor`                      | ❌    | Compilare cu suport gVisor, necesară pentru [stivele TUN](/configuration/inbound/tun/#stack) învechite `gvisor` / `mixed`.                                                                                                                                                                                                      |
+| `with_ebpf`                        | ❌     | Construiește runtime-ul pure-Go pentru intrarea eBPF experimentală pe Linux sau Android. Consultați [intrarea eBPF](/configuration/inbound/ebpf/). |
 | `with_tailscale`                   | ✅     | Compilare cu suport Tailscale; consultați [punctul final Tailscale](/configuration/endpoint/tailscale/), [serverul DNS Tailscale](/configuration/dns/server/tailscale/), [furnizorul de certificate Tailscale](/configuration/shared/certificate-provider/tailscale/), [intrarea Tailcat](/configuration/inbound/tailcat/), [ieșirea Tailcat](/configuration/outbound/tailcat/) și [serviciul DERP](/configuration/service/derp/). |
 | `with_netbird`                     | ✅     | Compilare cu suport NetBird; consultați [punctul final NetBird](/configuration/endpoint/netbird/) și [serverul DNS NetBird](/configuration/dns/server/netbird/). |
 | `with_naive_outbound`              | ✅     | Compilare cu suport pentru ieșirea NaiveProxy; consultați [ieșirea NaiveProxy](/configuration/outbound/naive/).                                                                                                                                                                                                                 |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0`             | ✅     | Indică faptul că compilarea utilizează indicatorul de linker `-checklinkname=0`. Obligatoriu împreună cu `badlinkname`.                                                                                                                                                                                                         |
 
 Nu este recomandat să modificați lista implicită de etichete de compilare decât dacă știți exact ce adăugați.
+
+### eBPF
+
+Eticheta de compilare `with_ebpf` activează intrarea eBPF pe Linux și Android.
+Obiectele încorporate sunt furnizate de sing-ebpf; compilările normale nu necesită cgo,
+un Android NDK, clang sau libbpf.
+Compilările de împachetare desktop Linux SFL adaugă automat `with_ebpf` prin `cmd/internal/build_boxdd`.
+
+Sursele native, generarea obiectelor și mentenanța ABI aparțin proiectului
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md).
+Consultați [Cerințe kernel](/manual/misc/ebpf-kernel-requirements/) pentru implementare.
 
 ## Indicatori de linker [#linker-flags]
 
@@ -91,7 +105,7 @@ Listele implicite de etichete de compilare și indicatorii de linker sunt dispon
 | Fișier | Descriere |
 |--------|-----------|
 | `release/DEFAULT_BUILD_TAGS` | Implicit pentru Linux (arhitecturi comune), Darwin și Android. |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Implicit pentru Windows (include `with_purego`). |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Implicit pentru Windows `amd64` și `arm64` (include `with_purego`). Compilările normale pentru Windows `386` și cele legacy pentru Windows 7 nu includ `with_naive_outbound`/`with_purego` și utilizează `release/DEFAULT_BUILD_TAGS_OTHERS` (Windows 7 elimină suplimentar `with_usbip`). |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | Implicit pentru alte platforme (fără `with_naive_outbound`). |
 | `release/LDFLAGS` | Indicatori de linker obligatorii (consultați mai sus). |
 

@@ -49,6 +49,8 @@ of
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+Onder Windows plaatsen `make` en `make install` automatisch de bijbehorende `wintun.dll` naast `sing-box.exe`. Als je `go build` rechtstreeks uitvoert en Windows TUN inschakelt, plaats dan de `wintun.dll` voor jouw doelarchitectuur (`amd64`, `arm64` of `386`) in dezelfde map als `sing-box.exe` (bijvoorbeeld via `go run ./cmd/internal/stage_wintun <arch> <output_dir>`).
+
 ## Buildtags [#build-tags]
 
 | Buildtag | Standaard ingeschakeld | Beschrijving |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api`                   | ✅     | Compileer met Clash API-ondersteuning, zie [Clash API](/configuration/experimental/clash-api/). |
 | `with_v2ray_api`                   | ❌    | Compileer met V2Ray API-ondersteuning, zie [V2Ray API](/configuration/experimental/v2ray-api/). |
 | `with_gvisor`                      | ❌     | Compileer met gVisor-ondersteuning, vereist voor de verouderde [Tun-stacks](/configuration/inbound/tun/#stack) `gvisor` / `mixed`. |
+| `with_ebpf`                        | ❌     | Bouw de pure Go-runtime voor de experimentele inkomende eBPF-listener op Linux of Android. Zie [inkomende eBPF-listener](/configuration/inbound/ebpf/). |
 | `with_tailscale`                   | ✅     | Compileer met Tailscale-ondersteuning, zie [Tailscale-endpoint](/configuration/endpoint/tailscale/), [Tailscale-DNS-server](/configuration/dns/server/tailscale/), [Tailscale-certificaatprovider](/configuration/shared/certificate-provider/tailscale/), [Tailcat-inbound](/configuration/inbound/tailcat/), [Tailcat-outbound](/configuration/outbound/tailcat/) en [DERP-service](/configuration/service/derp/). |
 | `with_netbird`                     | ✅     | Compileer met NetBird-ondersteuning, zie [NetBird-endpoint](/configuration/endpoint/netbird/) en [NetBird-DNS-server](/configuration/dns/server/netbird/).                                                                   |
 | `with_naive_outbound`              | ✅     | Compileer met ondersteuning voor de NaiveProxy-outbound, zie [NaiveProxy-outbound](/configuration/outbound/naive/). |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0`             | ✅     | Geeft aan dat de build de linkervlag `-checklinkname=0` gebruikt. Vereist in combinatie met `badlinkname`. |
 
 Het wordt afgeraden de standaardlijst met buildtags te wijzigen, tenzij je precies weet wat je toevoegt.
+
+### eBPF
+
+De buildtag `with_ebpf` schakelt de inkomende eBPF-listener in op Linux en Android.
+Ingebedde objecten worden geleverd door sing-ebpf; normale builds vereisen geen cgo,
+Android NDK, clang of libbpf.
+SFL-builds voor Linux-desktoppackaging voegen `with_ebpf` automatisch toe via `cmd/internal/build_boxdd`.
+
+Native broncode, objectgeneratie en ABI-onderhoud horen thuis in
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md).
+Zie [Kernelvereisten](/manual/misc/ebpf-kernel-requirements/) voor de uitrol.
 
 ## Linkervlaggen [#linker-flags]
 
@@ -91,7 +105,7 @@ De standaardlijsten met buildtags en de linkervlaggen zijn als bestanden in de r
 | Bestand | Beschrijving |
 |------|-------------|
 | `release/DEFAULT_BUILD_TAGS` | Standaard voor Linux (gangbare architecturen), Darwin en Android. |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Standaard voor Windows (inclusief `with_purego`). |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Standaard voor Windows `amd64` en `arm64` (inclusief `with_purego`). Normale Windows `386`- en verouderde Windows 7-builds bevatten geen `with_naive_outbound`/`with_purego` en gebruiken `release/DEFAULT_BUILD_TAGS_OTHERS` (Windows 7 laat bovendien `with_usbip` weg). |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | Standaard voor overige platforms (zonder `with_naive_outbound`). |
 | `release/LDFLAGS` | Vereiste linkervlaggen (zie hierboven). |
 

@@ -49,6 +49,8 @@ TAGS="tag_a tag_b" make
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+در Windows، دستورات `make` و `make install` به‌طور خودکار فایل `wintun.dll` متناظر را در کنار `sing-box.exe` قرار می‌دهند. اگر مستقیماً `go build` را اجرا می‌کنید و Windows TUN را فعال می‌کنید، فایل `wintun.dll` مربوط به معماری هدف خود (`amd64`، `arm64` یا `386`) را در همان دایرکتوری `sing-box.exe` قرار دهید (برای مثال از طریق `go run ./cmd/internal/stage_wintun <arch> <output_dir>`).
+
 ## برچسب‌های ساخت [#build-tags]
 
 | برچسب ساخت                          | فعال به‌صورت پیش‌فرض | توضیحات                                                                                                                                                                                                                                                                                                          |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api`                   | ✅     | ساخت با پشتیبانی از Clash API؛ ببینید: [Clash API](/configuration/experimental/clash-api/).                                                                                                                                                                                                                                         |
 | `with_v2ray_api`                   | ❌    | ساخت با پشتیبانی از V2Ray API؛ ببینید: [V2Ray API](/configuration/experimental/v2ray-api/).                                                                                                                                                                                                                                         |
 | `with_gvisor`                      | ❌     | ساخت با پشتیبانی از gVisor؛ مورد نیاز [stackهای Tun](/configuration/inbound/tun/#stack) منسوخ‌شدهٔ `gvisor` / `mixed`.                                                                                                                                                                   |
+| `with_ebpf`                        | ❌     | ساخت زمان اجرای تماماً Go برای ورودی آزمایشی eBPF در Linux یا Android. [ورودی eBPF](/configuration/inbound/ebpf/) را ببینید. |
 | `with_tailscale`                   | ✅     | ساخت با پشتیبانی از Tailscale؛ ببینید: [Endpoint از نوع Tailscale](/configuration/endpoint/tailscale/)، [سرور DNS از نوع Tailscale](/configuration/dns/server/tailscale/)، [ارائه‌دهندهٔ گواهی Tailscale](/configuration/shared/certificate-provider/tailscale/)، [ورودی Tailcat](/configuration/inbound/tailcat/)، [خروجی Tailcat](/configuration/outbound/tailcat/) و [سرویس DERP](/configuration/service/derp/). |
 | `with_netbird`                     | ✅     | ساخت با پشتیبانی از NetBird؛ ببینید: [Endpoint از نوع NetBird](/configuration/endpoint/netbird/) و [سرور DNS از نوع NetBird](/configuration/dns/server/netbird/).                                                                                                                                                                    |
 | `with_naive_outbound`              | ✅     | ساخت با پشتیبانی از خروجی NaiveProxy؛ ببینید: [خروجی NaiveProxy](/configuration/outbound/naive/).                                                                                                                                                                                                                             |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0`             | ✅     | نشان می‌دهد که ساخت از پرچم لینکر `-checklinkname=0` استفاده می‌کند. همراه با `badlinkname` الزامی است.                                                                                                                                                                                                                            |
 
 تغییر فهرست پیش‌فرض برچسب‌های ساخت توصیه نمی‌شود، مگر اینکه واقعاً بدانید چه چیزی را اضافه می‌کنید.
+
+### eBPF
+
+تگ ساخت `with_ebpf` ورودی eBPF را در Linux و Android فعال می‌کند.
+اشیاء تعبیه‌شده توسط sing-ebpf تأمین می‌شوند؛ ساخت‌های عادی نیازی به cgo،
+Android NDK، clang یا libbpf ندارند.
+ساخت‌های بسته‌بندی دسکتاپ Linux در SFL به‌صورت خودکار `with_ebpf` را از طریق `cmd/internal/build_boxdd` اضافه می‌کنند.
+
+سورس‌های بومی، تولید اشیاء و نگهداری ABI متعلق به
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md) هستند.
+برای استقرار، [نیازمندی‌های هسته](/manual/misc/ebpf-kernel-requirements/) را ببینید.
 
 ## پرچم‌های لینکر [#linker-flags]
 
@@ -91,7 +105,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | فایل | توضیحات |
 |------|-------------|
 | `release/DEFAULT_BUILD_TAGS` | پیش‌فرض برای Linux (معماری‌های رایج)، Darwin و Android. |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | پیش‌فرض برای Windows (شامل `with_purego`). |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | پیش‌فرض برای Windows `amd64` و `arm64` (شامل `with_purego`). بیلدهای عادی Windows `386` و بیلدهای قدیمی Windows 7 شامل `with_naive_outbound`/`with_purego` نیستند و از `release/DEFAULT_BUILD_TAGS_OTHERS` استفاده می‌کنند (Windows 7 علاوه بر این `with_usbip` را هم حذف می‌کند). |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | پیش‌فرض برای سایر سکوها (بدون `with_naive_outbound`). |
 | `release/LDFLAGS` | پرچم‌های لینکر الزامی (بالا را ببینید). |
 

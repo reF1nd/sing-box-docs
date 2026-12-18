@@ -33,6 +33,8 @@ Značka [klientského koncového bodu SSTP](/configuration/endpoint/sstp-client/
 
 Dopyty DNS sa odosielajú cez tento koncový bod na servery DNS ohlásené serverom SSTP.
 
+Keď odkazovaný koncový bod používa `on_demand`, aktívne dotazy DNS ho prebudia a viaceré servery DNS typu `sstp`, ktoré odkazujú na ten istý koncový bod, nezávisle udržiavajú jeho aktivitu, kým prebiehajú dotazy.
+
 #### accept_default_resolvers
 
 Pre dopyty mimo ohlásených vyhľadávacích domén použije servery DNS siete VPN.

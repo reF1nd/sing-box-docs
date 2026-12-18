@@ -24,6 +24,12 @@ title: Başlıksız Kural
 
 </Callout>
 
+### domain_match_strategy
+
+Kaynak biçimli varsayılan ve mantıksal kurallar `domain_match_strategy` seçeneğini destekler. Mantıksal kurallar stratejilerini strateji belirtmeyen alt kurallara aktarır; aksi hâlde yönlendirme düzeyindeki varsayılan uygulanır.
+
+Mevcut ikili kural kümesi biçimi açık bir stratejiyi koruyamaz. Bu tür kuralları derlemek bir hata döndürür; kaynak biçimini kullanın. iOS’ta bu kaynak kurallar mmap depolamaya dönüştürülmek yerine bellekte kalır.
+
 ### Yapı [#structure]
 
 ```json
@@ -246,7 +252,7 @@ Düzenli ifade kullanarak Android paket adını eşleştirir.
 
 <Callout type="info">
 
-Yalnızca Android ve Apple platformlarındaki grafik istemcilerde desteklenir.
+Yalnızca Android ve Apple platformlarındaki grafik istemcilerde ve Android çekirdeğinde desteklenir.
 
 </Callout>
 

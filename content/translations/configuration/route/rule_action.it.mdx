@@ -74,7 +74,7 @@ Vedi i campi di `route-options` qui sotto.
 
 <Callout type="info">
 
-Supportato solo su Linux con `auto_redirect` abilitato.
+TUN su Linux supporta il bypass nel kernel con `auto_redirect` abilitato. Anche l'[inbound eBPF](/configuration/inbound/ebpf/) su Linux e Android può applicare un insieme limitato di regole di bypass statiche prima dell'intercettazione.
 
 </Callout>
 
@@ -89,9 +89,7 @@ Supportato solo su Linux con `auto_redirect` abilitato.
 
 `bypass` aggira sing-box a livello di kernel per le connessioni `auto_redirect` in fase di pre-match.
 
-Per le connessioni non `auto_redirect` e le connessioni già stabilite,
-se `outbound` è specificato, il comportamento è identico a `route`;
-in caso contrario, la regola viene saltata.
+Quando una connessione raggiunge il normale instradamento nello spazio utente, se `outbound` è specificato, il comportamento è uguale a `route`; altrimenti la regola verrà saltata.
 
 #### outbound
 
@@ -103,8 +101,7 @@ Le [opzioni del tag](/configuration/shared/tag-options/) sono supportate.
 
 Tag dell’outbound di destinazione.
 
-Se non specificato, la regola corrisponde solo in [pre-match](/configuration/shared/pre-match/)
-da `auto_redirect` e viene saltata negli altri contesti.
+Se non specificata, la regola si applica solo durante il [pre-match](/configuration/shared/pre-match/) da auto redirect o quando l'[inbound eBPF](/configuration/inbound/ebpf/) può installarla nel kernel, e verrà saltata in altri contesti.
 
 #### Campi di route-options [#route-options-fields-1]
 
@@ -137,7 +134,7 @@ Le connessioni non TUN e le connessioni già stabilite vengono semplicemente chi
 Per le connessioni TCP e UDP:
 
 - `default`: Risponde con TCP RST per le connessioni TCP e ICMP port unreachable per i pacchetti UDP.
-- `drop`: Scarta i pacchetti.
+- `drop`: Scarta i pacchetti. Quando compilate dal data plane TC dell'[inbound eBPF](/configuration/inbound/ebpf/#static-pre-match), le regole `drop` esplicite scartano silenziosamente nel kernel le porte di destinazione corrispondenti senza inviare TCP RST né errori ICMP.
 
 Per le richieste ICMP echo:
 

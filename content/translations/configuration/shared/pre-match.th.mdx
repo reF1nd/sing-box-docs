@@ -29,7 +29,7 @@ title: การจับคู่ล่วงหน้า
 
 #### reject
 
-ปฏิเสธด้วย TCP RST / ICMP unreachable
+ปฏิเสธด้วย TCP RST / ICMP unreachable กฎ TC `drop` แบบคงที่ที่คอมไพล์โดย [eBPF inbound](/configuration/inbound/ebpf/#static-pre-match) จะทิ้งแพ็กเก็ตอย่างเงียบๆ โดยไม่สร้าง TCP RST หรือข้อผิดพลาด ICMP
 
 ดูรายละเอียดที่ [reject](/configuration/route/rule_action/#reject)
 
@@ -50,11 +50,10 @@ title: การจับคู่ล่วงหน้า
 - การเชื่อมต่อ ICMP: outbound แบบ Direct และ Bridge รวมถึง endpoint
 - การเชื่อมต่อ TCP และ UDP: outbound แบบ Bridge รวมถึง endpoint
 
-การส่งต่อระดับ L3 ยังมีผลเมื่อไม่มีกฎใดตรงกันและ outbound เริ่มต้นเป็นเป้าหมาย
-ที่รองรับ สำหรับกลุ่ม outbound จะใช้ outbound ที่เลือกอยู่ในขณะนั้น
+การส่งต่อในระดับ L3 จะมีผลเมื่อไม่มีกฎใดตรงกันและขาออกเริ่มต้นเป็นเป้าหมายที่รองรับด้วย
+สำหรับกลุ่มขาออก จะใช้ขาออกที่ถูกเลือกอยู่ในปัจจุบัน
 
-ปลายทางแบบ FakeIP ต้องมีการดำเนินการ `resolve` ในการจับคู่ล่วงหน้า
-มิฉะนั้นการเชื่อมต่อจะถูกปฏิเสธ
+สำหรับปลายทางที่เป็นโดเมนที่ยังไม่ถูก resolve ซึ่งกู้คืนมาจาก FakeIP หรือถูกเขียนทับโดยการ sniff โปรโตคอล ระบบจะใช้ domain resolver ของ outbound ที่เลือกไว้: WireGuard, Tailscale, OpenConnect, OpenVPN, MASQUE, IKEv2 และ SSTP จะใช้ `inner_domain_resolver`, NetBird จะใช้ระบบค้นหาโฟลว์ในตัวที่รองรับโดย `inner_domain_resolver` ในขณะที่ Direct และ Bridge จะใช้ `domain_resolver` ส่วน action `resolve` ที่มาก่อนหน้าโดยไม่มี `route_only` จะมีลำดับความสำคัญเหนือกว่าและสามารถลบล้างพฤติกรรมนี้ได้ ทราฟฟิกที่ส่งไปยังที่อยู่อุโมงค์ภายในเครื่องที่ใช้งานอยู่ของ endpoint เองจะถูกจัดการภายในเครื่องแทนที่จะวนกลับเข้าไปในการส่งต่อระดับ L3 (ยกเว้น DNS forwarder ของ NetBird ซึ่งยังคงทำงานผ่านสแต็กอุปกรณ์ NetBird ต่อไป)
 
 ดูรายละเอียดที่ [route](/configuration/route/rule_action/#route)
 
@@ -74,14 +73,13 @@ title: การจับคู่ล่วงหน้า
 
 <Callout type="info">
 
-รองรับบน Linux ที่เปิดใช้งาน `auto_redirect` เท่านั้น
+Linux TUN รองรับ kernel bypass เมื่อเปิดใช้งาน `auto_redirect` นอกจากนี้ [eBPF inbound](/configuration/inbound/ebpf/) บน Linux และ Android ยังสามารถใช้ชุดกฎ bypass แบบคงที่จำนวนจำกัดก่อนการดักจับได้อีกด้วย (คอมไพล์เมื่อเริ่มต้นและคอมไพล์ใหม่แบบไดนามิกเมื่อมีการอัปเดตกฎหรือชุดกฎใน fork นี้)
 
 </Callout>
 
 ข้าม sing-box และเชื่อมต่อโดยตรงที่ระดับเคอร์เนล
 
-หากไม่ได้ระบุ `outbound` กฎจะตรงกันเฉพาะในการจับคู่ล่วงหน้าจาก auto redirect เท่านั้น
-และจะถูกข้ามในบริบทอื่น
+หากไม่มี `outbound` กฎจะมีผลเฉพาะในช่วง pre-match ของ auto redirect หรือเมื่อ eBPF inbound สามารถติดตั้งกฎนั้นลงในเคอร์เนลได้เท่านั้น
 
 สำหรับบริบทอื่นๆ ทั้งหมด bypass ที่มี `outbound` จะทำงานเหมือนการดำเนินการ `route`
 

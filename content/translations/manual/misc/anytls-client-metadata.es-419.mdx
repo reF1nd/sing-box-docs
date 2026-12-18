@@ -57,6 +57,12 @@ permite establecer un valor personalizado.
 Dado que la implementación de servidor de código abierto no usa esta información y
 no tiene ningún uso legítimo, esto no se considera un cambio incompatible.
 
+### 2026-08-05
+
+Por compatibilidad, ahora se utilizan los metadatos de cliente integrados cuando
+se omite `client_metadata`. Una cadena vacía explícita sigue enviando un
+valor vacío.
+
 ## Recomendaciones [#recommendations]
 
 Recomendamos que el protocolo AnyTLS elimine los metadatos de cliente o los reemplace

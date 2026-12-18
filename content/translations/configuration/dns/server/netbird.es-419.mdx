@@ -31,13 +31,15 @@ title: NetBird
 
 La etiqueta del [endpoint NetBird](/configuration/endpoint/netbird/).
 
+Las consultas en curso de este servidor DNS mantienen una concesión de actividad `on_demand` en el endpoint referenciado, despertándolo cuando es necesario (a menos que el dispositivo esté en pausa) y posponiendo la suspensión hasta que finalicen las consultas activas.
+
 #### accept_default_resolvers
 
 Usa los servidores de nombres sin dominios de coincidencia para las demás consultas.
 
 #### accept_search_domain
 
-Al resolver un nombre de una sola etiqueta, prueba cada dominio de búsqueda en orden.
+Prueba cada dominio de búsqueda en orden al resolver un nombre de una sola etiqueta, siguiendo la cadena activa de dominios de búsqueda anunciada por NetBird.
 
 ### Ejemplo [#example]
 

@@ -18,7 +18,17 @@ title: AnyTLS
     }
   ],
   "padding_scheme": [],
-  "tls": {}
+  "tls": {},
+  "fallback": {
+    "server": "127.0.0.1",
+    "server_port": 8080
+  },
+  "fallback_for_alpn": {
+    "http/1.1": {
+      "server": "127.0.0.1",
+      "server_port": 8081
+    }
+  }
 }
 ```
 
@@ -57,3 +67,23 @@ Schéma de remplissage par défaut :
 #### tls
 
 Configuration TLS; voir [TLS](/configuration/shared/tls/#inbound).
+
+#### fallback
+
+<Callout type="error">
+
+Rien ne prouve que le GFW détecte et bloque les serveurs AnyTLS en se basant sur les réponses HTTP, et l’ouverture du port http/s standard sur le serveur constitue une signature beaucoup plus importante.
+
+</Callout>
+
+Configuration du serveur de repli. Désactivé si `fallback` et `fallback_for_alpn` sont vides.
+
+#### fallback_for_alpn
+
+Configuration du serveur de repli pour le protocole ALPN spécifié.
+
+Si ce champ n’est pas vide, les requêtes de repli TLS dont l’ALPN ne figure pas dans cette table seront rejetées.
+
+Nécessite TLS. Si aucun ALPN n’est négocié, `fallback` est utilisé; la connexion est
+rejetée lorsqu’aucun repli par défaut n’est configuré. Les données de la requête initiale sont
+transférées au serveur de repli sélectionné.

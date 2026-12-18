@@ -24,6 +24,12 @@ title: Taisyklė be antraštės
 
 </Callout>
 
+### domain_match_strategy
+
+Šaltinio formato numatytosios ir loginės taisyklės palaiko `domain_match_strategy`. Loginės taisyklės perduoda savo strategiją antrinėms taisyklėms, kurios nenurodo savos; priešingu atveju taikoma maršrutizavimo lygio numatytoji strategija.
+
+Dabartinis dvejetainis taisyklių rinkinio formatas negali išsaugoti aiškiai nurodytos strategijos. Kompiliuojant tokias taisykles grąžinama klaida; naudokite šaltinio formatą. iOS sistemoje šios šaltinio taisyklės lieka atmintyje, o ne konvertuojamos į mmap saugyklą.
+
 ### Struktūra [#structure]
 
 ```json
@@ -252,7 +258,7 @@ Atitikti Android paketo pavadinimą naudojant reguliarųjį reiškinį.
 
 <Callout type="info">
 
-Palaikoma tik Android ir „Apple” platformų grafinėse programose.
+Palaikoma tik Android ir Apple platformų grafiniuose klientuose bei Android branduolyje.
 
 </Callout>
 

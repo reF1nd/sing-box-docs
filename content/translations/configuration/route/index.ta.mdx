@@ -58,6 +58,7 @@ title: ரூட்டிங்
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // அல்லது {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,13 @@ Linux, Windows மற்றும் macOS இல் மட்டுமே ஆ�
 
 `process_name`, `process_path` அல்லது `process_path_regex` விதிகள் இருக்கும்போது செயல்முறைப் பாதைத் தேடல் தானாகவே இயக்கப்படும்.
 
+Android CLI இல், சாக்கெட் UID கள் முதலில் செயலித் தொகுப்புகளை (application packages) அடையாளம் காணும். பதிவுசெய்தலும்
+தொகுப்பு/பயனர் விதிகளும், அடையாளம் காணப்பட்ட செயலிகளுக்கு procfs கோப்பு-விவரிப்பி (file-descriptor) ஸ்கேனைக்
+கட்டாயப்படுத்தாமல் இந்த அடையாளத்தைப் பயன்படுத்துகின்றன; இயங்கக்கூடிய கோப்புப் பாதைகள் இல்லாமல் இருக்கலாம்.
+`process_name`, `process_path` அல்லது `process_path_regex` ஐப் பயன்படுத்தும் விதிகள் பொருத்துவதற்குத் தேவைப்படும்போது
+முழுப் பாதைகளையும் தொடர்ந்து தீர்க்கும். தொகுப்புப் பொருத்தம் இல்லாத நேட்டிவ் செயல்முறைகள் (native processes)
+இயன்றவரை பாதைத் தகவலைப் பெறக் குறுகிய கால ஸ்னாப்ஷாட்களைப் பயன்படுத்துகின்றன.
+
 #### find_neighbor
 
 <Callout type="info" title="sing-box 1.14.0 முதல்" />
@@ -187,7 +195,7 @@ Linux மற்றும் macOS இல் மட்டுமே ஆதரி�
 
 <Callout type="info" title="sing-box 1.14.0 முதல்" />
 
-தொலை விதித் தொகுப்புகள் பயன்படுத்தும் இயல்புநிலை [HTTP கிளையன்ட்](/configuration/shared/http-client/) குறிச்சொல்.
+வளப் பதிவிறக்கங்களுக்குப் பயன்படுத்தப்படும் இயல்புநிலை [HTTP கிளையன்ட்](/configuration/shared/http-client/) இன் டேக்.
 
 காலியாக இருந்து `http_clients` வரையறுக்கப்பட்டிருந்தால், முதல் HTTP கிளையன்ட் பயன்படுத்தப்படும்.
 
@@ -196,6 +204,17 @@ Linux மற்றும் macOS இல் மட்டுமே ஆதரி�
 விவரங்களுக்கு [டயல் புலங்கள்](/configuration/shared/dial/#domain_resolver) ஐப் பார்க்கவும்.
 
 `outbound.domain_resolver` ஆல் மேலெழுதப்படலாம்.
+
+#### default_domain_match_strategy
+
+ஒரு விதி [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy) ஐ அமைக்காதபோது, டொமைன் வழித்தட விதிகளால் (மற்றும் மூல விதித் தொகுப்புகளால்) பொருத்தப்படும் ஹோஸ்ட்பெயரைத் தேர்ந்தெடுப்பதற்கான இயல்புநிலை உத்தி.
+
+கிடைக்கும் மதிப்புகள்:
+
+- `as_is` / `prefer_sniffhost` (இயல்புநிலை): கண்டறியப்பட்ட (sniffed) ஹோஸ்ட்பெயருக்கு முன்னுரிமை அளிக்கவும்; அது இல்லையெனில் அசல் இலக்கு டொமைனுக்கு மாறவும்.
+- `prefer_fqdn`: அசல் இலக்கு டொமைனுக்கு முன்னுரிமை அளிக்கவும்; அது இல்லையெனில் கண்டறியப்பட்ட ஹோஸ்ட்பெயருக்கு மாறவும்.
+
+`fqdn_only` மற்றும் `sniffhost_only` ஆகியவை தனிப்பட்ட விதிகளில் மட்டுமே அனுமதிக்கப்படுகின்றன; அவற்றை `default_domain_match_strategy` ஆகப் பயன்படுத்த முடியாது.
 
 #### default_network_strategy
 

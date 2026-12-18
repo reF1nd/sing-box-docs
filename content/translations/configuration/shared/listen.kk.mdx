@@ -12,6 +12,7 @@ title: Listen өрістері
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Listen өрістері
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ TCP keep-alive аралығы.
 
 Әдепкі бойынша `75s` қолданылады.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="sing-box 1.13.0 нұсқасынан бастап" />
+
+TCP keep-alive тексеру (probe) саны.
+
+Орнатылмаса немесе `0` болса, жүйенің әдепкі мәні қолданылады.
+
+#### udp_gso
+
+Осы кірісте клиенттерге UDP жауаптарын жіберу үшін жалпы сегменттеуді жүктеуден босатуға (GSO — Generic Segmentation Offload) рұқсат беру; бұған quic-go негізіндегі QUIC транспорттары кіреді.
+
+Бұл өрісті көрсетпеу немесе `true` етіп орнату автоматты анықтауды сақтайды. `false` етіп орнату әдеттегі UDP пакеттік жіберу мен қабылдауды сақтай отырып, жіберуді сегменттеуді өшіреді.
+Бұл қабылдау жағындағы GRO немесе TUN `gso` параметрін басқармайды. Басқа желілік қозғалтқыштарды пайдаланатын хаттамалар осы параметрмен басқарылмайды.
+
+Процесс іске қосылғанда оқылатын `SING_BOX_DISABLE_GSO=true` параметрі sing UDP, quic-go, WireGuard, Tailscale және NetBird үшін GSO мүмкіндігін жаһандық деңгейде өшіреді.
+`QUIC_GO_DISABLE_GSO=true` бұрынғыдай GSO мүмкіндігін тек quic-go ішінде ғана өшіреді. `udp_gso: true` бұл тыйымдарды немесе платформа шектеулерін айналып өте алмайды.
+
 #### udp_fragment
 
 UDP фрагменттеуін қосу.
@@ -220,3 +241,11 @@ UDP NAT мерзімінің аяқталу уақыты.
 Қосылса, доменге бағытталған UDP прокси сұраулары үшін жауапта сәйкестендірілген доменнің орнына бастапқы пакет мекенжайы жіберіледі.
 
 Бұл параметр Surge сияқты домендік мекенжайы бар UDP пакеттерін қабылдауды қолдамайтын клиенттермен үйлесімділік үшін пайдаланылады.
+
+#### proxy_protocol
+
+Қосылым тақырыбындағы [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) талдау.
+
+#### proxy_protocol_accept_no_header
+
+Proxy Protocol тақырыбы жоқ қосылымдарды қабылдау.

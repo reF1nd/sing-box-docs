@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // veya {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // veya {}
 
   ... // Dial alanları
 }
@@ -204,6 +207,10 @@ Koordinasyon sunucusu tarafından sağlanan DERP bölgelerini yok sayar.
 
 Diğer düğümlerle doğrudan bağlantılar için kullanılan [Dial alanları](/configuration/shared/dial/).
 
+`wireguard_dialer.udp_gso`, üst düzey Dial Alanları ayarlarından bağımsız olarak doğrudan eş soketleri (ve `wireguard_dialer.detour` UDP soketleri) için UDP GSO ayarını denetler.
+
+`wireguard_dialer.detour`, `listen_port` ve `relay_server_port` ile çakışır.
+
 #### listen_port
 
 <Callout type="info" title="sing-box 1.14.0 sürümünden itibaren" />
@@ -220,6 +227,18 @@ Diğer Tailscale düğümlerinden gelen aktarma (relay) bağlantıları için di
 
 Aktarma sunucusu için duyurulacak statik uç noktalar.
 
+#### tcp_congestion_control
+
+Bu uç noktanın dahili Go TCP yığınındaki yerel gönderici için tıkanıklık denetleyicisini seçer.
+
+Kullanılabilir değerler: `reno`, `cubic`, `bbr`. Alanın boş bırakılması varsayılan olarak BBR değerini kullanır (bu fork'ta). Boş değerler ve `none` desteklenmez.
+
+Yalnızca bu uç noktanın dahili Go TCP yığını tarafından sonlandırılan veya başlatılan TCP bağlantılarını etkiler. Çekirdek TCP, L3 düzeyinde iletilen TCP, UDP veya iç QUIC üzerinde etkili değildir. Eşler farklı algoritmalar seçebilir. Bu ayar yalnızca bu uç nokta tarafından gönderilen verileri etkiler; örneğin bu uç nokta bir çıkış düğümü veya alt ağ yönlendiricisi olarak çalıştığında, dahili yığınının tailnet eşlerine geri gönderdiği TCP verilerini denetler.
+
+Hem `system_interface: false` hem de `system_interface: true` ile kullanılabilir, ancak yalnızca dahili Go TCP yığını tarafından işlenen bağlantılara uygulanır. Sistem arayüzünü etkinleştirmek bu ayarın çekirdek TCP üzerinde etkili olmasını sağlamaz.
+
+Algoritma değiştirmek daha yüksek aktarım hızını garanti etmez; gerçek ağ yolunda test edin.
+
 #### system_interface
 
 Tailscale için bir sistem TUN arayüzü oluşturur.
@@ -227,6 +246,22 @@ Tailscale için bir sistem TUN arayüzü oluşturur.
 #### system_interface_name
 
 Özel TUN arayüz adı. Varsayılan olarak `tailscale` (veya macOS’te `utun`) kullanılır.
+
+#### system_interface_gso
+
+<Callout type="info">
+
+Yalnızca Linux’ta desteklenir.
+
+</Callout>
+
+Sistem arayüzü için genel segmentasyon boşaltmayı (generic segmentation offload) etkinleştirmeyi dener.
+
+`system_interface` değeri `true` olduğunda varsayılan olarak etkindir. Devre dışı bırakmak için `false` olarak ayarlayın.
+
+`system_interface` değeri `false` olduğunda bu seçeneğin bir etkisi yoktur.
+
+Bu ayar sistem arayüzünü denetler. Eşlere ulaşmak için kullanılan UDP soketleri için `wireguard_dialer.udp_gso` alanına bakın ([Dial Alanları](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ Varsayılan olarak `Taildrop` kullanılır.
 
 Gerektiğinde uç nokta bağlantısının kesilmesine izin verir.
 
+Etkin giden bağlantılar (`exit_node` etiket seçeneğiyle türetilen gidenler dahil), bu uç noktaya başvuran bir [Tailscale DNS sunucusundan](/configuration/dns/server/tailscale/) gelen devam eden sorgular ve bir [Tailscale sertifika sağlayıcısından](/configuration/shared/certificate-provider/tailscale/) gelen devam eden istekler, isteğe bağlı (on-demand) etkinliği korur ve askıya almayı boşta kalana kadar erteler. `ssh_server` ve `taildrop_directory` boştayken kalıcı kira tutmaz.
+
+#### inner_domain_resolver
+
+Tailscale tünelinden geçen bağlantıların hedef alan adlarını çözümlemek için kullanılan DNS çözümleyicisini ayarlar.
+
+Bu uç nokta L3 iletimi için seçildiğinde henüz çözümlenmemiş alan adı hedeflerini çözümlemek için de kullanılır.
+
+Bu seçenek [domain_resolver](/configuration/shared/dial/#domain_resolver) ile aynı biçimi kullanır.
+
+Ayarlanmadığında mevcut DNS yönlendirme kuralları ve varsayılan DNS uygulanır.
+
+Bu seçenek denetim düzlemi adresi çözümlemesini etkilemez; bu çözümleme Dial Alanları içindeki `domain_resolver` alanını kullanmaya devam eder.
+
 ### Dial alanları [#dial-fields]
 
 <Callout type="info">
 
-Tailscale uç noktalarındaki Dial alanları yalnızca denetim düzlemine nasıl bağlanılacağını denetler ve gerçek bağlantılarla ilgisi yoktur.
+Tailscale uç noktalarındaki Dial Alanları yalnızca denetim düzlemine nasıl bağlanacağını denetler ve gerçek bağlantılarla ilgisi yoktur. Doğrudan eş UDP bağlantıları (`udp_gso` dahil) [wireguard_dialer](#wireguard_dialer) üzerinden yapılandırılır.
 
 </Callout>
 

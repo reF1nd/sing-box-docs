@@ -48,7 +48,10 @@ Punctul final `ikev2-server` este un server IKEv2/IPsec ([RFC 7296](https://data
   "advertise_routes": [],
   "dns": [],
   "split_dns_domains": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // sau {}
   "name": "",
   "mtu": 0,
 
@@ -126,6 +129,12 @@ Când este un șir, reprezintă eticheta unui [furnizor de certificate](/configu
 Când este un obiect, reprezintă un furnizor de certificate integrat. Consultați [Furnizor de certificate](/configuration/shared/certificate-provider/) pentru tipurile și câmpurile disponibile.
 
 Intră în conflict cu `certificate`, `certificate_path`, `key` și `key_path`.
+
+Certificatul este solicitat folosind identitatea de tip nume de domeniu cerută de client (câmpul său `remote_id`) ca nume de server.
+Când clientul nu solicită nicio identitate sau solicită o identitate care nu este un nume de domeniu, numele de server este gol,
+astfel încât furnizorul trebuie să servească un certificat fără nume de server, de exemplu [default_server_name](/configuration/shared/certificate-provider/acme/#default_server_name) al furnizorului ACME.
+
+Când un punct final `ikev2-server` este încărcat dintr-un [Furnizor](/configuration/provider/) dinamic (`remote` sau `local`), obiectele `certificate_provider` inline nu sunt acceptate; faceți referire în schimb la o etichetă `certificate_provider` partajată.
 
 #### pre_shared_key
 
@@ -240,11 +249,47 @@ Numele din aceste domenii sunt rezolvate cu serverele DNS trimise.
 
 Necesită `dns`.
 
+#### tcp_congestion_control
+
+Selectează algoritmul de control al congestiei pentru emițătorul local din stiva TCP internă Go a acestui punct final.
+
+Valori disponibile: `reno`, `cubic`, `bbr`. Omiterea câmpului folosește valoarea implicită, BBR (în acest fork). Valorile goale și `none` nu sunt acceptate.
+
+Afectează doar conexiunile TCP terminate sau inițiate de stiva TCP internă Go a acestui punct final. Nu afectează TCP-ul din kernel, traficul TCP redirecționat la nivel L3, UDP sau QUIC interior. Partenerii pot selecta algoritmi diferiți; de exemplu, configurați acest câmp pe server pentru a controla datele TCP de descărcare trimise de stiva sa internă către client.
+
+Permis atât cu `system: false`, cât și cu `system: true`, dar se aplică doar conexiunilor gestionate de stiva TCP internă Go. Activarea interfeței de sistem nu face ca această setare să afecteze TCP-ul din kernel.
+
+Schimbarea algoritmilor nu garantează un debit mai mare; testați pe calea reală de rețea.
+
 #### system
 
 Folosește interfața de sistem.
 
 Necesită privilegii și nu poate intra în conflict cu interfețele de sistem existente.
+
+#### gso
+
+<Callout type="info">
+
+Acceptat doar pe Linux.
+
+</Callout>
+
+Încearcă să activeze descărcarea generică a segmentării (generic segmentation offload) pentru interfața de sistem.
+
+Activat implicit când `system` este `true`. Setați la `false` pentru a dezactiva.
+
+Această opțiune nu are niciun efect când `system` este `false`.
+
+#### inner_domain_resolver
+
+Setează rezolverul DNS utilizat pentru numele de domeniu de destinație atunci când acest punct final este selectat ca ieșire. Se aplică pentru TCP și UDP.
+
+Este utilizat și pentru a rezolva destinațiile de tip domeniu nerezolvate atunci când acest punct final este selectat pentru redirecționare L3.
+
+Această opțiune utilizează același format ca [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Când nu este setată, se aplică regulile existente de rutare DNS și DNS-ul implicit. Destinațiile IP nu necesită rezolvarea domeniului.
 
 #### name
 

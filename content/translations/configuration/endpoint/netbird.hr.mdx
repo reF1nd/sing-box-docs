@@ -22,10 +22,13 @@ title: NetBird
   "relay_dialer": {},
   "wireguard_dialer": {},
   "listen_port": 0,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
   "name": "",
   "mtu": 1280,
   "on_demand": false,
+  "inner_domain_resolver": "", // ili {}
 
   ... // Polja za UDP NAT
   ... // Polja za povezivanje
@@ -91,6 +94,8 @@ Zadano se koristi izlazni čvor koji automatski primjenjuje upravljački posluž
 
 [Polja za povezivanje](/configuration/shared/dial/) koja se koriste za izravne veze s drugim parnjacima.
 
+`wireguard_dialer.udp_gso` kontrolira UDP GSO za izravne peer sockete (i `wireguard_dialer.detour` UDP sockete), neovisno o opcijama Dial Fields najviše razine.
+
 #### listen_port
 
 UDP port na kojem se osluškuje.
@@ -99,11 +104,39 @@ Zadano se port odabire automatski.
 
 U sukobu s `wireguard_dialer.detour`.
 
+#### tcp_congestion_control
+
+Odabire algoritam kontrole zagušenja (congestion controller) za lokalnog pošiljatelja u unutarnjem Go TCP stogu ove krajnje točke (uključujući izvedene `exit_node` outbounde).
+
+Dostupne vrijednosti: `reno`, `cubic`, `bbr`. Izostavljanjem polja koristi se zadana vrijednost, BBR (u ovom forku). Prazne vrijednosti i `none` nisu podržani.
+
+Utječe samo na TCP veze koje završava ili pokreće unutarnji Go TCP stog ove krajnje točke. Ne utječe na TCP kernela, TCP proslijeđen na L3 sloju, UDP ili unutarnji QUIC. Peerovi mogu odabrati različite algoritme.
+
+Dopušteno i uz `system: false` i uz `system: true`, ali se primjenjuje samo na veze kojima upravlja unutarnji Go TCP stog. Omogućavanje sučelja sustava ne uzrokuje da ova postavka utječe na TCP kernela.
+
 #### system
 
 Koristi sustavsko sučelje.
 
 Zahtijeva privilegije i ne smije biti u sukobu s postojećim sustavskim sučeljima.
+
+Promet usmjeren prema vlastitoj aktivnoj lokalnoj adresi tunela krajnje točke obrađuje se lokalno (putem loopback/host toka) umjesto da se šalje natrag kroz tunel, a vlasništvo se opoziva kada je uređaj izvan mreže ili obustavljen. TCP/UDP adrese i portovi NetBirdovog DNS prosljeđivača nastavljaju kroz NetBirdov mrežni stog uređaja i ne presreće ih uobičajeni lokalni samopristup (self-access). Udaljene nepovezane UDP asocijacije ne mogu pisati natrag na uobičajene lokalne adrese tunela (osim NetBirdovog DNS prosljeđivača), a izravan lokalni samopristup ne zadržava neaktivne zakupe udaljene aktivnosti.
+
+#### gso
+
+<Callout type="info">
+
+Podržano samo na sustavu Linux.
+
+</Callout>
+
+Pokušaj omogućiti generičko rasterećenje segmentacije (generic segmentation offload) za sučelje sustava.
+
+Omogućeno prema zadanim postavkama kada je `system` postavljeno na `true`. Postavite na `false` za onemogućavanje.
+
+Ova opcija nema učinka kada je `system` postavljeno na `false`.
+
+Ovo kontrolira sučelje sustava. Za UDP sockete koji se koriste za povezivanje s peerovima pogledajte `wireguard_dialer.udp_gso` ([Dial Fields](/configuration/shared/dial/#udp_gso)).
 
 #### name
 
@@ -121,6 +154,20 @@ Zadano se koristi `1280`.
 
 Dopušta prekid veze krajnje točke kada je potrebno.
 
+Aktivne odlazne veze (uključujući izvedene outbounde s opcijom oznake `exit_node`), aktivni upiti u tijeku s [NetBird DNS poslužitelja](/configuration/dns/server/netbird/) koji upućuje na ovu krajnju točku i aktivan paketni promet odgađaju obustavu do stanja mirovanja; pauziranje uređaja ne prisiljava buđenje.
+
+#### inner_domain_resolver
+
+Postavlja DNS razrješivač koji se koristi za razrješavanje odredišnih naziva domena za veze koje prolaze kroz NetBird tunel.
+
+Također ga koristi NetBirdovo izvorno pretraživanje tokova (native flow lookup) pri razrješavanju nerazriješenih odredišta domena za L3 prosljeđivanje (ranija akcija `resolve` bez `route_only` i dalje ima prednost).
+
+Ova opcija koristi isti format kao [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kada nije postavljena, primjenjuju se postojeća pravila DNS usmjeravanja i zadani DNS.
+
+Ova opcija ne utječe na razrješavanje adresa upravljanja/kontrolne ravnine (što i dalje koristi `domain_resolver` iz polja za biranje) niti na DNS zahtjeve koji stižu od peerova.
+
 ### Polja za UDP NAT [#udp-nat-fields]
 
 Pojedinosti potražite u [Polja za UDP NAT](/configuration/shared/udp-nat/).
@@ -129,7 +176,7 @@ Pojedinosti potražite u [Polja za UDP NAT](/configuration/shared/udp-nat/).
 
 <Callout type="info">
 
-Polja za povezivanje u krajnjim točkama NetBird nadziru samo način povezivanja s upravljačkom ravninom.
+Polja Dial Fields u krajnjim točkama NetBird upravljaju načinom povezivanja s upravljačkom ravninom, a vršni `domain_resolver` također nasljeđuju `relay_dialer` i `wireguard_dialer` osim ako ti ugniježđeni birači ne navedu vlastiti `domain_resolver`. Izravne ravnopravne UDP veze (uključujući `udp_gso`) konfiguriraju se putem [wireguard_dialer](#wireguard_dialer), a relejne veze putem [relay_dialer](#relay_dialer). Podržane temeljne utičnice (underlay sockets) automatski sudjeluju u eBPF samozaobilaženju.
 
 </Callout>
 

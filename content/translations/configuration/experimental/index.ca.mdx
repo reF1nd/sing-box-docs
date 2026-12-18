@@ -16,7 +16,9 @@ title: Experimental
   "experimental": {
     "cache_file": {},
     "clash_api": {},
-    "v2ray_api": {}
+    "observability": {},
+    "v2ray_api": {},
+    "urltest_unified_delay": false
   }
 }
 ```
@@ -27,4 +29,9 @@ title: Experimental
 |--------------|----------------------------|
 | `cache_file` | [Fitxer de memòria cau](/configuration/experimental/cache-file/) |
 | `clash_api`  | [Clash API](/configuration/experimental/clash-api/)   |
+| `observability` | [Observabilitat](/configuration/experimental/observability/) |
 | `v2ray_api`  | [V2Ray API](/configuration/experimental/v2ray-api/)   |
+
+#### urltest_unified_delay
+
+Quan està activat, les proves URL envien una segona sol·licitud HTTP per la mateixa connexió establerta i informen de la seva latència en lloc d’incloure el temps d’establiment de l’encaixada de mans TCP/TLS.

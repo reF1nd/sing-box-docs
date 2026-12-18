@@ -12,6 +12,14 @@ Android (pomocí funkce vzdáleného ovládání) nebo přes
 
 Server také přijímá požadavky [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md).
 
+Přibalený klient `sing-box api` může tuto službu dotazovat. Pro běhovou diagnostiku eBPF
+použijte `sing-box api ebpf`; přidejte `--deep` pro kontrolu vlastněných programů a map
+na vyžádání. Viz [Řešení potíží s eBPF](/manual/misc/ebpf-troubleshooting/).
+
+Pokud je povolena [experimentální pozorovatelnost](/configuration/experimental/observability/),
+vyhrazené HTTP API `/observability/v1` je také připojeno k tomuto listeneru a používá
+stejné `secret` a konfiguraci TLS.
+
 ### Struktura [#structure]
 
 ```json

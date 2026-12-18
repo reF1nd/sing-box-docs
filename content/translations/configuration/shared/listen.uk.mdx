@@ -12,6 +12,7 @@ title: Поля прослуховування
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Поля прослуховування
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ title: Поля прослуховування
 
 За замовчуванням використовується `75s`.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="Починаючи з sing-box 1.13.0" />
+
+Кількість перевірок активності TCP (keep-alive).
+
+Якщо не задано або встановлено `0`, використовується типове системне значення.
+
+#### udp_gso
+
+Дозволити універсальне розвантаження сегментації (GSO) для відповідей UDP клієнтам на цьому вхідному підключенні, зокрема для транспортів QUIC на основі quic-go.
+
+Пропуск цього поля або значення `true` зберігає автоматичне виявлення. Значення `false` вимикає сегментацію під час надсилання, зберігаючи звичайне пакетне надсилання й отримання UDP.
+Це не керує GRO на стороні приймання або параметром `gso` у TUN. Протоколи, що використовують інші мережеві рушії, цим параметром не керуються.
+
+`SING_BOX_DISABLE_GSO=true`, що зчитується під час запуску процесу, глобально вимикає GSO для sing UDP, quic-go, WireGuard, Tailscale і NetBird.
+`QUIC_GO_DISABLE_GSO=true` надалі вимикає GSO лише в quic-go. `udp_gso: true` не може перевизначити ці заборони або обмеження платформи.
+
 #### udp_fragment
 
 Увімкнути фрагментацію UDP.
@@ -222,3 +243,11 @@ title: Поля прослуховування
 
 Цей параметр потрібен для сумісності з клієнтами, які
 не підтримують отримання UDP-пакетів із доменними адресами, наприклад Surge.
+
+#### proxy_protocol
+
+Розбирати [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) у заголовку з'єднання.
+
+#### proxy_protocol_accept_no_header
+
+Приймати з'єднання без заголовка Proxy Protocol.

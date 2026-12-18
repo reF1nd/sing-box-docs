@@ -12,6 +12,7 @@ title: リッスンフィールド
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: リッスンフィールド
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ TCPキープアライブの間隔。
 
 デフォルトでは`75s`が使用されます。
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="sing-box 1.13.0以降" />
+
+TCPキープアライブのプローブ回数です。
+
+未設定または `0` の場合、システムデフォルトが使用されます。
+
+#### udp_gso
+
+quic-goベースのQUICトランスポートを含む、このインバウンドからクライアントへのUDP応答でGeneric Segmentation Offload（GSO）を許可します。
+
+このフィールドを省略するか `true` に設定すると、自動検出が維持されます。`false` に設定すると、通常のUDPバッチ送受信を維持したまま送信セグメンテーションを無効にします。
+受信側のGROやTUNの `gso` オプションは制御しません。他のネットワークエンジンを使用するプロトコルは、このオプションの制御対象外です。
+
+プロセス起動時に読み込まれる `SING_BOX_DISABLE_GSO=true` は、sing UDP、quic-go、WireGuard、Tailscale、および NetBird 全体で GSO を無効にします。
+`QUIC_GO_DISABLE_GSO=true` は引き続きquic-goのみでGSOを無効にします。`udp_gso: true` では、これらの禁止設定やプラットフォームの制限を上書きできません。
+
 #### udp_fragment
 
 UDPフラグメンテーションを有効にします。
@@ -222,3 +243,11 @@ UDP NATの有効期限。
 
 このオプションは、Surgeなど、ドメインアドレスを持つUDPパケットの受信に対応していない
 クライアントとの互換性のために使用されます。
+
+#### proxy_protocol
+
+接続ヘッダー内の [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) を解析します。
+
+#### proxy_protocol_accept_no_header
+
+Proxy Protocolヘッダーのない接続を受け入れます。

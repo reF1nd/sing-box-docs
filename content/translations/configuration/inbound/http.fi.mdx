@@ -12,6 +12,7 @@ title: HTTP
   ... // Listen-kentät
   
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "admin",
@@ -42,6 +43,18 @@ Käytettävissä olevat arvot: `1`, `2`, `3`.
 Oletuksena käytetään arvoja `1` ja `2`.
 
 Arvo `3` edellyttää TLS:ää.
+
+#### h3_congestion_control
+
+Valitsee paikallisen lähettäjän ruuhkanhallinta-algoritmin HTTP/3-yhteyksille. Koskee vain HTTP/3-yhteyksiä.
+
+Käytettävissä olevat arvot: `new_reno`, `cubic`, `bbr`. HTTP-välityspalvelimet hylkäävät `none`-arvon käynnistyksen yhteydessä.
+
+Kentän pois jättäminen käyttää oletuksena BBR-algoritmia sekä asiakkaalla että palvelimella (tässä haarassa). BBR käyttää Standard-profiilia; profiili- ja kaistanleveysparametreja ei ole asetettu saataville. Asetus vaikuttaa vain paikalliseen lähetykseen, joten kaksi vertaisosapuolta voivat valita eri algoritmit.
+
+Kun kenttä on määritetty, `version`-asetuksen on sisällettävä arvo `3`. Oletusarvoinen versiolista ei sisällä arvoa `3`; ota se käyttöön nimenomaisesti. Käännökset ilman QUIC-tukea hylkäävät tämän asetuksen.
+
+Tämä kenttä ei muuta versiopalautusta. Asiakkaan versiopalautusta ohjaa edelleen `disable_version_fallback`; asetuksella ei ole vaikutusta HTTP/1- tai HTTP/2-versioon palaamisen jälkeen.
 
 #### tls
 

@@ -18,8 +18,10 @@ Odlazna veza `http` jest klijent za HTTP CONNECT proxy.
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // Polja za HTTP2 / Polja za QUIC
@@ -77,11 +79,33 @@ Kada je `3`, [Polja za HTTP2](#http2-fields) zamjenjuju se [Poljima za QUIC](#qu
 
 Onemogućuje automatski povratak na nižu verziju HTTP-a.
 
+#### h3_congestion_control
+
+Odabire kontroler zagušenja za lokalnog pošiljatelja na HTTP/3 vezama. Primjenjuje se samo na HTTP/3.
+
+Dostupne vrijednosti: `new_reno`, `cubic`, `bbr`. HTTP proxyji odbijaju `none` pri pokretanju.
+
+Izostavljanjem polja zadana vrijednost je BBR i na klijentu i na poslužitelju (u ovom forku). BBR koristi profil Standard; parametri profila i propusnosti nisu izloženi. Postavka utječe samo na lokalno slanje, pa dva ravnopravna čvora mogu odabrati različite algoritme.
+
+Kada je postavljeno, polje `version` mora izričito biti `3`. Izgradnje bez podrške za QUIC odbijaju ovu postavku.
+
+Ovo polje ne mijenja prebacivanje na nižu verziju. Prebacivanjem na klijentu i dalje upravlja `disable_version_fallback`; postavka nema učinka nakon prebacivanja na HTTP/1 ili HTTP/2.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="Od verzije sing-box 1.15.0" />
 
 Za rotaciju HTTP/2 i HTTP/3 veza pogledajte [HTTP klijent](/configuration/shared/http-client/#connection_rotation_interval).
+
+#### udp_fast_open
+
+Šalje UDP pakete preko `connect-udp` bez čekanja na odgovor proxyja. Onemogućeno po zadanom.
+
+Tunel je spreman čim se zahtjev pošalje; odgovor se asinkrono provjerava u pozadini unutar vremenskog ograničenja rukovanja. Odbijeni zahtjev ili zahtjev kojem je isteklo vrijeme (primjerice `407` ili `405`) zatvara tok i prijavljuje se kao pogreška veze pri naknadnom čitanju ili pisanju umjesto kao pogreška povezivanja. Prebacivanje na nižu verziju nije pogođeno.
+
+Za HTTP/3 klijent i dalje čeka SETTINGS poslužitelja kako bi znao mogu li se koristiti QUIC datagrami. Rani QUIC datagrami mogu biti odbačeni na poslužiteljima koji ne spremaju datagrame u međuspremnik za tokove zahtjeva koje još nisu prihvatili.
+
+Pogođen je samo `connect-udp`; TCP `CONNECT` uvijek čeka odgovor.
 
 #### tls
 

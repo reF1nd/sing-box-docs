@@ -58,6 +58,7 @@ title: การกำหนดเส้นทาง
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // หรือ {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ tag ของ outbound เริ่มต้น จะใช้ outbound แร�
 
 การค้นหาพาธโปรเซสจะเปิดใช้งานโดยอัตโนมัติเมื่อมีกฎ `process_name`, `process_path` หรือ `process_path_regex`
 
+บน Android CLI ระบบจะใช้ UID ของซ็อกเก็ตเพื่อระบุแพ็กเกจแอปพลิเคชันก่อน การบันทึกและกฎแพ็กเกจ/ผู้ใช้
+จะใช้ข้อมูลระบุตัวตนนี้โดยไม่บังคับสแกน file-descriptor ใน procfs สำหรับแอปพลิเคชันที่ระบุได้แล้ว
+ดังนั้นพาธไฟล์ปฏิบัติการอาจไม่มีอยู่ ส่วนกฎที่ใช้ `process_name`, `process_path` หรือ `process_path_regex`
+จะยังคงแปลงพาธเต็มเมื่อจำเป็นสำหรับการจับคู่ โปรเซสเนทีฟที่ไม่มีการจับคู่แพ็กเกจ
+จะใช้สแนปช็อตระยะสั้นสำหรับข้อมูลพาธเท่าที่ทำได้
+
 #### find_neighbor
 
 <Callout type="info" title="ตั้งแต่ sing-box 1.14.0" />
@@ -187,7 +194,7 @@ tag ของ outbound เริ่มต้น จะใช้ outbound แร�
 
 <Callout type="info" title="ตั้งแต่ sing-box 1.14.0" />
 
-tag ของ[ไคลเอนต์ HTTP](/configuration/shared/http-client/) เริ่มต้นที่ใช้โดยชุดกฎระยะไกล
+แท็กของ [ไคลเอนต์ HTTP](/configuration/shared/http-client/) เริ่มต้นที่ใช้สำหรับการดาวน์โหลดทรัพยากร
 
 หากว่างเปล่าและมีการกำหนด `http_clients` จะใช้ไคลเอนต์ HTTP ตัวแรก
 
@@ -196,6 +203,17 @@ tag ของ[ไคลเอนต์ HTTP](/configuration/shared/http-client/)
 ดูรายละเอียดที่[ฟิลด์ Dial](/configuration/shared/dial/#domain_resolver)
 
 สามารถแทนที่ได้ด้วย `outbound.domain_resolver`
+
+#### default_domain_match_strategy
+
+กลยุทธ์เริ่มต้นสำหรับเลือกชื่อโฮสต์ที่จะจับคู่โดยกฎเส้นทางโดเมน (และชุดกฎแบบซอร์ส) เมื่อกฎไม่ได้ตั้งค่า [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy)
+
+ค่าที่รองรับ:
+
+- `as_is` / `prefer_sniffhost` (ค่าเริ่มต้น): ให้ความสำคัญกับชื่อโฮสต์ที่ได้จากการตรวจสอบ (sniffed) ก่อน และถอยกลับไปใช้ชื่อโดเมนเป้าหมายเดิมหากไม่มี
+- `prefer_fqdn`: ให้ความสำคัญกับชื่อโดเมนเป้าหมายเดิมก่อน และถอยกลับไปใช้ชื่อโฮสต์ที่ได้จากการตรวจสอบหากไม่มี
+
+`fqdn_only` และ `sniffhost_only` อนุญาตให้ใช้ได้เฉพาะในแต่ละกฎเท่านั้น และไม่สามารถใช้เป็น `default_domain_match_strategy` ได้
 
 #### default_network_strategy
 

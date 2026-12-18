@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // nebo {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // Zastaralé
@@ -93,11 +97,35 @@ Volba `independent_cache` je zastaralá a bude odstraněna v sing-box 1.16.0, vi
 
 Zajistí, že mezipaměť každého DNS serveru bude nezávislá pro speciální účely. Povolení mírně sníží výkon.
 
+#### round_robin_cache
+
+Rotuje pořadí adres odpovědí uložených v mezipaměti způsobem round robin.
+
 #### cache_capacity
 
 Kapacita mezipaměti LRU.
 
 Hodnota menší než 1024 bude ignorována.
+
+#### min_cache_ttl
+
+Minimální TTL mezipaměti DNS v sekundách.
+
+Hodnoty TTL nižší než tato hodnota jsou před uložením odpovědi do mezipaměti a jejím vrácením zvýšeny.
+
+`0` zakáže limit minimálního TTL.
+
+#### max_cache_ttl
+
+Maximální TTL mezipaměti DNS v sekundách.
+
+Hodnoty TTL vyšší než tato hodnota jsou před uložením odpovědi do mezipaměti a jejím vrácením sníženy.
+
+`0` zakáže limit maximálního TTL. Ponechání obou možností nenastavených zachová TTL odvozené z odpovědi DNS.
+
+Pokud je `min_cache_ttl` větší než nenulové `max_cache_ttl`, použije se `min_cache_ttl` jako oba limity.
+
+Akce `rewrite_ttl` na úrovni pravidla se použije až po těchto limitech a má před nimi přednost.
 
 #### optimistic
 
@@ -143,6 +171,14 @@ Ukládá reverzní mapování IP adres po odpovědi na DNS dotaz, aby bylo možn
 
 Protože tento proces spoléhá na to, že aplikace přeloží doménová jména před odesláním požadavku, může být
 problematický v prostředích, jako je macOS, kde systém DNS zprostředkovává a ukládá do mezipaměti.
+
+#### allow_resolver_discovery
+
+Umožní, aby se dotazy na zjišťování resolveru řídily běžnými pravidly DNS a výběrem serveru.
+
+Ve výchozím nastavení je zakázáno. Pokud je zakázáno, dotazy SVCB, jejichž názvy začínají na `_dns.` (bez rozlišení velikosti písmen), například `_dns.resolver.arpa.`, obdrží prázdnou úspěšnou odpověď (`NOERROR`) ještě před vyhodnocením pravidel DNS nebo dotázáním nadřazených serverů.
+
+Nastavením na `true` toto vestavěné odmítnutí odstraníte. Pravidla DNS mohou tyto dotazy stále odmítnout. Ostatní typy dotazů a názvy nejsou ovlivněny.
 
 #### client_subnet
 

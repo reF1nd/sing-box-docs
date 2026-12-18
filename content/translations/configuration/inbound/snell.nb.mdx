@@ -15,6 +15,7 @@ title: Snell
 
   "version": 5,
   "psk": "password",
+  "multi_user_authentication": "userkey",
   "users": [
     {
       "name": "sekai",
@@ -35,7 +36,7 @@ title: Snell
   ... // Listen-felt
 
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "users": [
     {
       "name": "sekai",
@@ -56,30 +57,35 @@ Se [Listen-felt](/configuration/shared/listen/) for detaljer.
 
 **Påkrevd**
 
-Snell-protokollversjonen, enten `5` eller `6`.
+Snell-protokollversjonen, en av `5` `6`.
 
-Versjon `5` støtter HTTP-obfuskering (`obfs_mode`); versjon `6` erstatter den
-med trafikkforming (`mode`) og krever en `psk` på 12 til 255 byte.
+Versjon `5` støtter HTTP-obfuskering og QUIC Proxy Mode. Versjon `6` erstatter
+obfuskering med trafikkforming og krever PSK-er på 12 til 255 byte.
 
-<Callout type="info">
-
-Siden vi med vilje ikke støtter QUIC-proxymodusen i Snell v5, er v5-trådprotokollen
-i praksis identisk med v4, så det tilbys ingen separat v4-server eller v5-klient.
-
-</Callout>
+For Surge-kompatibilitet lytter en innkommende av versjon `6` også på UDP på
+Snell-porten og godtar det eldre v5 QUIC Proxy-formatet. Standard v6 UDP-trafikk
+fortsetter å bruke UDP over TCP.
 
 #### psk
 
-**Påkrevd**
-
-Den forhåndsdelte nøkkelen.
+Påkrevd i enkeltbrukermodus og `userkey`-flerbrukermodus. Må utelates i
+`psk`-flerbrukermodus.
 
 #### users
 
 Snell-brukere.
 
-Når feltet er angitt, kjører serveren i flerbrukermodus: hver oppføring har et `name` (valgfritt, brukes i
-logger) og en `userkey` (brukerens nøkkel).
+Med `multi_user_authentication: userkey` må hver bruker inneholde `userkey` og
+kan ikke inneholde `psk`. Med `multi_user_authentication: psk` må hver bruker
+inneholde en uavhengig `psk` og kan ikke inneholde `userkey`.
+
+#### multi_user_authentication
+
+Autentiseringsmodus for flere brukere, en av `userkey` eller `psk`. Standard er
+`userkey`. Dette alternativet er bare gyldig når `users` er konfigurert.
+
+`psk`-modus støtter v5 og v6 `default` / `unshaped`. Den avvises for v6
+`unsafe-raw`, der protokollen ikke bruker PSK kryptografisk.
 
 #### obfs_mode
 
@@ -88,6 +94,9 @@ logger) og en `userkey` (brukerens nøkkel).
 HTTP-obfuskeringsmodus, enten `none` eller `http`.
 
 `none` brukes som standard.
+
+TLS simple-obfs støttes bevisst ikke. Bruk en [ShadowTLS](/configuration/inbound/shadowtls/)-innkommende
+foran Snell når TLS-kamuflasje er nødvendig.
 
 #### mode
 

@@ -12,6 +12,7 @@ title: ฟิลด์ Listen
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: ฟิลด์ Listen
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ title: ฟิลด์ Listen
 
 ใช้ `75s` โดยค่าเริ่มต้น
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="ตั้งแต่ sing-box 1.13.0" />
+
+จำนวนครั้งการส่งโพรบ TCP keep-alive
+
+ใช้ค่าเริ่มต้นของระบบหากไม่ได้ตั้งค่าหรือตั้งเป็น `0`
+
+#### udp_gso
+
+อนุญาต Generic Segmentation Offload (GSO) สำหรับการตอบกลับ UDP ไปยังไคลเอนต์บนขาเข้านี้ รวมถึงทรานสปอร์ต QUIC ที่ใช้ quic-go
+
+การละเว้นฟิลด์นี้หรือตั้งเป็น `true` จะคงการตรวจจับอัตโนมัติไว้ การตั้งเป็น `false` จะปิดการแบ่งส่วนในการส่งโดยยังคงการส่งและรับ UDP แบบชุด (batch) ตามปกติ
+ตัวเลือกนี้ไม่ได้ควบคุม GRO ฝั่งรับหรือตัวเลือก `gso` ของ TUN โปรโตคอลที่ใช้เอนจินเครือข่ายอื่นจะไม่ได้รับการควบคุมโดยตัวเลือกนี้
+
+`SING_BOX_DISABLE_GSO=true` ซึ่งอ่านค่าเมื่อเริ่มโพรเซส จะปิดใช้งาน GSO แบบครอบคลุมทั้งระบบสำหรับ sing UDP, quic-go, WireGuard, Tailscale และ NetBird
+ส่วน `QUIC_GO_DISABLE_GSO=true` จะยังคงปิดใช้งาน GSO เฉพาะใน quic-go เท่านั้น ค่า `udp_gso: true` ไม่สามารถลบล้างข้อห้ามเหล่านี้หรือข้อจำกัดของแพลตฟอร์มได้
+
 #### udp_fragment
 
 เปิดใช้งานการแบ่งส่วน UDP
@@ -222,3 +243,11 @@ title: ฟิลด์ Listen
 
 ตัวเลือกนี้ใช้เพื่อความเข้ากันได้กับไคลเอนต์ที่
 ไม่รองรับการรับแพ็กเก็ต UDP ที่มีที่อยู่โดเมน เช่น Surge
+
+#### proxy_protocol
+
+แยกวิเคราะห์ [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) ในส่วนหัวของการเชื่อมต่อ
+
+#### proxy_protocol_accept_no_header
+
+ยอมรับการเชื่อมต่อที่ไม่มีส่วนหัว Proxy Protocol

@@ -16,6 +16,7 @@ title: DNS over HTTPS (DoH)
         "server_port": 443,
         
         "path": "",
+        "method": "",
         "headers": {},
         
         "tls": {},
@@ -55,6 +56,14 @@ Standardmäßig wird `443` verwendet.
 Der Pfad des DNS-Servers.
 
 Standardmäßig wird `/dns-query` verwendet.
+
+#### method
+
+Die HTTP-Methode des DNS-Servers.
+
+Es werden nur `GET` und `POST` unterstützt.
+
+Standardmäßig wird `POST` verwendet.
 
 #### headers
 

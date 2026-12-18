@@ -17,7 +17,8 @@ De `socks`-outbound is een socks4/socks4a/socks5-client.
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // of {}
 
   ... // Verbindingsvelden
 }
@@ -64,6 +65,20 @@ Standaard zijn beide ingeschakeld.
 Instellingen voor het UDP over TCP-protocol.
 
 Zie [UDP over TCP](/configuration/shared/udp-over-tcp/) voor meer informatie.
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+Alleen effectief wanneer `version` `4` is. SOCKS4 ondersteunt geen overdracht van domeinnamen, dus het domein moet lokaal worden opgelost voordat verbinding wordt gemaakt.
+
+</Callout>
+
+Stel de domeinresolver in voor het oplossen van domeinnamen van verbindingen die via SOCKS4 worden doorgestuurd.
+
+Deze optie gebruikt hetzelfde formaat als [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Wanneer dit niet is ingesteld, wordt de standaard-DNS gebruikt.
 
 ### Verbindingsvelden [#dial-fields]
 

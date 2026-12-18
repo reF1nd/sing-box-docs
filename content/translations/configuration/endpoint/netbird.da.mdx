@@ -22,10 +22,13 @@ title: NetBird
   "relay_dialer": {},
   "wireguard_dialer": {},
   "listen_port": 0,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
   "name": "",
   "mtu": 1280,
   "on_demand": false,
+  "inner_domain_resolver": "", // eller {}
 
   ... // UDP NAT-felter
   ... // Dial-felter
@@ -91,6 +94,8 @@ Den exit-node, som administrationsserveren automatisk anvender, bruges som stand
 
 [Dial-felter](/configuration/shared/dial/), der bruges til direkte forbindelser til andre peers.
 
+`wireguard_dialer.udp_gso` styrer UDP GSO for direkte peer-sockets (og `wireguard_dialer.detour` UDP-sockets), uafhængigt af Dial-felter på øverste niveau.
+
 #### listen_port
 
 UDP-porten, der lyttes på.
@@ -99,11 +104,39 @@ Der vælges automatisk en port som standard.
 
 Konflikt med `wireguard_dialer.detour`.
 
+#### tcp_congestion_control
+
+Vælger overbelastningskontrol (congestion controller) for den lokale afsender i dette endpoints interne Go TCP-stak (inklusive afledte `exit_node`-outbounds).
+
+Tilgængelige værdier: `reno`, `cubic`, `bbr`. Hvis feltet udelades, bruges standardværdien BBR (i denne fork). Tomme værdier og `none` understøttes ikke.
+
+Påvirker kun TCP-forbindelser, der termineres eller startes af dette endpoints interne Go TCP-stak. Det påvirker ikke kerne-TCP, TCP videresendt på L3, UDP eller indre QUIC. Peers kan vælge forskellige algoritmer.
+
+Tilladt med både `system: false` og `system: true`, men gælder kun for forbindelser håndteret af den interne Go TCP-stak. Aktivering af systemgrænsefladen får ikke denne indstilling til at påvirke kerne-TCP.
+
 #### system
 
 Brug systemgrænseflade.
 
 Kræver rettigheder og må ikke være i konflikt med eksisterende systemgrænseflader.
+
+Trafik rettet mod endpointets egen aktive lokale tunneladresse håndteres lokalt (via loopback-/værtsflow) i stedet for at blive sendt tilbage gennem tunnelen, og ejerskabet tilbagekaldes, når den er offline eller suspenderet. NetBirds DNS-forwarders TCP/UDP-adresser og -porte fortsætter gennem NetBird-enhedsstakken og overtages ikke af almindelig lokal selvadgang. Eksterne uforbundne UDP-associationer kan ikke skrive tilbage til almindelige lokale tunneladresser (undtagen NetBird DNS-forwarderen), og direkte lokal selvadgang fastholder ikke inaktive eksterne aktivitets-leases.
+
+#### gso
+
+<Callout type="info">
+
+Kun understøttet på Linux.
+
+</Callout>
+
+Forsøg at aktivere Generic Segmentation Offload for systemgrænsefladen.
+
+Aktiveret som standard, når `system` er `true`. Sæt til `false` for at deaktivere.
+
+Denne indstilling har ingen effekt, når `system` er `false`.
+
+Dette styrer systemgrænsefladen. For de UDP-sockets, der bruges til at nå peers, se `wireguard_dialer.udp_gso` ([Dial-felter](/configuration/shared/dial/#udp_gso)).
 
 #### name
 
@@ -121,6 +154,20 @@ Tunnelens MTU.
 
 Tillad, at slutpunktet afbrydes, når det er nødvendigt.
 
+Aktive udgående forbindelser (inklusive afledte `exit_node` tag-option-outbounds), igangværende forespørgsler fra en [NetBird DNS-server](/configuration/dns/server/netbird/), der refererer til dette endpoint, og aktiv pakketrafik udskyder suspendering, indtil forbindelsen er inaktiv; enhedspause fremtvinger ikke opvågning.
+
+#### inner_domain_resolver
+
+Angiv den DNS-resolver, der bruges til at slå destinationsdomænenavne op for forbindelser, der passerer gennem NetBird-tunnelen.
+
+Den bruges også af NetBirds native flow-opslag ved opløsning af ikke-opløste domænedestinationer til L3-videresendelse (en tidligere `resolve`-handling uden `route_only` har stadig forrang).
+
+Denne indstilling bruger samme format som [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Når den ikke er angivet, gælder eksisterende DNS-ruteregler og standard-DNS.
+
+Denne indstilling påvirker ikke opløsning af adresser til management/kontrolplan (som fortsat bruger `domain_resolver` fra dial-felterne) eller DNS-anmodninger, der ankommer fra peers.
+
 ### UDP NAT-felter [#udp-nat-fields]
 
 Se [UDP NAT-felter](/configuration/shared/udp-nat/) for detaljer.
@@ -129,7 +176,7 @@ Se [UDP NAT-felter](/configuration/shared/udp-nat/) for detaljer.
 
 <Callout type="info">
 
-Dial-felter i NetBird-slutpunkter styrer kun, hvordan der oprettes forbindelse til kontrolplanet.
+Dial Fields i NetBird-endepunkter styrer, hvordan der oprettes forbindelse til kontrolplanet, og dens øverste `domain_resolver` nedarves også af `relay_dialer` og `wireguard_dialer`, medmindre disse indlejrede dialers angiver deres egen `domain_resolver`. Direkte peer-UDP-forbindelser (herunder `udp_gso`) konfigureres via [wireguard_dialer](#wireguard_dialer), og relay-forbindelser via [relay_dialer](#relay_dialer). Understøttede underlay-sockets deltager automatisk i eBPF self-bypass.
 
 </Callout>
 

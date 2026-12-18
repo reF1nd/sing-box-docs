@@ -24,6 +24,12 @@ title: Bezglavo pravilo
 
 </Callout>
 
+### domain_match_strategy
+
+Zadana i logička pravila izvornog formata podržavaju `domain_match_strategy`. Logička pravila prosljeđuju svoju strategiju podređenim pravilima koja ne navode vlastitu; u suprotnom se primjenjuje zadana strategija na razini rute.
+
+Trenutačni binarni format skupa pravila ne može sačuvati izričitu strategiju. Prevođenje takvih pravila vraća pogrešku; koristite izvorni format. Na sustavu iOS ta izvorna pravila ostaju u memoriji umjesto da se pretvaraju u mmap pohranu.
+
 ### Struktura [#structure]
 
 ```json
@@ -252,7 +258,7 @@ Podudaranje naziva Android paketa pomoću regularnog izraza.
 
 <Callout type="info">
 
-Podržano samo u grafičkim klijentima na Androidu i Appleovim platformama.
+Podržano samo u grafičkim klijentima na platformama Android i Apple te u Android jezgri.
 
 </Callout>
 

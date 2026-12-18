@@ -34,7 +34,10 @@ title: SSTP 클라이언트
     "client_key_path": ""
   },
   "mppe": false,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // 또는 {}
   "name": "",
   "mtu": 1500,
   "on_demand": false,
@@ -101,6 +104,15 @@ Windows 도메인을 포함할 수 있습니다.
 
 EAP-TLS 및 PEAP용 TLS 구성입니다.
 
+`eap_tls`를 생략하면 내부 TLS 핸드셰이크가 외부 `tls` 구성에서 적용 가능한 인증서 검증 설정(`disable_sni`, `certificate_server_name`, `insecure`, `certificate`, `certificate_path`, `certificate_sha256`, `certificate_public_key_sha256`, `certificate_pin_sha256` 포함)을 상속합니다. `eap_tls`를 명시적으로 설정하면 대신 독립적인 내부 TLS 구성을 사용합니다.
+
+| 구성 | 실제 내부 TLS 동작 |
+|---|---|
+| `eap_tls` 생략 | 외부 `tls`에서 적용 가능한 인증서 검증 설정 상속 |
+| 외부 `tls.certificate_server_name` 설정, `eap_tls` 생략 | 내부 TLS에 상속됨 |
+| 외부 `tls.certificate_pin_sha256` 설정, `eap_tls` 생략 | 내부 TLS에 상속됨 |
+| `eap_tls` 명시적 구성 | 외부 `tls`를 상속하지 않고 독립적인 `eap_tls` 설정 사용 |
+
 #### eap_tls.server_name
 
 내부 TLS 서버 인증서를 검증하는 데 사용할 서버 이름입니다.
@@ -143,11 +155,51 @@ PEM 형식의 클라이언트 개인 키 경로입니다.
 
 PPP 협상 중 Microsoft Point-to-Point Encryption(MPPE)을 요청합니다.
 
+#### tcp_congestion_control
+
+이 엔드포인트의 내부 Go TCP 스택에서 로컬 송신 측에 사용할 혼잡 제어 알고리즘을 선택합니다.
+
+사용 가능한 값: `reno`, `cubic`, `bbr`. 필드를 생략하면 기본값인 BBR이 사용됩니다(이 포크 기준). 빈 값과 `none`은 지원되지 않습니다.
+
+이 엔드포인트의 내부 Go TCP 스택에서 종료되거나 시작되는 TCP 연결에만 영향을 미칩니다. 커널 TCP, L3에서 포워딩되는 TCP, UDP 또는 내부 QUIC에는 영향을 미치지 않습니다. 피어마다 서로 다른 알고리즘을 선택할 수 있습니다. 예를 들어 서버의 내부 스택이 클라이언트로 보내는 TCP 다운로드 데이터를 제어하려면 서버에서 이 필드를 구성하세요.
+
+`system: false`와 `system: true` 모두에서 허용되지만, 내부 Go TCP 스택이 처리하는 연결에만 적용됩니다. 시스템 인터페이스를 활성화하더라도 이 설정이 커널 TCP에 영향을 미치지는 않습니다.
+
+알고리즘을 변경한다고 해서 더 높은 처리량이 보장되지는 않습니다. 실제 네트워크 경로에서 테스트하세요.
+
 #### system
 
 시스템 인터페이스를 사용합니다.
 
 권한이 필요하며 기존 시스템 인터페이스와 충돌하지 않아야 합니다.
+
+엔드포인트 자체의 활성 로컬 터널 주소를 대상으로 하는 트래픽은 터널을 통해 다시 전송되지 않고 로컬에서(루프백/호스트 흐름을 통해) 처리되며, 직접적인 자체 다이얼 루프는 거부됩니다.
+
+#### gso
+
+<Callout type="info">
+
+Linux에서만 지원됩니다.
+
+</Callout>
+
+시스템 인터페이스에 대해 일반 세그멘테이션 오프로드(GSO) 활성화를 시도합니다.
+
+`system`이 `true`일 때 기본적으로 활성화됩니다. 비활성화하려면 `false`로 설정하세요.
+
+`system`이 `false`일 때는 이 옵션이 적용되지 않습니다.
+
+#### inner_domain_resolver
+
+이 엔드포인트가 아웃바운드로 선택될 때 대상 도메인 이름을 해석하는 데 사용할 DNS 리졸버를 설정합니다. TCP와 UDP에 적용됩니다.
+
+이 엔드포인트가 L3 포워딩용으로 선택될 때 해석되지 않은 도메인 대상을 해석하는 데에도 사용됩니다.
+
+이 옵션은 [domain_resolver](/configuration/shared/dial/#domain_resolver)와 동일한 형식을 사용합니다.
+
+설정하지 않으면 기존 DNS 라우팅 규칙과 기본 DNS가 적용됩니다. IP 대상은 도메인 해석이 필요하지 않습니다.
+
+이 옵션은 SSTP 서버 주소 해석에는 영향을 미치지 않으며, SSTP 서버 주소는 계속 다이얼 필드의 `domain_resolver`를 사용합니다.
 
 #### name
 
@@ -165,6 +217,11 @@ PPP 협상 중 Microsoft Point-to-Point Encryption(MPPE)을 요청합니다.
 
 필요할 때 엔드포인트의 연결 해제를 허용합니다.
 
+- 콜드 스타트 아웃바운드 다이얼링(및 라우팅된 비로컬 트래픽)은 다이얼링 전에 자동으로 SSTP 터널을 깨워 수립합니다. 대상이 비어 있는 기능 프로브는 일시 중지된 엔드포인트를 깨우지 않습니다.
+- 엔드포인트를 통과하는 활성 TCP 및 UDP 연결은 온디맨드 활성 상태를 유지하며, 연결이 닫히고 엔드포인트가 유휴 상태가 될 때까지 일시 중지를 지연시킵니다.
+- 동일한 엔드포인트를 참조하는 여러 [SSTP DNS 서버](/configuration/dns/server/sstp/)는 DNS 쿼리가 진행 중인 동안 각자 독립적으로 활성 상태를 유지하며, keep-idle 정책 변경 사항은 연결된 모든 DNS 전송에 전파됩니다.
+- 엔드포인트 자체의 활성 로컬 터널 주소를 대상으로 하는 자체 접근은 원격 터널을 깨운 상태로 유지하지 않고 로컬에서 처리됩니다.
+
 ### UDP NAT 필드
 
 자세한 내용은 [UDP NAT 필드](/configuration/shared/udp-nat/)를 참조하십시오.
@@ -172,3 +229,15 @@ PPP 협상 중 Microsoft Point-to-Point Encryption(MPPE)을 요청합니다.
 ### 다이얼 필드
 
 자세한 내용은 [다이얼 필드](/configuration/shared/dial/)를 참조하세요.
+
+## 라우팅 (`preferred_by`)
+
+[`preferred_by`](/configuration/route/rule/#preferred_by) 라우팅 규칙에서 참조되는 경우:
+
+- 구성이 완료되면 협상된 터널 경로, 피어 주소, 광고된 DNS 서버 주소 및 광고된 검색 도메인과 일치합니다.
+- 라우팅 루프를 방지하기 위해 해석된 언더레이 VPN 서버 IP 주소를 명시적으로 제외합니다.
+- 터널이 닫히면 모든 일치 항목이 지워집니다.
+
+## 프로바이더 지원
+
+[프로바이더](/configuration/provider/)에서 로드할 때 `sstp-client`는 [`override_dialer`](/configuration/provider/override_dialer/)와 [`override_endpoint.on_demand`](/configuration/provider/override_endpoint/)를 지원합니다.

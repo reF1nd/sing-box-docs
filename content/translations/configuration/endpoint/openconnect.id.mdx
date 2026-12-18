@@ -20,7 +20,10 @@ title: Klien OpenConnect
   "type": "openconnect",
   "tag": "oc-client",
 
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // atau {}
   "name": "",
 
   ... // Field UDP NAT
@@ -130,11 +133,49 @@ Jika hanya ada satu item, tanda kurung siku `[]` pada larik JSON dapat dihilangk
 
 ### Field [#fields]
 
+#### tcp_congestion_control
+
+Memilih pengendali kongesti untuk pengirim lokal di stack TCP Go internal endpoint ini.
+
+Nilai yang tersedia: `reno`, `cubic`, `bbr`. Mengabaikan bidang ini menggunakan nilai default, BBR (di fork ini). Nilai kosong dan `none` tidak didukung.
+
+Hanya memengaruhi koneksi TCP yang diterminasi atau diinisiasi oleh stack TCP Go internal endpoint ini. Tidak memengaruhi TCP kernel, TCP yang diteruskan pada L3, UDP, atau QUIC bagian dalam. Pengaturan ini hanya memengaruhi data yang dikirim oleh endpoint ini, seperti unggahan melalui koneksi TCP yang diinisiasinya lewat tunnel. Data yang diterima melalui tunnel diatur kecepatannya (pacing) oleh pengirim TCP jarak jauh.
+
+Diizinkan baik dengan `system: false` maupun `system: true`, tetapi hanya berlaku untuk koneksi yang ditangani oleh stack TCP Go internal. Mengaktifkan antarmuka sistem tidak membuat pengaturan ini memengaruhi TCP kernel.
+
+Mengubah algoritma tidak menjamin throughput yang lebih tinggi; uji pada jalur jaringan yang sebenarnya.
+
 #### system
 
 Menggunakan antarmuka sistem.
 
 Memerlukan hak akses dan tidak boleh bertentangan dengan antarmuka sistem yang ada.
+
+#### gso
+
+<Callout type="info">
+
+Hanya didukung di Linux.
+
+</Callout>
+
+Mencoba mengaktifkan generic segmentation offload untuk antarmuka sistem.
+
+Diaktifkan secara default saat `system` bernilai `true`. Atur ke `false` untuk menonaktifkan.
+
+Opsi ini tidak berpengaruh saat `system` bernilai `false`.
+
+#### inner_domain_resolver
+
+Atur resolver DNS yang digunakan untuk nama domain tujuan saat endpoint ini dipilih sebagai keluar. Berlaku untuk TCP dan UDP.
+
+Opsi ini juga digunakan untuk meresolusi tujuan domain yang belum diresolusi saat endpoint ini dipilih untuk penerusan L3.
+
+Opsi ini menggunakan format yang sama dengan [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Jika tidak diatur, aturan perutean DNS yang ada dan DNS default akan berlaku. Tujuan IP tidak memerlukan resolusi domain.
+
+Opsi ini tidak memengaruhi resolusi alamat server VPN, yang tetap menggunakan `domain_resolver` dari Field Dial.
 
 #### name
 
@@ -635,6 +676,8 @@ Bertentangan dengan `form_entries.value`.
 <Callout type="info" title="Sejak sing-box 1.15.0" />
 
 Mengizinkan endpoint diputus koneksinya saat diperlukan.
+
+Koneksi keluar aktif dan kueri yang sedang berlangsung dari [server DNS OpenConnect](/configuration/dns/server/openconnect/) yang mereferensikan endpoint ini menahan aktivitas sesuai permintaan (on-demand) dan menunda penangguhan hingga idle; pembaruan kebijakan keep-idle juga diteruskan ke resolver dari transport DNS yang terpasang.
 
 ### Field UDP NAT [#udp-nat-fields]
 

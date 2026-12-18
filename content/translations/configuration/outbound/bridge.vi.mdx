@@ -36,7 +36,8 @@ không thể định tuyến.
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -77,3 +78,12 @@ Chỉ hỗ trợ trên Linux.
 Chỉ số quy tắc bắt đầu của iproute2 Linux.
 
 Mặc định sử dụng `100`.
+
+#### domain_resolver
+
+Đặt trình phân giải tên miền được sử dụng để phân giải các đích tên miền chưa được phân giải khi
+đầu ra này được chọn cho chuyển tiếp L3.
+
+Tùy chọn này sử dụng cùng định dạng với [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Khi chưa được thiết lập, DNS mặc định sẽ được sử dụng.

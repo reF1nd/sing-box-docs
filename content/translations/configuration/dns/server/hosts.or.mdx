@@ -53,6 +53,8 @@ Windows ରେ ଡିଫଲ୍ଟ ଭାବରେ `C:\Windows\System32\Drivers\e
 
 ପୂର୍ବନିର୍ଦ୍ଧାରିତ hosts।
 
+ପ୍ରତ୍ୟେକ ଏଣ୍ଟ୍ରି ଏକ ଡୋମେନ୍ ନାମକୁ ଏକ କିମ୍ବା ଅଧିକ IP ଠିକଣା, କିମ୍ବା ଅନ୍ୟ ଏକ ଡୋମେନ୍ ନାମ (ଏଲିଆସ୍) ସହିତ ମ୍ୟାପ୍ କରେ।
+
 ଉଦାହରଣ:
 
 ```json
@@ -62,7 +64,8 @@ Windows ରେ ଡିଫଲ୍ଟ ଭାବରେ `C:\Windows\System32\Drivers\e
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

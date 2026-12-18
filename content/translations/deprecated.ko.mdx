@@ -37,10 +37,12 @@ TUN `stack` 옵션은 지원 중단되었으며 sing-box 1.17.0에서 제거될 
 
 #### WireGuard 피어 `allowed_ips` 옵션
 
-WireGuard 엔드포인트 피어의 `allowed_ips` 옵션은 지원 중단되었습니다.
-[마이그레이션](/migration/#migrate-wireguard-allowed-ips)을 참조하십시오.
+<Callout type="info" title="reF1nd 포크에서 유지됨">
 
-이전 필드는 sing-box 1.17.0에서 제거될 예정입니다.
+업스트림 sing-box 1.15.0은 WireGuard 엔드포인트의 `peers[].allowed_ips`를 사용 중단하고 1.17.0에서 제거할 예정입니다.
+reF1nd 포크는 `peers[].allowed_ips`를 영구적으로 유지하며(사용 중단 경고 없음) `peers[].tag`와 혼합하여 사용할 수 있습니다. [WireGuard 허용 IP 및 피어 선택](/migration/#migrate-wireguard-allowed-ips)을 참조하세요.
+
+</Callout>
 
 ## 1.14.10
 

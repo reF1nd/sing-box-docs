@@ -16,6 +16,7 @@ title: DNS over HTTPS (DoH)
         "server_port": 443,
         
         "path": "",
+        "method": "",
         "headers": {},
         
         "tls": {},
@@ -55,6 +56,14 @@ DNSサーバのポート。
 DNSサーバのパス。
 
 デフォルトでは`/dns-query`が使用されます。
+
+#### method
+
+DNSサーバーのHTTPメソッドです。
+
+`GET` と `POST` のみサポートされます。
+
+デフォルトでは `POST` が使用されます。
 
 #### headers
 

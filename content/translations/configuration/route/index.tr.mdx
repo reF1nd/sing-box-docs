@@ -58,6 +58,7 @@ title: Yönlendirme
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // veya {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ Günlük kaydı için işlem yolu aramasını etkinleştirir.
 
 `process_name`, `process_path` veya `process_path_regex` kuralları bulunduğunda işlem yolu araması otomatik olarak etkinleştirilir.
 
+Android CLI’de soket UID’leri önce uygulama paketlerini tanımlar. Günlükleme ve paket/kullanıcı kuralları,
+tanımlanan uygulamalar için bir procfs dosya tanımlayıcısı taraması zorlamadan bu kimliği kullanır;
+yürütülebilir dosya yolları bulunmayabilir. `process_name`, `process_path` veya `process_path_regex` kullanan kurallar,
+eşleştirme için gerektiğinde tam yolları çözümlemeye devam eder. Paket eşlemesi olmayan yerel (native) işlemler,
+en iyi çaba (best-effort) yol bilgisi için kısa ömürlü anlık görüntüler kullanır.
+
 #### find_neighbor
 
 <Callout type="info" title="sing-box 1.14.0 sürümünden itibaren" />
@@ -187,7 +194,7 @@ Boş bırakılırsa yaygın DHCP sunucularından (dnsmasq, odhcpd, ISC dhcpd, Ke
 
 <Callout type="info" title="sing-box 1.14.0 sürümünden itibaren" />
 
-Uzak kural setleri tarafından kullanılan varsayılan [HTTP İstemcisi](/configuration/shared/http-client/) etiketi.
+Kaynak indirmeleri için kullanılan varsayılan [HTTP İstemcisi](/configuration/shared/http-client/) etiketi.
 
 Boş bırakılırsa ve `http_clients` tanımlanmışsa ilk HTTP istemcisi kullanılır.
 
@@ -196,6 +203,17 @@ Boş bırakılırsa ve `http_clients` tanımlanmışsa ilk HTTP istemcisi kullan
 Ayrıntılar için [Dial alanları](/configuration/shared/dial/#domain_resolver) bölümüne bakın.
 
 `outbound.domain_resolver` tarafından geçersiz kılınabilir.
+
+#### default_domain_match_strategy
+
+Bir kural [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy) ayarlamadığında alan adı yönlendirme kurallarının (ve kaynak kural kümelerinin) eşleştirdiği ana makine adını seçmek için kullanılan varsayılan strateji.
+
+Kullanılabilir değerler:
+
+- `as_is` / `prefer_sniffhost` (varsayılan): Algılanan (sniffed) ana makine adını tercih eder, özgün hedef alan adına geri döner.
+- `prefer_fqdn`: Özgün hedef alan adını tercih eder, algılanan (sniffed) ana makine adına geri döner.
+
+`fqdn_only` ve `sniffhost_only` yalnızca tekil kurallarda kullanılabilir ve `default_domain_match_strategy` olarak kullanılamaz.
 
 #### default_network_strategy
 

@@ -12,6 +12,7 @@ title: Câmpuri de ascultare
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Câmpuri de ascultare
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ Intervalul TCP keep-alive.
 
 Implicit se utilizează `75s`.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="Începând cu sing-box 1.13.0" />
+
+Numărul de sonde TCP keep-alive.
+
+Utilizează valoarea implicită a sistemului dacă nu este setat sau este setat la `0`.
+
+#### udp_gso
+
+Permite descărcarea generică a segmentării (Generic Segmentation Offload) pentru răspunsurile UDP către clienți pe această intrare, inclusiv transporturile QUIC bazate pe quic-go.
+
+Omiterea acestui câmp sau setarea lui la `true` păstrează detectarea automată. Setarea lui la `false` dezactivează segmentarea la trimitere, păstrând trimiterile și primirile UDP în lot obișnuite.
+Acest lucru nu controlează GRO pe partea de recepție sau opțiunea `gso` a TUN. Protocoalele care utilizează alte motoare de rețea nu sunt controlate de această opțiune.
+
+`SING_BOX_DISABLE_GSO=true`, citită la pornirea procesului, dezactivează GSO la nivel global pentru sing UDP, quic-go, WireGuard, Tailscale și NetBird.
+`QUIC_GO_DISABLE_GSO=true` continuă să dezactiveze GSO doar în quic-go. `udp_gso: true` nu poate suprascrie aceste interdicții sau limitările platformei.
+
 #### udp_fragment
 
 Activează fragmentarea UDP.
@@ -222,3 +243,11 @@ Dacă este activat, pentru solicitările proxy UDP adresate unui domeniu,
 
 Această opțiune este folosită pentru compatibilitatea cu clienții care
 nu acceptă primirea pachetelor UDP cu adrese de domeniu, cum ar fi Surge.
+
+#### proxy_protocol
+
+Analizează [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) în antetul conexiunii.
+
+#### proxy_protocol_accept_no_header
+
+Acceptă conexiuni fără antet Proxy Protocol.

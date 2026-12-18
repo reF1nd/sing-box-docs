@@ -57,6 +57,12 @@ einen benutzerdefinierten Wert festlegen.
 Da die quelloffene Serverimplementierung diese Informationen nicht verwendet und
 sie keinen legitimen Zweck haben, gilt dies nicht als inkompatible Änderung.
 
+### 2026-08-05
+
+Aus Kompatibilitätsgründen werden nun die integrierten Client-Metadaten verwendet, wenn
+`client_metadata` weggelassen wird. Ein expliziter leerer String sendet weiterhin einen
+leeren Wert.
+
 ## Empfehlungen [#recommendations]
 
 Wir empfehlen, dass das AnyTLS-Protokoll die Client-Metadaten entfernt oder

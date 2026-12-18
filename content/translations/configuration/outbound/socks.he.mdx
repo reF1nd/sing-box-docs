@@ -17,7 +17,8 @@ title: SOCKS
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // או {}
 
   ... // שדות חיוג
 }
@@ -64,6 +65,20 @@ title: SOCKS
 הגדרות פרוטוקול UDP over TCP.
 
 לפרטים ראו [UDP Over TCP](/configuration/shared/udp-over-tcp/).
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+תקף רק כאשר `version` הוא `4`. SOCKS4 אינו תומך בהעברת שמות דומיין, ולכן יש לפענח את הדומיין מקומית לפני ההתחברות.
+
+</Callout>
+
+מגדיר מפענח דומיין לפענוח שמות דומיין של חיבורים המועברים דרך SOCKS4.
+
+אפשרות זו משתמשת באותו פורמט כמו [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+כאשר אינה מוגדרת, נעשה שימוש ב-DNS המוגדר כברירת מחדל.
 
 ### שדות חיוג [#dial-fields]
 

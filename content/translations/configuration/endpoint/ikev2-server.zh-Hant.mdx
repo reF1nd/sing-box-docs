@@ -48,7 +48,10 @@ title: IKEv2 伺服器
   "advertise_routes": [],
   "dns": [],
   "split_dns_domains": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // 或 {}
   "name": "",
   "mtu": 0,
 
@@ -125,6 +128,12 @@ NAT 穿透使用的 UDP 連接埠。
 為物件時，是內嵌的憑證提供者。可用的類型和欄位請參閱[憑證提供者](/configuration/shared/certificate-provider/)。
 
 與 `certificate`、`certificate_path`、`key` 和 `key_path` 衝突。
+
+憑證會以用戶端請求的網域名稱身分（其 `remote_id`）作為伺服器名稱進行請求。
+當用戶端未請求身分或請求非網域名稱身分時，伺服器名稱為空，
+因此提供者必須能提供沒有伺服器名稱的憑證，例如 ACME 提供者的 [default_server_name](/configuration/shared/certificate-provider/acme/#default_server_name)。
+
+當 `ikev2-server` 端點是從動態 [訂閱提供者](/configuration/provider/)（`remote` 或 `local`）載入時，不支援內嵌 `certificate_provider` 物件；請改為參照共用的 `certificate_provider` 標籤。
 
 #### pre_shared_key
 
@@ -239,11 +248,47 @@ Child SA 的最長存留時間。
 
 需要 `dns`。
 
+#### tcp_congestion_control
+
+選擇此端點內部 Go TCP 堆疊中本機傳送端的壅塞控制演算法。
+
+可用值：`reno`、`cubic`、`bbr`。省略此欄位將使用預設值 BBR（在此分支版本中）。不支援空值與 `none`。
+
+僅影響由此端點內部 Go TCP 堆疊終止或發起的 TCP 連線，不影響核心 TCP、在 L3 轉送的 TCP、UDP 或內層 QUIC。對端可選擇不同的演算法；例如，在伺服器端設定此欄位以控制其內部堆疊傳送至用戶端的 TCP 下載資料。
+
+無論 `system: false` 或 `system: true` 皆允許設定，但僅套用於由內部 Go TCP 堆疊處理的連線。啟用系統介面不會使此設定影響核心 TCP。
+
+變更演算法並不保證能提升吞吐量；請在實際網路路徑上進行測試。
+
 #### system
 
 使用系統介面。
 
 需要特權，且不能與現有的系統介面衝突。
+
+#### gso
+
+<Callout type="info">
+
+僅支援 Linux。
+
+</Callout>
+
+嘗試為系統介面啟用通用分段卸載。
+
+當 `system` 為 `true` 時預設啟用。設為 `false` 可停用。
+
+當 `system` 為 `false` 時，此選項沒有效果。
+
+#### inner_domain_resolver
+
+設定當此端點被選為出站時，用於解析目標網域名稱的 DNS 解析器。適用於 TCP 與 UDP。
+
+當此端點被選用於 L3 轉送時，也會使用此解析器解析尚未解析的網域目標。
+
+此選項使用與 [domain_resolver](/configuration/shared/dial/#domain_resolver) 相同的格式。
+
+未設定時，套用現有的 DNS 路由規則與預設 DNS。IP 目標不需要進行網域解析。
 
 #### name
 

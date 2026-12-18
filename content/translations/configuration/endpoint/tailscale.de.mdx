@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // oder {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // oder {}
 
   ... // Dial-Felder
 }
@@ -205,6 +208,10 @@ Ignoriert die vom Koordinationsserver bereitgestellten DERP-Regionen.
 
 [Dial-Felder](/configuration/shared/dial/) für direkte Verbindungen zu anderen Knoten.
 
+`wireguard_dialer.udp_gso` steuert UDP-GSO für direkte Gegenstellen-Sockets (und `wireguard_dialer.detour`-UDP-Sockets), unabhängig von den Dial-Feldern der obersten Ebene.
+
+`wireguard_dialer.detour` steht im Konflikt mit `listen_port` und `relay_server_port`.
+
 #### listen_port
 
 <Callout type="info" title="Seit sing-box 1.14.0" />
@@ -221,6 +228,18 @@ Der Port, auf dem auf eingehende Relay-Verbindungen anderer Tailscale-Knoten gel
 
 Statische Endpunkte, die für den Relay-Server angekündigt werden.
 
+#### tcp_congestion_control
+
+Wählt den Überlastungsregler (Congestion Controller) für den lokalen Sender im internen Go-TCP-Stack dieses Endpunkts aus.
+
+Verfügbare Werte: `reno`, `cubic`, `bbr`. Wird das Feld weggelassen, wird standardmäßig BBR verwendet (in diesem Fork). Leere Werte und `none` werden nicht unterstützt.
+
+Betrifft nur TCP-Verbindungen, die vom internen Go-TCP-Stack dieses Endpunkts terminiert oder initiiert werden. Es betrifft nicht Kernel-TCP, auf L3 weitergeleitetes TCP, UDP oder inneres QUIC. Gegenstellen können unterschiedliche Algorithmen wählen. Die Einstellung beeinflusst nur Daten, die von diesem Endpunkt gesendet werden; dient dieser Endpunkt beispielsweise als Exit-Node oder Subnetz-Router, steuert sie TCP-Daten, die sein interner Stack an Tailnet-Gegenstellen zurücksendet.
+
+Sowohl mit `system_interface: false` als auch mit `system_interface: true` zulässig, gilt jedoch nur für Verbindungen, die vom internen Go-TCP-Stack verarbeitet werden. Das Aktivieren der Systemschnittstelle bewirkt nicht, dass diese Einstellung Kernel-TCP beeinflusst.
+
+Ein Wechsel des Algorithmus garantiert keinen höheren Durchsatz; auf dem tatsächlichen Netzwerkpfad testen.
+
 #### system_interface
 
 Erstellt eine System-TUN-Schnittstelle für Tailscale.
@@ -228,6 +247,22 @@ Erstellt eine System-TUN-Schnittstelle für Tailscale.
 #### system_interface_name
 
 Benutzerdefinierter Name der TUN-Schnittstelle. Standardmäßig wird `tailscale` (bzw. `utun` unter macOS) verwendet.
+
+#### system_interface_gso
+
+<Callout type="info">
+
+Nur unter Linux unterstützt.
+
+</Callout>
+
+Versucht, Generic Segmentation Offload (GSO) für die Systemschnittstelle zu aktivieren.
+
+Standardmäßig aktiviert, wenn `system_interface` auf `true` gesetzt ist. Zum Deaktivieren auf `false` setzen.
+
+Diese Option hat keine Auswirkung, wenn `system_interface` auf `false` gesetzt ist.
+
+Dies steuert die Systemschnittstelle. Für die UDP-Sockets, die zum Erreichen der Gegenstellen verwendet werden, siehe `wireguard_dialer.udp_gso` ([Dial-Felder](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -299,11 +334,25 @@ Standardmäßig wird `Taildrop` verwendet.
 
 Erlaubt, dass der Endpunkt bei Bedarf getrennt wird.
 
+Aktive ausgehende Verbindungen (einschließlich über die Tag-Option `exit_node` abgeleiteter Ausgehend-Instanzen), laufende Abfragen eines [Tailscale-DNS-Servers](/configuration/dns/server/tailscale/), der auf diesen Endpunkt verweist, und laufende Anfragen eines [Tailscale-Zertifikatanbieters](/configuration/shared/certificate-provider/tailscale/) halten die On-Demand-Aktivität aufrecht und schieben die Aussetzung bis zum Leerlauf auf. `ssh_server` und `taildrop_directory` halten im Leerlauf keine dauerhaften Leases.
+
+#### inner_domain_resolver
+
+Legt den DNS-Resolver fest, der zum Auflösen der Ziel-Domainnamen von Verbindungen verwendet wird, die durch den Tailscale-Tunnel laufen.
+
+Er wird auch zum Auflösen unaufgelöster Domain-Ziele verwendet, wenn dieser Endpunkt für die L3-Weiterleitung ausgewählt wird.
+
+Diese Option verwendet dasselbe Format wie [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Wenn nicht gesetzt, gelten die vorhandenen DNS-Routing-Regeln und der Standard-DNS.
+
+Diese Option hat keinen Einfluss auf die Auflösung der Adresse der Steuerungsebene (Control Plane), die weiterhin `domain_resolver` aus den Dial-Feldern verwendet.
+
 ### Dial-Felder [#dial-fields]
 
 <Callout type="info">
 
-Die Dial-Felder in Tailscale-Endpunkten steuern nur, wie die Verbindung zur Steuerungsebene hergestellt wird, und haben nichts mit den eigentlichen Verbindungen zu tun.
+Dial-Felder in Tailscale-Endpunkten steuern nur, wie eine Verbindung zur Steuerungsebene (Control Plane) hergestellt wird, und haben nichts mit den eigentlichen Verbindungen zu tun. Direkte UDP-Verbindungen zu Gegenstellen (einschließlich `udp_gso`) werden über [wireguard_dialer](#wireguard_dialer) konfiguriert.
 
 </Callout>
 

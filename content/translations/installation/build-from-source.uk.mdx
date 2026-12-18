@@ -49,6 +49,8 @@ TAGS="tag_a tag_b" make
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+У Windows команди `make` і `make install` автоматично розміщують відповідний `wintun.dll` поруч із `sing-box.exe`. Якщо ви запускаєте `go build` безпосередньо та вмикаєте Windows TUN, розмістіть `wintun.dll` для вашої цільової архітектури (`amd64`, `arm64` або `386`) у тому самому каталозі, що й `sing-box.exe` (наприклад, за допомогою `go run ./cmd/internal/stage_wintun <arch> <output_dir>`).
+
 ## Теги збирання [#build-tags]
 
 | Тег збирання | Увімкнено за замовчуванням | Опис |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api` | ✅ | Збирання з підтримкою Clash API, див. [Clash API](/configuration/experimental/clash-api/). |
 | `with_v2ray_api` | ❌ | Збирання з підтримкою V2Ray API, див. [V2Ray API](/configuration/experimental/v2ray-api/). |
 | `with_gvisor` | ❌ | Збирання з підтримкою gVisor, потрібною для застарілих [стеків Tun](/configuration/inbound/tun/#stack) `gvisor` / `mixed`. |
+| `with_ebpf`                        | ❌     | Зібрати середовище виконання на чистому Go для експериментального вхідного підключення eBPF у Linux або Android. Див. [вхідне підключення eBPF](/configuration/inbound/ebpf/). |
 | `with_tailscale` | ✅ | Збирання з підтримкою Tailscale, див. [кінцеву точку Tailscale](/configuration/endpoint/tailscale/), [DNS-сервер Tailscale](/configuration/dns/server/tailscale/), [постачальника сертифікатів Tailscale](/configuration/shared/certificate-provider/tailscale/), [вхідне Tailcat](/configuration/inbound/tailcat/), [вихідне Tailcat](/configuration/outbound/tailcat/) і [службу DERP](/configuration/service/derp/). |
 | `with_netbird` | ✅ | Збирання з підтримкою NetBird, див. [кінцеву точку NetBird](/configuration/endpoint/netbird/) і [DNS-сервер NetBird](/configuration/dns/server/netbird/).                                                                            |
 | `with_naive_outbound` | ✅ | Збирання з підтримкою вихідного NaiveProxy, див. [вихідне NaiveProxy](/configuration/outbound/naive/). |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0` | ✅ | Вказує, що під час збирання використовується прапорець компонувальника `-checklinkname=0`. Потрібен разом із `badlinkname`. |
 
 Не рекомендується змінювати стандартний список тегів збирання, якщо ви не знаєте точно, що додаєте.
+
+### eBPF
+
+Тег збірки `with_ebpf` вмикає вхідне підключення eBPF у Linux та Android.
+Вбудовані об'єкти надає sing-ebpf; звичайні збірки не потребують cgo,
+Android NDK, clang або libbpf.
+Збірки пакування SFL для настільного Linux автоматично додають `with_ebpf` через `cmd/internal/build_boxdd`.
+
+Нативний вихідний код, генерація об'єктів та супровід ABI містяться в
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md).
+Щодо розгортання див. [Вимоги до ядра](/manual/misc/ebpf-kernel-requirements/).
 
 ## Прапорці компонувальника [#linker-flags]
 
@@ -91,7 +105,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | Файл | Опис |
 |------|------|
 | `release/DEFAULT_BUILD_TAGS` | За замовчуванням для Linux (поширені архітектури), Darwin і Android. |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | За замовчуванням для Windows (містить `with_purego`). |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Типово для Windows `amd64` і `arm64` (включає `with_purego`). Звичайні збірки для Windows `386` і застарілі збірки для Windows 7 не включають `with_naive_outbound`/`with_purego` і використовують `release/DEFAULT_BUILD_TAGS_OTHERS` (Windows 7 додатково виключає `with_usbip`). |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | За замовчуванням для інших платформ (без `with_naive_outbound`). |
 | `release/LDFLAGS` | Потрібні прапорці компонувальника (див. вище). |
 

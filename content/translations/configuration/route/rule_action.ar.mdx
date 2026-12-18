@@ -74,7 +74,7 @@ title: إجراء القاعدة
 
 <Callout type="info">
 
-مدعوم على Linux فقط مع تمكين `auto_redirect`.
+يدعم Linux TUN التجاوز على مستوى النواة عند تفعيل `auto_redirect`. كما يمكن لـ [وارد eBPF](/configuration/inbound/ebpf/) على Linux وAndroid تطبيق مجموعة محدودة من قواعد التجاوز الثابتة قبل الاعتراض.
 
 </Callout>
 
@@ -89,9 +89,7 @@ title: إجراء القاعدة
 
 يتجاوز `bypass` برنامج sing-box على مستوى النواة لاتصالات auto redirect في مرحلة pre-match.
 
-بالنسبة إلى الاتصالات غير المعتمدة على auto redirect والاتصالات المُنشأة مسبقًا،
-إذا حُدِّد `outbound` فإن السلوك يكون مماثلًا لـ `route`؛
-وإلا فسيتم تخطي القاعدة.
+عندما يصل الاتصال إلى التوجيه العادي في مساحة المستخدم، إذا تم تحديد `outbound`، يكون السلوك مماثلًا لـ `route`؛ وإلا فسيتم تخطي القاعدة.
 
 #### outbound
 
@@ -103,8 +101,7 @@ title: إجراء القاعدة
 
 وسم الصادر المستهدف.
 
-إذا لم يُحدَّد، فلن تُطابَق القاعدة إلا في [pre-match](/configuration/shared/pre-match/)
-الخاص بـ auto redirect، وسيتم تخطيها في السياقات الأخرى.
+إذا لم يُحدَّد، تنطبق القاعدة فقط أثناء [المطابقة المسبقة](/configuration/shared/pre-match/) من إعادة التوجيه التلقائي أو عندما يتمكن [وارد eBPF](/configuration/inbound/ebpf/) من تثبيتها في النواة، وسيتم تخطيها في السياقات الأخرى.
 
 #### حقول route-options [#route-options-fields-1]
 
@@ -137,7 +134,7 @@ title: إجراء القاعدة
 لاتصالات TCP وUDP:
 
 - `default`: الرد بـ TCP RST لاتصالات TCP، وبـ ICMP port unreachable لحزم UDP.
-- `drop`: إسقاط الحزم.
+- `drop`: إسقاط الحزم. عند الترجمة البرمجية بواسطة مستوى بيانات TC في [وارد eBPF](/configuration/inbound/ebpf/#static-pre-match)، تسقط قواعد `drop` الصريحة منافذ الوجهة المطابقة بصمت في النواة دون إرسال TCP RST أو أخطاء ICMP.
 
 لطلبات ICMP echo:
 

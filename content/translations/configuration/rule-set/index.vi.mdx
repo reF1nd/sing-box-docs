@@ -56,6 +56,7 @@ Bộ quy tắc từ xa sẽ được lưu vào bộ nhớ đệm nếu bật `ex
   "type": "remote",
   "tag": "", // hoặc []
   "format": "source", // hoặc binary
+  "path": "",
   "url": "",
   "initial_path": "",
   "http_client": "", // hoặc {}
@@ -113,11 +114,9 @@ Danh sách [Quy tắc không đầu](/configuration/rule-set/headless-rule/).
 
 Tùy chọn khi `path` hoặc `url` sử dụng phần mở rộng `json` hoặc `srs`.
 
-### Các trường cục bộ [#local-fields]
-
 #### path
 
-**Bắt buộc**
+**Bắt buộc đối với bộ quy tắc cục bộ**
 
 <Callout type="info">
 
@@ -126,6 +125,10 @@ Sẽ tự động tải lại nếu tệp thay đổi.
 </Callout>
 
 Đường dẫn tệp của bộ quy tắc.
+
+Đối với bộ quy tắc từ xa, nội dung đã tải xuống được lưu tại đường dẫn này trong khi siêu dữ liệu bộ nhớ đệm được lưu trong `cache.db`. Khi để trống, chính nội dung bộ quy tắc sẽ được lưu trong `cache.db`.
+
+Xung đột với `initial_path` đối với bộ quy tắc từ xa.
 
 ### Các trường từ xa [#remote-fields]
 
@@ -141,7 +144,9 @@ URL tải xuống của bộ quy tắc.
 
 Đường dẫn tệp chứa nội dung bộ quy tắc ban đầu.
 
-Được sử dụng khi khởi động nếu chưa có bộ quy tắc nào trong bộ nhớ đệm.
+Yêu cầu lưu bộ nhớ đệm bộ quy tắc trong `cache.db`. Tệp chỉ được đọc một lần khi khởi động nếu không có bộ quy tắc đã lưu đệm khả dụng, để việc khởi động không bị chặn bởi lần tải xuống ban đầu. Bộ quy tắc vẫn sẽ được cập nhật ở nền ngay sau khi khởi động.
+
+Xung đột với `path`.
 
 #### http_client
 

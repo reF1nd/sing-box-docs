@@ -16,7 +16,9 @@ title: Deneysel
   "experimental": {
     "cache_file": {},
     "clash_api": {},
-    "v2ray_api": {}
+    "observability": {},
+    "v2ray_api": {},
+    "urltest_unified_delay": false
   }
 }
 ```
@@ -27,4 +29,9 @@ title: Deneysel
 |--------------|------------------------------------------------------|
 | `cache_file` | [Önbellek Dosyası](/configuration/experimental/cache-file/) |
 | `clash_api`  | [Clash API](/configuration/experimental/clash-api/)  |
+| `observability` | [Gözlemlenebilirlik](/configuration/experimental/observability/) |
 | `v2ray_api`  | [V2Ray API](/configuration/experimental/v2ray-api/)  |
+
+#### urltest_unified_delay
+
+Etkinleştirildiğinde URL testleri, TCP/TLS el sıkışma kurulum süresini dahil etmek yerine aynı kurulu bağlantı üzerinden ikinci bir HTTP isteği gönderir ve bunun gecikmesini bildirir.

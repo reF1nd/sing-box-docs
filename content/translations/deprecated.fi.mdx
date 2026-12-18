@@ -37,10 +37,12 @@ Käytä sen sijaan valintaa `connection_receive_window`. Katso [Siirtyminen](/mi
 
 #### WireGuard-vertaisen valinta `allowed_ips` [#wireguard-allowed_ips-peer-option]
 
-WireGuard-päätepisteiden vertaisten valinta `allowed_ips` on vanhentunut,
-katso [Siirtyminen](/migration/#migrate-wireguard-allowed-ips).
+<Callout type="info" title="Säilytetty reF1nd-haarassa">
 
-Vanha kenttä poistetaan sing-box 1.17.0:ssa.
+Alkuperäinen sing-box 1.15.0 merkitsi WireGuard-päätepisteiden `peers[].allowed_ips`-asetuksen vanhentuneeksi poistettavaksi versiossa 1.17.0.
+reF1nd-haara säilyttää `peers[].allowed_ips`-asetuksen pysyvästi (ilman vanhentumisvaroitusta) ja sallii sen yhdistämisen `peers[].tag`-asetukseen; katso [WireGuardin sallitut IP-osoitteet ja vertaisen valinta](/migration/#migrate-wireguard-allowed-ips).
+
+</Callout>
 
 ## 1.14.10
 

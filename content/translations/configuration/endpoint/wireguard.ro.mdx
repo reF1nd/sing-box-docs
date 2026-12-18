@@ -5,7 +5,7 @@ title: WireGuard
 <Callout type="info" title="Modificări în sing-box 1.15.0">
 
 - ➕ [peers.tag](#peerstag)
-- ⏳ [peers.allowed_ips](#peersallowed_ips)
+- ➕ [peers.allowed_ips](#peersallowed_ips) (păstrat în fork-ul reF1nd cu suport mixt pentru etichete de partener)
 - ➕ [on_demand](#on_demand)
 - ➕ [Opțiuni de etichetă](#tag-options)
 
@@ -26,24 +26,24 @@ title: WireGuard
   "type": "wireguard",
   "tag": "wg-ep",
   
+  // "tcp_congestion_control": "bbr",
   "system": false,
   "name": "",
+  "gso": false,
   "mtu": 1408,
   "address": [],
   "private_key": "",
   "listen_port": 10000,
   "peers": [
     {
-      "tag": "",
+      "tag": "peer-a",
       "address": "127.0.0.1",
       "port": 10001,
       "public_key": "",
       "pre_shared_key": "",
+      "allowed_ips": ["10.1.0.0/16"],
       "persistent_keepalive_interval": 0,
-      "reserved": [0, 0, 0],
-
-      // Învechit
-      "allowed_ips": []
+      "reserved": [0, 0, 0]
     }
   ],
 
@@ -51,6 +51,7 @@ title: WireGuard
 
   "workers": 0,
   "on_demand": false,
+  "inner_domain_resolver": "", // sau {}
  
   ... // Câmpuri de conectare
 }
@@ -64,15 +65,45 @@ Puteți omite eticheta de matrice JSON [] atunci când conținutul are un singur
 
 ### Câmpuri [#fields]
 
+#### tcp_congestion_control
+
+Selectează algoritmul de control al congestiei pentru emițătorul local din stiva TCP internă Go a acestui punct final.
+
+Valori disponibile: `reno`, `cubic`, `bbr`. Omiterea câmpului folosește valoarea implicită, BBR (în acest fork). Valorile goale și `none` nu sunt acceptate.
+
+Afectează doar conexiunile TCP terminate sau inițiate de stiva TCP internă Go a acestui punct final. Nu afectează TCP-ul din kernel, traficul TCP redirecționat la nivel L3, UDP sau QUIC interior. Partenerii pot selecta algoritmi diferiți. Setarea afectează doar datele trimise de acest punct final: încărcările prin conexiunile TCP inițiate de acesta prin tunel și, atunci când partenerii rutează trafic prin acest punct final, datele TCP trimise de stiva sa internă înapoi către acei parteneri.
+
+Permis atât cu `system: false`, cât și cu `system: true`, dar se aplică doar conexiunilor gestionate de stiva TCP internă Go. Activarea interfeței de sistem nu face ca această setare să afecteze TCP-ul din kernel.
+
+Schimbarea algoritmilor nu garantează un debit mai mare; testați pe calea reală de rețea.
+
 #### system
 
 Folosește interfața de sistem.
 
 Necesită privilegii și nu poate intra în conflict cu interfețele de sistem existente.
 
+Pentru rețele L3 cu mai mulți parteneri în care partenerii accesează direct servicii legate la adresele interfeței WireGuard ale acestui punct final (păstrând IP-ul sursă real de tunel al fiecărui partener), configurați `peers[].allowed_ips` explicit pentru acești parteneri, astfel încât pachetele de intrare potrivite să fie livrate direct către interfața de sistem în loc să fie redirecționate către o stivă de partener din spațiul utilizatorului.
+
 #### name
 
 Nume personalizat pentru interfața de sistem.
+
+#### gso
+
+<Callout type="info">
+
+Acceptat doar pe Linux.
+
+</Callout>
+
+Încearcă să activeze descărcarea generică a segmentării (generic segmentation offload) pentru interfața de sistem.
+
+Activat implicit când `system` este `true`. Setați la `false` pentru a dezactiva.
+
+Această opțiune nu are niciun efect când `system` este `false`.
+
+Aceasta controlează interfața de sistem. Pentru socketul UDP folosit pentru a ajunge la parteneri, consultați `udp_gso` în [Câmpuri de conectare](/configuration/shared/dial/#udp_gso).
 
 #### mtu
 
@@ -109,9 +140,9 @@ Lista peer-ilor WireGuard.
 
 <Callout type="info" title="Începând cu sing-box 1.15.0" />
 
-Eticheta peer-ului.
+Eticheta partenerului, utilizată de [Opțiuni de etichetă](#tag-options) (`peer`) pentru a selecta explicit un partener în referințele de ieșire.
 
-Intră în conflict cu `allowed_ips`.
+Trebuie să fie nevidă atunci când este prezentă și unică în cadrul punctului final. Poate fi configurată împreună cu [peers.allowed_ips](#peersallowed_ips). În modul de rutare explicită (când orice partener specifică `allowed_ips`), partenerii care omit `allowed_ips` trebuie să configureze un `tag` nevid.
 
 #### peers.address
 
@@ -133,14 +164,17 @@ Cheia predistribuită a peer-ului WireGuard.
 
 #### peers.allowed_ips
 
-<Callout type="error" title="Învechit în sing-box 1.15.0">
+<Callout type="info" title="Păstrat în fork-ul reF1nd">
 
-`allowed_ips` este învechit și va fi eliminat în sing-box 1.17.0;
-consultați [Migrare](/migration/#migrate-wireguard-allowed-ips).
+Spre deosebire de sing-box 1.15.0 upstream (care învechește `allowed_ips` pentru eliminare în 1.17.0), fork-ul reF1nd păstrează permanent `peers[].allowed_ips`, fără avertisment de învechire, și permite combinarea acestuia cu [peers.tag](#peerstag) în cadrul aceluiași punct final. Consultați [IP-urile permise și selectarea partenerilor WireGuard](/migration/#migrate-wireguard-allowed-ips).
 
 </Callout>
 
-Adresele IP permise pentru WireGuard.
+Lista prefixelor IP rutate către și acceptate de la acest partener (CryptoKey Routing, potrivire după cel mai lung prefix).
+
+- **Toți partenerii omit `allowed_ips`** (mod compatibil upstream): primul partener primește automat `0.0.0.0/0` și `::/0`, iar partenerii ulteriori utilizează stive independente de partener în spațiul utilizatorului.
+- **Orice partener specifică `allowed_ips` nevid** (mod de rutare explicită / mixtă): primul partener nu mai primește rute implicite tacite. Partenerii cu `allowed_ips` participă la tabela principală de rutare a tunelului (inclusiv livrarea pe interfața cu `system: true` și potrivirea `preferred_by`); partenerii care omit `allowed_ips` trebuie să seteze un `tag` nevid și funcționează exclusiv ca parteneri de ieșire selectați prin etichetă.
+- Un partener poate specifica atât `allowed_ips`, cât și `tag`. Tablourile goale explicite (`allowed_ips: []`) sau `null` sunt respinse.
 
 #### peers.persistent_keepalive_interval
 
@@ -163,6 +197,18 @@ Implicit se folosește numărul de nuclee CPU.
 <Callout type="info" title="Începând cu sing-box 1.15.0" />
 
 Permite deconectarea punctului final atunci când este necesar.
+
+#### inner_domain_resolver
+
+Setează rezolverul DNS utilizat pentru rezolvarea numelor de domeniu de destinație ale conexiunilor care trec prin tunelul WireGuard.
+
+Este utilizat și pentru a rezolva destinațiile de tip domeniu nerezolvate atunci când acest punct final este selectat pentru redirecționare L3.
+
+Această opțiune utilizează același format ca [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Când nu este setată, se aplică regulile existente de rutare DNS și DNS-ul implicit.
+
+Această opțiune nu afectează rezolvarea adresei partenerului WireGuard, care continuă să utilizeze `domain_resolver` din câmpurile de conectare.
 
 ### Câmpuri UDP NAT [#udp-nat-fields]
 
@@ -188,4 +234,44 @@ Consultați [Opțiuni de etichetă](/configuration/shared/tag-options/) pentru m
 
 Eticheta peer-ului de utilizat.
 
-Implicit se utilizează primul peer.
+Când toți partenerii omit `allowed_ips`, omiterea `peer` rutează implicit prin primul partener. Când sunt configurate `allowed_ips` explicite, referințele simple de ieșire rutează prin tabela `allowed_ips` explicită a punctului final, în timp ce specificarea `peer` rutează dinamic destinațiile nelocale în funcție de IP-ul de destinație rezolvat (traficul care vizează propriile adrese active de tunel ale acestui punct final este gestionat mai întâi local):
+
+- Destinațiile deținute de partenerul selectat în tabela `allowed_ips` după cel mai lung prefix a punctului final utilizează dispozitivul principal de tunel (inclusiv `system: true`).
+- Celelalte destinații la distanță (nepotrivite sau deținute de un alt partener) utilizează stiva independentă din spațiul utilizatorului a acelui partener.
+- Pentru partenerii care configurează atât `allowed_ips`, cât și `tag`, stiva lor independentă din spațiul utilizatorului este restricționată la **doar ieșire** (creată la cerere (lazy); conexiunile de intrare nesolicitate de la IP-uri sursă din afara `allowed_ips` sunt eliminate). Partenerii care omit `allowed_ips` păstrează comportamentul bidirecțional al stivei de partener din upstream.
+- Asocierile UDP neconectate rutează fiecare datagramă la distanță per destinație între socketurile principale și cele ale partenerului (porturile sursă pot diferi între stive sau familii IP); scrierea către propriile adrese locale de tunel ale acestui punct final printr-o asociere UDP la distanță stabilită este respinsă.
+
+### Generarea unei configurații Cloudflare WARP WireGuard
+
+Puteți înregistra un dispozitiv Cloudflare WARP și afișa un fragment JSON de punct final `wireguard` gata de utilizare prin CLI (setând explicit `mtu: 1280`, portul implicit al partenerului `2408`, omițând `allowed_ips` pentru a folosi modul de rutare implicit și decodificând octeții `reserved` din `client_id` atunci când sunt furnizați):
+
+```bash
+sing-box generate warp-wireguard --accept-tos
+```
+
+Pentru punct final exterior IPv6 (`-6`/`--ipv6`), licență WARP+ (`--license <key>`) sau Cloudflare Zero Trust (`--jwt <token>`, reciproc exclusiv cu `--license`):
+
+```bash
+sing-box generate warp-wireguard -6 --accept-tos
+sing-box generate warp-wireguard --license <warp-plus-license> --accept-tos
+sing-box generate warp-wireguard --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Implicit, înregistrarea este fără stare. Transmiteți `--account-file <path>` (`0600` permisiuni pe Unix și un DACL protejat accesibil doar proprietarului pe Windows) pentru a păstra acreditările în vederea reîmprospătării ulterioare a configurației, asocierii licenței, rotirii cheii / comutării tunelului (`--re-enroll`) sau anulării înregistrării dispozitivului în cloud (`--delete`):
+
+```bash
+# Înregistrează și salvează acreditările
+sing-box generate warp-wireguard --account-file warp.json --accept-tos
+
+# Reutilizează contul salvat pentru a schimba familia punctului final exterior, a asocia WARP+ sau a redenumi
+sing-box generate warp-wireguard --account-file warp.json -6
+sing-box generate warp-wireguard --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Rotește cheia WireGuard (sau comută un fișier de cont MASQUE existent la WireGuard)
+sing-box generate warp-wireguard --account-file warp.json --re-enroll
+
+# Anulează înregistrarea dispozitivului pe Cloudflare și șterge fișierul local de cont
+sing-box generate warp-wireguard --account-file warp.json --delete
+```
+
+`stdout` conține cheia privată a punctului final, iar `--account-file` conține suplimentar tokenul bearer de gestionare Cloudflare — păstrați-le pe amândouă confidențiale. Când Cloudflare atribuie numai adrese locale IPv4 sau numai IPv6, conectarea la familia de adrese neatribuită din stiva în spațiul utilizatorului va raporta lipsa unei adrese locale.

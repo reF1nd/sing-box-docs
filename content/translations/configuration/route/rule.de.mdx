@@ -100,6 +100,7 @@ title: Routing-Regel
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Routing-Regel
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Routing-Regel
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ Gleicht die Domain anhand eines Schlüsselworts ab.
 #### domain_regex
 
 Gleicht die Domain anhand eines regulären Ausdrucks ab.
+
+#### domain_match_strategy
+
+Wählt aus, welcher Hostname von Domain-Bedingungen (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` und `preferred_by`-Domain-Abgleich) in dieser Regel abgeglichen wird. Logische Regeln geben ihre Strategie an untergeordnete Regeln weiter, die keine eigene angeben.
+
+Verfügbare Werte:
+
+- `as_is` (Standard): Erbt [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (oder die Strategie der übergeordneten logischen Regel).
+- `prefer_sniffhost`: Bevorzugt den erkannten (gesnifften) Hostnamen und fällt auf die ursprüngliche Ziel-Domain zurück.
+- `prefer_fqdn`: Bevorzugt die ursprüngliche Ziel-Domain und fällt auf den erkannten (gesnifften) Hostnamen zurück.
+- `fqdn_only`: Gleicht nur die ursprüngliche Ziel-Domain ab.
+- `sniffhost_only`: Gleicht nur den erkannten (gesnifften) Hostnamen ab.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Gleicht den Clash-Modus ab.
 
 <Callout type="info">
 
-Nur in grafischen Clients unter Android und auf Apple-Plattformen unterstützt.
+Nur in grafischen Clients auf Android- und Apple-Plattformen sowie im Android-Core unterstützt.
 
 </Callout>
 

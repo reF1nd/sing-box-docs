@@ -20,6 +20,8 @@ title: Doğrudan
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Dial alanları
 }
@@ -47,6 +49,21 @@ Hedef geçersiz kılma alanları sing-box 1.11.0 sürümünde kullanımdan kald�
 
 Bağlantı hedef bağlantı noktasını geçersiz kılar.
 
+#### direct_domain_strategy
+
+Kullanılabilir değerler: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (adresleri olduğu gibi korumak için boş veya `as_is`).
+
+Bu `direct` giden üzerinden bağlantı kurulurken IP adres ailesi sıralamasını veya filtrelemesini denetler. Hedef adresler henüz çözümlenmemişse, alan adı hedefleri önce `domain_resolver` (veya varsayılan DNS) aracılığıyla çözümlenir; `prefer_ipv4` / `prefer_ipv6` adresleri aileye göre kararlı biçimde yeniden sıralar, `ipv4_only` / `ipv6_only` ise adresleri filtreler ve hiç eşleşme yoksa başarısız olur.
+
+#### proxy_protocol
+
+Bağlantı başlığına [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) yazar.
+
+Protokol değeri `1` veya `2` olabilir.
+
 ### Dial alanları [#dial-fields]
+
+Direct, L3 ICMP iletimi için seçildiğinde henüz çözümlenmemiş alan adı hedeflerini çözümlemek için
+`domain_resolver` alanı da kullanılır.
 
 Ayrıntılar için [Dial alanları](/configuration/shared/dial/) bölümüne bakın.

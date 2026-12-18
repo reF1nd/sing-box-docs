@@ -2,9 +2,9 @@
 title: WireGuard
 ---
 
-<Callout type="error" title="เลิกใช้ใน sing-box 1.11.0">
+<Callout type="error" title="นำออกใน sing-box 1.13.0">
 
-ขาออก WireGuard ถูกเลิกใช้และจะถูกลบออกใน sing-box 1.13.0 ดู[การย้ายระบบ](/migration/#migrate-wireguard-outbound-to-endpoint)
+ขาออก WireGuard เลิกใช้ใน sing-box 1.11.0 และนำออกใน sing-box 1.13.0 โปรดใช้ [ปลายทาง WireGuard](/configuration/endpoint/wireguard/) แทน (ซึ่งรองรับตัวเลือกอย่าง `gso`) และตรวจสอบ [การย้ายระบบ](/migration/#migrate-wireguard-outbound-to-endpoint)
 
 </Callout>
 
@@ -90,7 +90,7 @@ title: WireGuard
 
 <Callout type="error" title="เลิกใช้ใน sing-box 1.11.0">
 
-GSO จะเปิดใช้งานโดยอัตโนมัติเมื่อพร้อมใช้งาน
+GSO จะเปิดใช้งานโดยอัตโนมัติเมื่อพร้อมใช้งาน ขาออก WireGuard ถูกนำออกใน sing-box 1.13.0 โปรดกำหนดค่า `gso` บน [ปลายทาง WireGuard](/configuration/endpoint/wireguard/) แทน
 
 </Callout>
 

@@ -22,6 +22,7 @@ title: Dial өрістері
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ➕ [tcp_keep_alive](#tcp_keep_alive)
 - ➕ [tcp_keep_alive_interval](#tcp_keep_alive_interval)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 - ➕ [bind_address_no_port](#bind_address_no_port)
 
 </Callout>
@@ -61,6 +62,8 @@ title: Dial өрістері
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
 
   "domain_resolver": "", // немесе {}
@@ -93,7 +96,7 @@ title: Dial өрістері
 
 Жоғарғы ағын шығыс қосылымының тегі.
 
-Қосылса, басқа барлық өрістер еленбейді.
+Қосылған болса, басқа сокет dial өрістері еленбейді. `udp_gso` осы outbound-тың өз quic-go тасымалына, Tailscale және NetBird `wireguard_dialer` UDP detour-ларына және Tailcat UDP сокеттеріне бұрынғысынша қолданылады.
 
 #### bind_interface
 
@@ -202,6 +205,22 @@ TCP keep-alive бастапқы кезеңі.
 TCP keep-alive аралығы.
 
 Әдепкі бойынша `75s` қолданылады.
+
+#### tcp_keep_alive_count
+
+TCP keep-alive тексеру (probe) саны.
+
+Орнатылмаса немесе `0` болса, жүйенің әдепкі мәні қолданылады.
+
+#### udp_gso
+
+Осы outbound арқылы қашықтағы хосттарға UDP жіберулері үшін Generic Segmentation Offload мүмкіндігіне рұқсат етеді, соның ішінде quic-go негізіндегі QUIC тасымалдары, WireGuard соңғы нүктелері, Tailscale және NetBird `wireguard_dialer` сокеттері мен Tailcat UDP сокеттері.
+
+Бұл өрісті өткізіп жіберу немесе `true` мәніне орнату автоматты анықтауды сақтайды. `false` мәніне орнату қалыпты UDP пакеттік жіберу мен қабылдауды сақтай отырып, жіберу сегментациясын өшіреді. Бұл қабылдау жағындағы GRO немесе TUN `gso` опциясын басқармайды. Басқа желілік қозғалтқыштарды пайдаланатын хаттамалар бұл опциямен басқарылмайды.
+
+Процесс іске қосылғанда оқылатын `SING_BOX_DISABLE_GSO=true` sing UDP, quic-go, WireGuard, Tailscale және NetBird үшін GSO-ны жаһандық деңгейде өшіреді. `QUIC_GO_DISABLE_GSO=true` бұрынғысынша GSO-ны тек quic-go ішінде өшіреді. `udp_gso: true` бұл тыйымдарды немесе платформа шектеулерін айналып өте алмайды.
+
+`detour` болған кезде нақты UDP сокетін жасайтын жоғарғы outbound оның GSO саясатын басқарады. Бұл опция бұрынғысынша ағымдағы outbound-тың өз quic-go тасымалын немесе Tailscale/NetBird `wireguard_dialer` UDP detour-ын өшіре алады. Tailscale және NetBird соңғы нүктелері үшін тікелей пир UDP GSO тек `wireguard_dialer.udp_gso` арқылы басқарылады (жоғарғы деңгейдегі Dial өрістерімен емес); Tailcat әрқашан өз UDP сокеттерін тікелей жасайды, сондықтан оның жоғарғы деңгейдегі `udp_gso` параметрі `detour`-ға қарамастан қолданылады.
 
 #### udp_fragment
 

@@ -22,10 +22,13 @@ title: NetBird
   "relay_dialer": {},
   "wireguard_dialer": {},
   "listen_port": 0,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
   "name": "",
   "mtu": 1280,
   "on_demand": false,
+  "inner_domain_resolver": "", // vagy {}
 
   ... // UDP NAT-mezők
   ... // Dial-mezők
@@ -91,6 +94,8 @@ A továbbítószerverekhez (relay) való csatlakozáshoz használt [Dial-mezők]
 
 A más partnerekkel létesített közvetlen kapcsolatokhoz használt [Dial-mezők](/configuration/shared/dial/).
 
+A `wireguard_dialer.udp_gso` a közvetlen peer-socketek (és a `wireguard_dialer.detour` UDP-socketek) UDP GSO-ját szabályozza, függetlenül a legfelső szintű Dial Fields beállításoktól.
+
 #### listen_port
 
 A figyeléshez használt UDP-port.
@@ -99,11 +104,39 @@ Alapértelmezés szerint a rendszer automatikusan választ egy portot.
 
 Ütközik a `wireguard_dialer.detour` mezővel.
 
+#### tcp_congestion_control
+
+Kiválasztja a torlódásvezérlőt (congestion controller) a helyi küldő számára ezen végpont belső Go TCP-vermében (beleértve a származtatott `exit_node` outboundokat is).
+
+Elérhető értékek: `reno`, `cubic`, `bbr`. A mező elhagyása az alapértelmezett BBR értéket használja (ebben a forkban). Az üres értékek és a `none` nem támogatottak.
+
+Csak azokat a TCP-kapcsolatokat érinti, amelyeket ennek a végpontnak a belső Go TCP-verme zár le vagy kezdeményez. Nem érinti a kernel TCP-t, az L3-on továbbított TCP-t, az UDP-t vagy a belső QUIC-et. A peerek választhatnak eltérő algoritmusokat.
+
+Mind a `system: false`, mind a `system: true` beállítással engedélyezett, de csak a belső Go TCP-verem által kezelt kapcsolatokra vonatkozik. A rendszerinterfész engedélyezése nem teszi, hogy ez a beállítás a kernel TCP-re is kihasson.
+
 #### system
 
 Rendszerinterfész használata.
 
 Rendszergazdai jogosultságot igényel, és nem ütközhet meglévő rendszerinterfészekkel.
+
+A végpont saját aktív helyi alagútcímére irányuló forgalom helyben kerül kezelésre (loopback/hoszt folyamon keresztül), ahelyett hogy visszaküldésre kerülne az alagúton keresztül, és a tulajdonjog visszavonásra kerül, amikor offline vagy fel van függesztve. A NetBird DNS-továbbítójának TCP/UDP-címei és -portjai továbbra is a NetBird eszközvermen haladnak át, és a szokásos helyi önelérés (self-access) nem téríti el őket. A távoli, nem kapcsolódó UDP-társítások nem írhatnak vissza a szokásos helyi alagútcímekre (a NetBird DNS-továbbító kivételével), a közvetlen helyi önelérés pedig nem tart fenn tétlen távoli aktivitási bérleteket.
+
+#### gso
+
+<Callout type="info">
+
+Csak Linuxon támogatott.
+
+</Callout>
+
+Kísérelje meg az általános szegmentálási tehermentesítés (generic segmentation offload) engedélyezését a rendszerinterfészhez.
+
+Alapértelmezés szerint engedélyezve van, ha a `system` értéke `true`. Állítsa `false` értékre a letiltáshoz.
+
+Ennek az opciónak nincs hatása, ha a `system` értéke `false`.
+
+Ez a rendszerinterfészt szabályozza. A peerek eléréséhez használt UDP-socketekhez lásd a `wireguard_dialer.udp_gso` opciót ([Dial Fields](/configuration/shared/dial/#udp_gso)).
 
 #### name
 
@@ -121,6 +154,20 @@ Alapértelmezés szerint `1280`.
 
 Lehetővé teszi a végpont bontását, amikor szükséges.
 
+Az aktív kimenő kapcsolatok (beleértve a származtatott `exit_node` címke-opciós outboundokat), az erre a végpontra hivatkozó [NetBird DNS-kiszolgálótól](/configuration/dns/server/netbird/) érkező folyamatban lévő lekérdezések és az aktív csomagforgalom az üresjáratig elhalasztják a felfüggesztést; az eszköz szüneteltetése nem kényszerít ébresztést.
+
+#### inner_domain_resolver
+
+Beállítja a NetBird-alagúton áthaladó kapcsolatok céltartományneveinek feloldásához használt DNS-feloldót.
+
+A NetBird natív folyamkeresése (native flow lookup) is használja a még feloldatlan tartománycélok L3-továbbításhoz történő feloldásakor (egy korábbi, `route_only` nélküli `resolve` művelet továbbra is elsőbbséget élvez).
+
+Ez az opció ugyanazt a formátumot használja, mint a [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Ha nincs beállítva, a meglévő DNS-útválasztási szabályok és az alapértelmezett DNS érvényesülnek.
+
+Ez az opció nem érinti a felügyeleti/vezérlősíki címfeloldást (amely továbbra is a tárcsázási mezők `domain_resolver` beállítását használja), sem a peerektől érkező DNS-kéréseket.
+
 ### UDP NAT-mezők [#udp-nat-fields]
 
 Részletekért lásd: [UDP NAT-mezők](/configuration/shared/udp-nat/).
@@ -129,7 +176,7 @@ Részletekért lásd: [UDP NAT-mezők](/configuration/shared/udp-nat/).
 
 <Callout type="info">
 
-A NetBird végpontok Dial-mezői csak a vezérlősíkhoz (control plane) való csatlakozást szabályozzák.
+A NetBird végpontokban található Dial Fields mezők szabályozzák a vezérlősíkhoz való csatlakozás módját, és a legfelső szintű `domain_resolver` beállítást a `relay_dialer` és a `wireguard_dialer` is örökli, hacsak ezek a beágyazott tárcsázók nem adnak meg saját `domain_resolver` értéket. A közvetlen társak közötti UDP-kapcsolatok (beleértve az `udp_gso` beállítást is) a [wireguard_dialer](#wireguard_dialer), a továbbított kapcsolatok pedig a [relay_dialer](#relay_dialer) segítségével konfigurálhatók. A támogatott alátét-foglalatok automatikusan részt vesznek az eBPF önmegkerülésben.
 
 </Callout>
 

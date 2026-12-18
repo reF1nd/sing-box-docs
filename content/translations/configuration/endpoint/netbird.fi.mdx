@@ -22,10 +22,13 @@ title: NetBird
   "relay_dialer": {},
   "wireguard_dialer": {},
   "listen_port": 0,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
   "name": "",
   "mtu": 1280,
   "on_demand": false,
+  "inner_domain_resolver": "", // tai {}
 
   ... // UDP NAT -kentät
   ... // Dial-kentät
@@ -91,6 +94,8 @@ Oletuksena käytetään hallintapalvelimen automaattisesti käyttöön ottamaa p
 
 [Dial-kentät](/configuration/shared/dial/), joita käytetään suoriin yhteyksiin muihin vertaisiin.
 
+`wireguard_dialer.udp_gso` ohjaa UDP GSO:ta suorille vertaispistokkeille (ja `wireguard_dialer.detour`-UDP-pistokkeille) riippumatta ylätason valintakentistä (Dial Fields).
+
 #### listen_port
 
 UDP-portti, jota kuunnellaan.
@@ -99,11 +104,39 @@ Portti valitaan automaattisesti oletuksena.
 
 Ristiriidassa kentän `wireguard_dialer.detour` kanssa.
 
+#### tcp_congestion_control
+
+Valitsee ruuhkanhallinta-algoritmin paikalliselle lähettäjälle tämän päätepisteen sisäisessä Go TCP -pinossa (mukaan lukien johdetut `exit_node`-lähdöt).
+
+Käytettävissä olevat arvot: `reno`, `cubic`, `bbr`. Kentän pois jättäminen käyttää oletusarvoa BBR (tässä haarassa). Tyhjiä arvoja ja arvoa `none` ei tueta.
+
+Vaikuttaa vain TCP-yhteyksiin, jotka tämä päätepisteen sisäinen Go TCP -pino päättää tai aloittaa. Se ei vaikuta ytimen TCP:hen, L3-tasolla välitettyyn TCP:hen, UDP:hen tai sisäiseen QUIC:iin. Vertaiset voivat valita eri algoritmeja.
+
+Sallittu sekä asetuksella `system: false` että `system: true`, mutta koskee vain sisäisen Go TCP -pinon käsittelemiä yhteyksiä. Järjestelmäliittymän käyttöönotto ei saa tätä asetusta vaikuttamaan ytimen TCP:hen.
+
 #### system
 
 Käytä järjestelmän verkkoliitäntää.
 
 Vaatii käyttöoikeudet, eikä se saa olla ristiriidassa olemassa olevien järjestelmäliitäntöjen kanssa.
+
+Liikenne, joka kohdistuu päätepisteen omaan aktiiviseen paikalliseen tunneliosoitteeseen, käsitellään paikallisesti (loopback-/isäntävuon kautta) sen sijaan, että se lähetettäisiin takaisin tunnelin läpi, ja omistajuus kumotaan offline- tai keskeytystilassa. NetBirdin DNS-välittäjän TCP/UDP-osoitteet ja -portit kulkevat edelleen NetBird-laitepinon läpi, eikä tavallinen paikallinen itsepääsy (self-access) kaappaa niitä. Etäyhteydettömät UDP-assosiaatiot eivät voi kirjoittaa takaisin tavallisiin paikallisiin tunneliosoitteisiin (paitsi NetBirdin DNS-välittäjään), eikä suora paikallinen itsepääsy pidä yllä käyttämättömiä etäaktiivisuusvuokria (lease).
+
+#### gso
+
+<Callout type="info">
+
+Tuettu vain alustalla Linux.
+
+</Callout>
+
+Yritä ottaa käyttöön Generic Segmentation Offload järjestelmäliittymälle.
+
+Oletusarvoisesti käytössä, kun `system` on `true`. Aseta arvoon `false` poistaaksesi käytöstä.
+
+Tällä asetuksella ei ole vaikutusta, kun `system` on `false`.
+
+Tämä ohjaa järjestelmäliittymää. Vertaisiin yhteydenottoon käytettävien UDP-pistokkeiden osalta katso `wireguard_dialer.udp_gso` ([Valintakentät](/configuration/shared/dial/#udp_gso)).
 
 #### name
 
@@ -121,6 +154,20 @@ Oletuksena käytetään arvoa `1280`.
 
 Salli päätepisteen yhteyden katkaiseminen tarvittaessa.
 
+Aktiiviset lähtevät yhteydet (mukaan lukien johdetut `exit_node`-tunnistevalintalähdöt), tähän päätepisteeseen viittaavan [NetBird-DNS-palvelimen](/configuration/dns/server/netbird/) keskeneräiset kyselyt sekä aktiivinen pakettiliikenne lykkäävät keskeytystä, kunnes yhteys on käyttämätön; laitteen tauko ei pakota herätystä.
+
+#### inner_domain_resolver
+
+Asettaa DNS-selvittimen, jota käytetään NetBird-tunnelin läpi kulkevien yhteyksien kohdeverkkotunnusten nimien selvittämiseen.
+
+Sitä käyttää myös NetBirdin natiivi vuohaku selvittäessään selvittämättömiä verkkotunnuskohteita L3-välitystä varten (aiempi `resolve`-toiminto ilman `route_only`-asetusta on silti etusijalla).
+
+Tämä asetus käyttää samaa muotoa kuin [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kun asetus on tyhjä, sovelletaan olemassa olevia DNS-reitityssääntöjä ja oletus-DNS:ää.
+
+Tämä asetus ei vaikuta hallinta-/ohjaustason osoitteiden selvittämiseen (joka käyttää edelleen valintakenttien `domain_resolver`-asetusta) eikä vertaisilta saapuviin DNS-pyyntöihin.
+
 ### UDP NAT -kentät [#udp-nat-fields]
 
 Katso lisätietoja kohdasta [UDP NAT -kentät](/configuration/shared/udp-nat/).
@@ -129,7 +176,7 @@ Katso lisätietoja kohdasta [UDP NAT -kentät](/configuration/shared/udp-nat/).
 
 <Callout type="info">
 
-NetBird-päätepisteiden Dial-kentät ohjaavat vain yhteyden muodostamista ohjaustasoon.
+NetBird-päätepisteiden Dial Fields -kentät ohjaavat yhteyden muodostamista ohjaustasoon, ja ylätason `domain_resolver` periytyy myös kentille `relay_dialer` ja `wireguard_dialer`, elleivät nämä sisäkkäiset valitsijat määritä omaa `domain_resolver`-asetustaan. Suorat vertaisosapuolten väliset UDP-yhteydet (mukaan lukien `udp_gso`) määritetään kohdalla [wireguard_dialer](#wireguard_dialer) ja välitysyhteydet kohdalla [relay_dialer](#relay_dialer). Tuetut alusverkon pistokkeet (underlay sockets) osallistuvat automaattisesti eBPF-itseohitukseen (self-bypass).
 
 </Callout>
 

@@ -12,6 +12,7 @@ title: 監聽欄位
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: 監聽欄位
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ TCP 保活間隔。
 
 預設使用 `75s`。
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="自 sing-box 1.13.0 起" />
+
+TCP keep-alive 探測次數。
+
+未設定或設為 `0` 時使用系統預設值。
+
+#### udp_gso
+
+允許此入站回覆用戶端的 UDP 傳送使用通用分段卸載（GSO），包括基於 quic-go 的 QUIC 傳輸。
+
+省略此欄位或設為 `true` 會保留自動偵測。設為 `false` 會停用傳送分段，同時保留一般的 UDP 批次傳送與接收。
+此選項不控制接收端 GRO 或 TUN 的 `gso` 選項。使用其他網絡引擎的通訊協定不受此選項控制。
+
+於進程啟動時讀取的 `SING_BOX_DISABLE_GSO=true` 會在全域範圍為 sing UDP、quic-go、WireGuard、Tailscale 及 NetBird 停用 GSO。
+`QUIC_GO_DISABLE_GSO=true` 繼續僅停用 quic-go 中的 GSO。`udp_gso: true` 無法覆寫這些禁令或平台限制。
+
 #### udp_fragment
 
 啟用 UDP 分段。
@@ -220,3 +241,11 @@ UDP NAT 過期時間。
 啟用後，對於目標為域名的 UDP 代理請求，回應中會傳送原始封包地址，而非對應的域名。
 
 此選項用於兼容不支援接收域名地址 UDP 封包的用戶端，例如 Surge。
+
+#### proxy_protocol
+
+解析連線標頭中的 [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt)。
+
+#### proxy_protocol_accept_no_header
+
+接受沒有 Proxy Protocol 標頭的連線。

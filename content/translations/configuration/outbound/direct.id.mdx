@@ -20,6 +20,8 @@ Outbound `direct` mengirim permintaan secara langsung.
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Field Dial
 }
@@ -47,6 +49,20 @@ Field penimpaan tujuan sudah tidak lagi digunakan di sing-box 1.11.0 dan akan di
 
 Menimpa port tujuan koneksi.
 
+#### direct_domain_strategy
+
+Nilai yang tersedia: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (atau kosong / `as_is` untuk mempertahankan alamat apa adanya).
+
+Mengontrol pengurutan atau pemfilteran keluarga alamat IP saat melakukan dial melalui keluar `direct` ini. Jika alamat tujuan belum diresolusi, tujuan domain diresolusi terlebih dahulu melalui `domain_resolver` (atau DNS default); `prefer_ipv4` / `prefer_ipv6` mengurutkan ulang alamat secara stabil menurut keluarga, sedangkan `ipv4_only` / `ipv6_only` memfilter alamat dan gagal jika tidak ada yang cocok.
+
+#### proxy_protocol
+
+Tulis [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) di header koneksi.
+
+Nilai protokol dapat berupa `1` atau `2`.
+
 ### Field Dial [#dial-fields]
+
+Field `domain_resolver` juga digunakan untuk meresolusi tujuan domain yang belum diresolusi saat Direct dipilih untuk penerusan L3 ICMP.
 
 Lihat [Field Dial](/configuration/shared/dial/) untuk detailnya.

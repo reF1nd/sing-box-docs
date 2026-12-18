@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ title: URLTest
 
 </Callout>
 
-**ਲੋੜੀਂਦਾ**
-
 ਟੈਸਟ ਕਰਨ ਲਈ ਆਊਟਬਾਊਂਡ ਟੈਗਾਂ ਦੀ ਸੂਚੀ।
+
+#### providers
+
+ਜਾਂਚਣ ਲਈ [ਪ੍ਰਦਾਤਾ](/configuration/provider/) ਟੈਗਾਂ ਦੀ ਸੂਚੀ।
+
+#### exclude
+
+`providers` ਨੋਡਾਂ ਨੂੰ ਫਿਲਟਰ ਕਰਨ ਲਈ ਬਾਹਰ ਰੱਖਣ ਵਾਲਾ ਰੈਗੂਲਰ ਐਕਸਪ੍ਰੈਸ਼ਨ।
+
+#### include
+
+`providers` ਨੋਡਾਂ ਨੂੰ ਫਿਲਟਰ ਕਰਨ ਲਈ ਸ਼ਾਮਲ ਕਰਨ ਵਾਲਾ ਰੈਗੂਲਰ ਐਕਸਪ੍ਰੈਸ਼ਨ।
 
 #### url
 
@@ -57,6 +78,26 @@ title: URLTest
 #### idle_timeout
 
 ਵਿਹਲਾ ਟਾਈਮਆਊਟ। ਜੇ ਖਾਲੀ ਹੋਵੇ ਤਾਂ `30m` ਵਰਤਿਆ ਜਾਵੇਗਾ।
+
+#### use_all_providers
+
+ਕੀ ਜਾਂਚਣ ਲਈ ਸਾਰੇ ਪ੍ਰਦਾਤਾਵਾਂ ਦੀ ਵਰਤੋਂ ਕਰਨੀ ਹੈ। ਖਾਲੀ ਹੋਣ 'ਤੇ `false` ਵਰਤਿਆ ਜਾਵੇਗਾ।
+
+#### fallback
+
+ਫਾਲਬੈਕ ਚੋਣ ਸੰਰਚਨਾ।
+
+ਸਮਰੱਥ ਹੋਣ 'ਤੇ, ਸਭ ਤੋਂ ਘੱਟ ਦੇਰੀ ਵਾਲੇ ਆਊਟਬਾਊਂਡ ਨੂੰ ਚੁਣਨ ਦੀ ਬਜਾਏ ਸੰਰਚਨਾ ਕ੍ਰਮ ਵਿੱਚ ਪਹਿਲਾ ਉਪਲਬਧ ਆਊਟਬਾਊਂਡ ਚੁਣਿਆ ਜਾਂਦਾ ਹੈ।
+
+##### fallback.enabled
+
+ਫਾਲਬੈਕ ਚੋਣ ਸਮਰੱਥ ਕਰੋ।
+
+##### fallback.max_delay
+
+ਵੱਧ ਤੋਂ ਵੱਧ ਸਵੀਕਾਰਯੋਗ ਦੇਰੀ (ਮਿਆਦ, ਜਿਵੇਂ ਕਿ `"1s"` ਜਾਂ `"500ms"`)।
+
+ਉਹ ਆਊਟਬਾਊਂਡ ਜਿਸ ਦੀ ਦੇਰੀ ਇਸ ਮੁੱਲ ਤੋਂ ਵੱਧ ਹੁੰਦੀ ਹੈ, ਛੱਡ ਦਿੱਤਾ ਜਾਂਦਾ ਹੈ। ਜੇਕਰ ਹਰੇਕ ਉਪਲਬਧ ਆਊਟਬਾਊਂਡ ਇਸ ਮੁੱਲ ਤੋਂ ਵੱਧ ਹੋਵੇ, ਤਾਂ ਛੱਡੇ ਗਏ ਆਊਟਬਾਊਂਡਾਂ ਵਿੱਚੋਂ ਸਭ ਤੋਂ ਘੱਟ ਦੇਰੀ ਵਾਲਾ ਚੁਣਿਆ ਜਾਂਦਾ ਹੈ।
 
 #### interrupt_exist_connections
 

@@ -4,6 +4,7 @@ title: Tun
 
 <Callout type="info" title="การเปลี่ยนแปลงใน sing-box 1.15.0">
 
+- ➕ [auto_redirect_disable_mark_mode](#auto_redirect_disable_mark_mode)
 - ➕ [multi_queue](#multi_queue)
 - ⏳ [stack](#stack)
 
@@ -114,6 +115,7 @@ title: Tun
   "iproute2_table_index": 2022,
   "iproute2_rule_index": 9000,
   "auto_redirect": true,
+  "auto_redirect_disable_mark_mode": false,
   "auto_redirect_input_mark": "0x2023",
   "auto_redirect_output_mark": "0x2024",
   "auto_redirect_reset_mark": "0x2025",
@@ -378,6 +380,20 @@ GSO ไม่มีข้อได้เปรียบสำหรับสถ�
 `auto_redirect` ยังแทรกกฎความเข้ากันได้ลงในตาราง fw4 ของ OpenWrt โดยอัตโนมัติ นั่นคือสามารถทำงานบนเราเตอร์ได้โดยไม่ต้องกำหนดค่าเพิ่มเติมใดๆ
 
 ขัดแย้งกับ `route.default_mark` และ `[dialOptions].routing_mark`
+
+#### auto_redirect_disable_mark_mode
+
+<Callout type="info" title="ตั้งแต่ sing-box 1.15.0" />
+
+<Callout type="info">
+
+รองรับเฉพาะบน Linux ที่เปิดใช้งาน `auto_route` และ `auto_redirect`
+
+</Callout>
+
+ปิดใช้งานการกำหนดเส้นทางตามเครื่องหมายการเชื่อมต่อ (connection mark) สำหรับ `auto_redirect`
+
+ขัดแย้งกับ `route_address_set` และ `route_exclude_address_set`
 
 #### auto_redirect_input_mark
 

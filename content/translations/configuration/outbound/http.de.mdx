@@ -18,8 +18,10 @@ Der `http`-Outbound ist ein HTTP-CONNECT-Proxy-Client.
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // HTTP2-Felder / QUIC-Felder
@@ -77,11 +79,33 @@ Bei `3` werden die [HTTP2-Felder](#http2-fields) durch die [QUIC-Felder](#quic-f
 
 Deaktiviert den automatischen Fallback auf eine niedrigere HTTP-Version.
 
+#### h3_congestion_control
+
+Wählt den Überlastungsregler (Congestion Controller) für den lokalen Sender bei HTTP/3-Verbindungen aus. Gilt nur für HTTP/3.
+
+Verfügbare Werte: `new_reno`, `cubic`, `bbr`. HTTP-Proxys lehnen `none` beim Start ab.
+
+Wird das Feld weggelassen, wird sowohl auf Client- als auch auf Serverseite standardmäßig BBR verwendet (in diesem Fork). BBR nutzt das Profil Standard; Profil- und Bandbreitenparameter werden nicht bereitgestellt. Die Einstellung wirkt sich nur auf das lokale Senden aus, sodass die beiden Peers unterschiedliche Algorithmen wählen können.
+
+Wenn konfiguriert, muss `version` explizit `3` sein. Builds ohne QUIC-Unterstützung lehnen diese Einstellung ab.
+
+Dieses Feld ändert den Versions-Fallback nicht. Der Client-Fallback wird weiterhin über `disable_version_fallback` gesteuert; nach einem Fallback auf HTTP/1 oder HTTP/2 hat die Einstellung keine Auswirkung.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="Seit sing-box 1.15.0" />
 
 Details zur Verbindungsrotation für HTTP/2 und HTTP/3 findest du unter [HTTP-Client](/configuration/shared/http-client/#connection_rotation_interval).
+
+#### udp_fast_open
+
+Sendet UDP-Pakete über `connect-udp`, ohne auf die Antwort des Proxys zu warten. Standardmäßig deaktiviert.
+
+Der Tunnel ist bereit, sobald die Anfrage gesendet wurde; die Antwort wird asynchron im Hintergrund innerhalb des Handshake-Timeouts überprüft. Eine abgelehnte oder abgelaufene Anfrage (beispielsweise `407` oder `405`) schließt den Stream und wird bei nachfolgenden Lese- oder Schreibvorgängen als Verbindungsfehler statt als Verbindungsaufbaufehler gemeldet. Der Versions-Fallback bleibt unberührt.
+
+Bei HTTP/3 wartet der Client weiterhin auf die SETTINGS des Servers, damit er weiß, ob QUIC-Datagramme verwendet werden können. Frühe QUIC-Datagramme können von Servern verworfen werden, die keine Datagramme für Anfrage-Streams puffern, die sie noch nicht akzeptiert haben.
+
+Betroffen ist nur `connect-udp`; TCP-`CONNECT` wartet immer auf die Antwort.
 
 #### tls
 

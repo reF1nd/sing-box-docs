@@ -46,7 +46,10 @@ title: Ứng dụng khách IKEv2
   "dpd_interval": "2m",
   "ike_lifetime": "4h",
   "child_lifetime": "2h",
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // hoặc {}
   "name": "",
   "mtu": 0,
   "on_demand": false,
@@ -254,11 +257,49 @@ Thời gian tồn tại tối đa của một Child SA.
 
 Mặc định sử dụng `2h`.
 
+#### tcp_congestion_control
+
+Chọn thuật toán kiểm soát tắc nghẽn cho phía gửi cục bộ trong ngăn xếp Go TCP nội bộ của điểm cuối này.
+
+Các giá trị khả dụng: `reno`, `cubic`, `bbr`. Nếu bỏ qua trường này, giá trị mặc định là BBR (trong bản fork này). Các giá trị rỗng và `none` không được hỗ trợ.
+
+Chỉ ảnh hưởng đến các kết nối TCP được kết thúc hoặc khởi tạo bởi ngăn xếp Go TCP nội bộ của điểm cuối này. Không ảnh hưởng đến TCP của nhân hệ điều hành, TCP chuyển tiếp ở tầng L3, UDP hoặc QUIC bên trong. Hai bên có thể chọn thuật toán khác nhau; ví dụ, cấu hình trường này trên máy chủ để kiểm soát dữ liệu tải xuống TCP do ngăn xếp nội bộ của máy chủ gửi tới máy khách.
+
+Được phép sử dụng với cả `system: false` và `system: true`, nhưng chỉ áp dụng cho các kết nối do ngăn xếp Go TCP nội bộ xử lý. Bật giao diện hệ thống không khiến cài đặt này ảnh hưởng đến TCP của nhân hệ điều hành.
+
+Thay đổi thuật toán không đảm bảo tăng thông lượng; hãy kiểm thử trên đường truyền mạng thực tế.
+
 #### system
 
 Sử dụng giao diện hệ thống.
 
 Yêu cầu quyền nâng cao và không thể xung đột với các giao diện hệ thống hiện có.
+
+#### gso
+
+<Callout type="info">
+
+Chỉ hỗ trợ trên Linux.
+
+</Callout>
+
+Cố gắng bật giảm tải phân đoạn chung (generic segmentation offload) cho giao diện hệ thống.
+
+Mặc định được bật khi `system` là `true`. Đặt thành `false` để tắt.
+
+Tùy chọn này không có tác dụng khi `system` là `false`.
+
+#### inner_domain_resolver
+
+Đặt trình phân giải DNS được sử dụng cho các tên miền đích khi điểm cuối này được chọn làm đầu ra. Áp dụng cho TCP và UDP.
+
+Tùy chọn này cũng được sử dụng để phân giải các đích tên miền chưa được phân giải khi điểm cuối này được chọn cho chuyển tiếp L3.
+
+Tùy chọn này sử dụng cùng định dạng với [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Khi chưa được thiết lập, các quy tắc định tuyến DNS hiện có và DNS mặc định sẽ được áp dụng. Các đích IP không cần phân giải tên miền.
+
+Tùy chọn này không ảnh hưởng đến việc phân giải địa chỉ máy chủ VPN; địa chỉ máy chủ vẫn tiếp tục sử dụng `domain_resolver` từ các trường Dial.
 
 #### name
 

@@ -12,6 +12,7 @@ title: Champs d’écoute
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Champs d’écoute
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ Intervalle du keep-alive TCP.
 
 `75s` est utilisé par défaut.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="Depuis sing-box 1.13.0" />
+
+Nombre de sondes keep-alive TCP.
+
+Utilise la valeur par défaut du système si non défini ou défini sur `0`.
+
+#### udp_gso
+
+Autorise le déchargement de segmentation générique (GSO) pour les réponses UDP vers les clients sur cet entrant, y compris les transports QUIC basés sur quic-go.
+
+Omettre ce champ ou le définir sur `true` conserve la détection automatique. Le définir sur `false` désactive la segmentation en émission tout en conservant les envois et réceptions UDP par lots ordinaires.
+Cela ne contrôle pas le GRO en réception ni l'option `gso` de TUN. Les protocoles utilisant d'autres moteurs réseau ne sont pas contrôlés par cette option.
+
+`SING_BOX_DISABLE_GSO=true`, lu au démarrage du processus, désactive GSO globalement pour sing UDP, quic-go, WireGuard, Tailscale et NetBird.
+`QUIC_GO_DISABLE_GSO=true` continue de désactiver GSO uniquement dans quic-go. `udp_gso: true` ne peut pas outrepasser ces interdictions ni les limitations de la plateforme.
+
 #### udp_fragment
 
 Active la fragmentation UDP.
@@ -222,3 +243,11 @@ l’adresse d’origine du paquet est renvoyée dans la réponse au lieu du doma
 
 Cette option assure la compatibilité avec les clients qui
 ne prennent pas en charge la réception de paquets UDP avec des adresses de domaine, comme Surge.
+
+#### proxy_protocol
+
+Analyse [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) dans l'en-tête de connexion.
+
+#### proxy_protocol_accept_no_header
+
+Accepte les connexions sans en-tête Proxy Protocol.

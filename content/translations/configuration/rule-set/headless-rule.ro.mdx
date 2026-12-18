@@ -24,6 +24,12 @@ title: Regulă fără antet
 
 </Callout>
 
+### domain_match_strategy
+
+Regulile implicite și logice în format sursă acceptă `domain_match_strategy`. Regulile logice transmit strategia lor copiilor care nu specifică una; în caz contrar, se aplică valoarea implicită la nivel de rută.
+
+Formatul binar actual al seturilor de reguli nu poate păstra o strategie explicită. Compilarea unor astfel de reguli returnează o eroare; utilizați formatul sursă. Pe iOS, aceste reguli sursă rămân în memorie în loc să fie convertite în stocare mmap.
+
 ### Structură [#structure]
 
 ```json
@@ -252,7 +258,7 @@ Potrivește numele pachetului Android folosind o expresie regulată.
 
 <Callout type="info">
 
-Acceptat doar în clienții grafici de pe Android și platformele Apple.
+Acceptat doar în clienții grafici de pe platformele Android și Apple și în nucleul Android.
 
 </Callout>
 

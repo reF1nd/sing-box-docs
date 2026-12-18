@@ -42,6 +42,7 @@ title: Išeinantys
 | `selector`     | [Selector](/configuration/outbound/selector/)         |
 | `urltest`      | [URLTest](/configuration/outbound/urltest/)           |
 | `naive`        | [NaiveProxy](/configuration/outbound/naive/)          |
+| `loadbalance`  | [LoadBalance](/configuration/outbound/loadbalance/)   |
 
 #### tag
 
@@ -51,4 +52,4 @@ Išeinančiojo ryšio žymė.
 
 #### Išeinantieji ryšiai, palaikantys IP ryšį [#outbounds-that-support-ip-connection]
 
-* `WireGuard`
+* `WireGuard` (nenaudotina nuo sing-box 1.11.0 ir pašalinta sing-box 1.13.0 versijoje; vietoj to naudokite [WireGuard galinį tašką](/configuration/endpoint/wireguard/))

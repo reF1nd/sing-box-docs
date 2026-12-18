@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ title: Shadowsocks
 #### multiplex
 
 자세한 내용은 [멀티플렉스](/configuration/shared/multiplex/#인바운드)를 참조하세요.
+
+#### obfs_mode
+
+TCP 연결을 위한 Simple-obfs 난독화 모드입니다. 기본 UDP 패킷은 난독화되지 않습니다.
+
+`http` `tls` 중 하나이거나 비활성화하려면 비워 두세요.
+
+#### obfs_host
+
+구성 호환성을 위해 허용되지만 이 필드는 인바운드에 영향을 미치지 않습니다.
+
+위장 호스트 이름은 클라이언트가 설정합니다. 서버는 HTTP Host나 TLS SNI를 검증하지 않습니다.

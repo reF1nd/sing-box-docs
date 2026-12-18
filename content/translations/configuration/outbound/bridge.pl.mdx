@@ -36,7 +36,8 @@ nie można routować.
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -77,3 +78,12 @@ Obsługiwane tylko w systemie Linux.
 Początkowy indeks reguł iproute2 w Linuksie.
 
 Domyślnie używane jest `100`.
+
+#### domain_resolver
+
+Ustawia resolver domen używany do rozwiązywania nierozwiązanych domen docelowych, gdy ten
+element wychodzący jest wybrany do przekazywania w warstwie L3.
+
+Ta opcja używa tego samego formatu co [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Gdy nie jest ustawiona, używany jest domyślny DNS.

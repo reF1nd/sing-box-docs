@@ -4,7 +4,15 @@ title: Clash API
 
 <Callout type="info" title="Perubahan di sing-box 1.15.0">
 
+- ➕ [external_ui_update_interval](#external_ui_update_interval)
 - ⚠️ [external_ui_download_detour](#external_ui_download_detour)
+
+</Callout>
+
+<Callout type="info" title="Perubahan di sing-box 1.14.0">
+
+- ➕ [external_ui_http_client](#external_ui_http_client)
+- ⏳ [external_ui_download_detour](#external_ui_download_detour)
 
 </Callout>
 
@@ -35,7 +43,8 @@ title: Clash API
   "external_controller": "127.0.0.1:9090",
   "external_ui": "",
   "external_ui_download_url": "",
-  "external_ui_download_detour": "", // atau {}
+  "external_ui_http_client": "", // atau {}
+  "external_ui_update_interval": "",
   "secret": "",
   "default_mode": "",
   "access_control_allow_origin": [],
@@ -43,6 +52,7 @@ title: Clash API
 
   // Usang
 
+  "external_ui_download_detour": "", // atau {}
   "store_mode": false,
   "store_selected": false,
   "store_fakeip": false,
@@ -70,9 +80,10 @@ title: Clash API
 
 ```json
 {
-  "external_controller": "0.0.0.0:9090",
-  "external_ui": "dashboard"
-  // "external_ui_download_detour": "direct"
+  "external_controller": "127.0.0.1:9090",
+  "external_ui": "dashboard",
+  "external_ui_http_client": "my-http-client",
+  "secret": "replace-with-a-long-secret"
 }
 ```
 
@@ -82,6 +93,12 @@ title: Clash API
 <Callout type="info">
 
 Anda dapat mengabaikan tanda JSON Array `[]` apabila isinya hanya satu item.
+
+</Callout>
+
+<Callout type="info" title="API Observabilitas">
+
+Saat [observabilitas eksperimental](/configuration/experimental/observability/) diaktifkan, API HTTP `/observability/v1` khususnya dipasang pada controller ini dan dilindungi oleh `secret` yang sama.
 
 </Callout>
 
@@ -103,7 +120,34 @@ URL unduhan ZIP untuk UI eksternal, akan digunakan jika direktori `external_ui` 
 
 `https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip` akan digunakan jika kosong.
 
+#### external_ui_http_client
+
+<Callout type="info" title="Sejak sing-box 1.14.0" />
+
+Klien HTTP untuk mengunduh UI eksternal.
+
+Lihat [Field Klien HTTP](/configuration/shared/http-client/) untuk detail.
+
+Jika kosong, klien HTTP default digunakan: klien yang dipilih oleh
+[`route.default_http_client`](/configuration/route/#default_http_client), atau entri `http_clients` tingkat atas pertama jika tidak ada tag default yang ditentukan.
+
+Saat pengunduhan UI eksternal diaktifkan, konfigurasi klien divalidasi saat startup, meskipun file UI sudah ada.
+Field ini tidak dapat digabungkan dengan `external_ui_download_detour`.
+
+<Callout type="error" title="Default implisit tidak lagi digunakan di sing-box 1.14.0">
+
+Jika klien maupun detour unduhan lama tidak dikonfigurasi, pengunduhan akan melakukan fallback ke klien HTTP implisit menggunakan keluar default.
+Fallback ini tidak lagi digunakan di sing-box 1.14.0 dan akan dihapus di sing-box 1.16.0. Definisikan `http_clients` atau konfigurasikan field ini secara eksplisit.
+
+</Callout>
+
 #### external_ui_download_detour
+
+<Callout type="error" title="Tidak lagi digunakan di sing-box 1.14.0">
+
+`external_ui_download_detour` tidak lagi digunakan di sing-box 1.14.0 dan akan dihapus di sing-box 1.16.0, gunakan `external_ui_http_client` sebagai gantinya.
+
+</Callout>
 
 <Callout type="info" title="Perubahan di sing-box 1.15.0">
 
@@ -113,7 +157,15 @@ URL unduhan ZIP untuk UI eksternal, akan digunakan jika direktori `external_ui` 
 
 Tag outbound yang digunakan untuk mengunduh UI eksternal.
 
-Outbound default akan digunakan jika kosong.
+#### external_ui_update_interval
+
+<Callout type="info" title="Sejak sing-box 1.15.0" />
+
+Interval pembaruan untuk UI eksternal. Dinonaktifkan secara default (jangan sertakan field ini atau atur ke `0` / `0s` untuk menonaktifkan pembaruan otomatis).
+
+Interval minimum adalah satu jam.
+
+Saat `cache_file.enabled` diaktifkan, mengubah `external_ui_download_url` menyebabkan UI eksternal diunduh kembali.
 
 #### secret
 

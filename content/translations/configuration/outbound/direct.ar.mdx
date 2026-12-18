@@ -20,6 +20,8 @@ title: Direct
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // حقول الاتصال
 }
@@ -47,6 +49,21 @@ title: Direct
 
 تجاوز منفذ وجهة الاتصال.
 
+#### direct_domain_strategy
+
+القيم المتاحة: `prefer_ipv4`، و`prefer_ipv6`، و`ipv4_only`، و`ipv6_only` (أو يُترك فارغًا / `as_is` لإبقاء العناوين كما هي).
+
+يتحكم في ترتيب عائلات عناوين IP أو تصفيتها عند الاتصال عبر هذا الصادر من نوع `direct`. إذا لم تكن عناوين الوجهة محلولةً بعد، فتُحلّ وجهات النطاقات عبر `domain_resolver` (أو DNS الافتراضي) أولًا؛ يعيد `prefer_ipv4` / `prefer_ipv6` ترتيب العناوين بثبات حسب العائلة، بينما يصفّي `ipv4_only` / `ipv6_only` العناوين ويفشل إذا لم يطابق أي عنوان.
+
+#### proxy_protocol
+
+كتابة [بروتوكول Proxy](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) في ترويسة الاتصال.
+
+يمكن أن تكون قيمة البروتوكول `1` أو `2`.
+
 ### حقول الاتصال [#dial-fields]
+
+يُستخدم حقل `domain_resolver` أيضًا لحلّ وجهات النطاقات غير المحلولة
+عند اختيار Direct لإعادة التوجيه عبر ICMP في الطبقة L3.
 
 راجع [حقول الاتصال](/configuration/shared/dial/) للتفاصيل.

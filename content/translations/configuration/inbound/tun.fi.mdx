@@ -4,6 +4,7 @@ title: Tun
 
 <Callout type="info" title="Muutokset sing-box 1.15.0:ssa">
 
+- ➕ [auto_redirect_disable_mark_mode](#auto_redirect_disable_mark_mode)
 - ➕ [multi_queue](#multi_queue)
 - ⏳ [stack](#stack)
 
@@ -114,6 +115,7 @@ Tuettu vain Linuxissa, Windowsissa ja macOS:ssä.
   "iproute2_table_index": 2022,
   "iproute2_rule_index": 9000,
   "auto_redirect": true,
+  "auto_redirect_disable_mark_mode": false,
   "auto_redirect_input_mark": "0x2023",
   "auto_redirect_output_mark": "0x2024",
   "auto_redirect_reset_mark": "0x2025",
@@ -395,6 +397,20 @@ OpenWrt fw4 -tauluun, eli
 se toimii reitittimissä ilman lisämäärityksiä.
 
 Ristiriidassa kenttien `route.default_mark` ja `[dialOptions].routing_mark` kanssa.
+
+#### auto_redirect_disable_mark_mode
+
+<Callout type="info" title="sing-box 1.15.0:sta alkaen" />
+
+<Callout type="info">
+
+Tuettu vain Linuxissa, kun `auto_route` ja `auto_redirect` ovat käytössä.
+
+</Callout>
+
+Poistaa yhteysmerkintään perustuvan reitityksen käytöstä `auto_redirect`-toiminnolle.
+
+On ristiriidassa `route_address_set`- ja `route_exclude_address_set`-asetusten kanssa.
 
 #### auto_redirect_input_mark
 

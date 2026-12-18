@@ -74,7 +74,7 @@ Zie de velden van `route-options` hieronder.
 
 <Callout type="info">
 
-Alleen ondersteund op Linux wanneer `auto_redirect` is ingeschakeld.
+Linux TUN ondersteunt kernel-bypass wanneer `auto_redirect` is ingeschakeld. De [eBPF inbound](/configuration/inbound/ebpf/) op Linux en Android kan ook een beperkte set statische bypass-regels toepassen vóór interceptie.
 
 </Callout>
 
@@ -89,9 +89,7 @@ Alleen ondersteund op Linux wanneer `auto_redirect` is ingeschakeld.
 
 `bypass` omzeilt sing-box op kernelniveau voor auto-redirect-verbindingen tijdens pre-match.
 
-Voor niet-auto-redirect-verbindingen en reeds opgezette verbindingen
-is het gedrag gelijk aan `route` als `outbound` is opgegeven;
-anders wordt de regel overgeslagen.
+Wanneer een verbinding gewone userspace-routering bereikt en `outbound` is opgegeven, is het gedrag hetzelfde als `route`; anders wordt de regel overgeslagen.
 
 #### outbound
 
@@ -103,8 +101,7 @@ anders wordt de regel overgeslagen.
 
 Tag van de doeloutbound.
 
-Indien niet opgegeven komt de regel alleen overeen tijdens [pre-match](/configuration/shared/pre-match/)
-vanuit auto-redirect en wordt deze in andere contexten overgeslagen.
+Indien niet opgegeven, is de regel alleen van toepassing tijdens [pre-match](/configuration/shared/pre-match/) vanuit auto redirect of wanneer de [eBPF inbound](/configuration/inbound/ebpf/) deze in de kernel kan installeren, en wordt deze in andere contexten overgeslagen.
 
 #### route-options-velden [#route-options-fields-1]
 
@@ -137,7 +134,7 @@ Niet-TUN-verbindingen en reeds opgezette verbindingen worden eenvoudigweg geslot
 Voor TCP- en UDP-verbindingen:
 
 - `default`: Antwoordt met TCP RST voor TCP-verbindingen en ICMP-poort onbereikbaar voor UDP-pakketten.
-- `drop`: Laat pakketten vallen.
+- `drop`: Laat pakketten vallen. Wanneer gecompileerd door het TC-datavlak van de [eBPF inbound](/configuration/inbound/ebpf/#static-pre-match), droppen expliciete `drop`-regels overeenkomende bestemmingspoorten stilzwijgend in de kernel zonder TCP RST of ICMP-fouten te verzenden.
 
 Voor ICMP-echoverzoeken:
 

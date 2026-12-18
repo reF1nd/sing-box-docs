@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // arba {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // Pasenę
@@ -93,11 +97,35 @@ Nesuderinama su `optimistic`.
 
 Specialiems tikslams kiekvieno DNS serverio podėlį padaro nepriklausomą. Įjungus šiek tiek sumažėja našumas.
 
+#### round_robin_cache
+
+Cikliškai (round robin) kaitalioja talpykloje saugomų atsakymų adresų tvarką.
+
 #### cache_capacity
 
 LRU podėlio talpa.
 
 Mažesnės nei 1024 reikšmės ignoruojamos.
+
+#### min_cache_ttl
+
+Minimalus DNS talpyklos TTL sekundėmis.
+
+TTL reikšmės, mažesnės už šią reikšmę, yra padidinamos prieš išsaugant atsakymą talpykloje ir jį grąžinant.
+
+`0` išjungia minimalaus TTL apribojimą.
+
+#### max_cache_ttl
+
+Maksimalus DNS talpyklos TTL sekundėmis.
+
+TTL reikšmės, didesnės už šią reikšmę, yra sumažinamos prieš išsaugant atsakymą talpykloje ir jį grąžinant.
+
+`0` išjungia maksimalaus TTL apribojimą. Palikus abi parinktis nenustatytas, išlaikomas iš DNS atsakymo gautas TTL.
+
+Jei `min_cache_ttl` yra didesnis nei nenulinis `max_cache_ttl`, `min_cache_ttl` naudojamas kaip abi ribos.
+
+Taisyklės lygio veiksmas `rewrite_ttl` taikomas po šių apribojimų ir turi pirmumą prieš juos.
 
 #### optimistic
 
@@ -143,6 +171,14 @@ Atsakius į DNS užklausą, išsaugo atvirkštinį IP adresų susiejimą, kad ma
 
 Kadangi šis procesas priklauso nuo to, ar programa prieš siųsdama užklausą išsprendžia domeno vardą, jis gali kelti
 problemų tokiose aplinkose kaip macOS, kur DNS per tarpinį serverį perduoda ir podėlyje laiko sistema.
+
+#### allow_resolver_discovery
+
+Leidžia sprendiklio aptikimo užklausoms vykti pagal įprastas DNS taisykles ir serverio parinkimą.
+
+Pagal numatytuosius nustatymus išjungta. Kai išjungta, SVCB užklausos, kurių pavadinimai prasideda `_dns.` (neatsižvelgiant į raidžių dydį), pvz., `_dns.resolver.arpa.`, gauna tuščią sėkmingą atsakymą (`NOERROR`) dar prieš tikrinant DNS taisykles ar kreipiantis į aukštesnio lygio (upstream) serverius.
+
+Nustatykite `true`, kad pašalintumėte šį integruotą atmetimą. DNS taisyklės vis tiek gali atmesti šias užklausas. Kitų tipų ir pavadinimų užklausoms tai neturi įtakos.
 
 #### client_subnet
 

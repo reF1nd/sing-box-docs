@@ -24,6 +24,12 @@ title: Pravidlo bez hlavičky
 
 </Callout>
 
+### domain_match_strategy
+
+Výchozí a logická pravidla ve zdrojovém formátu podporují `domain_match_strategy`. Logická pravidla předávají svou strategii podřízeným pravidlům, která žádnou neurčují; jinak platí výchozí hodnota na úrovni směrování.
+
+Aktuální binární formát sady pravidel nedokáže zachovat explicitní strategii. Kompilace takových pravidel vrátí chybu; použijte zdrojový formát. V systému iOS zůstávají tato zdrojová pravidla v paměti namísto převodu do úložiště mmap.
+
 ### Struktura [#structure]
 
 ```json
@@ -252,7 +258,7 @@ Porovnává název balíčku Android pomocí regulárního výrazu.
 
 <Callout type="info">
 
-Podporováno pouze v grafických klientech na platformách Android a Apple.
+Podporováno pouze v grafických klientech na platformách Android a Apple a v jádře pro Android.
 
 </Callout>
 

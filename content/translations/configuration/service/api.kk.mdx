@@ -10,6 +10,12 @@ sing-box API қызметі – жұмыс істеп тұрған sing-box да
 
 Сервер [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md) сұрауларын да қабылдайды.
 
+Кіріктірілген `sing-box api` клиенті осы қызметке сұрау жібере алады. eBPF орындалу ортасының диагностикасы үшін `sing-box api ebpf` командасын пайдаланыңыз; тиесілі бағдарламалар мен карталарды (maps) сұраныс бойынша тексеру үшін `--deep` қосыңыз. [eBPF ақаулықтарын жою](/manual/misc/ebpf-troubleshooting/) бөлімін қараңыз.
+
+[Тәжірибелік бақыланушылық](/configuration/experimental/observability/) қосылған кезде,
+арнайы `/observability/v1` HTTP API осы тыңдаушыға (listener) да орнатылады және
+сол `secret` пен TLS конфигурациясын пайдаланады.
+
 ### Құрылым [#structure]
 
 ```json

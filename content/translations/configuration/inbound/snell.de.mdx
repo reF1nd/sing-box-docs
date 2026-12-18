@@ -15,6 +15,7 @@ title: Snell
 
   "version": 5,
   "psk": "password",
+  "multi_user_authentication": "userkey",
   "users": [
     {
       "name": "sekai",
@@ -35,7 +36,7 @@ title: Snell
   ... // Listen-Felder
 
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "users": [
     {
       "name": "sekai",
@@ -56,30 +57,35 @@ Details findest du unter [Listen-Felder](/configuration/shared/listen/).
 
 **Erforderlich**
 
-Die Version des Snell-Protokolls, entweder `5` oder `6`.
+Die Snell-Protokollversion, eine von `5` `6`.
 
-Version `5` unterstützt HTTP-Verschleierung (`obfs_mode`); Version `6` ersetzt diese
-durch Traffic Shaping (`mode`) und erfordert einen `psk` mit 12 bis 255 Byte.
+Version `5` unterstützt HTTP-Verschleierung und QUIC Proxy Mode. Version `6` ersetzt
+die Verschleierung durch Traffic Shaping und erfordert PSKs mit einer Länge von 12 bis 255 Byte.
 
-<Callout type="info">
-
-Da wir den QUIC-Proxy-Modus von Snell v5 bewusst nicht unterstützen, ist das v5-Leitungsprotokoll
-praktisch identisch mit v4. Daher werden kein separater v4-Server und kein v5-Client bereitgestellt.
-
-</Callout>
+Aus Kompatibilitätsgründen mit Surge lauscht ein Version-`6`-Eingehend auch auf UDP am Snell-Port
+und akzeptiert das ältere v5-QUIC-Proxy-Wire-Format. Standardmäßiger v6-UDP-Datenverkehr
+verwendet weiterhin UDP over TCP.
 
 #### psk
 
-**Erforderlich**
-
-Der Pre-Shared Key.
+Erforderlich im Einzelbenutzermodus und im `userkey`-Mehrbenutzermodus. Muss im
+`psk`-Mehrbenutzermodus weggelassen werden.
 
 #### users
 
-Snell-Benutzer:innen.
+Snell-Benutzer.
 
-Wenn gesetzt, läuft der Server im Mehrbenutzermodus: Jeder Eintrag hat einen `name` (optional, wird in
-Protokollen verwendet) und einen `userkey` (den Schlüssel der Benutzerin bzw. des Benutzers).
+Mit `multi_user_authentication: userkey` muss jeder Benutzer `userkey` enthalten und
+darf kein `psk` enthalten. Mit `multi_user_authentication: psk` muss jeder Benutzer
+ein unabhängiges `psk` enthalten und darf kein `userkey` enthalten.
+
+#### multi_user_authentication
+
+Mehrbenutzer-Authentifizierungsmodus, einer von `userkey` oder `psk`. Standardmäßig
+`userkey`. Diese Option ist nur gültig, wenn `users` konfiguriert ist.
+
+Der Modus `psk` unterstützt v5 sowie v6 `default` / `unshaped`. Er wird für v6
+`unsafe-raw` abgelehnt, da das Protokoll den PSK dort nicht kryptografisch verwendet.
 
 #### obfs_mode
 
@@ -88,6 +94,9 @@ Protokollen verwendet) und einen `userkey` (den Schlüssel der Benutzerin bzw. d
 HTTP-Verschleierungsmodus, entweder `none` oder `http`.
 
 Standardmäßig wird `none` verwendet.
+
+TLS-simple-obfs wird absichtlich nicht unterstützt. Ein [ShadowTLS](/configuration/inbound/shadowtls/)-Eingehend
+vor Snell verwenden, wenn TLS-Tarnung erforderlich ist.
 
 #### mode
 

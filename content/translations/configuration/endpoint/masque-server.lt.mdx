@@ -16,6 +16,7 @@ title: MASQUE serveris
   ... // Listen laukai
 
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "",
@@ -28,7 +29,10 @@ title: MASQUE serveris
   "path": "",
   "address": [],
   "advertise_routes": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // arba {}
   "name": "",
   "mtu": 1280,
 
@@ -59,6 +63,22 @@ Pagal numatytuosius nustatymus naudojamos visos versijos.
 
 Versijai `3` reikalingas TLS.
 
+#### h3_congestion_control
+
+Pasirenka vietinio siuntėjo perkrovos valdiklį HTTP/3 ryšiams. Taikoma tik HTTP/3.
+
+Galimos reikšmės: `new_reno`, `cubic`, `bbr`, `none`.
+
+Praleidus šį lauką, tiek kliente, tiek serveryje pagal numatytuosius nustatymus naudojamas BBR (šiame šakojime). BBR naudoja Standard profilį; profilio ir pralaidumo parametrai nėra pateikiami. Šis nustatymas veikia tik vietinį siuntimą, todėl abu lygiaverčiai mazgai gali pasirinkti skirtingus algoritmus.
+
+Kai šis laukas sukonfigūruotas, `version` turi apimti `3`. Numatytajame versijų sąraše yra `3`. Dariniai be QUIC palaikymo atmeta šį nustatymą.
+
+Šis laukas nekeičia perėjimo prie žemesnės versijos. Kliento perėjimą prie žemesnės versijos toliau valdo `disable_version_fallback`; perėjus prie HTTP/1 arba HTTP/2, šis nustatymas neturi poveikio.
+
+`none` apeina išorinį perkrovos langą ir tempo reguliavimą (pacing) tik tiems QUIC DATAGRAM paketams, kurie perneša IP srautą. Valdymo srautams, pasisveikinimui (handshake) ir patikimoms kapsulėms išlieka įprastas perkrovos valdymas. Kai DATAGRAM nepalaikomas, kapsulių atsarginis režimas išlieka prieinamas. Išimties paketai išlaiko ACK ir praradimų sekimą, kelio MTU ir išteklių apribojimus bei naudoja Not-ECT.
+
+Prieš naudodami `none`, įsitikinkite, kad tuneliuojamas srautas turi tinkamą perkrovos valdymą arba kad diegime užtikrinamas tinkamas srauto valdymas. Vien UDP ar KCP to negarantuoja. Mažesnė delsa negarantuojama. Norėdami taikyti išimtį abiem siuntimo kryptims, sukonfigūruokite abu mazgus.
+
 #### users
 
 HTTP naudotojai, tikrinami pagal antraštę `Authorization`.
@@ -69,6 +89,62 @@ Jei tuščia, autentifikacija nereikalinga.
 
 Naudotojui rezervuotų IP prefiksų, esančių [address](#address) ribose, sąrašas.
 
+`users[].address` naudoja vieningą `VPNServerUser` CIDR priešdėlio schemą (priima vieną CIDR eilutę arba CIDR priešdėlių sąrašą). Naudokite `/32` (IPv4) arba `/128` (IPv6) fiksuotam prieglobos adresui rezervuoti arba didesnį CIDR priešdėlį su pritaikyta kauke (pavyzdžiui, `/28`) atskiram naudotojo adresų telkiniui rezervuoti. Praleidus `address` arba nustačius `[]`, naudojamas bendras dinaminis telkinys.
+
+- Nustatant `users[].address`, būtinas netuščias `username`. Keli įrašai su tuo pačiu `username` negali apibrėžti nesuderinamų `address` sąrašų.
+- Kiekvienas priešdėlis turi būti galiojantis tinklo priešdėlis su pritaikyta kauke (išvalytais prieglobos bitais), esantis sukonfigūruoto aukščiausio lygio tos pačios IP šeimos `address` telkinio viduje, ir turi turėti bent vieną priskirtiną adresą (išskyrus paties serverio adresą, tinklo adresą ir IPv4 transliacijos adresą).
+- Rezervuoti naudotojų adresų telkiniai negali persidengti tarp skirtingų naudotojų.
+- Rezervuoti naudotojų priešdėliai neįtraukiami į bendrą dinaminį paskirstytuvą ir negali būti užimami ar naudojami kaip šaltinio adresai kitų sesijų (įskaitant per `advertise_routes`), net kai jį valdantis naudotojas yra neprisijungęs.
+- Kai naudotojas turi rezervuotą tam tikros IP šeimos telkinį, to naudotojo sesijos adresus gauna išimtinai iš jo telkinio; jei nė vienoje sukonfigūruotoje šeimoje nėra laisvo adreso (pavyzdžiui, `/32` arba `/128` rezervacija jau užimta aktyvios sesijos), nauja sesija atmetama su `503 Service Unavailable`. Dviejų stekų konfigūracijose rezervavus priešdėlius tik vienai IP šeimai, kitai šeimai išlieka bendras dinaminis paskirstymas.
+- Kai klientas siunčia aiškų RFC 9484 `ADDRESS_REQUEST` prieglobos IP adresui (`/32` arba `/128`), serveris perjungia sesiją į tą IP, jei jis yra priskirtinas atitinkamame telkinyje, leidžiamas naudotojui (naudotojo nuosavame telkinyje, kai jis sukonfigūruotas tai šeimai, arba už visų kitų naudotojų rezervuotų telkinių ribų kitu atveju) ir šiuo metu nėra užimtas kitos sesijos; priešingu atveju serveris atmeta užklausą pagal RFC 9484, išlaikydamas esamus priskyrimus. Dinaminėse ar anoniminėse sesijose kliento užklaustas IP grąžinamas į telkinį uždarius sesiją, o ne rezervuojamas visam laikui.
+- Aktyvūs adresų priskyrimai lieka susieti su juos valdančia sesija ir atlaisvinami tik tos sesijos, kai keičiamas adresas arba atsijungiama.
+
+Lauko fragmento pavyzdys (norėdami gauti veikiančią konfigūraciją, pridėkite Listen ir TLS laukus):
+
+```json
+{
+  "type": "masque-server",
+  "address": [
+    "10.80.1.1/24",
+    "fd00::1/64"
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "password": "<password>",
+      "address": [
+        "10.80.1.8/32",
+        "fd00::8/128"
+      ]
+    },
+    {
+      "username": "bob",
+      "password": "<password>",
+      "address": [
+        "10.80.1.16/28"
+      ]
+    },
+    {
+      "username": "other",
+      "password": "<password>"
+    }
+  ]
+}
+```
+
+<Callout type="warn" title="Perėjimas iš senųjų IP adresų be kaukės">
+
+IP eilutės be kaukės lauke `users[].address` nebepriimamos; konvertuokite fiksuotas prieglobos rezervacijas į `/32` arba `/128` CIDR priešdėlius:
+
+| Senoji reikšmė | Naujoji CIDR reikšmė |
+|---|---|
+| `"10.80.1.8"` | `"10.80.1.8/32"` |
+| `"fd00::8"` | `"fd00::8/128"` |
+| `["10.80.1.8", "fd00::8"]` | `["10.80.1.8/32", "fd00::8/128"]` |
+| Kelių adresų naudotojo telkinys | Galiojantis tinklo priešdėlis su pritaikyta kauke (pavyzdžiui, `"10.80.1.16/28"`) |
+
+</Callout>
+
 #### users.allowed_routes
 
 IP prefiksų, kuriuos naudotojui leidžiama skelbti serveriui, sąrašas.
@@ -76,6 +152,8 @@ IP prefiksų, kuriuos naudotojui leidžiama skelbti serveriui, sąrašas.
 Skelbiami maršrutai apribojami šiais prefiksais, išskyrus tunelio tinklą.
 
 Pagal numatytuosius nustatymus skelbiami maršrutai nepriimami.
+
+Nustatant `users[].allowed_routes`, būtinas netuščias `username`, o keli įrašai su tuo pačiu `username` negali apibrėžti nesuderinamų netuščių `allowed_routes` sąrašų. Kiekvienas įrašas turi būti tinklo priešdėlis su pritaikyta kauke, kuris nėra visiškai įtrauktas į serverio `address` telkinį, ir leidžiami maršrutai negali persidengti tarp skirtingų naudotojų. Supertinklo priešdėliai, apimantys tunelio tinklą, yra priimami, o tunelio tinklas atimamas iš galiojančio leidžiamo rinkinio; sesijai faktiškai priimami maršrutai yra kliento paskelbtų maršrutų ir naudotojo galiojančio leidžiamo rinkinio sankirta.
 
 #### tls
 
@@ -105,11 +183,51 @@ Klientų srautas į kitas paskirties vietas atmetamas.
 
 Pagal numatytuosius nustatymus skelbiami visi adresai.
 
+#### tcp_congestion_control
+
+Pasirenka šio galinio taško vidinio Go TCP steko vietinio siuntėjo perkrovos valdiklį.
+
+Galimos reikšmės: `reno`, `cubic`, `bbr`. Praleidus šį lauką naudojama numatytoji reikšmė – BBR (šiame šakojime). Tuščios reikšmės ir `none` nepalaikomi.
+
+Turi įtakos tik TCP ryšiams, kuriuos užbaigia arba inicijuoja šio galinio taško vidinis Go TCP stekas. Tai neturi įtakos branduolio TCP, L3 lygmenyje persiunčiamam TCP, UDP ar vidiniam QUIC. Abu mazgai gali pasirinkti skirtingus algoritmus; pavyzdžiui, sukonfigūruokite šį lauką serveryje, kad valdytumėte TCP atsisiuntimo duomenis, kuriuos jo vidinis stekas siunčia klientui.
+
+Leidžiama naudoti tiek su `system: false`, tiek su `system: true`, tačiau taikoma tik ryšiams, kuriuos apdoroja vidinis Go TCP stekas. Įjungus sistemos sąsają, šis nustatymas nepradeda veikti branduolio TCP.
+
+Taikoma HTTP/1, HTTP/2 ir HTTP/3, įskaitant po perėjimo prie žemesnės versijos. Nereikalauja darinio su QUIC palaikymu. Šis laukas nepriklauso nuo `h3_congestion_control`, kuris valdo išorinę HTTP/3 perkrovą, ir gali būti derinamas su jo reikšme `none`.
+
+Algoritmo keitimas negarantuoja didesnio pralaidumo; išbandykite realiame tinklo kelyje.
+
 #### system
 
 Naudoti sistemos sąsają.
 
 Reikia privilegijų, be to, ji negali konfliktuoti su esamomis sistemos sąsajomis.
+
+#### gso
+
+<Callout type="info">
+
+Palaikoma tik Linux sistemoje.
+
+</Callout>
+
+Bando įjungti bendrąjį segmentavimo iškrovimą (GSO) sistemos sąsajai.
+
+Pagal numatytuosius nustatymus įjungta, kai `system` yra `true`. Nustatykite `false`, kad išjungtumėte.
+
+Ši parinktis neturi jokio poveikio, kai `system` yra `false`.
+
+#### inner_domain_resolver
+
+Nustato DNS sprendiklį, naudojamą paskirties domenų vardams, kai šis galinis taškas pasirenkamas kaip išeinantis. Taikoma TCP ir UDP.
+
+Jis taip pat naudojamas dar neišspręstų paskirties domenų vardams nustatyti, kai šis galinis taškas pasirenkamas L3 persiuntimui.
+
+Ši parinktis naudoja tą patį formatą kaip [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kai nenustatyta, taikomos esamos DNS maršrutizavimo taisyklės ir numatytasis DNS. IP paskirties adresams domenų sprendimas nereikalingas.
+
+Šis sprendiklis taip pat sprendžia domenų vardus CONNECT-IP užklausos kelio parametre `target`. Išspręstiems adresams toliau galioja `advertise_routes`.
 
 #### name
 
@@ -138,3 +256,12 @@ Išsamiau žr. [QUIC laukai](/configuration/shared/quic/).
 ### UDP NAT laukai [#udp-nat-fields]
 
 Išsamiau žr. [UDP NAT laukai](/configuration/shared/udp-nat/).
+
+## Maršrutizavimas (`preferred_by`)
+
+Kai nurodomas maršrutizavimo taisyklės [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Aktyvus tik paleidus serverio galinį tašką.
+- Atitinka IP adresus, šiuo metu priskirtus prisijungusioms klientų sesijoms, ir aktyvius prijungtų klientų paskelbtus maršrutus (laikantis TCP, UDP ir ICMP protokolų filtrų; užklausos su nežinomu arba nenurodytu tinklu atitinka tik bet kokio protokolo maršrutus).
+- Neatitinka paties serverio tunelio adresų ar neprisijungusių naudotojų rezervuotų `users[].address` priešdėlių ir nedelsiant pašalina atitiktis uždarius kliento sesiją.
+- Neatitinka domenų vardų.

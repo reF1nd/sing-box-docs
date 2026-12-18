@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ O padrão é `false`. Ative quando a entrada for gerenciada pela [API do SSM](/c
 #### multiplex
 
 Consulte [Multiplexação](/configuration/shared/multiplex/#inbound) para mais detalhes.
+
+#### obfs_mode
+
+Modo de ofuscação Simple-obfs para conexões TCP. Pacotes UDP nativos não são ofuscados.
+
+Um de `http` `tls`, ou vazio para desativar.
+
+#### obfs_host
+
+Aceito para compatibilidade de configuração; este campo não tem efeito na entrada.
+
+O nome de host de camuflagem é definido pelo cliente. O servidor não valida HTTP Host nem TLS SNI.

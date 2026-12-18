@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // ダイヤルフィールド
@@ -58,6 +59,12 @@ AnyTLSのパスワード。
 
 [AnyTLSクライアントメタデータ](/manual/misc/anytls-client-metadata/)を確認してください。
 
+省略時は互換性のために `sing-anytls/0.0.13 sing-box/<version>` を送信します。これは従来の識別子であり、書き直されたライブラリのバージョンではありません。明示的に空文字列を指定すると、クライアント識別情報を含まない空の `client=` 設定を送信します。
+
+#### disable_reuse
+
+TLS接続の再利用を無効にします。デフォルト: false。
+
 #### tls
 
 **必須**
@@ -67,3 +74,5 @@ TLS設定。[TLS](/configuration/shared/tls/#アウトバウンド)を参照し�
 ### ダイヤルフィールド
 
 詳細は[ダイヤルフィールド](/configuration/shared/dial/)を参照してください。
+
+`tcp_fast_open` がサポートされます。

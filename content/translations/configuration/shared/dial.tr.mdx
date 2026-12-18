@@ -22,6 +22,7 @@ title: Dial Alanları
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ➕ [tcp_keep_alive](#tcp_keep_alive)
 - ➕ [tcp_keep_alive_interval](#tcp_keep_alive_interval)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 - ➕ [bind_address_no_port](#bind_address_no_port)
 
 </Callout>
@@ -61,6 +62,8 @@ title: Dial Alanları
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
 
   "domain_resolver": "", // veya {}
@@ -93,7 +96,7 @@ title: Dial Alanları
 
 Üst akış giden bağlantısının etiketi.
 
-Etkinleştirilirse diğer tüm alanlar yoksayılır.
+Etkinleştirilirse diğer soket arama (dial) alanları yoksayılır. `udp_gso`, bu gidenin (outbound) kendi quic-go aktarımı, Tailscale ve NetBird `wireguard_dialer` UDP detour'ları ve Tailcat UDP soketleri için hâlâ geçerlidir.
 
 #### bind_interface
 
@@ -202,6 +205,22 @@ Varsayılan olarak `5m` kullanılır.
 TCP canlı tutma aralığı.
 
 Varsayılan olarak `75s` kullanılır.
+
+#### tcp_keep_alive_count
+
+TCP canlı tutma (keep-alive) yoklama sayısı.
+
+Ayarlanmazsa veya `0` olarak ayarlanırsa sistem varsayılanı kullanılır.
+
+#### udp_gso
+
+quic-go tabanlı QUIC aktarımları, WireGuard uç noktaları, Tailscale ve NetBird `wireguard_dialer` soketleri ile Tailcat UDP soketleri dahil olmak üzere bu giden (outbound) üzerinden uzak uçlara yapılan UDP gönderimleri için Generic Segmentation Offload'a izin verir.
+
+Bu alanı atlamak veya `true` olarak ayarlamak otomatik algılamayı korur. `false` olarak ayarlamak, normal UDP toplu gönderimlerini ve alımlarını korurken gönderim bölümlemesini (send segmentation) devre dışı bırakır. Bu seçenek alıcı taraftaki GRO'yu veya TUN `gso` seçeneğini kontrol etmez. Başka ağ motorları kullanan protokoller bu seçenek tarafından kontrol edilmez.
+
+İşlem başlangıcında okunan `SING_BOX_DISABLE_GSO=true`, sing UDP, quic-go, WireGuard, Tailscale ve NetBird için GSO'yu genel olarak devre dışı bırakır. `QUIC_GO_DISABLE_GSO=true` yalnızca quic-go içinde GSO'yu devre dışı bırakmaya devam eder. `udp_gso: true` bu yasakları veya platform sınırlamalarını geçersiz kılamaz.
+
+`detour` ile birlikte kullanıldığında, gerçek UDP soketini oluşturan yukarı akış (upstream) gideni kendi GSO ilkesini kontrol eder. Bu seçenek yine de mevcut gidenin kendi quic-go aktarımını veya Tailscale/NetBird `wireguard_dialer` UDP detour'unu devre dışı bırakabilir. Tailscale ve NetBird uç noktaları için doğrudan eş (peer) UDP GSO yalnızca `wireguard_dialer.udp_gso` tarafından kontrol edilir (üst düzey Dial Fields tarafından değil); Tailcat UDP soketlerini her zaman doğrudan oluşturur, bu nedenle `detour` ne olursa olsun üst düzey `udp_gso` seçeneği geçerli olur.
 
 #### udp_fragment
 

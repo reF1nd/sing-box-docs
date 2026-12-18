@@ -22,6 +22,7 @@ title: Polia vytáčania
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ➕ [tcp_keep_alive](#tcp_keep_alive)
 - ➕ [tcp_keep_alive_interval](#tcp_keep_alive_interval)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 - ➕ [bind_address_no_port](#bind_address_no_port)
 
 </Callout>
@@ -61,6 +62,8 @@ title: Polia vytáčania
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
 
   "domain_resolver": "", // alebo {}
@@ -93,7 +96,7 @@ Ak obsah obsahuje iba jednu položku, môžete vynechať zátvorky poľa JSON []
 
 Tag nadradeného odchádzajúceho spojenia.
 
-Ak je zapnuté, všetky ostatné polia sa budú ignorovať.
+Ak je povolené, ostatné polia vytáčania socketu sa ignorujú. `udp_gso` sa naďalej vzťahuje na vlastný transport quic-go tohto outboundu, UDP odklony `wireguard_dialer` pre Tailscale a NetBird a na UDP sockety Tailcat.
 
 #### bind_interface
 
@@ -204,6 +207,22 @@ Predvolene sa použije `5m`.
 Interval TCP keep alive.
 
 Predvolene sa použije `75s`.
+
+#### tcp_keep_alive_count
+
+Počet sond TCP keep-alive.
+
+Ak nie je nastavené alebo je nastavené na `0`, použije sa predvolená hodnota systému.
+
+#### udp_gso
+
+Povolí Generic Segmentation Offload pre odosielanie UDP k vzdialeným cieľom na tomto outbounde, vrátane transportov QUIC založených na quic-go, koncových bodov WireGuard, socketov `wireguard_dialer` pre Tailscale a NetBird a UDP socketov Tailcat.
+
+Vynechanie tohto poľa alebo nastavenie na `true` zachová automatickú detekciu. Nastavenie na `false` vypne segmentáciu pri odosielaní, pričom zachová bežné dávkové odosielanie a prijímanie UDP. Toto neovplyvňuje GRO na strane príjmu ani možnosť TUN `gso`. Protokoly používajúce iné sieťové jadrá nie sú touto možnosťou riadené.
+
+Premenná `SING_BOX_DISABLE_GSO=true`, načítaná pri spustení procesu, globálne vypína GSO pre sing UDP, quic-go, WireGuard, Tailscale a NetBird. `QUIC_GO_DISABLE_GSO=true` naďalej vypína GSO iba v quic-go. `udp_gso: true` nemôže tieto zákazy ani obmedzenia platformy prebiť.
+
+Pri použití `detour` riadi politiku GSO nadradený outbound, ktorý vytvára skutočný UDP socket. Táto možnosť môže stále vypnúť vlastný transport quic-go aktuálneho outboundu alebo UDP odklon `wireguard_dialer` pre Tailscale/NetBird. Pre koncové body Tailscale a NetBird je priame peer UDP GSO riadené výlučne cez `wireguard_dialer.udp_gso` (nie poľami Dial najvyššej úrovne); Tailcat vždy vytvára svoje UDP sockety priamo, takže jeho `udp_gso` najvyššej úrovne sa použije bez ohľadu na `detour`.
 
 #### udp_fragment
 

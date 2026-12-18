@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ title: URLTest
 
 </Callout>
 
-**Wymagane**
-
 Lista tagów połączeń wychodzących do testowania.
+
+#### providers
+
+Lista tagów [Dostawcy](/configuration/provider/) do przetestowania.
+
+#### exclude
+
+Wyrażenie regularne wykluczające do filtrowania węzłów `providers`.
+
+#### include
+
+Wyrażenie regularne uwzględniające do filtrowania węzłów `providers`.
 
 #### url
 
@@ -57,6 +78,26 @@ Tolerancja testu w milisekundach. Jeśli puste, używane jest `50`.
 #### idle_timeout
 
 Limit czasu bezczynności. Jeśli puste, używane jest `30m`.
+
+#### use_all_providers
+
+Czy używać wszystkich dostawców do testowania. Jeśli pole jest puste, użyta zostanie wartość `false`.
+
+#### fallback
+
+Konfiguracja wyboru zapasowego (fallback).
+
+Gdy jest włączona, wybierany jest pierwszy dostępny element wychodzący w kolejności konfiguracji zamiast elementu o najniższym opóźnieniu.
+
+##### fallback.enabled
+
+Włącza wybór zapasowy.
+
+##### fallback.max_delay
+
+Maksymalne akceptowalne opóźnienie (czas trwania, na przykład `"1s"` lub `"500ms"`).
+
+Element wychodzący, którego opóźnienie przekracza tę wartość, jest pomijany. Jeśli każdy dostępny element wychodzący przekracza tę wartość, wybierany jest pominięty element o najniższym opóźnieniu.
 
 #### interrupt_exist_connections
 

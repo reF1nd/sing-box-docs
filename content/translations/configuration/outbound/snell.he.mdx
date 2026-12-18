@@ -35,11 +35,12 @@ title: Snell
   "server": "127.0.0.1",
   "server_port": 1080,
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "userkey": "",
   "reuse": false,
   "network": "tcp",
   "mode": "",
+  "quic_proxy_mode": false,
 
   ... // שדות חיוג
 }
@@ -63,18 +64,17 @@ title: Snell
 
 **חובה**
 
-גרסת פרוטוקול Snell, אחד מהערכים `4`, ‏`6`.
+גרסת פרוטוקול Snell, אחת מבין `1` `2` `3` `4` `5` `6`.
 
-גרסה `4` תומכת בערפול HTTP ‏(`obfs_mode` / `obfs_host`); גרסה `6`
-מחליפה אותו בעיצוב תעבורה (`mode`) ודורשת `psk` באורך של 12 עד 255
-בתים.
+| גרסה | TCP | UDP |
+|---------|-----|-----|
+| 1, 2 | כן | לא |
+| 3 | כן | UDP over TCP |
+| 4 | כן | UDP over TCP |
+| 5 | כן | QUIC Proxy עבור QUIC; אחרת UDP over TCP |
+| 6 | כן | UDP over TCP; תאימות QUIC Proxy אופציונלית |
 
-<Callout type="info">
-
-מכיוון שבכוונה איננו תומכים במצב ה-Proxy של QUIC ב-Snell v5, פרוטוקול התקשורת של v5
-זהה בפועל ל-v4, ולכן לא מסופקים שרת v4 או לקוח v5 נפרדים.
-
-</Callout>
+גרסאות 4 ו-5 משתמשות באותו פרוטוקול תעבורה ל-TCP. גרסה 5 מוסיפה רק את QUIC Proxy Mode.
 
 #### psk
 
@@ -82,13 +82,17 @@ title: Snell
 
 המפתח המשותף מראש.
 
+גרסה 6 דורשת PSK באורך של בין 12 ל-255 בתים.
+
 #### userkey
 
 מפתח המשתמש, המשמש לאימות מול שרת מרובה משתמשים.
 
 #### reuse
 
-הפעלת שימוש חוזר בחיבורים (הפקודה `CONNECT` של Snell v2).
+הפעלת שימוש חוזר בחיבורים.
+
+נתמך רק עבור פרוטוקול Snell גרסה `4` ומעלה.
 
 #### network
 
@@ -96,19 +100,24 @@ title: Snell
 
 אחד מ-`tcp` `udp`.
 
-שתיהן מופעלות כברירת מחדל.
+TCP מופעל כברירת מחדל עבור v1/v2. TCP ו-UDP מופעלים כברירת מחדל עבור
+v3-v6. לא ניתן להפעיל UDP עבור v1/v2.
 
 #### obfs_mode
 
-**גרסה 4 בלבד**
+**גרסאות 1-5 בלבד**
 
-מצב ערפול HTTP, אחד מהערכים `none`, ‏`http`.
+מצב Simple-obfs. גרסאות v1-v3 תומכות ב-`http` וב-`tls`; גרסאות v4/v5 תומכות ב-`http`.
 
-כברירת מחדל נעשה שימוש ב-`none`.
+ברירת המחדל היא `none`.
+
+TLS simple-obfs מוגבל במכוון לתאימות עם v1-v3 מדור קודם ואינו
+נתמך עבור v4/v5. השתמשו ב-detour מסוג [ShadowTLS](/configuration/outbound/shadowtls/)
+כאשר נדרשת הסוואת TLS.
 
 #### obfs_host
 
-**גרסה 4 בלבד**
+**גרסאות 1-5 בלבד**
 
 כותרת ה-HTTP ‏`Host` שנשלחת כאשר `obfs_mode` הוא `http`.
 
@@ -121,6 +130,17 @@ title: Snell
 מצב עיצוב התעבורה, אחד מהערכים `default`, ‏`unshaped`, ‏`unsafe-raw`.
 
 כברירת מחדל נעשה שימוש ב-`default`.
+
+#### quic_proxy_mode
+
+**גרסה 6 בלבד**
+
+הפעלת מצב QUIC Proxy Mode הישן של Snell v5 עבור תעבורת QUIC תוך שמירת שאר
+תעבורת ה-UDP בנתיב UDP-over-TCP של Snell v6.
+
+מושבת כברירת מחדל. זוהי אפשרות תאימות עבור לקוחות Surge המשתמשים ב-QUIC
+Proxy Mode עם צומת Snell v6, אף שפרוטוקול Snell v6 התקני אינו תומך במצב זה.
+על השרת לספק את מאזין ה-UDP התואם ביציאת ה-Snell.
 
 ### שדות חיוג [#dial-fields]
 

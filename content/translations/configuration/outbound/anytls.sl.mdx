@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // Polja za povezovanje
@@ -58,6 +59,12 @@ Pri preverjanju ostane odprtih vsaj prvih `n` nedejavnih sej. Privzeta vrednost:
 
 Glejte [Metapodatki odjemalca AnyTLS](/manual/misc/anytls-client-metadata/).
 
+Ko je izpuščeno, zaradi združljivosti pošlje `sing-anytls/0.0.13 sing-box/<version>`. To je podedovana identiteta in ne različica prepisane knjižnice. Izrecno prazen niz pošlje prazno nastavitev `client=` brez identifikacije odjemalca.
+
+#### disable_reuse
+
+Onemogoči ponovno uporabo povezav TLS. Privzeto: false.
+
 #### tls
 
 **Obvezno**
@@ -67,3 +74,5 @@ Konfiguracija TLS, glejte [TLS](/configuration/shared/tls/#outbound).
 ### Polja za povezovanje [#dial-fields]
 
 Podrobnosti so v [Polja za povezovanje](/configuration/shared/dial/).
+
+Podpira `tcp_fast_open`.

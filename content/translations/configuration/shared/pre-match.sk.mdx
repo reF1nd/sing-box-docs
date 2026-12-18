@@ -29,7 +29,7 @@ Ak pravidlo zodpovedá akcii, ktorá vyžaduje viac údajov spojenia, než je do
 
 #### reject
 
-Odmietne pomocou TCP RST / ICMP unreachable.
+Odmietne pomocou TCP RST / ICMP unreachable. Statické TC pravidlá `drop` skompilované [inboundom eBPF](/configuration/inbound/ebpf/#static-pre-match) potichu zahadzujú pakety bez generovania TCP RST alebo chýb ICMP.
 
 Podrobnosti nájdete v [reject](/configuration/route/rule_action/#reject).
 
@@ -50,11 +50,9 @@ Podporované ciele:
 - Spojenia ICMP: odchádzajúce spojenia Direct a Bridge a koncové body.
 - Spojenia TCP a UDP: odchádzajúce spojenia Bridge a koncové body.
 
-Preposielanie L3 sa uplatní aj vtedy, keď žiadne pravidlo nezodpovedá a predvolené odchádzajúce spojenie je podporovaným
-cieľom; pri skupinách odchádzajúcich spojení sa použije aktuálne vybrané odchádzajúce spojenie.
+Preposielanie na vrstve L3 sa uplatní aj vtedy, keď sa nezhoduje žiadne pravidlo a predvolené odchádzajúce pripojenie je podporovaným cieľom; pre skupiny odchádzajúcich pripojení sa použije aktuálne vybrané odchádzajúce pripojenie.
 
-Ciele FakeIP vyžadujú akciu `resolve` vykonanú v predbežnej zhode,
-inak budú spojenia odmietnuté.
+Pre nepreložené doménové ciele obnovené z FakeIP alebo prepísané detekciou protokolu sa použije doménový resolver vybraného outboundu: WireGuard, Tailscale, OpenConnect, OpenVPN, MASQUE, IKEv2 a SSTP používajú `inner_domain_resolver`, NetBird používa svoje natívne vyhľadávanie tokov podporené voľbou `inner_domain_resolver`, zatiaľ čo Direct a Bridge používajú `domain_resolver`. Predchádzajúca akcia `resolve` bez `route_only` má prednosť a môže toto správanie prepísať. Prevádzka smerujúca na vlastnú aktívnu lokálnu tunelovú adresu koncového bodu sa spracuje lokálne namiesto zacyklenia späť do L3 preposielania (okrem DNS preposielača NetBird, ktorý pokračuje cez zásobník zariadenia NetBird).
 
 Podrobnosti nájdete v [route](/configuration/route/rule_action/#route).
 
@@ -74,14 +72,13 @@ Podrobnosti nájdete v [sniff](/configuration/route/rule_action/#sniff).
 
 <Callout type="info">
 
-Podporované iba v Linuxe so zapnutou voľbou `auto_redirect`.
+TUN v systéme Linux podporuje obídenie v jadre s povoleným `auto_redirect`. [Inbound eBPF](/configuration/inbound/ebpf/) v systémoch Linux a Android dokáže pred zachytením použiť aj obmedzenú sadu statických pravidiel obídenia (v tomto forku kompilovaných pri spustení a dynamicky prekompilovaných pri aktualizácii pravidiel alebo sád pravidiel).
 
 </Callout>
 
 Obíde sing-box a pripojí sa priamo na úrovni jadra.
 
-Ak nie je zadané `outbound`, pravidlo zodpovedá iba v predbežnej zhode z auto redirect
-a v iných kontextoch sa preskočí.
+Bez `outbound` sa pravidlo uplatní iba počas predbežnej zhody auto redirect alebo vtedy, keď ho inbound eBPF dokáže nainštalovať do jadra.
 
 Vo všetkých ostatných kontextoch sa bypass s `outbound` správa ako akcia `route`.
 

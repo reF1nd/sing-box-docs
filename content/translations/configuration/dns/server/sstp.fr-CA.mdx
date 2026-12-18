@@ -33,6 +33,8 @@ L’étiquette du [point de terminaison client SSTP](/configuration/endpoint/sst
 
 Les requêtes DNS transitent par le point de terminaison vers les serveurs DNS annoncés par le serveur SSTP.
 
+Lorsque le point de terminaison référencé utilise `on_demand`, les requêtes DNS actives réveillent le point de terminaison et plusieurs serveurs DNS `sstp` référençant le même point de terminaison maintiennent chacun l’activité de façon indépendante tant que des requêtes sont en cours.
+
 #### accept_default_resolvers
 
 Utilise les serveurs DNS du VPN pour les requêtes en dehors des domaines de recherche annoncés.

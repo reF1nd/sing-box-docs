@@ -30,7 +30,8 @@ TUNまたはその他のL3エンドポイントから、[事前マッチ](/confi
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -71,3 +72,11 @@ Linuxでのみサポートされます。
 Linux iproute2ルールの開始インデックス。
 
 デフォルトでは`100`が使用されます。
+
+#### domain_resolver
+
+このアウトバウンドがL3転送用に選択された場合、未解決のドメイン宛先を解決するために使用するドメインリゾルバーを設定します。
+
+このオプションは [domain_resolver](/configuration/shared/dial/#domain_resolver) と同じ形式を使用します。
+
+未設定の場合、デフォルトDNSが使用されます。

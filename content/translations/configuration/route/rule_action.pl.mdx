@@ -74,7 +74,7 @@ Zobacz pola `route-options` poniżej.
 
 <Callout type="info">
 
-Obsługiwane wyłącznie w systemie Linux z włączoną opcją `auto_redirect`.
+Linux TUN obsługuje pomijanie jądra (kernel bypass), gdy włączone jest `auto_redirect`. [eBPF inbound](/configuration/inbound/ebpf/) w systemach Linux i Android może również stosować ograniczony zestaw statycznych reguł bypass przed przechwyceniem.
 
 </Callout>
 
@@ -89,9 +89,7 @@ Obsługiwane wyłącznie w systemie Linux z włączoną opcją `auto_redirect`.
 
 `bypass` omija sing-box na poziomie jądra dla połączeń z automatycznym przekierowaniem w dopasowaniu wstępnym.
 
-W przypadku połączeń bez automatycznego przekierowania oraz już nawiązanych połączeń,
-jeśli określono `outbound`, zachowanie jest takie samo jak w `route`;
-w przeciwnym razie reguła zostanie pominięta.
+Gdy połączenie trafi do zwykłego routingu w przestrzeni użytkownika, jeśli podano `outbound`, zachowanie jest takie samo jak dla `route`; w przeciwnym razie reguła zostanie pominięta.
 
 #### outbound
 
@@ -103,8 +101,7 @@ w przeciwnym razie reguła zostanie pominięta.
 
 Tag docelowego połączenia wychodzącego.
 
-Jeśli nie określono, reguła dopasowuje się wyłącznie w [dopasowaniu wstępnym](/configuration/shared/pre-match/)
-z automatycznego przekierowania, a w pozostałych kontekstach zostanie pominięta.
+Jeśli nie podano, reguła ma zastosowanie wyłącznie podczas [pre-match](/configuration/shared/pre-match/) z funkcji auto redirect lub gdy [eBPF inbound](/configuration/inbound/ebpf/) może zainstalować ją w jądrze; w innych kontekstach zostanie pominięta.
 
 #### Pola route-options [#route-options-fields-1]
 
@@ -137,7 +134,7 @@ Połączenia inne niż tun oraz już nawiązane połączenia zostaną po prostu 
 Dla połączeń TCP i UDP:
 
 - `default`: Odpowiada pakietem TCP RST dla połączeń TCP oraz komunikatem ICMP port unreachable dla pakietów UDP.
-- `drop`: Odrzuca pakiety.
+- `drop`: Odrzuca pakiety. Po skompilowaniu przez płaszczyznę danych TC dla [eBPF inbound](/configuration/inbound/ebpf/#static-pre-match) jawne reguły `drop` po cichu odrzucają dopasowane porty docelowe w jądrze bez wysyłania pakietów TCP RST ani błędów ICMP.
 
 Dla żądań ICMP echo:
 

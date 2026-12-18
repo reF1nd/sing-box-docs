@@ -18,8 +18,10 @@ A `http` outbound egy HTTP CONNECT proxykliens.
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // HTTP2-mezők / QUIC-mezők
@@ -77,11 +79,33 @@ A `path` és a `Host` fejléc csak az `1` verziónál érhető el.
 
 Az alacsonyabb HTTP-verzióra való automatikus visszaesés letiltása.
 
+#### h3_congestion_control
+
+Kiválasztja a helyi küldő torlódásvezérlő algoritmusát a HTTP/3-kapcsolatokhoz. Kizárólag a HTTP/3-ra vonatkozik.
+
+Elérhető értékek: `new_reno`, `cubic`, `bbr`. A HTTP-proxyk indításkor elutasítják a `none` értéket.
+
+A mező elhagyása esetén az alapértelmezett érték BBR mind a kliensen, mind a szerveren (ebben a forkban). A BBR a Standard profilt használja; a profil- és sávszélesség-paraméterek nincsenek kitéve. A beállítás csak a helyi küldést érinti, így a két társ különböző algoritmusokat választhat.
+
+A beállítás megadásakor a `version` mezőnek kifejezetten `3` értékűnek kell lennie. A QUIC-támogatás nélküli buildek elutasítják ezt a beállítást.
+
+Ez a mező nem módosítja a verzióvisszalépést. A kliens visszalépését továbbra is a `disable_version_fallback` szabályozza; HTTP/1-re vagy HTTP/2-re történő visszalépés után a beállítás nincs hatással.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="A sing-box 1.15.0 verziója óta" />
 
 A HTTP/2- és HTTP/3-kapcsolatok rotációjáról lásd: [HTTP-kliens](/configuration/shared/http-client/#connection_rotation_interval).
+
+#### udp_fast_open
+
+UDP-csomagok küldése `connect-udp` felett a proxy válaszának megvárása nélkül. Alapértelmezés szerint le van tiltva.
+
+Az alagút a kérés elküldése után készen áll; a válasz ellenőrzése aszinkron módon, a háttérben történik a kézfogási időtúllépésen belül. Az elutasított vagy időtúllépett kérés (például `407` vagy `405`) lezárja a streamet, és a későbbi olvasási vagy írási műveleteknél tárcsázási hiba helyett kapcsolati hibaként jelentkezik. A verzióvisszalépést ez nem érinti.
+
+HTTP/3 esetén a kliens továbbra is megvárja a szerver SETTINGS keretét, hogy tudja, használhatók-e QUIC-datagramok. A korai QUIC-datagramokat eldobhatják azok a szerverek, amelyek nem pufferelik a datagramokat a még el nem fogadott kérési streamekhez.
+
+Csak a `connect-udp` módot érinti; a TCP `CONNECT` mindig megvárja a választ.
 
 #### tls
 

@@ -48,7 +48,10 @@ Slutpunkten `ikev2-server` är en IKEv2/IPsec-server ([RFC 7296](https://datatra
   "advertise_routes": [],
   "dns": [],
   "split_dns_domains": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // eller {}
   "name": "",
   "mtu": 0,
 
@@ -126,6 +129,12 @@ Som sträng: taggen för en delad [certifikatleverantör](/configuration/shared/
 Som objekt: en inbäddad certifikatleverantör. Se [Certifikatleverantör](/configuration/shared/certificate-provider/) för tillgängliga typer och fält.
 
 I konflikt med `certificate`, `certificate_path`, `key` och `key_path`.
+
+Certifikatet begärs med den domännamnsidentitet som klienten begär (dess `remote_id`) som servernamn.
+När klienten inte begär någon identitet eller begär en identitet som inte är ett domännamn är servernamnet tomt,
+så leverantören måste tillhandahålla ett certifikat utan servernamn, till exempel [default_server_name](/configuration/shared/certificate-provider/acme/#default_server_name) hos ACME-leverantören.
+
+När en `ikev2-server`-slutpunkt läses in från en dynamisk [Leverantör](/configuration/provider/) (`remote` eller `local`) stöds inte inbäddade `certificate_provider`-objekt; referera i stället till en delad `certificate_provider`-tagg.
 
 #### pre_shared_key
 
@@ -240,11 +249,47 @@ Namn under dessa domäner slås upp med de skickade DNS-servrarna.
 
 Kräver `dns`.
 
+#### tcp_congestion_control
+
+Väljer trängselkontroll för den lokala sändaren i denna slutpunkts interna Go TCP-stack.
+
+Tillgängliga värden: `reno`, `cubic`, `bbr`. Om fältet utelämnas används standardvärdet BBR (i denna fork). Tomma värden och `none` stöds inte.
+
+Påverkar endast TCP-anslutningar som termineras eller initieras av denna slutpunkts interna Go TCP-stack. Det påverkar inte kärnans TCP, TCP som vidarebefordras på L3, UDP eller inre QUIC. Motparter kan välja olika algoritmer; konfigurera till exempel detta fält på servern för att styra TCP-nedladdningsdata som dess interna stack skickar till klienten.
+
+Tillåtet med både `system: false` och `system: true`, men gäller endast anslutningar som hanteras av den interna Go TCP-stacken. Att aktivera systemgränssnittet gör inte att denna inställning påverkar kärnans TCP.
+
+Att byta algoritm garanterar inte högre genomströmning; testa på den faktiska nätverksvägen.
+
 #### system
 
 Använd systemgränssnittet.
 
 Kräver behörighet och får inte krocka med befintliga systemgränssnitt.
+
+#### gso
+
+<Callout type="info">
+
+Stöds endast på Linux.
+
+</Callout>
+
+Försök att aktivera generell segmenteringsavlastning (GSO) för systemgränssnittet.
+
+Aktiverat som standard när `system` är `true`. Ange `false` för att inaktivera.
+
+Detta alternativ har ingen effekt när `system` är `false`.
+
+#### inner_domain_resolver
+
+Ange vilken DNS-resolver som används för måldomännamn när denna slutpunkt väljs som utgående. Gäller TCP och UDP.
+
+Den används också för att lösa oupplösta domänmål när denna slutpunkt väljs för L3-vidarebefordran.
+
+Detta alternativ använder samma format som [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+När det inte är angivet gäller befintliga DNS-routningsregler och standard-DNS. IP-mål kräver ingen domännamnsupplösning.
 
 #### name
 

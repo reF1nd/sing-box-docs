@@ -16,6 +16,7 @@ title: DNS sobre HTTPS (DoH)
         "server_port": 443,
         
         "path": "",
+        "method": "",
         "headers": {},
         
         "tls": {},
@@ -55,6 +56,14 @@ Por predefinição, é utilizado `443`.
 O caminho do servidor DNS.
 
 Por predefinição, é utilizado `/dns-query`.
+
+#### method
+
+O método HTTP do servidor DNS.
+
+Apenas `GET` e `POST` são suportados.
+
+Por predefinição, será utilizado `POST`.
 
 #### headers
 

@@ -126,16 +126,19 @@ ja [`tls_fragment`](/configuration/route/rule_action/#tls_fragment).
 - HTTP/2: kopioi `stream_receive_window`-arvo kenttään `connection_receive_window` ja puolita sitten `stream_receive_window`.
 - QUIC: nimeä `quic_session_receive_window` uudelleen muotoon `connection_receive_window`.
 
-### Siirrä WireGuardin sallitut IP-osoitteet [#migrate-wireguard-allowed-ips]
+### WireGuardin sallitut IP-osoitteet ja vertaisen valinta [#migrate-wireguard-allowed-ips]
 
-sing-box 1.15.0:sta alkaen WireGuard-vertaiset valitaan
-[peer](/configuration/endpoint/wireguard/#peer)-tunnisteasetuksella kentän `allowed_ips` sijaan.
+Alkuperäisessä sing-box 1.15.0:ssa WireGuard-vertaiset siirtyvät käyttämään
+[peer](/configuration/endpoint/wireguard/#peer)-tunnistevalintaa ja merkitsevät `allowed_ips`-asetuksen vanhentuneeksi.
+reF1nd-haarassa **`peers[].allowed_ips` säilytetään pysyvästi ilman vanhentumisvaroitusta** ja se voidaan yhdistää `peers[].tag`-asetukseen samassa päätepisteessä:
 
-Poista `allowed_ips` vertaisista. Jos haluat käyttää muita kuin ensimmäistä vertaista,
-aseta niille `tag` ja määritä `peer`-tunnisteasetus.
+- Aiemmat nimenomaiset usean vertaisen `allowed_ips`-määritykset toimivat edelleen ilman siirtymää.
+- `allowed_ips`-kentän jättäminen pois kaikilta vertaisilta vastaa alkuperäisen sing-box 1.15.0:n toimintaa (ensimmäinen vertainen saa etuliitteet `0.0.0.0/0` ja `::/0`; muut vertaiset valitaan `tag`-tunnisteen perusteella).
+- Monivertaisessa `system: true` L3-verkotuksessa (jossa useat vertaiset tavoittavat WireGuard-rajapinnan osoitteeseen sidotut palvelut todellinen tunnelilähde-IP säilyttäen) pidä nimenomaiset `allowed_ips`-arvot kyseisillä vertaisilla — siirtyminen alkuperäiseen kaikkien pois jättämään tunnistetilaan reitittää muut kuin ensimmäisen vertaisen käyttäjätilan vertaispinojen kautta järjestelmärajapinnan sijaan.
+- Voit lisätä `tag`-tunnisteen suoraan vertaisille, joilla on `allowed_ips` (joiden käyttäjätilan vertaispino on vain lähteville yhteyksille), ja/tai lisätä samaan päätepisteeseen puhtaita vain `tag`-tunnisteella valittavia poistumisvertaisia ilman `allowed_ips`-kenttää.
 
-<Tabs items={["Vanhentunut", "Siirretty"]}>
-<Tab value="Vanhentunut">
+<Tabs items={["Nimenomaiset reitit", "Alkuperäisen kanssa yhteensopiva valinta", "Sekareititys"]}>
+<Tab value="Nimenomaiset reitit">
 
 ```json
 {
@@ -143,14 +146,16 @@ aseta niille `tag` ja määritä `peer`-tunnisteasetus.
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -158,7 +163,7 @@ aseta niille `tag` ja määritä `peer`-tunnisteasetus.
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -167,7 +172,7 @@ aseta niille `tag` ja määritä `peer`-tunnisteasetus.
 ```
 
 </Tab>
-<Tab value="Siirretty">
+<Tab value="Alkuperäisen kanssa yhteensopiva valinta">
 
 ```json
 {
@@ -197,6 +202,60 @@ aseta niille `tag` ja määritä `peer`-tunnisteasetus.
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="Sekareititys">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

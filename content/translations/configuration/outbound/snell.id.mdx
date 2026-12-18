@@ -35,11 +35,12 @@ title: Snell
   "server": "127.0.0.1",
   "server_port": 1080,
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "userkey": "",
   "reuse": false,
   "network": "tcp",
   "mode": "",
+  "quic_proxy_mode": false,
 
   ... // Field Dial
 }
@@ -63,18 +64,17 @@ Port server.
 
 **Wajib**
 
-Versi protokol Snell, salah satu dari `4` atau `6`.
+Versi protokol Snell, salah satu dari `1` `2` `3` `4` `5` `6`.
 
-Versi `4` mendukung obfuskasi HTTP (`obfs_mode` / `obfs_host`); versi `6`
-menggantinya dengan traffic shaping (`mode`) dan mewajibkan `psk` sepanjang 12 hingga 255
-byte.
+| Versi | TCP | UDP |
+|-------|-----|-----|
+| 1, 2 | Ya | Tidak |
+| 3 | Ya | UDP over TCP |
+| 4 | Ya | UDP over TCP |
+| 5 | Ya | QUIC Proxy untuk QUIC; UDP over TCP untuk lainnya |
+| 6 | Ya | UDP over TCP; kompatibilitas QUIC Proxy opsional |
 
-<Callout type="info">
-
-Karena kami sengaja tidak mendukung mode proxy QUIC dari Snell v5, protokol wire v5
-secara efektif identik dengan v4, sehingga tidak ada server v4 atau klien v5 terpisah yang disediakan.
-
-</Callout>
+Versi 4 dan 5 menggunakan protokol wire TCP yang sama. Versi 5 hanya menambahkan Mode Proxy QUIC.
 
 #### psk
 
@@ -82,13 +82,17 @@ secara efektif identik dengan v4, sehingga tidak ada server v4 atau klien v5 ter
 
 Kunci pra-berbagi.
 
+Versi 6 memerlukan PSK berukuran antara 12 hingga 255 byte.
+
 #### userkey
 
 Kunci pengguna, digunakan untuk autentikasi ke server multi-pengguna.
 
 #### reuse
 
-Mengaktifkan penggunaan ulang koneksi (perintah `CONNECT` Snell v2).
+Aktifkan penggunaan ulang koneksi.
+
+Hanya didukung untuk versi protokol Snell `4` atau lebih tinggi.
 
 #### network
 
@@ -96,19 +100,21 @@ Jaringan yang diaktifkan.
 
 Salah satu dari `tcp` atau `udp`.
 
-Keduanya diaktifkan secara default.
+TCP diaktifkan secara default untuk v1/v2. TCP dan UDP diaktifkan secara default untuk v3-v6. UDP tidak dapat diaktifkan untuk v1/v2.
 
 #### obfs_mode
 
-**Khusus Versi 4**
+**Hanya versi 1-5**
 
-Mode obfuskasi HTTP, salah satu dari `none` atau `http`.
+Mode simple-obfs. v1-v3 mendukung `http` dan `tls`; v4/v5 mendukung `http`.
 
 `none` digunakan secara default.
 
+Simple-obfs TLS sengaja dibatasi untuk kompatibilitas v1-v3 lama dan tidak didukung untuk v4/v5. Gunakan detour [ShadowTLS](/configuration/outbound/shadowtls/) jika kamuflase TLS diperlukan.
+
 #### obfs_host
 
-**Khusus Versi 4**
+**Hanya versi 1-5**
 
 Header HTTP `Host` yang dikirim saat `obfs_mode` adalah `http`.
 
@@ -121,6 +127,14 @@ Header HTTP `Host` yang dikirim saat `obfs_mode` adalah `http`.
 Mode traffic shaping, salah satu dari `default`, `unshaped`, atau `unsafe-raw`.
 
 `default` digunakan secara default.
+
+#### quic_proxy_mode
+
+**Hanya versi 6**
+
+Aktifkan Mode Proxy QUIC Snell v5 lama untuk lalu lintas QUIC sambil tetap menjaga lalu lintas UDP lainnya pada jalur UDP-over-TCP Snell v6.
+
+Dinonaktifkan secara default. Ini adalah opsi kompatibilitas untuk klien Surge yang menggunakan Mode Proxy QUIC dengan node Snell v6, meskipun protokol Snell v6 standar tidak mendukung mode tersebut. Server harus menyediakan listener UDP yang sesuai pada port Snell.
 
 ### Field Dial [#dial-fields]
 

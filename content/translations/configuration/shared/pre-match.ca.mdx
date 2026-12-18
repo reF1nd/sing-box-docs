@@ -29,7 +29,7 @@ Quan una regla coincideix amb una acció que requereix més dades de connexió d
 
 #### reject
 
-Rebutja amb TCP RST / ICMP unreachable.
+Rebutja amb TCP RST / ICMP unreachable. Les regles estàtiques `drop` de TC compilades per l'[entrant eBPF](/configuration/inbound/ebpf/#static-pre-match) descarten paquets silenciosament sense generar TCP RST ni errors ICMP.
 
 Consulta [reject](/configuration/route/rule_action/#reject) per a més detalls.
 
@@ -50,11 +50,10 @@ Destinacions compatibles:
 - Connexions ICMP: sortides Direct i Bridge, i punts finals.
 - Connexions TCP i UDP: sortides Bridge, i punts finals.
 
-El reenviament L3 també s’aplica quan cap regla coincideix i la sortida per defecte és una destinació
+La reexpedició L3 també s’aplica quan cap regla coincideix i la sortida per defecte és un objectiu
 compatible; per als grups de sortides, s’utilitza la sortida seleccionada actualment.
 
-Les destinacions FakeIP requereixen una acció `resolve` executada al pre-match;
-en cas contrari, les connexions es rebutgen.
+Per a destinacions de domini sense resoldre restaurades des de FakeIP o sobreescrites per la inspecció de protocol, s'utilitza el resolutor de dominis del sortint seleccionat: WireGuard, Tailscale, OpenConnect, OpenVPN, MASQUE, IKEv2 i SSTP utilitzen `inner_domain_resolver`, NetBird utilitza la seva cerca de fluxos nativa amb el suport d'`inner_domain_resolver`, mentre que Direct i Bridge utilitzen `domain_resolver`. Una acció `resolve` anterior sense `route_only` té precedència i pot sobreescriure aquest comportament. El trànsit adreçat a la pròpia adreça de túnel local activa d'un punt final es gestiona localment en lloc de tornar-se a introduir en bucle al reenviament L3 (excepte el reenviador DNS de NetBird, que continua per la pila del dispositiu NetBird).
 
 Consulta [route](/configuration/route/rule_action/#route) per a més detalls.
 
@@ -74,14 +73,13 @@ Consulta [sniff](/configuration/route/rule_action/#sniff) per a més detalls.
 
 <Callout type="info">
 
-Només compatible amb Linux amb `auto_redirect` activat.
+Linux TUN admet la derivació al nucli amb `auto_redirect` habilitat. L'[entrant eBPF](/configuration/inbound/ebpf/) a Linux i Android també pot aplicar un conjunt limitat de regles estàtiques de derivació abans de la intercepció (compilades en iniciar-se i recompilades dinàmicament en actualitzacions de regles o conjunts de regles en aquesta bifurcació).
 
 </Callout>
 
 Evita sing-box i es connecta directament a nivell del nucli.
 
-Si no s’especifica `outbound`, la regla només coincideix al pre-match d’auto redirect
-i s’omet en altres contextos.
+Sense `outbound`, una regla només s'aplica durant la coincidència prèvia de la redirecció automàtica o quan l'entrant eBPF la pot instal·lar al nucli.
 
 En tots els altres contextos, bypass amb `outbound` es comporta com l’acció `route`.
 

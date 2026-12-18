@@ -20,6 +20,8 @@ title: Direct
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Dial laukai
 }
@@ -47,6 +49,21 @@ Paskirties perrašymo laukai pripažinti nebenaudotinais sing-box 1.11.0 versijo
 
 Perrašyti ryšio paskirties prievadą.
 
+#### direct_domain_strategy
+
+Galimos reikšmės: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (arba tuščia / `as_is`, kad adresai liktų nepakeisti).
+
+Valdo IP adresų šeimos rikiavimą arba filtravimą jungiantis per šį `direct` išeinantį ryšį. Jei paskirties adresai dar neišspręsti, domeno paskirties vietos pirmiausia išsprendžiamos per `domain_resolver` (arba numatytąjį DNS); `prefer_ipv4` / `prefer_ipv6` stabiliai perrikiuoja adresus pagal šeimą, o `ipv4_only` / `ipv6_only` filtruoja adresus ir nepavyksta, jei nė vienas neatitinka.
+
+#### proxy_protocol
+
+Įrašo [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) į ryšio antraštę.
+
+Protokolo reikšmė gali būti `1` arba `2`.
+
 ### Dial laukai [#dial-fields]
+
+Laukas `domain_resolver` taip pat naudojamas dar neišspręstų paskirties domenų vardams nustatyti,
+kai Direct pasirenkamas L3 ICMP persiuntimui.
 
 Išsamiau žr. [Dial laukai](/configuration/shared/dial/).

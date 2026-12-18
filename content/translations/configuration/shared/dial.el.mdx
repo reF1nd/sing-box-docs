@@ -22,6 +22,7 @@ title: Πεδία Dial
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ➕ [tcp_keep_alive](#tcp_keep_alive)
 - ➕ [tcp_keep_alive_interval](#tcp_keep_alive_interval)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 - ➕ [bind_address_no_port](#bind_address_no_port)
 
 </Callout>
@@ -61,6 +62,8 @@ title: Πεδία Dial
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
 
   "domain_resolver": "", // ή {}
@@ -93,7 +96,7 @@ title: Πεδία Dial
 
 Η ετικέτα του ανώτερου outbound.
 
-Αν ενεργοποιηθεί, όλα τα υπόλοιπα πεδία αγνοούνται.
+Εάν ενεργοποιηθεί, τα υπόλοιπα πεδία socket dial αγνοούνται. Το `udp_gso` εξακολουθεί να εφαρμόζεται στη μεταφορά quic-go αυτού του outbound, στα UDP detours του `wireguard_dialer` των Tailscale και NetBird, και στα UDP sockets του Tailcat.
 
 #### bind_interface
 
@@ -202,6 +205,22 @@ title: Πεδία Dial
 Διάστημα TCP keep-alive.
 
 Από προεπιλογή χρησιμοποιείται `75s`.
+
+#### tcp_keep_alive_count
+
+Πλήθος ανιχνεύσεων (probes) διατήρησης σύνδεσης TCP (keep-alive).
+
+Χρησιμοποιεί την προεπιλογή συστήματος εάν δεν έχει οριστεί ή έχει οριστεί σε `0`.
+
+#### udp_gso
+
+Επιτρέπει το Generic Segmentation Offload για αποστολές UDP προς απομακρυσμένους κόμβους σε αυτό το outbound, συμπεριλαμβανομένων των μεταφορών QUIC που βασίζονται στο quic-go, των endpoints WireGuard, των sockets `wireguard_dialer` των Tailscale και NetBird, και των UDP sockets του Tailcat.
+
+Η παράλειψη αυτού του πεδίου ή ο ορισμός του σε `true` διατηρεί τον αυτόματο εντοπισμό. Ο ορισμός σε `false` απενεργοποιεί την τμηματοποίηση αποστολής διατηρώντας παράλληλα τις συνήθεις ομαδικές (batch) αποστολές και λήψεις UDP. Αυτό δεν ελέγχει το GRO στην πλευρά λήψης ούτε την επιλογή `gso` του TUN. Πρωτόκολλα που χρησιμοποιούν άλλες μηχανές δικτύωσης δεν ελέγχονται από αυτή την επιλογή.
+
+Η μεταβλητή `SING_BOX_DISABLE_GSO=true`, που διαβάζεται κατά την εκκίνηση της διεργασίας, απενεργοποιεί το GSO καθολικά για sing UDP, quic-go, WireGuard, Tailscale και NetBird. Η `QUIC_GO_DISABLE_GSO=true` συνεχίζει να απενεργοποιεί το GSO μόνο στο quic-go. Το `udp_gso: true` δεν μπορεί να παρακάμψει αυτές τις απαγορεύσεις ή τους περιορισμούς πλατφόρμας.
+
+Με το `detour`, το upstream outbound που δημιουργεί το πραγματικό UDP socket ελέγχει την πολιτική GSO του. Αυτή η επιλογή μπορεί ωστόσο να απενεργοποιήσει τη μεταφορά quic-go του τρέχοντος outbound ή το UDP detour του `wireguard_dialer` των Tailscale/NetBird. Για τα endpoints Tailscale και NetBird, το άμεσο peer UDP GSO ελέγχεται αποκλειστικά από το `wireguard_dialer.udp_gso` (όχι από τα Πεδία Dial ανώτατου επιπέδου)· το Tailcat δημιουργεί πάντα τα UDP sockets του απευθείας, οπότε το `udp_gso` ανώτατου επιπέδου του ισχύει ανεξάρτητα από το `detour`.
 
 #### udp_fragment
 

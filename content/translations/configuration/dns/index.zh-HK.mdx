@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // 或 {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // 已棄用
@@ -93,11 +97,35 @@ title: DNS
 
 讓每個 DNS 伺服器的快取各自獨立，以應付特殊用途。啟用後會稍為降低效能。
 
+#### round_robin_cache
+
+以輪轉（round robin）方式輪流排列快取回應的位址順序。
+
 #### cache_capacity
 
 LRU 快取容量。
 
 小於 1024 的值會被忽略。
+
+#### min_cache_ttl
+
+DNS 快取的最小 TTL，單位為秒。
+
+快取並傳回 DNS 回應前，低於此值的 TTL 將被延長。
+
+設為 `0` 會停用最小 TTL 限制。
+
+#### max_cache_ttl
+
+DNS 快取的最大 TTL，單位為秒。
+
+快取並傳回 DNS 回應前，高於此值的 TTL 將被縮短。
+
+設為 `0` 會停用最大 TTL 限制。兩個選項均未設定時，將保留從 DNS 回應推導出的 TTL。
+
+若 `min_cache_ttl` 大於非零的 `max_cache_ttl`，將同時以 `min_cache_ttl` 作為兩者的限制。
+
+規則層級的 `rewrite_ttl` 動作會在這些限制之後套用，並擁有較高優先權。
 
 #### optimistic
 
@@ -141,6 +169,14 @@ LRU 快取容量。
 回應 DNS 查詢後儲存 IP 地址的反向對應，以便在路由時提供域名。
 
 由於此過程依賴應用程式在發出請求前解析域名，因此在 macOS 等由系統代理並快取 DNS 的環境中，可能會出現問題。
+
+#### allow_resolver_discovery
+
+允許解析器發現查詢按正常的 DNS 規則和伺服器選擇流程處理。
+
+預設停用。停用時，以 `_dns.` 開頭（不區分大小寫）的 SVCB 查詢（例如 `_dns.resolver.arpa.`）會在查閱 DNS 規則或上游伺服器之前收到空的成功回應（`NOERROR`）。
+
+設為 `true` 可移除此內建拒絕行為。DNS 規則仍可拒絕此類查詢。其他查詢類型與名稱不受影響。
 
 #### client_subnet
 

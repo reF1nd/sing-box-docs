@@ -16,6 +16,7 @@ Titik akhir `masque-server` ialah pelayan pemproksian IP melalui HTTP ([RFC 9484
   ... // Medan Dengar
 
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "",
@@ -28,7 +29,10 @@ Titik akhir `masque-server` ialah pelayan pemproksian IP melalui HTTP ([RFC 9484
   "path": "",
   "address": [],
   "advertise_routes": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // atau {}
   "name": "",
   "mtu": 1280,
 
@@ -59,6 +63,22 @@ Semua versi digunakan secara lalai.
 
 TLS wajib untuk `3`.
 
+#### h3_congestion_control
+
+Memilih pengawal kesesakan penghantar setempat bagi sambungan HTTP/3. Terpakai pada HTTP/3 sahaja.
+
+Nilai yang tersedia: `new_reno`, `cubic`, `bbr`, `none`.
+
+Mengabaikan medan ini akan menetapkannya kepada BBR secara lalai pada kedua-dua klien dan pelayan (dalam fork ini). BBR menggunakan profil Standard; parameter profil dan lebar jalur tidak didedahkan. Tetapan ini hanya mempengaruhi penghantaran setempat, jadi kedua-dua rakan boleh memilih algoritma yang berbeza.
+
+Apabila dikonfigurasikan, `version` mesti merangkumi `3`. Senarai versi lalai merangkumi `3`. Binaan tanpa sokongan QUIC akan menolak tetapan ini.
+
+Medan ini tidak mengubah fallback versi. Fallback klien kekal dikawal oleh `disable_version_fallback`; tetapan ini tidak memberi kesan selepas fallback ke HTTP/1 atau HTTP/2.
+
+`none` memintas tetingkap kesesakan luaran dan pacing hanya bagi paket QUIC DATAGRAM yang membawa trafik IP. Strim kawalan, jabat tangan, dan kapsul boleh dipercayai mengekalkan kawalan kesesakan biasa. Fallback kapsul kekal tersedia apabila DATAGRAM tidak disokong. Paket yang dikecualikan mengekalkan penjejakan ACK/kehilangan, MTU laluan dan had sumber, serta menggunakan Not-ECT.
+
+Sebelum menggunakan `none`, pastikan trafik dalam terowong mempunyai kawalan kesesakan yang sesuai atau penerapan menyediakan pengurusan trafik yang wajar. UDP atau KCP semata-mata tidak membuktikan perkara ini. Kependaman yang lebih rendah tidak dijamin. Konfigurasikan kedua-dua rakan setara untuk mengecualikan kedua-dua arah penghantaran.
+
 #### users
 
 Pengguna HTTP, disahkan melalui pengepala `Authorization`.
@@ -69,6 +89,62 @@ Tiada pengesahan diperlukan jika kosong.
 
 Senarai awalan IP dalam [address](#address) yang dikhaskan untuk pengguna.
 
+`users[].address` menggunakan skema awalan CIDR `VPNServerUser` yang disatukan (menerima rentetan CIDR tunggal atau senarai awalan CIDR). Gunakan `/32` (IPv4) atau `/128` (IPv6) untuk mengkhaskan alamat hos tetap, atau awalan CIDR bertopeng yang lebih besar (seperti `/28`) untuk mengkhaskan kumpulan alamat khusus bagi setiap pengguna. Meninggalkan `address` atau menetapkannya kepada `[]` menggunakan kumpulan dinamik kongsi.
+
+- Menetapkan `users[].address` memerlukan `username` yang tidak kosong. Berbilang entri yang berkongsi `username` yang sama tidak boleh mentakrifkan senarai `address` yang bercanggah.
+- Setiap awalan mestilah awalan rangkaian bertopeng yang sah (dengan bit hos dikosongkan) yang terkandung dalam kumpulan `address` peringkat atas yang dikonfigurasikan daripada keluarga IP yang sama, dan mesti merangkumi sekurang-kurangnya satu alamat yang boleh diberikan (tidak termasuk alamat pelayan sendiri, alamat rangkaian, dan alamat siaran IPv4).
+- Kumpulan alamat pengguna yang dikhaskan tidak boleh bertindih antara pengguna.
+- Awalan pengguna yang dikhaskan dikecualikan daripada pengagih dinamik kongsi dan tidak boleh dituntut atau digunakan sebagai alamat sumber oleh sesi lain (termasuk melalui `advertise_routes`), walaupun semasa pengguna pemiliknya berada di luar talian.
+- Apabila pengguna mempunyai kumpulan yang dikhaskan bagi sesuatu keluarga IP, sesi untuk pengguna tersebut hanya diagihkan daripada kumpulan pengguna itu; jika tiada alamat tersedia merentas mana-mana keluarga yang dikonfigurasikan (contohnya, alamat `/32` atau `/128` yang dikhaskan sudah digunakan oleh sesi aktif), sesi baharu akan ditolak dengan `503 Service Unavailable`. Dalam konfigurasi dwi-tindanan, mengkhaskan awalan untuk satu keluarga IP sahaja mengekalkan peruntukan dinamik kongsi bagi keluarga lain.
+- Apabila klien menghantar `ADDRESS_REQUEST` RFC 9484 eksplisit untuk IP hos (`/32` atau `/128`), pelayan menukar sesi kepada IP tersebut jika ia boleh diberikan dalam kumpulan yang sepadan, dibenarkan untuk pengguna (di dalam kumpulan pengguna sendiri apabila dikonfigurasikan bagi keluarga tersebut, atau di luar semua kumpulan dikhaskan pengguna lain jika sebaliknya), dan tidak sedang digunakan oleh sesi lain; jika tidak, pelayan menolak permintaan mengikut RFC 9484 sambil mengekalkan peruntukan sedia ada. Bagi sesi dinamik atau tanpa nama, IP yang diminta oleh klien dilepaskan semula ke kumpulan apabila sesi ditutup dan tidak dikhaskan secara kekal.
+- Peruntukan alamat aktif kekal terikat pada sesi pemiliknya dan hanya dilepaskan oleh sesi tersebut apabila bertukar alamat atau memutuskan sambungan.
+
+Contoh coretan medan (tambah medan Dengar dan TLS untuk konfigurasi yang boleh dijalankan):
+
+```json
+{
+  "type": "masque-server",
+  "address": [
+    "10.80.1.1/24",
+    "fd00::1/64"
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "password": "<password>",
+      "address": [
+        "10.80.1.8/32",
+        "fd00::8/128"
+      ]
+    },
+    {
+      "username": "bob",
+      "password": "<password>",
+      "address": [
+        "10.80.1.16/28"
+      ]
+    },
+    {
+      "username": "other",
+      "password": "<password>"
+    }
+  ]
+}
+```
+
+<Callout type="warn" title="Migrasi daripada alamat IP tanpa awalan legasi">
+
+Rentetan IP tanpa awalan dalam `users[].address` tidak lagi diterima; tukarkan alamat hos tetap yang dikhaskan kepada awalan CIDR `/32` atau `/128`:
+
+| Nilai legasi | Nilai CIDR baharu |
+|---|---|
+| `"10.80.1.8"` | `"10.80.1.8/32"` |
+| `"fd00::8"` | `"fd00::8/128"` |
+| `["10.80.1.8", "fd00::8"]` | `["10.80.1.8/32", "fd00::8/128"]` |
+| Kumpulan pengguna berbilang alamat | Awalan CIDR bertopeng yang sah (contohnya `"10.80.1.16/28"`) |
+
+</Callout>
+
 #### users.allowed_routes
 
 Senarai awalan IP yang dibenarkan untuk diiklankan oleh pengguna kepada pelayan.
@@ -76,6 +152,8 @@ Senarai awalan IP yang dibenarkan untuk diiklankan oleh pengguna kepada pelayan.
 Laluan yang diiklankan dihadkan kepada awalan ini, tidak termasuk rangkaian terowong.
 
 Secara lalai, tiada laluan yang diiklankan diterima.
+
+Menetapkan `users[].allowed_routes` memerlukan `username` yang tidak kosong, dan berbilang entri yang berkongsi `username` yang sama tidak boleh mentakrifkan senarai `allowed_routes` tidak kosong yang bercanggah. Setiap entri mestilah awalan rangkaian bertopeng yang tidak terkandung sepenuhnya di dalam kumpulan `address` pelayan, dan haluan yang dibenarkan tidak boleh bertindih antara pengguna yang berbeza. Awalan supernet yang mengandungi rangkaian terowong diterima, dengan rangkaian terowong ditolak daripada set kebenaran yang berkesan; haluan yang benar-benar diterima bagi sesuatu sesi ialah persilangan antara haluan yang diiklankan oleh klien dan set kebenaran berkesan pengguna tersebut.
 
 #### tls
 
@@ -105,11 +183,51 @@ Trafik daripada klien ke destinasi lain akan ditolak.
 
 Semua alamat diiklankan secara lalai.
 
+#### tcp_congestion_control
+
+Memilih pengawal kesesakan bagi penghantar setempat dalam tindanan TCP Go dalaman titik akhir ini.
+
+Nilai tersedia: `reno`, `cubic`, `bbr`. Mengabaikan medan ini akan menggunakan lalai, iaitu BBR (dalam fork ini). Nilai kosong dan `none` tidak disokong.
+
+Hanya menjejaskan sambungan TCP yang ditamatkan atau dimulakan oleh tindanan TCP Go dalaman titik akhir ini. Ia tidak menjejaskan TCP kernel, TCP yang dimajukan pada L3, UDP, atau QUIC dalaman. Rakan setara boleh memilih algoritma yang berbeza; contohnya, konfigurasikan medan ini pada pelayan untuk mengawal data muat turun TCP yang dihantar oleh tindanan dalamannya kepada klien.
+
+Dibenarkan sama ada dengan `system: false` atau `system: true`, tetapi hanya terpakai pada sambungan yang dikendalikan oleh tindanan TCP Go dalaman. Mendayakan antara muka sistem tidak menyebabkan tetapan ini menjejaskan TCP kernel.
+
+Terpakai pada HTTP/1, HTTP/2, dan HTTP/3, termasuk selepas fallback versi. Tidak memerlukan binaan dengan sokongan QUIC. Medan ini bebas daripada `h3_congestion_control`, yang mengawal kesesakan HTTP/3 luaran, dan boleh digabungkan dengan nilai `none` bagi medan tersebut.
+
+Menukar algoritma tidak menjamin daya pemprosesan yang lebih tinggi; uji pada laluan rangkaian sebenar.
+
 #### system
 
 Gunakan antara muka sistem.
 
 Memerlukan keistimewaan dan tidak boleh bercanggah dengan antara muka sistem sedia ada.
+
+#### gso
+
+<Callout type="info">
+
+Hanya disokong pada Linux.
+
+</Callout>
+
+Cuba dayakan pemunggahan segmentasi generik untuk antara muka sistem.
+
+Didayakan secara lalai apabila `system` bernilai `true`. Tetapkan kepada `false` untuk melumpuhkannya.
+
+Pilihan ini tidak memberi kesan apabila `system` bernilai `false`.
+
+#### inner_domain_resolver
+
+Tetapkan penyelesai DNS yang digunakan untuk nama domain destinasi apabila titik akhir ini dipilih sebagai keluar. Terpakai pada TCP dan UDP.
+
+Ia juga digunakan untuk menyelesaikan destinasi domain yang belum diselesaikan apabila titik akhir ini dipilih untuk pemajuan L3.
+
+Pilihan ini menggunakan format yang sama seperti [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Apabila tidak ditetapkan, peraturan penghalaan DNS sedia ada dan DNS lalai akan digunakan. Destinasi IP tidak memerlukan penyelesaian domain.
+
+Penyelesai ini juga menyelesaikan nama domain dalam `target` bagi laluan permintaan CONNECT-IP. Alamat yang diselesaikan kekal tertakluk kepada `advertise_routes`.
 
 #### name
 
@@ -138,3 +256,12 @@ Lihat [Medan QUIC](/configuration/shared/quic/) untuk butiran.
 ### Medan UDP NAT [#udp-nat-fields]
 
 Lihat [Medan UDP NAT](/configuration/shared/udp-nat/) untuk butiran.
+
+## Penghalaan (`preferred_by`)
+
+Apabila dirujuk oleh peraturan penghalaan [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Hanya aktif selepas titik akhir pelayan dimulakan.
+- Memadankan alamat IP yang sedang diberikan kepada sesi klien dalam talian serta haluan aktif yang diiklankan oleh klien bersambung (mematuhi penapis protokol TCP, UDP, dan ICMP; permintaan dengan rangkaian yang tidak diketahui atau tidak dinyatakan hanya memadankan haluan protokol kad bebas).
+- Tidak memadankan alamat terowong pelayan sendiri atau awalan `users[].address` yang dikhaskan bagi pengguna luar talian, dan membuang padanan serta-merta apabila sesi klien ditutup.
+- Tidak memadankan nama domain.

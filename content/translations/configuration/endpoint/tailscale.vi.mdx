@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // hoặc {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // hoặc {}
 
   ... // Trường Dial
 }
@@ -204,6 +207,10 @@ Bỏ qua các vùng DERP do máy chủ điều phối cung cấp.
 
 [Trường Dial](/configuration/shared/dial/) dùng cho các kết nối trực tiếp tới các nút khác.
 
+`wireguard_dialer.udp_gso` kiểm soát UDP GSO cho các socket nút ngang hàng trực tiếp (và socket UDP `wireguard_dialer.detour`), độc lập với các trường Dial cấp cao nhất.
+
+`wireguard_dialer.detour` xung đột với `listen_port` và `relay_server_port`.
+
 #### listen_port
 
 <Callout type="info" title="Kể từ sing-box 1.14.0" />
@@ -220,6 +227,18 @@ Cổng để lắng nghe các kết nối chuyển tiếp đến từ các nút 
 
 Các điểm cuối tĩnh để quảng bá cho máy chủ chuyển tiếp.
 
+#### tcp_congestion_control
+
+Chọn thuật toán kiểm soát tắc nghẽn cho phía gửi cục bộ trong ngăn xếp Go TCP nội bộ của điểm cuối này.
+
+Các giá trị khả dụng: `reno`, `cubic`, `bbr`. Nếu bỏ qua trường này, giá trị mặc định là BBR (trong bản fork này). Các giá trị rỗng và `none` không được hỗ trợ.
+
+Chỉ ảnh hưởng đến các kết nối TCP được kết thúc hoặc khởi tạo bởi ngăn xếp Go TCP nội bộ của điểm cuối này. Không ảnh hưởng đến TCP của nhân hệ điều hành, TCP chuyển tiếp ở tầng L3, UDP hoặc QUIC bên trong. Các nút ngang hàng có thể chọn thuật toán khác nhau. Cài đặt này chỉ ảnh hưởng đến dữ liệu do điểm cuối này gửi đi; ví dụ, khi điểm cuối này đóng vai trò là nút thoát hoặc bộ định tuyến mạng con, nó sẽ kiểm soát dữ liệu TCP do ngăn xếp nội bộ của nó gửi ngược lại các nút ngang hàng trong tailnet.
+
+Được phép sử dụng với cả `system_interface: false` và `system_interface: true`, nhưng chỉ áp dụng cho các kết nối do ngăn xếp Go TCP nội bộ xử lý. Bật giao diện hệ thống không khiến cài đặt này ảnh hưởng đến TCP của nhân hệ điều hành.
+
+Thay đổi thuật toán không đảm bảo tăng thông lượng; hãy kiểm thử trên đường truyền mạng thực tế.
+
 #### system_interface
 
 Tạo giao diện TUN hệ thống cho Tailscale.
@@ -227,6 +246,22 @@ Tạo giao diện TUN hệ thống cho Tailscale.
 #### system_interface_name
 
 Tên giao diện TUN tùy chỉnh. Mặc định sử dụng `tailscale` (hoặc `utun` trên macOS).
+
+#### system_interface_gso
+
+<Callout type="info">
+
+Chỉ hỗ trợ trên Linux.
+
+</Callout>
+
+Cố gắng bật giảm tải phân đoạn chung (generic segmentation offload) cho giao diện hệ thống.
+
+Mặc định được bật khi `system_interface` là `true`. Đặt thành `false` để tắt.
+
+Tùy chọn này không có tác dụng khi `system_interface` là `false`.
+
+Tùy chọn này kiểm soát giao diện hệ thống. Đối với các socket UDP dùng để kết nối tới các nút ngang hàng, xem `wireguard_dialer.udp_gso` ([Trường Dial](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ Mặc định sử dụng `Taildrop`.
 
 Cho phép ngắt kết nối điểm cuối khi cần thiết.
 
+Các kết nối đầu ra đang hoạt động (bao gồm các đầu ra dẫn xuất từ tùy chọn thẻ `exit_node`), các truy vấn đang diễn ra từ [máy chủ DNS Tailscale](/configuration/dns/server/tailscale/) tham chiếu điểm cuối này, và các yêu cầu đang diễn ra từ [nhà cung cấp chứng chỉ Tailscale](/configuration/shared/certificate-provider/tailscale/) sẽ duy trì trạng thái hoạt động theo yêu cầu và hoãn việc tạm ngừng cho đến khi nhàn rỗi. `ssh_server` và `taildrop_directory` không giữ quyền thuê (lease) vĩnh viễn khi nhàn rỗi.
+
+#### inner_domain_resolver
+
+Đặt trình phân giải DNS được sử dụng để phân giải các tên miền đích của các kết nối đi qua đường hầm Tailscale.
+
+Tùy chọn này cũng được sử dụng để phân giải các đích tên miền chưa được phân giải khi điểm cuối này được chọn cho chuyển tiếp L3.
+
+Tùy chọn này sử dụng cùng định dạng với [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Khi chưa được thiết lập, các quy tắc định tuyến DNS hiện có và DNS mặc định sẽ được áp dụng.
+
+Tùy chọn này không ảnh hưởng đến việc phân giải địa chỉ mặt phẳng điều khiển; địa chỉ này vẫn tiếp tục sử dụng `domain_resolver` từ các trường Dial.
+
 ### Trường Dial [#dial-fields]
 
 <Callout type="info">
 
-Trường Dial trong các điểm cuối Tailscale chỉ kiểm soát cách kết nối tới mặt phẳng điều khiển và không ảnh hưởng đến các kết nối thực tế.
+Các trường Dial trong điểm cuối Tailscale chỉ kiểm soát cách nó kết nối tới mặt phẳng điều khiển và không liên quan đến các kết nối thực tế. Các kết nối UDP trực tiếp tới nút ngang hàng (bao gồm `udp_gso`) được cấu hình qua [wireguard_dialer](#wireguard_dialer).
 
 </Callout>
 

@@ -28,7 +28,8 @@ title: Bridge
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -69,3 +70,12 @@ Linux లో మాత్రమే మద్దతు ఉంది.
 Linux iproute2 నియమ ప్రారంభ ఇండెక్స్.
 
 డిఫాల్ట్‌గా `100` ఉపయోగించబడుతుంది.
+
+#### domain_resolver
+
+L3 ఫార్వర్డింగ్ కోసం ఈ అవుట్‌బౌండ్ ఎంచుకోబడినప్పుడు, రిజాల్వ్ కాని డొమైన్ గమ్యస్థానాలను రిజాల్వ్ చేయడానికి ఉపయోగించే డొమైన్ రిజాల్వర్‌ను
+సెట్ చేస్తుంది.
+
+ఈ ఎంపిక [domain_resolver](/configuration/shared/dial/#domain_resolver) మాదిరిగానే ఒకే ఫార్మాట్‌ను ఉపయోగిస్తుంది.
+
+సెట్ చేయనప్పుడు, డిఫాల్ట్ DNS ఉపయోగించబడుతుంది.

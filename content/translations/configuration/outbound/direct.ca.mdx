@@ -20,6 +20,8 @@ La sortida `direct` envia les sol·licituds directament.
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Camps de connexió
 }
@@ -47,6 +49,21 @@ Els camps de substitució de la destinació són obsolets a sing-box 1.11.0 i s�
 
 Substitueix el port de destinació de la connexió.
 
+#### direct_domain_strategy
+
+Valors disponibles: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (o buit / `as_is` per mantenir les adreces tal com estan).
+
+Controla l’ordenació o el filtratge de famílies d’adreces IP quan es connecta a través d’aquesta sortida `direct`. Si les adreces de destinació encara no estan resoltes, les destinacions de domini es resolen primer mitjançant `domain_resolver` (o el DNS per defecte); `prefer_ipv4` / `prefer_ipv6` reordenen les adreces de manera estable per família, mentre que `ipv4_only` / `ipv6_only` filtren les adreces i fallen si no n’hi ha cap que coincideixi.
+
+#### proxy_protocol
+
+Escriu [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) a la capçalera de connexió.
+
+El valor del protocol pot ser `1` o `2`.
+
 ### Camps de connexió [#dial-fields]
+
+El camp `domain_resolver` també s’utilitza per resoldre destinacions de domini no resoltes
+quan Direct se selecciona per a la reexpedició L3 ICMP.
 
 Consulta [Camps de connexió](/configuration/shared/dial/) per a més detalls.

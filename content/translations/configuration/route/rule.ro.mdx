@@ -100,6 +100,7 @@ title: Regulă de rutare
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Regulă de rutare
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Regulă de rutare
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ Potrivește domeniul folosind un cuvânt cheie.
 #### domain_regex
 
 Potrivește domeniul folosind o expresie regulată.
+
+#### domain_match_strategy
+
+Selectează ce nume de gazdă este potrivit de condițiile de domeniu (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` și potrivirea de domeniu `preferred_by`) din această regulă. Regulile logice transmit strategia lor regulilor copil care nu specifică una.
+
+Valori disponibile:
+
+- `as_is` (implicit): Moștenește [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (sau strategia regulii logice părinte).
+- `prefer_sniffhost`: Preferă numele de gazdă detectat (sniffed), revenind la domeniul de destinație original.
+- `prefer_fqdn`: Preferă domeniul de destinație original, revenind la numele de gazdă detectat (sniffed).
+- `fqdn_only`: Potrivește doar domeniul de destinație original.
+- `sniffhost_only`: Potrivește doar numele de gazdă detectat (sniffed).
 
 #### geosite
 
@@ -433,7 +449,7 @@ Potrivește modul Clash.
 
 <Callout type="info">
 
-Acceptat doar în clienții grafici de pe Android și platformele Apple.
+Acceptat doar în clienții grafici de pe platformele Android și Apple și în nucleul Android.
 
 </Callout>
 

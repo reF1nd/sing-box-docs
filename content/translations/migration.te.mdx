@@ -124,16 +124,19 @@ sing-box 1.15.0 నుండి, TLS ఫ్రాగ్మెంటేషన్ 
 - HTTP/2 కోసం, `stream_receive_window` విలువను `connection_receive_window` కు కాపీ చేసి, ఆపై `stream_receive_window` ను సగానికి తగ్గించండి.
 - QUIC కోసం, `quic_session_receive_window` పేరును `connection_receive_window` గా మార్చండి.
 
-### WireGuard అనుమతించబడిన IP లను మైగ్రేట్ చేయండి [#migrate-wireguard-allowed-ips]
+### WireGuard అనుమతించిన IP లు మరియు పీర్ ఎంపిక [#migrate-wireguard-allowed-ips]
 
-sing-box 1.15.0 నుండి, WireGuard పీర్‌లు `allowed_ips` కు బదులుగా
-[peer](/configuration/endpoint/wireguard/#peer) ట్యాగ్ ఎంపికతో ఎంచుకోబడతాయి.
+అప్‌స్ట్రీమ్ sing-box 1.15.0 లో, WireGuard పీర్‌లు
+[peer](/configuration/endpoint/wireguard/#peer) ట్యాగ్ ఎంపికకు మారుతాయి మరియు `allowed_ips` ను నిలిపివేస్తాయి.
+reF1nd ఫోర్క్‌లో, **ఎటువంటి డిప్రీకేషన్ హెచ్చరిక లేకుండా `peers[].allowed_ips` శాశ్వతంగా కొనసాగించబడుతుంది** మరియు అదే ఎండ్‌పాయింట్‌లో `peers[].tag` తో కలిపి ఉపయోగించవచ్చు:
 
-పీర్‌ల నుండి `allowed_ips` ను తొలగించండి. మొదటిది కాకుండా ఇతర పీర్‌లను ఉపయోగించడానికి,
-వాటిపై `tag` సెట్ చేసి `peer` ట్యాగ్ ఎంపికను పేర్కొనండి.
+- ఇప్పటికే ఉన్న స్పష్టమైన బహుళ-పీర్ `allowed_ips` కాన్ఫిగరేషన్‌లు మైగ్రేషన్ లేకుండానే పనిచేయడం కొనసాగిస్తాయి.
+- అన్ని పీర్‌లపై `allowed_ips` ను వదిలివేయడం అప్‌స్ట్రీమ్ sing-box 1.15.0 ప్రవర్తనకు సరిపోతుంది (మొదటి పీర్ `0.0.0.0/0` మరియు `::/0` పొందుతుంది; ఇతర పీర్‌లు `tag` ద్వారా ఎంచుకోబడతాయి).
+- బహుళ-పీర్ `system: true` L3 నెట్‌వర్కింగ్ కోసం (బహుళ పీర్‌లు తమ నిజమైన టన్నెల్ సోర్స్ IP ని సంరక్షిస్తూ WireGuard ఇంటర్‌ఫేస్ చిరునామాకు బైండ్ అయిన సేవలను చేరుకునే చోట), ఆ పీర్‌లపై స్పష్టమైన `allowed_ips` ను ఉంచండి—అప్‌స్ట్రీమ్ అన్ని-వదిలివేసిన ట్యాగ్ మోడ్‌కు మైగ్రేట్ చేయడం వల్ల మొదటిది కాని పీర్‌లు సిస్టమ్ ఇంటర్‌ఫేస్‌కు బదులుగా యూజర్‌స్పేస్ పీర్ స్టాక్‌ల ద్వారా రూట్ చేయబడతాయి.
+- మీరు `allowed_ips` ఉన్న పీర్‌లకు (వాటి యూజర్‌స్పేస్ పీర్ స్టాక్ అవుట్‌బౌండ్-మాత్రమే) నేరుగా `tag` ను జోడించవచ్చు మరియు/లేదా అదే ఎండ్‌పాయింట్‌లో `allowed_ips` ను వదిలివేసే స్వచ్ఛమైన ట్యాగ్-మాత్రమే ఎగ్జిట్ పీర్‌లను జోడించవచ్చు.
 
-<Tabs items={["నిలిపివేయబడింది", "మైగ్రేట్ చేయబడింది"]}>
-<Tab value="నిలిపివేయబడింది">
+<Tabs items={["స్పష్టమైన రూట్‌లు", "అప్‌స్ట్రీమ్-అనుకూల ఎంపిక", "మిశ్రమ రూటింగ్"]}>
+<Tab value="స్పష్టమైన రూట్‌లు">
 
 ```json
 {
@@ -141,14 +144,16 @@ sing-box 1.15.0 నుండి, WireGuard పీర్‌లు `allowed_ips` �
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -156,7 +161,7 @@ sing-box 1.15.0 నుండి, WireGuard పీర్‌లు `allowed_ips` �
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -165,7 +170,7 @@ sing-box 1.15.0 నుండి, WireGuard పీర్‌లు `allowed_ips` �
 ```
 
 </Tab>
-<Tab value="మైగ్రేట్ చేయబడింది">
+<Tab value="అప్‌స్ట్రీమ్-అనుకూల ఎంపిక">
 
 ```json
 {
@@ -195,6 +200,60 @@ sing-box 1.15.0 నుండి, WireGuard పీర్‌లు `allowed_ips` �
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="మిశ్రమ రూటింగ్">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

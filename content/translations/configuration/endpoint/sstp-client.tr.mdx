@@ -34,7 +34,10 @@ title: SSTP İstemcisi
     "client_key_path": ""
   },
   "mppe": false,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // veya {}
   "name": "",
   "mtu": 1500,
   "on_demand": false,
@@ -101,6 +104,15 @@ Tercih sırasına göre PPP kimlik doğrulama yöntemleri.
 
 EAP-TLS ve PEAP için TLS yapılandırması.
 
+`eap_tls` belirtilmediğinde iç TLS el sıkışması, dış `tls` yapılandırmasından geçerli sertifika doğrulama ayarlarını devralır (`disable_sni`, `certificate_server_name`, `insecure`, `certificate`, `certificate_path`, `certificate_sha256`, `certificate_public_key_sha256` ve `certificate_pin_sha256` dahil). `eap_tls` açıkça ayarlandığında bunun yerine bağımsız bir iç TLS yapılandırması kullanılır.
+
+| Yapılandırma | Geçerli iç TLS davranışı |
+|---|---|
+| `eap_tls` belirtilmemiş | Dış `tls` yapılandırmasındaki geçerli sertifika doğrulama ayarlarını devralır |
+| Dış `tls.certificate_server_name` ayarlı, `eap_tls` belirtilmemiş | İç TLS tarafından devralınır |
+| Dış `tls.certificate_pin_sha256` ayarlı, `eap_tls` belirtilmemiş | İç TLS tarafından devralınır |
+| `eap_tls` açıkça yapılandırılmış | Dış `tls` ayarlarını devralmadan bağımsız `eap_tls` ayarlarını kullanır |
+
 #### eap_tls.server_name
 
 İç TLS sunucu sertifikasını doğrulamak için sunucu adı.
@@ -143,11 +155,51 @@ PEM biçiminde istemci özel anahtarı yolu.
 
 PPP görüşmesi sırasında Microsoft Noktadan Noktaya Şifreleme (MPPE) ister.
 
+#### tcp_congestion_control
+
+Bu uç noktanın dahili Go TCP yığınındaki yerel gönderici için tıkanıklık denetleyicisini seçer.
+
+Kullanılabilir değerler: `reno`, `cubic`, `bbr`. Alanın boş bırakılması varsayılan olarak BBR değerini kullanır (bu fork'ta). Boş değerler ve `none` desteklenmez.
+
+Yalnızca bu uç noktanın dahili Go TCP yığını tarafından sonlandırılan veya başlatılan TCP bağlantılarını etkiler. Çekirdek TCP, L3 düzeyinde iletilen TCP, UDP veya iç QUIC üzerinde etkili değildir. Eşler farklı algoritmalar seçebilir; örneğin, sunucunun dahili yığını tarafından istemciye gönderilen TCP indirme verilerini denetlemek için bu alanı sunucuda yapılandırın.
+
+Hem `system: false` hem de `system: true` ile kullanılabilir, ancak yalnızca dahili Go TCP yığını tarafından işlenen bağlantılara uygulanır. Sistem arayüzünü etkinleştirmek bu ayarın çekirdek TCP üzerinde etkili olmasını sağlamaz.
+
+Algoritma değiştirmek daha yüksek aktarım hızını garanti etmez; gerçek ağ yolunda test edin.
+
 #### system
 
 Sistem arayüzünü kullanır.
 
 Ayrıcalık gerektirir ve mevcut sistem arayüzleriyle çakışmamalıdır.
+
+Uç noktanın kendi etkin yerel tünel adresini hedefleyen trafik, tünel üzerinden geri gönderilmek yerine yerel olarak (geri dönüş/ana makine akışı yoluyla) işlenir ve doğrudan kendine bağlanma (self-dial) döngüleri reddedilir.
+
+#### gso
+
+<Callout type="info">
+
+Yalnızca Linux’ta desteklenir.
+
+</Callout>
+
+Sistem arayüzü için genel segmentasyon boşaltmayı (generic segmentation offload) etkinleştirmeyi dener.
+
+`system` değeri `true` olduğunda varsayılan olarak etkindir. Devre dışı bırakmak için `false` olarak ayarlayın.
+
+`system` değeri `false` olduğunda bu seçeneğin bir etkisi yoktur.
+
+#### inner_domain_resolver
+
+Bu uç nokta giden olarak seçildiğinde hedef alan adları için kullanılan DNS çözümleyicisini ayarlar. TCP ve UDP için geçerlidir.
+
+Bu uç nokta L3 iletimi için seçildiğinde henüz çözümlenmemiş alan adı hedeflerini çözümlemek için de kullanılır.
+
+Bu seçenek [domain_resolver](/configuration/shared/dial/#domain_resolver) ile aynı biçimi kullanır.
+
+Ayarlanmadığında mevcut DNS yönlendirme kuralları ve varsayılan DNS uygulanır. IP hedefleri alan adı çözümlemesi gerektirmez.
+
+Bu seçenek SSTP sunucu adresi çözümlemesini etkilemez; bu çözümleme Dial Alanları içindeki `domain_resolver` alanını kullanmaya devam eder.
 
 #### name
 
@@ -165,6 +217,11 @@ Varsayılan olarak `1500` kullanılır.
 
 Gerektiğinde uç nokta bağlantısının kesilmesine izin verir.
 
+- Soğuk başlangıçlı giden bağlantı kurulumu (ve yönlendirilen yerel olmayan trafik), bağlantıdan önce SSTP tünelini otomatik olarak uyandırır ve oluşturur; boş hedefli yetenek yoklamaları askıdaki bir uç noktayı uyandırmaz.
+- Uç nokta üzerinden geçen etkin TCP ve UDP bağlantıları isteğe bağlı (on-demand) etkinliği korur ve bağlantılar kapanıp uç nokta boşta kalana kadar askıya almayı erteler.
+- Aynı uç noktaya başvuran birden fazla [SSTP DNS sunucusu](/configuration/dns/server/sstp/), DNS sorguları devam ederken etkinliği birbirinden bağımsız olarak korur ve boşta tutma (keep-idle) ilkesi değişiklikleri bağlı tüm DNS aktarımlarına yayılır.
+- Uç noktanın kendi etkin yerel tünel adresini hedefleyen kendi kendine erişim trafiği, uzak tüneli uyanık tutmadan yerel olarak işlenir.
+
 ### UDP NAT alanları [#udp-nat-fields]
 
 Ayrıntılar için [UDP NAT alanları](/configuration/shared/udp-nat/) bölümüne bakın.
@@ -172,3 +229,15 @@ Ayrıntılar için [UDP NAT alanları](/configuration/shared/udp-nat/) bölümü
 ### Dial alanları [#dial-fields]
 
 Ayrıntılar için [Dial alanları](/configuration/shared/dial/) bölümüne bakın.
+
+## Yönlendirme (`preferred_by`)
+
+Bir [`preferred_by`](/configuration/route/rule/#preferred_by) yönlendirme kuralı tarafından başvurulduğunda:
+
+- Yapılandırıldıktan sonra müzakere edilen tünel rotalarını, eş adreslerini, duyurulan DNS sunucu adreslerini ve duyurulan arama alan adlarını eşleştirir.
+- Yönlendirme döngülerini önlemek için çözümlenen temel (underlay) VPN sunucu IP adresini açıkça hariç tutar.
+- Tünel kapandığında tüm eşleşmeleri temizler.
+
+## Sağlayıcı Desteği
+
+Bir [Sağlayıcı](/configuration/provider/) üzerinden yüklendiğinde `sstp-client`, [`override_dialer`](/configuration/provider/override_dialer/) ve [`override_endpoint.on_demand`](/configuration/provider/override_endpoint/) seçeneklerini destekler.

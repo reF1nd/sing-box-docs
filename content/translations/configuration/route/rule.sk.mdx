@@ -100,6 +100,7 @@ title: Pravidlo smerovania
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Pravidlo smerovania
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Pravidlo smerovania
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ Porovnáva doménu pomocou kľúčového slova.
 #### domain_regex
 
 Porovnáva doménu pomocou regulárneho výrazu.
+
+#### domain_match_strategy
+
+Vyberie, ktorý názov hostiteľa sa má zhodovať s doménovými podmienkami (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` a zhoda domén `preferred_by`) v tomto pravidle. Logické pravidlá odovzdávajú svoju stratégiu podradeným pravidlám, ktoré ju neuvádzajú.
+
+Dostupné hodnoty:
+
+- `as_is` (predvolené): Zdedí [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (alebo stratégiu nadradeného logického pravidla).
+- `prefer_sniffhost`: Uprednostní zistený názov hostiteľa (sniffed), inak sa vráti k pôvodnej cieľovej doméne.
+- `prefer_fqdn`: Uprednostní pôvodnú cieľovú doménu, inak sa vráti k zistenému názvu hostiteľa.
+- `fqdn_only`: Zhoduje sa iba s pôvodnou cieľovou doménou.
+- `sniffhost_only`: Zhoduje sa iba so zisteným názvom hostiteľa.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Porovnáva režim Clash.
 
 <Callout type="info">
 
-Podporované iba v grafických klientoch na platformách Android a Apple.
+Podporované iba v grafických klientoch na platformách Android a Apple a v jadre pre Android.
 
 </Callout>
 

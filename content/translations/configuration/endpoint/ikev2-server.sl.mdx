@@ -48,7 +48,10 @@ Končna točka `ikev2-server` je strežnik IKEv2/IPsec ([RFC 7296](https://datat
   "advertise_routes": [],
   "dns": [],
   "split_dns_domains": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // ali {}
   "name": "",
   "mtu": 0,
 
@@ -126,6 +129,12 @@ Kadar je niz, predstavlja oznako skupnega [ponudnika potrdil](/configuration/sha
 Kadar je objekt, predstavlja vdelanega ponudnika potrdil. Razpoložljive vrste in polja so v [Ponudnik potrdil](/configuration/shared/certificate-provider/).
 
 V sporu s `certificate`, `certificate_path`, `key` in `key_path`.
+
+Potrdilo se zahteva z identiteto domenskega imena, ki jo zahteva odjemalec (njegov `remote_id`), kot imenom strežnika.
+Ko odjemalec ne zahteva nobene identitete ali zahteva nedomensko identiteto, je ime strežnika prazno,
+zato mora ponudnik posredovati potrdilo brez njega, na primer [default_server_name](/configuration/shared/certificate-provider/acme/#default_server_name) ponudnika ACME.
+
+Ko se končna točka `ikev2-server` naloži iz dinamičnega [Ponudnika](/configuration/provider/) (`remote` ali `local`), vgrajeni objekti `certificate_provider` niso podprti; namesto tega se sklicujte na skupno oznako `certificate_provider`.
 
 #### pre_shared_key
 
@@ -240,11 +249,47 @@ Imena v teh domenah se razrešujejo s potisnjenimi strežniki DNS.
 
 Zahteva `dns`.
 
+#### tcp_congestion_control
+
+Izbere krmilnik preobremenitve za lokalnega pošiljatelja v notranjem skladu Go TCP te končne točke.
+
+Razpoložljive vrednosti: `reno`, `cubic`, `bbr`. Če polje izpustite, se uporabi privzeta vrednost BBR (v tem forku). Prazne vrednosti in `none` niso podprti.
+
+Vpliva samo na povezave TCP, ki jih zaključi ali vzpostavi notranji sklad Go TCP te končne točke. Ne vpliva na jedrni TCP, TCP, posredovan na ravni L3, UDP ali notranji QUIC. Vrstnika lahko izbereta različna algoritma; na primer, to polje konfigurirajte na strežniku, da nadzorujete podatke TCP pri prenosu k odjemalcu, ki jih pošilja njegov notranji sklad.
+
+Dovoljeno pri `system: false` ali `system: true`, vendar velja samo za povezave, ki jih obravnava notranji sklad Go TCP. Omogočanje sistemskega vmesnika ne povzroči, da bi ta nastavitev vplivala na jedrni TCP.
+
+Sprememba algoritma ne zagotavlja večje prepustnosti; preizkusite jo na dejanski omrežni poti.
+
 #### system
 
 Uporabi sistemski vmesnik.
 
 Zahteva privilegije in ne sme biti v sporu z obstoječimi sistemskimi vmesniki.
+
+#### gso
+
+<Callout type="info">
+
+Podprto samo v sistemu Linux.
+
+</Callout>
+
+Poskusi omogočiti splošno razbremenitev segmentacije za sistemski vmesnik.
+
+Privzeto omogočeno, ko je `system` nastavljen na `true`. Nastavite na `false`, da onemogočite.
+
+Ta možnost nima učinka, ko je `system` nastavljen na `false`.
+
+#### inner_domain_resolver
+
+Nastavi razreševalnik DNS, ki se uporablja za ciljna domenska imena, ko je ta končna točka izbrana kot odhodna. Velja za TCP in UDP.
+
+Uporablja se tudi za razreševanje še nerazrešenih domenskih ciljev, ko je ta končna točka izbrana za posredovanje na ravni L3.
+
+Ta možnost uporablja isto obliko zapisa kot [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Če ni nastavljena, veljajo obstoječa pravila usmerjanja DNS in privzeti DNS. Cilji IP ne zahtevajo razreševanja domen.
 
 #### name
 

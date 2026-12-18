@@ -126,16 +126,19 @@ sing-box 1.15.0以降、TLSの断片化方式は[`fragment`](/configuration/shar
 - HTTP/2では、`stream_receive_window`の値を`connection_receive_window`にコピーしてから、`stream_receive_window`を半分にしてください。
 - QUICでは、`quic_session_receive_window`の名前を`connection_receive_window`に変更してください。
 
-### WireGuardの許可IPの移行 [#migrate-wireguard-allowed-ips]
+### WireGuardの許可IPとピア選択 [#migrate-wireguard-allowed-ips]
 
-sing-box 1.15.0以降、WireGuardピアは`allowed_ips`ではなく
-[peer](/configuration/endpoint/wireguard/#peer)タグオプションで選択されます。
+上流のsing-box 1.15.0では、WireGuardピアは
+[peer](/configuration/endpoint/wireguard/#peer) タグオプションに切り替えられ、`allowed_ips` は非推奨となっています。
+reF1ndフォークでは、**`peers[].allowed_ips` は非推奨警告なしで恒久的に保持され**、同じエンドポイント内で `peers[].tag` と組み合わせて使用できます:
 
-ピアから`allowed_ips`を削除してください。最初のピア以外のピアを使用するには、
-それらに`tag`を設定し、`peer`タグオプションを指定してください。
+- 既存の明示的なマルチピア `allowed_ips` 設定は移行なしで引き続き動作します。
+- すべてのピアで `allowed_ips` を省略すると、上流のsing-box 1.15.0の動作と一致します（最初のピアが `0.0.0.0/0` と `::/0` を取得し、他のピアは `tag` で選択されます）。
+- マルチピアの `system: true` L3ネットワーク（複数のピアが実際のトンネル送信元IPを保持したままWireGuardインターフェースアドレスにバインドされたサービスへ到達する構成）では、それらのピアに明示的な `allowed_ips` を維持してください。上流の全省略タグモードへ移行すると、2番目以降のピアはシステムインターフェースではなくユーザー空間ピアスタック経由でルーティングされます。
+- `allowed_ips` を指定したピアに `tag` を直接追加する（そのユーザー空間ピアスタックはアウトバウンド専用）こと、および/または同じエンドポイント内で `allowed_ips` を省略した純粋なタグ専用の出口ピアを追加することができます。
 
-<Tabs items={["非推奨", "移行後"]}>
-<Tab value="非推奨">
+<Tabs items={["明示的ルート", "アップストリーム互換選択", "混合ルーティング"]}>
+<Tab value="明示的ルート">
 
 ```json
 {
@@ -143,14 +146,16 @@ sing-box 1.15.0以降、WireGuardピアは`allowed_ips`ではなく
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -158,7 +163,7 @@ sing-box 1.15.0以降、WireGuardピアは`allowed_ips`ではなく
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -167,7 +172,7 @@ sing-box 1.15.0以降、WireGuardピアは`allowed_ips`ではなく
 ```
 
 </Tab>
-<Tab value="移行後">
+<Tab value="アップストリーム互換選択">
 
 ```json
 {
@@ -197,6 +202,60 @@ sing-box 1.15.0以降、WireGuardピアは`allowed_ips`ではなく
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="混合ルーティング">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

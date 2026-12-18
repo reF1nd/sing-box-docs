@@ -16,6 +16,7 @@ A `masque-server` végpont egy HTTP feletti IP-proxyzás ([RFC 9484](https://dat
   ... // Listen-mezők
 
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "",
@@ -28,7 +29,10 @@ A `masque-server` végpont egy HTTP feletti IP-proxyzás ([RFC 9484](https://dat
   "path": "",
   "address": [],
   "advertise_routes": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // vagy {}
   "name": "",
   "mtu": 1280,
 
@@ -59,6 +63,22 @@ Alapértelmezés szerint minden verzió használatban van.
 
 A `3` verzióhoz TLS szükséges.
 
+#### h3_congestion_control
+
+Kiválasztja a helyi küldő torlódásvezérlő algoritmusát a HTTP/3-kapcsolatokhoz. Kizárólag a HTTP/3-ra vonatkozik.
+
+Elérhető értékek: `new_reno`, `cubic`, `bbr`, `none`.
+
+A mező elhagyása esetén az alapértelmezett érték BBR mind a kliensen, mind a szerveren (ebben a forkban). A BBR a Standard profilt használja; a profil- és sávszélesség-paraméterek nincsenek kitéve. A beállítás csak a helyi küldést érinti, így a két társ különböző algoritmusokat választhat.
+
+A beállítás megadásakor a `version` mezőnek tartalmaznia kell a `3` értéket. Az alapértelmezett verziólista tartalmazza a `3` értéket. A QUIC-támogatás nélküli buildek elutasítják ezt a beállítást.
+
+Ez a mező nem módosítja a verzióvisszalépést. A kliens visszalépését továbbra is a `disable_version_fallback` szabályozza; HTTP/1-re vagy HTTP/2-re történő visszalépés után a beállítás nincs hatással.
+
+A `none` csak az IP-forgalmat szállító QUIC DATAGRAM-csomagok esetében kerüli meg a külső torlódási ablakot és ütemezést (pacing). A vezérlőstreamek, a kézfogás (handshake) és a megbízható Capsule-ok megtartják a normál torlódásvezérlést. A Capsule-visszalépés továbbra is elérhető, ha a DATAGRAM nem támogatott. A mentesített csomagok megőrzik az ACK- és csomagvesztés-követést, az útvonal-MTU-t és az erőforrás-korlátokat, valamint a Not-ECT jelölést használják.
+
+A `none` használata előtt győződjön meg arról, hogy az alagúton továbbított forgalom rendelkezik megfelelő torlódásvezérléssel, vagy a telepítési környezet biztosítja a megfelelő forgalomkezelést. Önmagában az UDP vagy a KCP nem igazolja ezt. Az alacsonyabb késleltetés nem garantált. Mindkét küldési irány mentesítéséhez mindkét felet konfigurálni kell.
+
 #### users
 
 HTTP-felhasználók, az `Authorization` fejléc alapján ellenőrizve.
@@ -69,6 +89,62 @@ Ha üres, nincs szükség hitelesítésre.
 
 A felhasználónak fenntartott, [address](#address) tartományba eső IP-előtagok listája.
 
+A `users[].address` az egységes `VPNServerUser` CIDR-előtagsémát használja (egyetlen CIDR-karakterláncot vagy CIDR-előtagok listáját fogadja el). Rögzített gazdacím foglalásához `/32` (IPv4) vagy `/128` (IPv6) előtagot használjon, dedikált, felhasználónkénti címtartomány foglalásához pedig nagyobb maszkolt CIDR-előtagot (például `/28`). Az `address` elhagyása vagy `[]` értékre állítása a megosztott dinamikus címkészletet használja.
+
+- A `users[].address` beállítása nem üres `username` értéket igényel. Az azonos `username` értékű bejegyzések nem adhatnak meg egymással ütköző `address` listákat.
+- Minden előtagnak érvényes, maszkolt hálózati előtagnak kell lennie (nullázott gazdabitekkel), amely egy azonos IP-címcsaládú, legfelső szintű `address` címkészleten belül található, és legalább egy kiosztható címet tartalmaz (kivéve a szerver saját címét, a hálózati címet és az IPv4 broadcast címet).
+- A felhasználók fenntartott címkészletei nem fedhetik át egymást.
+- A fenntartott felhasználói előtagok ki vannak zárva a megosztott dinamikus kiosztóból, és más munkamenetek nem foglalhatják le vagy használhatják őket forráscímként (az `advertise_routes` segítségével sem), még akkor sem, ha a tulajdonos felhasználó offline állapotban van.
+- Ha egy felhasználó fenntartott címkészlettel rendelkezik egy IP-címcsaládhoz, az adott felhasználó munkamenetei kizárólag ebből a készletből kapnak címet; ha egyik konfigurált címcsaládban sem érhető el cím (például egy `/32` vagy `/128` foglalást már egy aktív munkamenet használ), a szerver `503 Service Unavailable` válasszal elutasítja az új munkamenetet. Kettős vermű (dual-stack) konfigurációkban, ha csak egyetlen IP-címcsaládhoz van előtag fenntartva, a másik címcsalád továbbra is a megosztott dinamikus kiosztást használja.
+- Amikor a kliens kifejezett RFC 9484 `ADDRESS_REQUEST` kérést küld egy gazda-IP-címre (`/32` vagy `/128`), a szerver átváltja a munkamenetet erre az IP-címre, ha az kiosztható a megfelelő címkészleten belül, engedélyezett a felhasználó számára (az adott címcsaládhoz beállított saját készletén belül, vagy egyébként minden más felhasználó fenntartott készletén kívül esik), és jelenleg nem foglalja el másik munkamenet; egyébként a szerver az RFC 9484 szerint elutasítja a kérést, megőrizve a meglévő kiosztásokat. Dinamikus vagy névtelen munkamenetek esetén a kliens által kért IP-cím a munkamenet lezárásakor visszakerül a címkészletbe, nem marad tartósan fenntartva.
+- Az aktív címkiosztások a tulajdonos munkamenethez kötöttek maradnak, és csak az adott munkamenet szabadítja fel őket címváltáskor vagy bontáskor.
+
+Mezőrészlet-példa (futtatható konfigurációhoz adja hozzá a Listen- és TLS-mezőket):
+
+```json
+{
+  "type": "masque-server",
+  "address": [
+    "10.80.1.1/24",
+    "fd00::1/64"
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "password": "<password>",
+      "address": [
+        "10.80.1.8/32",
+        "fd00::8/128"
+      ]
+    },
+    {
+      "username": "bob",
+      "password": "<password>",
+      "address": [
+        "10.80.1.16/28"
+      ]
+    },
+    {
+      "username": "other",
+      "password": "<password>"
+    }
+  ]
+}
+```
+
+<Callout type="warn" title="Átállás a régi, előtag nélküli IP-címekről">
+
+A `users[].address` mező már nem fogadja el az előtag nélküli (bare) IP-karakterláncokat; alakítsa át a rögzített gazdacím-foglalásokat `/32` vagy `/128` CIDR-előtagokká:
+
+| Régi érték | Új CIDR-érték |
+|---|---|
+| `"10.80.1.8"` | `"10.80.1.8/32"` |
+| `"fd00::8"` | `"fd00::8/128"` |
+| `["10.80.1.8", "fd00::8"]` | `["10.80.1.8/32", "fd00::8/128"]` |
+| Többcímes felhasználói címkészlet | Érvényes, maszkolt CIDR-előtag (például `"10.80.1.16/28"`) |
+
+</Callout>
+
 #### users.allowed_routes
 
 Azoknak az IP-előtagoknak a listája, amelyeket a felhasználó meghirdethet a kiszolgálónak.
@@ -76,6 +152,8 @@ Azoknak az IP-előtagoknak a listája, amelyeket a felhasználó meghirdethet a 
 A meghirdetett útvonalak ezekre az előtagokra korlátozódnak, az alagúthálózat kivételével.
 
 Alapértelmezés szerint a kiszolgáló nem fogad el meghirdetett útvonalakat.
+
+A `users[].allowed_routes` beállítása nem üres `username` értéket igényel, és az azonos `username` értékű bejegyzések nem adhatnak meg egymással ütköző, nem üres `allowed_routes` listákat. Minden bejegyzésnek olyan maszkolt hálózati előtagnak kell lennie, amely nem helyezkedik el teljes egészében egy szerveroldali `address` címkészleten belül, és az engedélyezett útvonalak nem fedhetik át egymást különböző felhasználók között. Az alagúthálózatot tartalmazó szuperhálózati (supernet) előtagok elfogadottak, és a ténylegesen engedélyezett halmazból kivonódik az alagúthálózat; egy munkamenethez ténylegesen elfogadott útvonalak a kliens által meghirdetett útvonalak és a felhasználó ténylegesen engedélyezett halmazának metszetét alkotják.
 
 #### tls
 
@@ -105,11 +183,51 @@ A kliensektől más célállomások felé érkező forgalom elutasításra kerü
 
 Alapértelmezés szerint minden cím meghirdetésre kerül.
 
+#### tcp_congestion_control
+
+Kiválasztja a helyi küldő torlódásvezérlő algoritmusát ennek a végpontnak a belső Go TCP-vermében.
+
+Elérhető értékek: `reno`, `cubic`, `bbr`. A mező elhagyása az alapértelmezett BBR értéket használja (ebben a forkban). Az üres értékek és a `none` nem támogatottak.
+
+Csak az ennek a végpontnak a belső Go TCP-verme által lezárt vagy kezdeményezett TCP-kapcsolatokat érinti. Nem érinti a kernel TCP-t, az L3-szinten továbbított TCP-t, az UDP-t és a belső QUIC-ot. A felek eltérő algoritmusokat választhatnak; például a szerveren állítsa be ezt a mezőt a belső verme által a kliensnek küldött TCP letöltési adatok szabályozásához.
+
+Mind `system: false`, mind `system: true` esetén engedélyezett, de kizárólag a belső Go TCP-verem által kezelt kapcsolatokra vonatkozik. A rendszerinterfész engedélyezésével ez a beállítás továbbra sem érinti a kernel TCP-t.
+
+A HTTP/1, HTTP/2 és HTTP/3 protokollokra egyaránt vonatkozik, verzióvisszalépés (fallback) után is. Nem igényel QUIC-támogatással készült buildet. Ez a mező független a külső HTTP/3 torlódásvezérlést szabályozó `h3_congestion_control` beállítástól, és kombinálható annak `none` értékével.
+
+Az algoritmus módosítása nem garantál nagyobb átviteli sebességet; tesztelje a tényleges hálózati útvonalon.
+
 #### system
 
 Rendszerinterfész használata.
 
 Rendszergazdai jogosultságot igényel, és nem ütközhet meglévő rendszerinterfészekkel.
+
+#### gso
+
+<Callout type="info">
+
+Csak Linux rendszeren támogatott.
+
+</Callout>
+
+Megpróbálja engedélyezni az általános szegmentálási tehermentesítést (generic segmentation offload) a rendszerinterfészen.
+
+Alapértelmezés szerint engedélyezett, ha a `system` értéke `true`. Állítsa `false` értékre a letiltáshoz.
+
+Ez az opció nincs hatással, ha a `system` értéke `false`.
+
+#### inner_domain_resolver
+
+Beállítja a cél domainneveinek feloldásához használt DNS-feloldót, amikor ez a végpont kimenőként van kiválasztva. TCP-re és UDP-re egyaránt vonatkozik.
+
+Akkor is ezt használja a feloldatlan domain típusú célok feloldására, amikor ezt a végpontot L3-továbbításra választják ki.
+
+Ez az opció a [domain_resolver](/configuration/shared/dial/#domain_resolver) mezővel azonos formátumot használ.
+
+Ha nincs megadva, a meglévő DNS-útválasztási szabályok és az alapértelmezett DNS érvényesülnek. Az IP-célok nem igényelnek domainfeloldást.
+
+Ez a feloldó a CONNECT-IP kérés útvonalában szereplő `target` domainneveit is feloldja. A feloldott címek továbbra is az `advertise_routes` korlátozásának hatálya alá tartoznak.
 
 #### name
 
@@ -138,3 +256,12 @@ Részletekért lásd: [QUIC-mezők](/configuration/shared/quic/).
 ### UDP NAT-mezők [#udp-nat-fields]
 
 Részletekért lásd: [UDP NAT-mezők](/configuration/shared/udp-nat/).
+
+## Útválasztás (`preferred_by`)
+
+Ha egy [`preferred_by`](/configuration/route/rule/#preferred_by) útválasztási szabály hivatkozik rá:
+
+- Csak a szervervégpont elindítása után aktív.
+- Egyezik az online kliensmunkamenetekhez jelenleg kiosztott IP-címekkel és a csatlakozott kliensek által meghirdetett aktív útvonalakkal (betartva a TCP-, UDP- és ICMP-protokollszűrőket; az ismeretlen vagy meg nem adott hálózattípusú kérések csak a helyettesítő (wildcard) protokollt használó útvonalakra illeszkednek).
+- Nem egyezik a szerver saját alagútcímeivel vagy az offline felhasználók fenntartott `users[].address` előtagjaival, és a kliensmunkamenet lezárásakor azonnal eltávolítja az egyezéseket.
+- Nem egyezik domainnevekkel.

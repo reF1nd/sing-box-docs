@@ -21,7 +21,14 @@ title: Selector
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "default": "proxy-c",
+  "use_all_providers": false,
   "interrupt_exist_connections": false
 }
 ```
@@ -42,9 +49,23 @@ Há suporte a [Opções de tag](/configuration/shared/tag-options/).
 
 </Callout>
 
-**Obrigatório**
-
 Lista de tags de saída a selecionar.
+
+#### providers
+
+Lista de tags de [Provedor](/configuration/provider/) para selecionar.
+
+#### use_all_providers
+
+Inclui saídas de todos os provedores. O padrão é `false`.
+
+#### exclude
+
+Expressão regular de exclusão para filtrar nós de `providers`. A prioridade da expressão de exclusão é maior que a da expressão de inclusão.
+
+#### include
+
+Expressão regular de inclusão para filtrar nós de `providers`.
 
 #### default
 
@@ -54,7 +75,11 @@ Há suporte a [Opções de tag](/configuration/shared/tag-options/).
 
 </Callout>
 
-A tag da saída padrão. Se estiver vazia, a primeira saída será usada.
+A saída a ser selecionada na inicialização. Para um membro de provedor, use sua tag completa, como `provider-a/node-1`. O provedor deve pertencer ao grupo e o membro deve passar pelos filtros `include` e `exclude`.
+
+Um membro selecionado pela API ou restaurado do [arquivo de cache](/configuration/experimental/cache-file/) tem precedência quando disponível. Caso contrário, o seletor usa `default`, ou o primeiro membro se `default` estiver vazio. Se o membro do provedor configurado ainda estiver ausente após o carregamento de todos os provedores, o seletor registra um aviso e aplica o mesmo fallback. Um grupo sem membros disponíveis usa `Compatible`.
+
+Após a inicialização, uma atualização de provedor preserva a seleção atual enquanto ela estiver disponível. Uma seleção explícita volta a ter efeito se seu membro retornar.
 
 #### interrupt_exist_connections
 

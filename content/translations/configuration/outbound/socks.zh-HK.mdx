@@ -17,7 +17,8 @@ title: SOCKS
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // 或 {}
 
   ... // 撥號欄位
 }
@@ -64,6 +65,20 @@ SOCKS5 密碼。
 UDP over TCP 協定設定。
 
 參閱 [UDP Over TCP](/configuration/shared/udp-over-tcp/) 了解詳情。
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+僅在 `version` 為 `4` 時生效。SOCKS4 不支援傳輸域名，因此必須在連線前於本機完成解析。
+
+</Callout>
+
+設定用於解析經由 SOCKS4 轉發之連線域名的域名解析器。
+
+此選項使用與 [domain_resolver](/configuration/shared/dial/#domain_resolver) 相同的格式。
+
+未設定時，將使用預設 DNS。
 
 ### 撥號欄位
 

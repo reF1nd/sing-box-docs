@@ -21,7 +21,14 @@ title: Selector
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "default": "proxy-c",
+  "use_all_providers": false,
   "interrupt_exist_connections": false
 }
 ```
@@ -42,9 +49,23 @@ Selector şu anda yalnızca [Clash API](/configuration/experimental/clash-api/) 
 
 </Callout>
 
-**Zorunlu**
-
 Seçilecek giden bağlantı etiketlerinin listesi.
+
+#### providers
+
+Seçilecek [Sağlayıcı](/configuration/provider/) etiketlerinin listesi.
+
+#### use_all_providers
+
+Tüm sağlayıcılardaki gidenleri dahil eder. Varsayılan: `false`.
+
+#### exclude
+
+`providers` düğümlerini filtrelemek için hariç tutma düzenli ifadesi. Hariç tutma ifadesinin önceliği dahil etme ifadesinden yüksektir.
+
+#### include
+
+`providers` düğümlerini filtrelemek için dahil etme düzenli ifadesi.
 
 #### default
 
@@ -54,7 +75,11 @@ Seçilecek giden bağlantı etiketlerinin listesi.
 
 </Callout>
 
-Varsayılan giden bağlantı etiketi. Boş bırakılırsa ilk giden bağlantı kullanılır.
+Başlangıçta seçilecek giden. Bir sağlayıcı üyesi için `provider-a/node-1` gibi tam etiketini kullanın. Sağlayıcı gruba ait olmalı ve üye `include` ile `exclude` filtrelerini geçmelidir.
+
+API aracılığıyla seçilen veya [önbellek dosyasından](/configuration/experimental/cache-file/) geri yüklenen bir üye kullanılabilir olduğunda önceliklidir. Aksi hâlde seçici `default` değerini veya `default` boşsa ilk üyeyi kullanır. Tüm sağlayıcılar yüklendikten sonra yapılandırılan sağlayıcı üyesi hâlâ eksikse, seçici bir uyarı kaydeder ve aynı geri dönüşü uygular. Kullanılabilir üyesi olmayan bir grup `Compatible` kullanır.
+
+Başlangıçtan sonra bir sağlayıcı güncellemesi, mevcut seçim kullanılabilir olduğu sürece onu korur. Açık bir seçim, üyesi geri döndüğünde yeniden geçerli olur.
 
 #### interrupt_exist_connections
 

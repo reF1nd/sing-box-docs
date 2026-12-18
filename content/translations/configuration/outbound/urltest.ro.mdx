@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ Sunt acceptate [Opțiuni de etichetă](/configuration/shared/tag-options/).
 
 </Callout>
 
-**Obligatoriu**
-
 Lista etichetelor de ieșire de testat.
+
+#### providers
+
+Listă de etichete [Furnizor](/configuration/provider/) de testat.
+
+#### exclude
+
+Expresie regulată de excludere pentru a filtra nodurile din `providers`.
+
+#### include
+
+Expresie regulată de includere pentru a filtra nodurile din `providers`.
 
 #### url
 
@@ -57,6 +78,26 @@ Toleranța testului în milisecunde. Dacă este gol, se va folosi `50`.
 #### idle_timeout
 
 Timpul de expirare la inactivitate. Dacă este gol, se va folosi `30m`.
+
+#### use_all_providers
+
+Dacă să se utilizeze toți furnizorii pentru testare. Dacă este gol, se va utiliza `false`.
+
+#### fallback
+
+Configurația selecției de rezervă.
+
+Când este activată, prima ieșire disponibilă este selectată în ordinea configurației, în loc să fie selectată ieșirea cu cea mai mică latență.
+
+##### fallback.enabled
+
+Activează selecția de rezervă.
+
+##### fallback.max_delay
+
+Întârzierea maximă acceptabilă (durată, cum ar fi `"1s"` sau `"500ms"`).
+
+O ieșire a cărei întârziere depășește această valoare este omisă. Dacă fiecare ieșire disponibilă depășește valoarea, este selectată ieșirea omisă cu cea mai mică întârziere.
 
 #### interrupt_exist_connections
 

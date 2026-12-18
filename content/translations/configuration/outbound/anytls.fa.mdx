@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // فیلدهای Dial
@@ -58,6 +59,12 @@ title: AnyTLS
 
 [فراداده‌های کلاینت AnyTLS](/manual/misc/anytls-client-metadata/) را ببینید.
 
+در صورت حذف، برای سازگاری مقدار `sing-anytls/0.0.13 sing-box/<version>` ارسال می‌شود. این یک شناسه قدیمی است، نه نسخه کتابخانه بازنویسی‌شده. یک رشته خالی صریح، تنظیم خالی `client=` را بدون شناسایی کلاینت ارسال می‌کند.
+
+#### disable_reuse
+
+استفاده مجدد از اتصال TLS را غیرفعال می‌کند. پیش‌فرض: false.
+
 #### tls
 
 **الزامی**
@@ -67,3 +74,5 @@ title: AnyTLS
 ### فیلدهای Dial [#dial-fields]
 
 برای جزئیات، [فیلدهای Dial](/configuration/shared/dial/) را ببینید.
+
+`tcp_fast_open` پشتیبانی می‌شود.

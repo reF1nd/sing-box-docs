@@ -18,7 +18,17 @@ title: AnyTLS
     }
   ],
   "padding_scheme": [],
-  "tls": {}
+  "tls": {},
+  "fallback": {
+    "server": "127.0.0.1",
+    "server_port": 8080
+  },
+  "fallback_for_alpn": {
+    "http/1.1": {
+      "server": "127.0.0.1",
+      "server_port": 8081
+    }
+  }
 }
 ```
 
@@ -57,3 +67,23 @@ Zadana shema dopunjavanja:
 #### tls
 
 TLS konfiguracija, pogledajte [TLS](/configuration/shared/tls/#inbound).
+
+#### fallback
+
+<Callout type="error">
+
+Nema dokaza da GFW otkriva i blokira AnyTLS poslužitelje na temelju HTTP odgovora, a otvaranje standardnog http/s priključka na poslužitelju znatno je veći potpis.
+
+</Callout>
+
+Konfiguracija rezervnog poslužitelja. Onemogućeno ako su `fallback` i `fallback_for_alpn` prazni.
+
+#### fallback_for_alpn
+
+Konfiguracija rezervnog poslužitelja za navedeni ALPN.
+
+Ako nije prazno, TLS rezervni zahtjevi s ALPN-om koji nije u ovoj tablici bit će odbijeni.
+
+Zahtijeva TLS. Ako nijedan ALPN nije dogovoren, koristi se `fallback`; veza se
+odbija kada nije konfiguriran zadani rezervni poslužitelj. Izvorni podaci zahtjeva
+prosljeđuju se odabranom rezervnom poslužitelju.

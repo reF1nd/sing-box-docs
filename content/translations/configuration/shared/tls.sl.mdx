@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ Vrednosti:
 Podprta polja:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ Podprta polja:
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 Nepodprta polja:
@@ -277,9 +282,21 @@ Ne pošlje imena strežnika v sporočilu ClientHello.
 
 #### server_name
 
-Uporabi se za preverjanje imena gostitelja v vrnjenih potrdilih, razen če je nastavljeno `insecure`.
+Uporablja se za preverjanje imena gostitelja na vrnjenih potrdilih, razen če sta podana `certificate_server_name` ali `insecure`.
 
 Vključeno je tudi v odjemalčevo rokovanje za podporo virtualnemu gostovanju, razen če gre za naslov IP.
+
+#### certificate_server_name
+
+<Callout type="info" title="Od različice sing-box 1.14.0" />
+
+**Samo odjemalec**
+
+Preglasi ime strežnika, ki se uporablja za preverjanje imena gostitelja na vrnjenih potrdilih.
+
+Za razliko od `server_name` ta možnost ne vpliva na ime strežnika, vključeno v ClientHello (SNI).
+
+Če je prazno, se za preverjanje imena gostitelja na potrdilu uporabi `server_name`.
 
 #### insecure
 
@@ -364,6 +381,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # Za potrdilo z oddaljenega strežnika
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**Samo odjemalec**
+
+Posamezen prstni odtis SHA-256 celotnega potrdila, kodiranega v DER, v šestnajstiški obliki.
+Sprejete so velike in male črke, dvopičja kot ločila ter presledki na začetku in koncu.
+
+Ujemajoče končno potrdilo se sprejme brez preverjanja imena gostitelja, obdobja veljavnosti ali sistemske verige zaupanja.
+Ujemajoče potrdilo CA v verigi se uporabi kot sidro zaupanja; nato se preverijo veriga končnega potrdila, ime gostitelja, obdobje veljavnosti in namembnost preverjanja pristnosti strežnika.
+Pripeto potrdilo CA se mora pojaviti v verigi, ki jo pridobi pogon; sistemski pogoni lahko zagotovijo verigo, ki jo zgradi operacijski sistem.
+
+Medsebojno se izključuje s `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` in omogočenim `reality`; skupno konfiguriranje povzroči napako.
+Lahko se kombinira z `insecure: true`, kar ne obide preverjanja pripetega prstnega odtisa.
+Podpirajo Go TLS, uTLS, Apple/Windows TLS in pogon Apple HTTP.
+Go TLS in uTLS dovoljujeta tudi `disable_sni`; pripeta potrdila CA še vedno preverijo ciljno ime gostitelja.
+
+Prstni odtis ustvarite z:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

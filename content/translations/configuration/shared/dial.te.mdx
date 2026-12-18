@@ -22,6 +22,7 @@ title: డయల్ ఫీల్డ్‌లు
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ➕ [tcp_keep_alive](#tcp_keep_alive)
 - ➕ [tcp_keep_alive_interval](#tcp_keep_alive_interval)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 - ➕ [bind_address_no_port](#bind_address_no_port)
 
 </Callout>
@@ -61,6 +62,8 @@ title: డయల్ ఫీల్డ్‌లు
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
 
   "domain_resolver": "", // లేదా {}
@@ -93,7 +96,7 @@ title: డయల్ ఫీల్డ్‌లు
 
 అప్‌స్ట్రీమ్ అవుట్‌బౌండ్ ట్యాగ్.
 
-ప్రారంభించబడితే, ఇతర ఫీల్డ్‌లన్నీ విస్మరించబడతాయి.
+దీనిని ఎనేబుల్ చేస్తే, ఇతర socket డయల్ ఫీల్డ్‌లు విస్మరించబడతాయి. ఈ outbound యొక్క స్వంత quic-go రవాణా, Tailscale మరియు NetBird `wireguard_dialer` UDP detour-లు మరియు Tailcat UDP socket-లకు `udp_gso` ఇప్పటికీ వర్తిస్తుంది.
 
 #### bind_interface
 
@@ -202,6 +205,22 @@ TCP కీప్ అలైవ్ ప్రారంభ వ్యవధి.
 TCP కీప్ అలైవ్ వ్యవధి.
 
 డిఫాల్ట్‌గా `75s` ఉపయోగించబడుతుంది.
+
+#### tcp_keep_alive_count
+
+TCP keep-alive ప్రోబ్ కౌంట్.
+
+సెట్ చేయకపోతే లేదా `0` కి సెట్ చేస్తే సిస్టమ్ డిఫాల్ట్‌ను ఉపయోగిస్తుంది.
+
+#### udp_gso
+
+quic-go ఆధారిత QUIC రవాణాలు, WireGuard endpoint-లు, Tailscale మరియు NetBird `wireguard_dialer` socket-లు మరియు Tailcat UDP socket-లతో సహా ఈ outbound ద్వారా రిమోట్‌లకు పంపే UDP పంపకాలకు Generic Segmentation Offload-ను అనుమతించండి.
+
+ఈ ఫీల్డ్‌ను వదిలివేయడం లేదా `true`-కు సెట్ చేయడం ద్వారా ఆటోమేటిక్ గుర్తింపు కొనసాగుతుంది. `false`-కు సెట్ చేయడం ద్వారా సాధారణ UDP బ్యాచ్ పంపకాలు మరియు స్వీకరణలను ఉంచుతూ పంపే విభజన (send segmentation) డిసేబుల్ అవుతుంది. ఇది రిసీవ్-సైడ్ GRO లేదా TUN `gso` ఆప్షన్‌ను నియంత్రించదు. ఇతర నెట్‌వర్కింగ్ ఇంజిన్‌లను ఉపయోగించే ప్రోటోకాల్‌లు ఈ ఆప్షన్ ద్వారా నియంత్రించబడవు.
+
+ప్రక్రియ ప్రారంభంలో చదవబడే `SING_BOX_DISABLE_GSO=true`, sing UDP, quic-go, WireGuard, Tailscale మరియు NetBird కోసం GSO-ను ప్రపంచవ్యాప్తంగా డిసేబుల్ చేస్తుంది. `QUIC_GO_DISABLE_GSO=true` కేవలం quic-go లో మాత్రమే GSO-ను డిసేబుల్ చేయడం కొనసాగిస్తుంది. `udp_gso: true` ఈ నిషేధాలను లేదా ప్లాట్‌ఫామ్ పరిమితులను అధిగమించలేదు.
+
+`detour` తో, అసలు UDP socket-ను సృష్టించే అప్‌స్ట్రీమ్ outbound దాని GSO విధానాన్ని నియంత్రిస్తుంది. ఈ ఆప్షన్ ఇప్పటికీ ప్రస్తుత outbound యొక్క స్వంత quic-go రవాణా లేదా Tailscale/NetBird `wireguard_dialer` UDP detour-ను డిసేబుల్ చేయగలదు. Tailscale మరియు NetBird endpoint-ల కోసం, డైరెక్ట్ peer UDP GSO కేవలం `wireguard_dialer.udp_gso` ద్వారా మాత్రమే నియంత్రించబడుతుంది (టాప్-లెవల్ Dial Fields ద్వారా కాదు); Tailcat ఎల్లప్పుడూ దాని UDP socket-లను నేరుగా సృష్టిస్తుంది, కాబట్టి `detour`-తో సంబంధం లేకుండా దాని టాప్-లెవల్ `udp_gso` వర్తిస్తుంది.
 
 #### udp_fragment
 

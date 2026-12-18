@@ -31,13 +31,15 @@ title: NetBird
 
 Tag dari [Endpoint NetBird](/configuration/endpoint/netbird/).
 
+Kueri yang sedang berlangsung dari server DNS ini menahan lease aktivitas `on_demand` pada endpoint yang dirujuk, membangunkannya bila diperlukan (kecuali perangkat dijeda) dan menunda penangguhan hingga kueri aktif selesai.
+
 #### accept_default_resolvers
 
 Gunakan server nama tanpa domain pencocokan untuk kueri lainnya.
 
 #### accept_search_domain
 
-Coba setiap domain pencarian secara berurutan saat me-resolve nama label tunggal.
+Coba setiap search domain secara berurutan saat meresolusi nama label tunggal, mengikuti rantai search-domain aktif yang diiklankan oleh NetBird.
 
 ### Contoh [#example]
 

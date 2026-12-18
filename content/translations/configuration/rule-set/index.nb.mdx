@@ -56,6 +56,7 @@ Eksterne regelsett hurtigbufres hvis `experimental.cache_file.enabled` er aktive
   "type": "remote",
   "tag": "", // eller []
   "format": "source", // eller binary
+  "path": "",
   "url": "",
   "initial_path": "",
   "http_client": "", // eller {}
@@ -113,11 +114,9 @@ Format for regelsettfilen, `source` eller `binary`.
 
 Valgfritt når `path` eller `url` bruker filendelsen `json` eller `srs`.
 
-### Lokale felt [#local-fields]
-
 #### path
 
-**Påkrevd**
+**Påkrevd for lokale regelsett**
 
 <Callout type="info">
 
@@ -126,6 +125,10 @@ Lastes inn på nytt automatisk hvis filen endres.
 </Callout>
 
 Filbane til regelsettet.
+
+For eksterne regelsett lagres nedlastet innhold på denne stien, mens hurtigbuffermetadata lagres i `cache.db`. Når feltet er tomt, lagres selve innholdet i `cache.db`.
+
+Er i konflikt med `initial_path` for eksterne regelsett.
 
 ### Eksterne felt [#remote-fields]
 
@@ -141,7 +144,9 @@ Nedlastings-URL for regelsettet.
 
 Filbane til startinnhold for regelsettet.
 
-Brukes ved oppstart når ingen hurtigbufret versjon av regelsettet er tilgjengelig.
+Krever regelsettbufring i `cache.db`. Den leses én gang ved oppstart bare når det ikke finnes noe bufret regelsett tilgjengelig, slik at oppstarten ikke blokkeres av den første nedlastingen. Regelsettet oppdateres fortsatt i bakgrunnen umiddelbart etter oppstart.
+
+Er i konflikt med `path`.
 
 #### http_client
 

@@ -53,6 +53,8 @@ Przykład:
 
 Predefiniowane wpisy hosts.
 
+Każdy wpis mapuje nazwę domeny na jeden lub więcej adresów IP albo na inną nazwę domeny (alias).
+
 Przykład:
 
 ```json
@@ -62,7 +64,8 @@ Przykład:
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

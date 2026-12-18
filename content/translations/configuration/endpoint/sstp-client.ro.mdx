@@ -34,7 +34,10 @@ Punctul final `sstp-client` este un client [SSTP](https://learn.microsoft.com/en
     "client_key_path": ""
   },
   "mppe": false,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // sau {}
   "name": "",
   "mtu": 1500,
   "on_demand": false,
@@ -101,6 +104,15 @@ Metodele de autentificare PPP, în ordinea preferinței.
 
 Configurația TLS pentru EAP-TLS și PEAP.
 
+Când `eap_tls` este omis, negocierea inițială (handshake) TLS interioară moștenește setările aplicabile de verificare a certificatului din configurația `tls` exterioară (inclusiv `disable_sni`, `certificate_server_name`, `insecure`, `certificate`, `certificate_path`, `certificate_sha256`, `certificate_public_key_sha256` și `certificate_pin_sha256`). Când `eap_tls` este setat explicit, utilizează în schimb o configurație TLS interioară independentă.
+
+| Configurație | Comportamentul efectiv al TLS interior |
+|---|---|
+| `eap_tls` omis | Moștenește setările aplicabile de verificare a certificatului din `tls` exterior |
+| `tls.certificate_server_name` exterior setat, `eap_tls` omis | Moștenit de TLS interior |
+| `tls.certificate_pin_sha256` exterior setat, `eap_tls` omis | Moștenit de TLS interior |
+| `eap_tls` configurat explicit | Utilizează setări `eap_tls` independente, fără a moșteni `tls` exterior |
+
 #### eap_tls.server_name
 
 Numele serverului pentru verificarea certificatului serverului TLS interior.
@@ -143,11 +155,51 @@ Calea către cheia privată a clientului, în format PEM.
 
 Solicită Microsoft Point-to-Point Encryption (MPPE) în timpul negocierii PPP.
 
+#### tcp_congestion_control
+
+Selectează algoritmul de control al congestiei pentru emițătorul local din stiva TCP internă Go a acestui punct final.
+
+Valori disponibile: `reno`, `cubic`, `bbr`. Omiterea câmpului folosește valoarea implicită, BBR (în acest fork). Valorile goale și `none` nu sunt acceptate.
+
+Afectează doar conexiunile TCP terminate sau inițiate de stiva TCP internă Go a acestui punct final. Nu afectează TCP-ul din kernel, traficul TCP redirecționat la nivel L3, UDP sau QUIC interior. Partenerii pot selecta algoritmi diferiți; de exemplu, configurați acest câmp pe server pentru a controla datele TCP de descărcare trimise de stiva sa internă către client.
+
+Permis atât cu `system: false`, cât și cu `system: true`, dar se aplică doar conexiunilor gestionate de stiva TCP internă Go. Activarea interfeței de sistem nu face ca această setare să afecteze TCP-ul din kernel.
+
+Schimbarea algoritmilor nu garantează un debit mai mare; testați pe calea reală de rețea.
+
 #### system
 
 Folosește interfața de sistem.
 
 Necesită privilegii și nu poate intra în conflict cu interfețele de sistem existente.
+
+Traficul care vizează propria adresă locală de tunel activă a punctului final este gestionat local (prin fluxul loopback/gazdă), în loc să fie trimis înapoi prin tunel, iar buclele directe de autoconectare (self-dial) sunt respinse.
+
+#### gso
+
+<Callout type="info">
+
+Acceptat doar pe Linux.
+
+</Callout>
+
+Încearcă să activeze descărcarea generică a segmentării (generic segmentation offload) pentru interfața de sistem.
+
+Activat implicit când `system` este `true`. Setați la `false` pentru a dezactiva.
+
+Această opțiune nu are niciun efect când `system` este `false`.
+
+#### inner_domain_resolver
+
+Setează rezolverul DNS utilizat pentru numele de domeniu de destinație atunci când acest punct final este selectat ca ieșire. Se aplică pentru TCP și UDP.
+
+Este utilizat și pentru a rezolva destinațiile de tip domeniu nerezolvate atunci când acest punct final este selectat pentru redirecționare L3.
+
+Această opțiune utilizează același format ca [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Când nu este setată, se aplică regulile existente de rutare DNS și DNS-ul implicit. Destinațiile IP nu necesită rezolvarea domeniului.
+
+Această opțiune nu afectează rezolvarea adresei serverului SSTP, care continuă să utilizeze `domain_resolver` din câmpurile de conectare.
 
 #### name
 
@@ -165,6 +217,11 @@ Implicit se folosește `1500`.
 
 Permite deconectarea punctului final atunci când este necesar.
 
+- Conectarea de ieșire la pornire la rece (și traficul nelocal rutat) trezește automat și stabilește tunelul SSTP înainte de conectare; sondele de capabilitate cu destinație goală nu trezesc un punct final suspendat.
+- Conexiunile TCP și UDP active prin punctul final mențin activitatea la cerere și amână suspendarea până când se închid și punctul final devine inactiv.
+- Mai multe [servere DNS SSTP](/configuration/dns/server/sstp/) care fac referire la același punct final mențin independent activitatea cât timp interogările DNS sunt în desfășurare, iar modificările politicii keep-idle se propagă către toate transporturile DNS atașate.
+- Autoaccesarea care vizează propria adresă locală de tunel activă a punctului final este gestionată local, fără a menține treaz tunelul de la distanță.
+
 ### Câmpuri UDP NAT [#udp-nat-fields]
 
 Consultați [Câmpuri UDP NAT](/configuration/shared/udp-nat/) pentru detalii.
@@ -172,3 +229,15 @@ Consultați [Câmpuri UDP NAT](/configuration/shared/udp-nat/) pentru detalii.
 ### Câmpuri de conectare [#dial-fields]
 
 Consultați [Câmpuri de conectare](/configuration/shared/dial/) pentru detalii.
+
+## Rutare (`preferred_by`)
+
+Când este referit de o regulă de rutare [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Se potrivește cu rutele de tunel negociate, adresele partenerului, adresele serverelor DNS anunțate și domeniile de căutare anunțate odată configurate.
+- Exclude explicit adresa IP rezolvată a serverului VPN de substrat pentru a preveni buclele de rutare.
+- Șterge toate potrivirile la închiderea tunelului.
+
+## Suport pentru furnizori
+
+Când este încărcat dintr-un [Furnizor](/configuration/provider/), `sstp-client` acceptă [`override_dialer`](/configuration/provider/override_dialer/) și [`override_endpoint.on_demand`](/configuration/provider/override_endpoint/).

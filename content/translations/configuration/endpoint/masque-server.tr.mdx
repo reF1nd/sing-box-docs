@@ -16,6 +16,7 @@ title: MASQUE sunucusu
   ... // Listen alanları
 
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "",
@@ -28,7 +29,10 @@ title: MASQUE sunucusu
   "path": "",
   "address": [],
   "advertise_routes": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // veya {}
   "name": "",
   "mtu": 1280,
 
@@ -59,6 +63,22 @@ Varsayılan olarak tüm sürümler kullanılır.
 
 `3` için TLS gerekir.
 
+#### h3_congestion_control
+
+HTTP/3 bağlantıları için yerel gönderici tıkanıklık denetleyicisini seçer. Yalnızca HTTP/3 için geçerlidir.
+
+Kullanılabilir değerler: `new_reno`, `cubic`, `bbr`, `none`.
+
+Alanın belirtilmemesi hem istemcide hem de sunucuda varsayılan olarak BBR kullanır (bu fork'ta). BBR, Standard profilini kullanır; profil ve bant genişliği parametreleri dışa açılmaz. Bu ayar yalnızca yerel gönderimi etkiler, bu nedenle iki eş farklı algoritmalar seçebilir.
+
+Yapılandırıldığında `version` alanı `3` değerini içermelidir. Varsayılan sürüm listesi `3` değerini içerir. QUIC desteği olmayan derlemeler bu ayarı reddeder.
+
+Bu alan sürüm geri dönüşünü değiştirmez. İstemci geri dönüşü `disable_version_fallback` tarafından denetlenmeye devam eder; HTTP/1 veya HTTP/2 sürümüne geri dönüşten sonra bu ayarın etkisi yoktur.
+
+`none`, yalnızca IP trafiği taşıyan QUIC DATAGRAM paketleri için dış tıkanıklık penceresini ve hız düzenlemesini (pacing) atlar. Denetim akışları, el sıkışma ve güvenilir kapsüller (capsule) normal tıkanıklık denetimini korur. DATAGRAM desteklenmediğinde Capsule geri dönüşü kullanılabilir kalır. Muaf tutulan paketler ACK/kayıp takibini, yol MTU ve kaynak sınırlarını korur ve Not-ECT kullanır.
+
+`none` kullanmadan önce tünelden geçirilen trafiğin uygun tıkanıklık denetimine sahip olduğundan veya dağıtımın uygun trafik yönetimi sağladığından emin olun. Yalnızca UDP veya KCP olması bunun için yeterli değildir. Daha düşük gecikme garanti edilmez. Her iki gönderim yönünü de muaf tutmak için iki eşi de yapılandırın.
+
 #### users
 
 `Authorization` başlığıyla doğrulanan HTTP kullanıcıları.
@@ -69,6 +89,62 @@ Boş bırakılırsa kimlik doğrulaması gerekmez.
 
 Kullanıcıya ayrılmış, [address](#address) içindeki IP öneklerinin listesi.
 
+`users[].address`, birleşik `VPNServerUser` CIDR önek şemasını kullanır (tek bir CIDR dizesi veya CIDR önekleri listesi kabul eder). Sabit bir ana makine adresi ayırmak için `/32` (IPv4) veya `/128` (IPv6) ya da kullanıcıya özel bir adres havuzu ayırmak için daha büyük maskelenmiş bir CIDR öneki (örneğin `/28`) kullanın. `address` alanının belirtilmemesi veya `[]` olarak ayarlanması paylaşılan dinamik havuzu kullanır.
+
+- `users[].address` ayarlamak için boş olmayan bir `username` gerekir. Aynı `username` değerini paylaşan birden fazla girdi, çakışan `address` listeleri tanımlayamaz.
+- Her önek, aynı IP ailesinde yapılandırılmış bir üst düzey `address` havuzu içinde yer alan geçerli bir maskelenmiş ağ öneki (ana makine bitleri temizlenmiş) olmalı ve atanabilir en az bir adres içermelidir (sunucunun kendi adresi, ağ adresi ve IPv4 yayın adresi hariç).
+- Ayrılmış kullanıcı adres havuzları kullanıcılar arasında çakışmamalıdır.
+- Ayrılmış kullanıcı önekleri paylaşılan dinamik ayırıcıdan hariç tutulur ve sahibi olan kullanıcı çevrimdışı olsa bile diğer oturumlar tarafından (`advertise_routes` üzerinden dahil) alınamaz veya kaynak adres olarak kullanılamaz.
+- Bir kullanıcının bir IP ailesi için ayrılmış havuzu olduğunda, o kullanıcının oturumları adreslerini yalnızca o kullanıcının havuzundan alır; yapılandırılmış herhangi bir ailede kullanılabilir adres yoksa (örneğin bir `/32` veya `/128` rezervasyonu hâlihazırda etkin bir oturum tarafından kullanılıyorsa), yeni oturum `503 Service Unavailable` ile reddedilir. Çift yığınlı yapılandırmalarda, yalnızca bir IP ailesi için önek ayırmak diğer aile için paylaşılan dinamik tahsisi korur.
+- Bir istemci bir ana makine IP adresi (`/32` veya `/128`) için açık bir RFC 9484 `ADDRESS_REQUEST` gönderdiğinde, bu IP eşleşen havuz içinde atanabilirse, kullanıcı için izinliyse (ilgili aile için yapılandırıldığında kullanıcının kendi havuzu içinde, aksi hâlde diğer tüm kullanıcıların ayrılmış havuzları dışında) ve o anda başka bir oturum tarafından kullanılmıyorsa, sunucu oturumu bu IP adresine geçirir; aksi hâlde mevcut atamaları koruyarak isteği RFC 9484 uyarınca reddeder. Dinamik veya anonim oturumlar için, istemcinin talep ettiği bir IP kalıcı olarak ayrılmak yerine oturum kapandığında havuza geri bırakılır.
+- Etkin adres tahsisleri sahibi olan oturuma bağlı kalır ve yalnızca o oturum tarafından adres değişikliği veya bağlantı kesilmesi sırasında serbest bırakılır.
+
+Alan parçacığı örneği (çalıştırılabilir bir yapılandırma için Listen ve TLS alanlarını ekleyin):
+
+```json
+{
+  "type": "masque-server",
+  "address": [
+    "10.80.1.1/24",
+    "fd00::1/64"
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "password": "<password>",
+      "address": [
+        "10.80.1.8/32",
+        "fd00::8/128"
+      ]
+    },
+    {
+      "username": "bob",
+      "password": "<password>",
+      "address": [
+        "10.80.1.16/28"
+      ]
+    },
+    {
+      "username": "other",
+      "password": "<password>"
+    }
+  ]
+}
+```
+
+<Callout type="warn" title="Eski yalın IP adreslerinden geçiş">
+
+`users[].address` içindeki yalın IP dizeleri artık kabul edilmez; sabit ana makine rezervasyonlarını `/32` veya `/128` CIDR öneklerine dönüştürün:
+
+| Eski değer | Yeni CIDR değeri |
+|---|---|
+| `"10.80.1.8"` | `"10.80.1.8/32"` |
+| `"fd00::8"` | `"fd00::8/128"` |
+| `["10.80.1.8", "fd00::8"]` | `["10.80.1.8/32", "fd00::8/128"]` |
+| Çok adresli kullanıcı havuzu | Geçerli, maskelenmiş CIDR öneki (örneğin `"10.80.1.16/28"`) |
+
+</Callout>
+
 #### users.allowed_routes
 
 Kullanıcının sunucuya duyurmasına izin verilen IP öneklerinin listesi.
@@ -76,6 +152,8 @@ Kullanıcının sunucuya duyurmasına izin verilen IP öneklerinin listesi.
 Duyurulan yönlendirmeler, tünel ağı hariç olmak üzere bu öneklerle sınırlandırılır.
 
 Varsayılan olarak, duyurulan hiçbir yönlendirme kabul edilmez.
+
+`users[].allowed_routes` ayarlamak için boş olmayan bir `username` gerekir ve aynı `username` değerini paylaşan birden fazla girdi, çakışan boş olmayan `allowed_routes` listeleri tanımlayamaz. Her girdi, bir sunucu `address` havuzunun tamamen içinde yer almayan maskelenmiş bir ağ öneki olmalı ve izin verilen rotalar farklı kullanıcılar arasında çakışmamalıdır. Tünel ağını içeren süper ağ önekleri kabul edilir ve tünel ağı geçerli izin kümesinden çıkarılır; bir oturum için fiilen kabul edilen rotalar, istemcinin duyurduğu rotalar ile kullanıcının geçerli izin kümesinin kesişimidir.
 
 #### tls
 
@@ -105,11 +183,51 @@ Tünel ağına ek olarak istemcilere duyurulacak IP öneklerinin listesi.
 
 Varsayılan olarak tüm adresler duyurulur.
 
+#### tcp_congestion_control
+
+Bu uç noktanın dahili Go TCP yığınındaki yerel gönderici için tıkanıklık denetleyicisini seçer.
+
+Kullanılabilir değerler: `reno`, `cubic`, `bbr`. Alanın boş bırakılması varsayılan olarak BBR değerini kullanır (bu fork'ta). Boş değerler ve `none` desteklenmez.
+
+Yalnızca bu uç noktanın dahili Go TCP yığını tarafından sonlandırılan veya başlatılan TCP bağlantılarını etkiler. Çekirdek TCP, L3 düzeyinde iletilen TCP, UDP veya iç QUIC üzerinde etkili değildir. Eşler farklı algoritmalar seçebilir; örneğin, sunucunun dahili yığını tarafından istemciye gönderilen TCP indirme verilerini denetlemek için bu alanı sunucuda yapılandırın.
+
+Hem `system: false` hem de `system: true` ile kullanılabilir, ancak yalnızca dahili Go TCP yığını tarafından işlenen bağlantılara uygulanır. Sistem arayüzünü etkinleştirmek bu ayarın çekirdek TCP üzerinde etkili olmasını sağlamaz.
+
+Sürüm geri dönüşü sonrası dahil olmak üzere HTTP/1, HTTP/2 ve HTTP/3 için geçerlidir. QUIC desteği içeren bir derleme gerektirmez. Bu alan, dış HTTP/3 tıkanıklığını denetleyen `h3_congestion_control` alanından bağımsızdır ve onun `none` değeriyle birlikte kullanılabilir.
+
+Algoritma değiştirmek daha yüksek aktarım hızını garanti etmez; gerçek ağ yolunda test edin.
+
 #### system
 
 Sistem arayüzünü kullanır.
 
 Ayrıcalık gerektirir ve mevcut sistem arayüzleriyle çakışmamalıdır.
+
+#### gso
+
+<Callout type="info">
+
+Yalnızca Linux’ta desteklenir.
+
+</Callout>
+
+Sistem arayüzü için genel segmentasyon boşaltmayı (generic segmentation offload) etkinleştirmeyi dener.
+
+`system` değeri `true` olduğunda varsayılan olarak etkindir. Devre dışı bırakmak için `false` olarak ayarlayın.
+
+`system` değeri `false` olduğunda bu seçeneğin bir etkisi yoktur.
+
+#### inner_domain_resolver
+
+Bu uç nokta giden olarak seçildiğinde hedef alan adları için kullanılan DNS çözümleyicisini ayarlar. TCP ve UDP için geçerlidir.
+
+Bu uç nokta L3 iletimi için seçildiğinde henüz çözümlenmemiş alan adı hedeflerini çözümlemek için de kullanılır.
+
+Bu seçenek [domain_resolver](/configuration/shared/dial/#domain_resolver) ile aynı biçimi kullanır.
+
+Ayarlanmadığında mevcut DNS yönlendirme kuralları ve varsayılan DNS uygulanır. IP hedefleri alan adı çözümlemesi gerektirmez.
+
+Bu çözümleyici, CONNECT-IP istek yolundaki `target` içinde bulunan alan adlarını da çözümler. Çözümlenen adresler `advertise_routes` kısıtlamasına tabi olmaya devam eder.
 
 #### name
 
@@ -138,3 +256,12 @@ Ayrıntılar için [QUIC alanları](/configuration/shared/quic/) bölümüne bak
 ### UDP NAT alanları [#udp-nat-fields]
 
 Ayrıntılar için [UDP NAT alanları](/configuration/shared/udp-nat/) bölümüne bakın.
+
+## Yönlendirme (`preferred_by`)
+
+Bir [`preferred_by`](/configuration/route/rule/#preferred_by) yönlendirme kuralı tarafından başvurulduğunda:
+
+- Yalnızca sunucu uç noktası başlatıldıktan sonra etkindir.
+- Çevrimiçi istemci oturumlarına o anda atanmış IP adreslerini ve bağlı istemciler tarafından duyurulan etkin rotaları eşleştirir (TCP, UDP ve ICMP protokol filtrelerine uyar; bilinmeyen veya belirtilmemiş ağa sahip istekler yalnızca joker protokol rotalarıyla eşleşir).
+- Sunucunun kendi tünel adresleriyle veya çevrimdışı ayrılmış `users[].address` önekleriyle eşleşmez ve istemci oturumu kapandığında eşleşmeleri hemen kaldırır.
+- Alan adlarıyla eşleşmez.

@@ -5,7 +5,7 @@ title: WireGuard
 <Callout type="info" title="Zmiany w sing-box 1.15.0">
 
 - ➕ [peers.tag](#peerstag)
-- ⏳ [peers.allowed_ips](#peersallowed_ips)
+- ➕ [peers.allowed_ips](#peersallowed_ips) (zachowane w forku reF1nd z obsługą mieszanych tagów węzłów)
 - ➕ [on_demand](#on_demand)
 - ➕ [Opcje tagu](#tag-options)
 
@@ -26,24 +26,24 @@ title: WireGuard
   "type": "wireguard",
   "tag": "wg-ep",
   
+  // "tcp_congestion_control": "bbr",
   "system": false,
   "name": "",
+  "gso": false,
   "mtu": 1408,
   "address": [],
   "private_key": "",
   "listen_port": 10000,
   "peers": [
     {
-      "tag": "",
+      "tag": "peer-a",
       "address": "127.0.0.1",
       "port": 10001,
       "public_key": "",
       "pre_shared_key": "",
+      "allowed_ips": ["10.1.0.0/16"],
       "persistent_keepalive_interval": 0,
-      "reserved": [0, 0, 0],
-
-      // Przestarzałe
-      "allowed_ips": []
+      "reserved": [0, 0, 0]
     }
   ],
 
@@ -51,6 +51,7 @@ title: WireGuard
 
   "workers": 0,
   "on_demand": false,
+  "inner_domain_resolver": "", // lub {}
  
   ... // Pola wybierania
 }
@@ -64,15 +65,45 @@ Można pominąć nawiasy tablicy JSON `[]`, gdy zawiera ona tylko jeden element
 
 ### Pola [#fields]
 
+#### tcp_congestion_control
+
+Wybiera algorytm kontroli przeciążenia dla lokalnego nadawcy w wewnętrznym stosie Go TCP tego punktu końcowego.
+
+Dostępne wartości: `reno`, `cubic`, `bbr`. Pominięcie pola powoduje użycie wartości domyślnej BBR (w tym forku). Puste wartości oraz `none` nie są obsługiwane.
+
+Wpływa wyłącznie na połączenia TCP kończone lub inicjowane przez wewnętrzny stos Go TCP tego punktu końcowego. Nie wpływa na stos TCP jądra systemu, ruch TCP przekazywany w warstwie L3, UDP ani wewnętrzny QUIC. Węzły mogą wybierać różne algorytmy. Ustawienie wpływa wyłącznie na dane wysyłane przez ten punkt końcowy: wysyłanie danych w połączeniach TCP inicjowanych przez niego za pośrednictwem tunelu oraz, gdy węzły kierują ruch przez ten punkt końcowy, dane TCP wysyłane z powrotem przez jego wewnętrzny stos do tych węzłów.
+
+Dozwolone zarówno przy `system: false`, jak i `system: true`, ale ma zastosowanie wyłącznie do połączeń obsługiwanych przez wewnętrzny stos Go TCP. Włączenie interfejsu systemowego nie sprawia, że to ustawienie wpływa na stos TCP jądra systemu.
+
+Zmiana algorytmu nie gwarantuje większej przepustowości; przetestuj ją na rzeczywistej ścieżce sieciowej.
+
 #### system
 
 Używa interfejsu systemowego.
 
 Wymaga uprawnień administratora i nie może kolidować z istniejącymi interfejsami systemowymi.
 
+W przypadku sieci L3 z wieloma węzłami, gdzie węzły łączą się bezpośrednio z usługami powiązanymi z adresami interfejsu WireGuard tego punktu końcowego (zachowując rzeczywisty źródłowy adres IP tunelu każdego węzła), skonfiguruj jawne `peers[].allowed_ips` dla tych węzłów, aby dopasowane pakiety przychodzące były dostarczane bezpośrednio do interfejsu systemowego zamiast przekierowywania do stosu węzła w przestrzeni użytkownika.
+
 #### name
 
 Niestandardowa nazwa interfejsu dla interfejsu systemowego.
+
+#### gso
+
+<Callout type="info">
+
+Obsługiwane tylko w systemie Linux.
+
+</Callout>
+
+Próbuje włączyć generyczne odciążanie segmentacji (GSO) dla interfejsu systemowego.
+
+Domyślnie włączone, gdy `system` ma wartość `true`. Ustaw na `false`, aby wyłączyć.
+
+Ta opcja nie ma wpływu, gdy `system` ma wartość `false`.
+
+Opcja ta kontroluje interfejs systemowy. W przypadku gniazda UDP używanego do łączenia się z węzłami zobacz `udp_gso` w sekcji [Pola wybierania](/configuration/shared/dial/#udp_gso).
 
 #### mtu
 
@@ -109,9 +140,9 @@ Lista peerów WireGuard.
 
 <Callout type="info" title="Od sing-box 1.15.0" />
 
-Tag peera.
+Tag węzła używany przez [Opcje tagu](#tag-options) (`peer`) do jawnego wyboru węzła w odwołaniach wychodzących.
 
-Koliduje z `allowed_ips`.
+Musi być niepusty, jeśli występuje, oraz unikalny w ramach punktu końcowego. Można go konfigurować razem z [peers.allowed_ips](#peersallowed_ips). W trybie jawnego routingu (gdy dowolny węzeł określa `allowed_ips`) węzły pomijające `allowed_ips` muszą skonfigurować niepusty `tag`.
 
 #### peers.address
 
@@ -133,14 +164,17 @@ Klucz współdzielony (pre-shared key) peera WireGuard.
 
 #### peers.allowed_ips
 
-<Callout type="error" title="Przestarzałe w sing-box 1.15.0">
+<Callout type="info" title="Zachowane w forku reF1nd">
 
-`allowed_ips` jest przestarzałe i zostanie usunięte w sing-box 1.17.0,
-zobacz [Migracja](/migration/#migrate-wireguard-allowed-ips).
+W przeciwieństwie do upstream sing-box 1.15.0 (w którym `allowed_ips` jest przestarzałe i ma zostać usunięte w 1.17.0), fork reF1nd trwale zachowuje `peers[].allowed_ips` bez ostrzeżenia o wycofaniu i obsługuje łączenie go z [peers.tag](#peerstag) w ramach tego samego punktu końcowego. Zobacz [Dozwolone adresy IP i wybór węzła WireGuard](/migration/#migrate-wireguard-allowed-ips).
 
 </Callout>
 
-Dozwolone adresy IP dla WireGuard.
+Lista prefiksów IP kierowanych do tego węzła i od niego akceptowanych (CryptoKey Routing, dopasowanie najdłuższego prefiksu).
+
+- **Wszystkie węzły pomijają `allowed_ips`** (tryb zgodny z upstream): pierwszy węzeł automatycznie otrzymuje `0.0.0.0/0` i `::/0`, a kolejne węzły korzystają z niezależnych stosów węzłów w przestrzeni użytkownika.
+- **Dowolny węzeł określa niepuste `allowed_ips`** (tryb jawnego / mieszanego routingu): pierwszy węzeł nie otrzymuje już niejawnych tras domyślnych. Węzły z `allowed_ips` uczestniczą w głównej tablicy routingu tunelu (w tym w dostarczaniu przez interfejs `system: true` oraz dopasowaniu `preferred_by`); węzły pomijające `allowed_ips` muszą ustawić niepusty `tag` i działają jako czyste węzły wychodzące wybierane przez tag.
+- Węzeł może określać jednocześnie `allowed_ips` i `tag`. Jawnie puste tablice (`allowed_ips: []`) lub wartość `null` są odrzucane.
 
 #### peers.persistent_keepalive_interval
 
@@ -163,6 +197,18 @@ Domyślnie używana jest liczba rdzeni CPU.
 <Callout type="info" title="Od sing-box 1.15.0" />
 
 Pozwala na rozłączenie punktu końcowego w razie potrzeby.
+
+#### inner_domain_resolver
+
+Ustawia resolver DNS używany do rozwiązywania docelowych nazw domen połączeń przechodzących przez tunel WireGuard.
+
+Jest również używany do rozwiązywania nierozwiązanych domen docelowych, gdy ten punkt końcowy jest wybrany do przekazywania w warstwie L3.
+
+Ta opcja używa tego samego formatu co [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Gdy opcja nie jest ustawiona, obowiązują istniejące reguły routingu DNS oraz domyślny DNS.
+
+Ta opcja nie wpływa na rozwiązywanie adresu węzła WireGuard, które nadal korzysta z `domain_resolver` z pól wybierania.
 
 ### Pola UDP NAT [#udp-nat-fields]
 
@@ -188,4 +234,44 @@ Sposób użycia znajdziesz w [Opcjach tagu](/configuration/shared/tag-options/).
 
 Tag peera, który ma zostać użyty.
 
-Domyślnie używany jest pierwszy peer.
+Gdy wszystkie węzły pomijają `allowed_ips`, pominięcie `peer` domyślnie kieruje ruch przez pierwszy węzeł. Gdy skonfigurowano jawne `allowed_ips`, zwykłe odwołania wychodzące kierują ruch zgodnie z jawną tablicą `allowed_ips` punktu końcowego, natomiast określenie `peer` kieruje ruch do celów nielokalnych dynamicznie na podstawie rozwiązanego docelowego adresu IP (ruch skierowany na własne aktywne adresy tunelowe tego punktu końcowego nadal jest najpierw obsługiwany lokalnie):
+
+- Cele należące do wybranego węzła w tablicy najdłuższego prefiksu `allowed_ips` punktu końcowego używają głównego urządzenia tunelowego (w tym `system: true`).
+- Pozostałe zdalne cele (niedopasowane lub należące do innego węzła) korzystają z niezależnego stosu tego węzła w przestrzeni użytkownika.
+- Dla węzłów konfigurujących zarówno `allowed_ips`, jak i `tag`, ich niezależny stos w przestrzeni użytkownika jest ograniczony do **ruchu wyłącznie wychodzącego** (tworzony leniwie na żądanie; niezamówione połączenia przychodzące ze źródłowych adresów IP spoza `allowed_ips` są odrzucane). Węzły pomijające `allowed_ips` zachowują dwukierunkowe zachowanie stosu węzła zgodne z upstream.
+- Niepołączone powiązania UDP kierują każdy zdalny datagram według celu między głównym gniazdem a gniazdami węzłów (porty źródłowe mogą różnić się między stosami lub rodzinami IP); zapis na własne lokalne adresy tunelowe tego punktu końcowego przez ustanowione zdalne powiązanie UDP jest odrzucany.
+
+### Generowanie konfiguracji WireGuard Cloudflare WARP
+
+Możesz zarejestrować urządzenie Cloudflare WARP i wypisać gotowy fragment JSON punktu końcowego `wireguard` za pomocą CLI (jawnie ustawiając `mtu: 1280`, domyślny port węzła `2408`, pomijając `allowed_ips`, aby użyć domyślnego trybu routingu, oraz dekodując bajty `reserved` z `client_id`, gdy zostanie podane):
+
+```bash
+sing-box generate warp-wireguard --accept-tos
+```
+
+Dla zewnętrznego punktu końcowego IPv6 (`-6`/`--ipv6`), licencji WARP+ (`--license <key>`) lub Cloudflare Zero Trust (`--jwt <token>`, wzajemnie wykluczające się z `--license`):
+
+```bash
+sing-box generate warp-wireguard -6 --accept-tos
+sing-box generate warp-wireguard --license <warp-plus-license> --accept-tos
+sing-box generate warp-wireguard --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Domyślnie rejestracja jest bezstanowa. Przekaż `--account-file <path>` (uprawnienia `0600` w systemie Unix i chroniona lista DACL wyłącznie dla właściciela w systemie Windows), aby zapisać dane uwierzytelniające do późniejszego odświeżenia konfiguracji, przypisania licencji, wymiany klucza lub przełączenia tunelu (`--re-enroll`) albo wyrejestrowania urządzenia w chmurze (`--delete`):
+
+```bash
+# Zarejestruj i zapisz dane uwierzytelniające
+sing-box generate warp-wireguard --account-file warp.json --accept-tos
+
+# Użyj zapisanego konta, aby przełączyć rodzinę zewnętrznego punktu końcowego, przypisać WARP+ lub zmienić nazwę
+sing-box generate warp-wireguard --account-file warp.json -6
+sing-box generate warp-wireguard --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Wymień klucz WireGuard (lub przełącz istniejący plik konta MASQUE na WireGuard)
+sing-box generate warp-wireguard --account-file warp.json --re-enroll
+
+# Wyrejestruj urządzenie w Cloudflare i usuń lokalny plik konta
+sing-box generate warp-wireguard --account-file warp.json --delete
+```
+
+`stdout` zawiera klucz prywatny punktu końcowego, a `--account-file` dodatkowo przechowuje token bearer zarządzania Cloudflare — przechowuj oba w bezpiecznym miejscu. Gdy Cloudflare przypisze tylko lokalny adres IPv4 lub tylko IPv6, wybieranie nieprzypisanej rodziny adresów na stosie przestrzeni użytkownika zgłosi brak lokalnego adresu.

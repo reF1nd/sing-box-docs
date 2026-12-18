@@ -100,6 +100,7 @@ title: ரூட்டிங் விதி
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: ரூட்டிங் விதி
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: ரூட்டிங் விதி
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ title: ரூட்டிங் விதி
 #### domain_regex
 
 வழக்கமான வெளிப்பாட்டைப் (regular expression) பயன்படுத்தி டொமைனைப் பொருத்து.
+
+#### domain_match_strategy
+
+இந்த விதியில் உள்ள டொமைன் நிபந்தனைகளால் (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex`, மற்றும் `preferred_by` டொமைன் பொருத்தம்) எந்த ஹோஸ்ட்பெயர் பொருத்தப்படுகிறது என்பதைத் தேர்ந்தெடுக்கிறது. தர்க்க விதிகள் (logical rules) தங்கள் உத்தியைக் குறிப்பிடாத துணை விதிகளுக்கு அதைக் கடத்துகின்றன.
+
+கிடைக்கும் மதிப்புகள்:
+
+- `as_is` (இயல்புநிலை): [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (அல்லது பெற்றோர் தர்க்க விதியின் உத்தியை) பெறும்.
+- `prefer_sniffhost`: கண்டறியப்பட்ட (sniffed) ஹோஸ்ட்பெயருக்கு முன்னுரிமை அளிக்கவும்; அது இல்லையெனில் அசல் இலக்கு டொமைனுக்கு மாறவும்.
+- `prefer_fqdn`: அசல் இலக்கு டொமைனுக்கு முன்னுரிமை அளிக்கவும்; அது இல்லையெனில் கண்டறியப்பட்ட ஹோஸ்ட்பெயருக்கு மாறவும்.
+- `fqdn_only`: அசல் இலக்கு டொமைனை மட்டுமே பொருத்தும்.
+- `sniffhost_only`: கண்டறியப்பட்ட ஹோஸ்ட்பெயரை மட்டுமே பொருத்தும்.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Clash பயன்முறையைப் பொருத்து.
 
 <Callout type="info">
 
-Android மற்றும் Apple இயங்குதளங்களின் வரைகலை கிளையன்ட்களில் மட்டுமே ஆதரிக்கப்படுகிறது.
+Android மற்றும் Apple தளங்களில் உள்ள வரைகலை கிளையன்ட்களிலும் Android கோரிலும் மட்டுமே ஆதரிக்கப்படுகிறது.
 
 </Callout>
 

@@ -18,8 +18,10 @@ title: HTTP
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // HTTP2 欄位 / QUIC 欄位
@@ -77,11 +79,33 @@ HTTP 版本。
 
 停用自動回退至較低的 HTTP 版本。
 
+#### h3_congestion_control
+
+選擇 HTTP/3 連線的本機傳送端壅塞控制演算法。僅適用於 HTTP/3。
+
+可用值：`new_reno`、`cubic`、`bbr`。HTTP 代理會在啟動時拒絕 `none`。
+
+省略此欄位時，用戶端與伺服器端皆預設使用 BBR（在此分支版本中）。BBR 使用 Standard 設定檔；不公開設定檔與頻寬參數。此設定僅影響本地傳送，因此通訊雙方可選擇不同的演算法。
+
+設定此欄位時，`version` 必須明確設為 `3`。不包含 QUIC 支援的建置會拒絕此設定。
+
+此欄位不會變更版本回退行為。用戶端回退仍由 `disable_version_fallback` 控制；回退至 HTTP/1 或 HTTP/2 後，此設定不會生效。
+
 #### connection_rotation_interval
 
 <Callout type="info" title="自 sing-box 1.15.0 起" />
 
 請參閱 [HTTP 用戶端](/configuration/shared/http-client/#connection_rotation_interval)了解 HTTP/2 與 HTTP/3 連線輪換。
+
+#### udp_fast_open
+
+透過 `connect-udp` 傳送 UDP 封包時，不等待代理伺服器的回應。預設停用。
+
+請求送出後隧道即進入就緒狀態；回應會在交握逾時內於背景非同步驗證。被拒絕或逾時的請求（例如 `407` 或 `405`）會關閉串流，並在後續讀寫時回報為連線錯誤而非撥號錯誤。版本回退不受影響。
+
+對於 HTTP/3，用戶端仍會等待伺服器的 SETTINGS，以確認是否能使用 QUIC datagram。對於尚未接受的請求串流，不緩衝 datagram 的伺服器可能會捨棄提前送出的 QUIC datagram。
+
+僅影響 `connect-udp`；TCP `CONNECT` 始終會等待回應。
 
 #### tls
 

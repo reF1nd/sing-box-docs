@@ -100,6 +100,7 @@ title: روٹ اصول
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: روٹ اصول
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: روٹ اصول
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ title: روٹ اصول
 #### domain_regex
 
 ریگولر ایکسپریشن استعمال کرتے ہوئے ڈومین میچ کریں۔
+
+#### domain_match_strategy
+
+منتخب کرتا ہے کہ اس اصول میں ڈومین شرائط (`domain`، `domain_suffix`، `domain_keyword`، `domain_regex`، اور `preferred_by` ڈومین میچنگ) کس ہوسٹ نام سے میل کھائیں گی۔ منطقی اصول اپنی حکمتِ عملی ان چائلڈ اصولوں کو منتقل کرتے ہیں جنہوں نے کوئی حکمتِ عملی متعین نہیں کی ہوتی۔
+
+دستیاب اقدار:
+
+- `as_is` (پہلے سے طے شدہ): [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (یا پیرنٹ منطقی اصول کی حکمتِ عملی) کو وراثت میں حاصل کریں۔
+- `prefer_sniffhost`: اسنف کیے گئے ہوسٹ نام کو ترجیح دیں، اور ناکامی پر اصل منزل کے ڈومین پر فال بیک کریں۔
+- `prefer_fqdn`: اصل منزل کے ڈومین کو ترجیح دیں، اور ناکامی پر اسنف کیے گئے ہوسٹ نام پر فال بیک کریں۔
+- `fqdn_only`: صرف اصل منزل کے ڈومین سے میل کھائیں۔
+- `sniffhost_only`: صرف اسنف کیے گئے ہوسٹ نام سے میل کھائیں۔
 
 #### geosite
 
@@ -433,7 +449,7 @@ Clash موڈ میچ کریں۔
 
 <Callout type="info">
 
-صرف Android اور Apple پلیٹ فارمز پر گرافیکل کلائنٹس میں حمایت یافتہ۔
+صرف Android اور Apple پلیٹ فارمز کے گرافیکل کلائنٹس اور Android کور میں حمایت یافتہ۔
 
 </Callout>
 

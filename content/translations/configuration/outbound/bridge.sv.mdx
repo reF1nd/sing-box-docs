@@ -36,7 +36,8 @@ inte kan routas.
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -77,3 +78,12 @@ Stöds endast på Linux.
 Startindex för regler i Linux iproute2.
 
 `100` används som standard.
+
+#### domain_resolver
+
+Ange den domänresolver som används för att lösa oupplösta domänmål när denna
+utgående väljs för L3-vidarebefordran.
+
+Detta alternativ använder samma format som [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+När det inte är angivet används standard-DNS.

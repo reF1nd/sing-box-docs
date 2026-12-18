@@ -24,6 +24,12 @@ title: Règle headless
 
 </Callout>
 
+### domain_match_strategy
+
+Les règles par défaut et logiques au format source prennent en charge `domain_match_strategy`. Les règles logiques transmettent leur stratégie aux règles enfants qui n’en spécifient pas; sinon, la valeur par défaut au niveau du routage s’applique.
+
+Le format binaire actuel des ensembles de règles ne peut pas conserver une stratégie explicite. La compilation de telles règles retourne une erreur; utilisez le format source. Sous iOS, ces règles source demeurent en mémoire au lieu d’être converties en stockage mmap.
+
 ### Structure
 
 ```json
@@ -252,7 +258,7 @@ Correspond au nom de paquet Android par expression régulière.
 
 <Callout type="info">
 
-Pris en charge uniquement dans les clients graphiques sur Android et les plateformes Apple.
+Pris en charge uniquement dans les clients graphiques sur les plateformes Android et Apple ainsi que dans le noyau Android.
 
 </Callout>
 

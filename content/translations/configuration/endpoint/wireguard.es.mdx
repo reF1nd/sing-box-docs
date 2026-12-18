@@ -5,7 +5,7 @@ title: WireGuard
 <Callout type="info" title="Cambios en sing-box 1.15.0">
 
 - ➕ [peers.tag](#peerstag)
-- ⏳ [peers.allowed_ips](#peersallowed_ips)
+- ➕ [peers.allowed_ips](#peersallowed_ips) (conservado en el fork reF1nd con compatibilidad mixta con etiquetas de par)
 - ➕ [on_demand](#on_demand)
 - ➕ [Opciones de etiqueta](#tag-options)
 
@@ -26,24 +26,24 @@ title: WireGuard
   "type": "wireguard",
   "tag": "wg-ep",
   
+  // "tcp_congestion_control": "bbr",
   "system": false,
   "name": "",
+  "gso": false,
   "mtu": 1408,
   "address": [],
   "private_key": "",
   "listen_port": 10000,
   "peers": [
     {
-      "tag": "",
+      "tag": "peer-a",
       "address": "127.0.0.1",
       "port": 10001,
       "public_key": "",
       "pre_shared_key": "",
+      "allowed_ips": ["10.1.0.0/16"],
       "persistent_keepalive_interval": 0,
-      "reserved": [0, 0, 0],
-
-      // Obsoleto
-      "allowed_ips": []
+      "reserved": [0, 0, 0]
     }
   ],
 
@@ -51,6 +51,7 @@ title: WireGuard
 
   "workers": 0,
   "on_demand": false,
+  "inner_domain_resolver": "", // o {}
  
   ... // Campos de marcación
 }
@@ -64,15 +65,45 @@ Puedes omitir los corchetes del array JSON [] cuando el contenido tiene un solo 
 
 ### Campos
 
+#### tcp_congestion_control
+
+Selecciona el controlador de congestión para el emisor local en la pila TCP interna de Go de este endpoint.
+
+Valores disponibles: `reno`, `cubic`, `bbr`. Si se omite el campo, se utiliza el valor predeterminado, BBR (en este fork). No se admiten valores vacíos ni `none`.
+
+Solo afecta a las conexiones TCP terminadas o iniciadas por la pila TCP interna de Go de este endpoint. No afecta al TCP del kernel, al TCP reenviado en L3, a UDP ni al QUIC interno. Los pares pueden seleccionar algoritmos diferentes. Esta configuración solo afecta a los datos enviados por este endpoint: las cargas a través de conexiones TCP que inicia por el túnel y, cuando los pares enrutan tráfico a través de este endpoint, los datos TCP que su pila interna envía de vuelta a esos pares.
+
+Se permite tanto con `system: false` como con `system: true`, pero solo se aplica a las conexiones gestionadas por la pila TCP interna de Go. Habilitar la interfaz del sistema no hace que esta configuración afecte al TCP del kernel.
+
+Cambiar de algoritmo no garantiza un mayor rendimiento; pruébelo en la ruta de red real.
+
 #### system
 
 Usa la interfaz del sistema.
 
 Requiere privilegios y no puede entrar en conflicto con las interfaces del sistema existentes.
 
+Para redes L3 con múltiples pares en las que estos acceden directamente a servicios vinculados a las direcciones de la interfaz WireGuard de este endpoint (conservando la IP de origen real del túnel de cada par), configure explícitamente `peers[].allowed_ips` para esos pares a fin de que los paquetes entrantes coincidentes se entreguen directamente a la interfaz del sistema en lugar de redirigirse a una pila de par en espacio de usuario.
+
 #### name
 
 Nombre personalizado de la interfaz del sistema.
+
+#### gso
+
+<Callout type="info">
+
+Solo compatible con Linux.
+
+</Callout>
+
+Intenta habilitar la descarga genérica de segmentación (GSO) para la interfaz del sistema.
+
+Habilitado de forma predeterminada cuando `system` es `true`. Establézcalo en `false` para deshabilitarlo.
+
+Esta opción no tiene efecto cuando `system` es `false`.
+
+Esto controla la interfaz del sistema. Para el socket UDP utilizado para llegar a los pares, consulte `udp_gso` en [Campos de marcación](/configuration/shared/dial/#udp_gso).
 
 #### mtu
 
@@ -109,9 +140,9 @@ Lista de pares de WireGuard.
 
 <Callout type="info" title="Desde sing-box 1.15.0" />
 
-La etiqueta del par.
+La etiqueta del par, utilizada por [Opciones de etiqueta](#tag-options) (`peer`) para seleccionar explícitamente un par en las referencias salientes.
 
-Entra en conflicto con `allowed_ips`.
+No debe estar vacía cuando está presente y debe ser única dentro del endpoint. Se puede configurar junto con [peers.allowed_ips](#peersallowed_ips). En el modo de enrutamiento explícito (cuando algún par especifica `allowed_ips`), los pares que omitan `allowed_ips` deben configurar una `tag` no vacía.
 
 #### peers.address
 
@@ -133,14 +164,17 @@ Clave precompartida del par de WireGuard.
 
 #### peers.allowed_ips
 
-<Callout type="error" title="Obsoleto en sing-box 1.15.0">
+<Callout type="info" title="Conservado en el fork reF1nd">
 
-`allowed_ips` está obsoleto y se eliminará en sing-box 1.17.0;
-consulta [Migración](/migration/#migrate-wireguard-allowed-ips).
+A diferencia del upstream sing-box 1.15.0 (que marca `allowed_ips` como obsoleto para eliminarlo en 1.17.0), el fork reF1nd conserva permanentemente `peers[].allowed_ips` sin advertencia de obsolescencia y admite combinarlo con [peers.tag](#peerstag) dentro del mismo endpoint. Consulte [IP permitidas y selección de pares de WireGuard](/migration/#migrate-wireguard-allowed-ips).
 
 </Callout>
 
-IP permitidas de WireGuard.
+Lista de prefijos IP enrutados hacia y aceptados desde este par (CryptoKey Routing, coincidencia de prefijo más largo).
+
+- **Todos los pares omiten `allowed_ips`** (modo compatible con upstream): el primer par recibe automáticamente `0.0.0.0/0` y `::/0`, y los pares siguientes utilizan pilas de par independientes en espacio de usuario.
+- **Cualquier par especifica `allowed_ips` no vacío** (modo de enrutamiento explícito / mixto): el primer par ya no recibe rutas predeterminadas implícitas. Los pares con `allowed_ips` participan en la tabla de enrutamiento principal del túnel (incluida la entrega a la interfaz con `system: true` y la coincidencia con `preferred_by`); los pares que omitan `allowed_ips` deben establecer una `tag` no vacía y actúan como pares salientes puros seleccionados por etiqueta.
+- Un par puede especificar tanto `allowed_ips` como `tag`. Se rechazan los arreglos vacíos explícitos (`allowed_ips: []`) o `null`.
 
 #### peers.persistent_keepalive_interval
 
@@ -163,6 +197,18 @@ Se usa el número de CPU de forma predeterminada.
 <Callout type="info" title="Desde sing-box 1.15.0" />
 
 Permite desconectar el endpoint cuando sea necesario.
+
+#### inner_domain_resolver
+
+Establece el resolutor DNS utilizado para resolver los nombres de dominio de destino de las conexiones que pasan por el túnel WireGuard.
+
+También se utiliza para resolver destinos de dominio sin resolver cuando este endpoint se selecciona para reenvío L3.
+
+Esta opción utiliza el mismo formato que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Cuando no se establece, se aplican las reglas de enrutamiento DNS existentes y el DNS predeterminado.
+
+Esta opción no afecta a la resolución de la dirección del par de WireGuard, que continúa utilizando `domain_resolver` de los campos de marcación.
 
 ### Campos de UDP NAT
 
@@ -188,4 +234,44 @@ Consulta [Opciones de etiqueta](/configuration/shared/tag-options/) para ver su 
 
 La etiqueta del par que se va a usar.
 
-De forma predeterminada, se usa el primer par.
+Cuando todos los pares omiten `allowed_ips`, omitir `peer` enruta a través del primer par de forma predeterminada. Cuando se configuran `allowed_ips` explícitos, las referencias salientes simples enrutan mediante la tabla `allowed_ips` explícita del endpoint, mientras que especificar `peer` enruta los destinos no locales dinámicamente según la IP de destino resuelta (el tráfico dirigido a las propias direcciones de túnel activas de este endpoint se sigue gestionando localmente primero):
+
+- Los destinos pertenecientes al par seleccionado en la tabla `allowed_ips` de prefijo más largo del endpoint utilizan el dispositivo de túnel principal (incluido `system: true`).
+- Otros destinos remotos (sin coincidencia o pertenecientes a otro par) utilizan la pila independiente en espacio de usuario de ese par.
+- Para los pares que configuran tanto `allowed_ips` como `tag`, su pila independiente en espacio de usuario está restringida a **solo salida** (se crea de forma diferida bajo demanda; las conexiones entrantes no solicitadas desde IP de origen fuera de `allowed_ips` se descartan). Los pares que omiten `allowed_ips` conservan el comportamiento bidireccional de pila de par de upstream.
+- Las asociaciones UDP no conectadas enrutan cada datagrama remoto por destino entre el socket principal y los sockets de los pares (los puertos de origen pueden diferir entre pilas o familias IP); escribir hacia las propias direcciones de túnel locales de este endpoint a través de una asociación UDP remota establecida se rechaza.
+
+### Generar una configuración WireGuard de Cloudflare WARP
+
+Puede registrar un dispositivo Cloudflare WARP e imprimir un fragmento JSON listo para usar del endpoint `wireguard` mediante la CLI (estableciendo explícitamente `mtu: 1280`, el puerto de par predeterminado `2408`, omitiendo `allowed_ips` para usar el modo de enrutamiento predeterminado y decodificando los bytes `reserved` de `client_id` cuando se proporcionan):
+
+```bash
+sing-box generate warp-wireguard --accept-tos
+```
+
+Para un endpoint externo IPv6 (`-6`/`--ipv6`), una licencia WARP+ (`--license <key>`) o Cloudflare Zero Trust (`--jwt <token>`, mutuamente excluyente con `--license`):
+
+```bash
+sing-box generate warp-wireguard -6 --accept-tos
+sing-box generate warp-wireguard --license <warp-plus-license> --accept-tos
+sing-box generate warp-wireguard --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+De forma predeterminada, el registro no guarda estado. Pase `--account-file <path>` (permisos `0600` en Unix y una DACL protegida solo para el propietario en Windows) para conservar las credenciales y reutilizarlas posteriormente al actualizar la configuración, vincular una licencia, rotar la clave o cambiar de túnel (`--re-enroll`), o dar de baja el dispositivo en la nube (`--delete`):
+
+```bash
+# Registrar y guardar credenciales
+sing-box generate warp-wireguard --account-file warp.json --accept-tos
+
+# Reutilizar la cuenta guardada para cambiar la familia del endpoint externo, vincular WARP+ o renombrar
+sing-box generate warp-wireguard --account-file warp.json -6
+sing-box generate warp-wireguard --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Rotar la clave WireGuard (o cambiar un archivo de cuenta MASQUE existente a WireGuard)
+sing-box generate warp-wireguard --account-file warp.json --re-enroll
+
+# Dar de baja el dispositivo en Cloudflare y eliminar el archivo de cuenta local
+sing-box generate warp-wireguard --account-file warp.json --delete
+```
+
+`stdout` contiene la clave privada del endpoint y `--account-file` contiene además el token portador de gestión de Cloudflare: mantenga ambos confidenciales. Cuando Cloudflare asigna únicamente direcciones locales IPv4 o únicamente IPv6, marcar hacia la familia de direcciones no asignada en la pila en espacio de usuario informará la falta de una dirección local.

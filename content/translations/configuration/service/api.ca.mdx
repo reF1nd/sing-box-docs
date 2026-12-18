@@ -12,6 +12,14 @@ Android (mitjançant la funció de control remot), o des del
 
 El servidor també accepta peticions [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md).
 
+El client `sing-box api` integrat pot consultar aquest servei. Per al diagnòstic d’eBPF en temps
+d’execució, utilitza `sing-box api ebpf`; afegeix `--deep` per a la inspecció sota demanda dels
+programes i mapes propis. Consulta [resolució de problemes d’eBPF](/manual/misc/ebpf-troubleshooting/).
+
+Quan l’[observabilitat experimental](/configuration/experimental/observability/) està activada,
+l’API HTTP dedicada `/observability/v1` també es munta en aquest servei d’escolta i utilitza el
+mateix `secret` i la mateixa configuració TLS.
+
 ### Estructura [#structure]
 
 ```json

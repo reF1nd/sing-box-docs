@@ -5,7 +5,7 @@ title: WireGuard
 <Callout type="info" title="Változások a sing-box 1.15.0 verziójában">
 
 - ➕ [peers.tag](#peerstag)
-- ⏳ [peers.allowed_ips](#peersallowed_ips)
+- ➕ [peers.allowed_ips](#peersallowed_ips) (a reF1nd forkban megtartva, vegyes partnercímke-támogatással)
 - ➕ [on_demand](#on_demand)
 - ➕ [Címkebeállítások](#tag-options)
 
@@ -26,24 +26,24 @@ title: WireGuard
   "type": "wireguard",
   "tag": "wg-ep",
   
+  // "tcp_congestion_control": "bbr",
   "system": false,
   "name": "",
+  "gso": false,
   "mtu": 1408,
   "address": [],
   "private_key": "",
   "listen_port": 10000,
   "peers": [
     {
-      "tag": "",
+      "tag": "peer-a",
       "address": "127.0.0.1",
       "port": 10001,
       "public_key": "",
       "pre_shared_key": "",
+      "allowed_ips": ["10.1.0.0/16"],
       "persistent_keepalive_interval": 0,
-      "reserved": [0, 0, 0],
-
-      // Elavult
-      "allowed_ips": []
+      "reserved": [0, 0, 0]
     }
   ],
 
@@ -51,6 +51,7 @@ title: WireGuard
 
   "workers": 0,
   "on_demand": false,
+  "inner_domain_resolver": "", // vagy {}
  
   ... // Dial-mezők
 }
@@ -64,15 +65,45 @@ Ha a tartalom csak egy elemből áll, a JSON-tömb [] jelölés elhagyható
 
 ### Mezők [#fields]
 
+#### tcp_congestion_control
+
+Kiválasztja a helyi küldő torlódásvezérlő algoritmusát ennek a végpontnak a belső Go TCP-vermében.
+
+Elérhető értékek: `reno`, `cubic`, `bbr`. A mező elhagyása az alapértelmezett BBR értéket használja (ebben a forkban). Az üres értékek és a `none` nem támogatottak.
+
+Csak az ennek a végpontnak a belső Go TCP-verme által lezárt vagy kezdeményezett TCP-kapcsolatokat érinti. Nem érinti a kernel TCP-t, az L3-szinten továbbított TCP-t, az UDP-t és a belső QUIC-ot. A felek eltérő algoritmusokat választhatnak. A beállítás csak az e végpont által küldött adatokat érinti: az alagúton keresztül általa kezdeményezett TCP-kapcsolatok feltöltési adatait, valamint amikor a partnerek ezen a végponton keresztül irányítják a forgalmat, a belső verme által e partnereknek visszaküldött TCP-adatokat.
+
+Mind `system: false`, mind `system: true` esetén engedélyezett, de kizárólag a belső Go TCP-verem által kezelt kapcsolatokra vonatkozik. A rendszerinterfész engedélyezésével ez a beállítás továbbra sem érinti a kernel TCP-t.
+
+Az algoritmus módosítása nem garantál nagyobb átviteli sebességet; tesztelje a tényleges hálózati útvonalon.
+
 #### system
 
 Rendszerinterfész használata.
 
 Jogosultságot igényel, és nem ütközhet meglévő rendszerinterfészekkel.
 
+Többpartneres L3-hálózatok esetén, ahol a partnerek közvetlenül érik el ennek a végpontnak a WireGuard-interfészcímeire kötött szolgáltatásokat (megőrizve az egyes partnerek valódi forrás alagút-IP-címét), adjon meg kifejezett `peers[].allowed_ips` értékeket ezekhez a partnerekhez, így a megfelelő bejövő csomagok közvetlenül a rendszerinterfészhez jutnak a felhasználói terű partnerveremre történő átirányítás helyett.
+
 #### name
 
 A rendszerinterfész egyéni neve.
+
+#### gso
+
+<Callout type="info">
+
+Csak Linux rendszeren támogatott.
+
+</Callout>
+
+Megpróbálja engedélyezni az általános szegmentálási tehermentesítést (generic segmentation offload) a rendszerinterfészen.
+
+Alapértelmezés szerint engedélyezett, ha a `system` értéke `true`. Állítsa `false` értékre a letiltáshoz.
+
+Ez az opció nincs hatással, ha a `system` értéke `false`.
+
+Ez a beállítás a rendszerinterfészt szabályozza. A partnerek eléréséhez használt UDP-socket esetében lásd az `udp_gso` opciót a [Dial-mezők](/configuration/shared/dial/#udp_gso) szakaszban.
 
 #### mtu
 
@@ -109,9 +140,9 @@ A WireGuard-társak listája.
 
 <Callout type="info" title="A sing-box 1.15.0 verziója óta" />
 
-A társ címkéje.
+A partner címkéje, amelyet a [Címkeopciók](#tag-options) (`peer`) egy partner kifejezett kiválasztásához használnak a kimenő hivatkozásokban.
 
-Ütközik az `allowed_ips` mezővel.
+Megadáskor nem lehet üres, és a végponton belül egyedinek kell lennie. Együtt konfigurálható a [peers.allowed_ips](#peersallowed_ips) mezővel. Kifejezett útválasztási módban (amikor bármelyik partner megad `allowed_ips` értéket) az `allowed_ips` mezőt elhagyó partnereknek nem üres `tag` értéket kell megadniuk.
 
 #### peers.address
 
@@ -133,14 +164,17 @@ A WireGuard-társ előre megosztott kulcsa.
 
 #### peers.allowed_ips
 
-<Callout type="error" title="Elavulttá vált a sing-box 1.15.0 verziójában">
+<Callout type="info" title="A reF1nd forkban megtartva">
 
-Az `allowed_ips` elavult, és a sing-box 1.17.0 verziójában eltávolításra kerül;
-lásd: [Migráció](/migration/#migrate-wireguard-allowed-ips).
+Az upstream sing-box 1.15.0 verzióval ellentétben (amely elavulttá teszi az `allowed_ips` mezőt az 1.17.0-s eltávolításhoz), a reF1nd fork elavultsági figyelmeztetés nélkül véglegesen megtartja a `peers[].allowed_ips` mezőt, és támogatja annak vegyes használatát a [peers.tag](#peerstag) mezővel ugyanazon a végponton belül. Lásd: [WireGuard engedélyezett IP-címek és partnerválasztás](/migration/#migrate-wireguard-allowed-ips).
 
 </Callout>
 
-WireGuard engedélyezett IP-k.
+Az ehhez a partnerhez irányított és tőle elfogadott IP-előtagok listája (CryptoKey Routing, leghosszabb előtag szerinti egyezés).
+
+- **Minden partner elhagyja az `allowed_ips` mezőt** (upstream-kompatibilis mód): az első partner automatikusan megkapja a `0.0.0.0/0` és `::/0` tartományokat, a további partnerek pedig független, felhasználói terű partnervermeket használnak.
+- **Bármelyik partner nem üres `allowed_ips` értéket ad meg** (kifejezett / vegyes útválasztási mód): az első partner többé nem kap hallgatólagos alapértelmezett útvonalakat. Az `allowed_ips` mezővel rendelkező partnerek részt vesznek az elsődleges alagút-útválasztási táblában (beleértve a `system: true` interfészre történő kézbesítést és a `preferred_by` egyezést); az `allowed_ips` mezőt elhagyó partnereknek nem üres `tag` értéket kell megadniuk, és tisztán címke alapján kiválasztott kimenő partnerként működnek.
+- Egy partner egyszerre megadhat `allowed_ips` és `tag` értéket is. A kifejezetten üres tömbök (`allowed_ips: []`) és a `null` értékek nem elfogadottak.
 
 #### peers.persistent_keepalive_interval
 
@@ -163,6 +197,18 @@ Alapértelmezés szerint a CPU-k száma.
 <Callout type="info" title="A sing-box 1.15.0 verziója óta" />
 
 Lehetővé teszi a végpont szükség szerinti bontását.
+
+#### inner_domain_resolver
+
+Beállítja a WireGuard-alagúton áthaladó kapcsolatok cél domainneveinek feloldásához használt DNS-feloldót.
+
+Akkor is ezt használja a feloldatlan domain típusú célok feloldására, amikor ezt a végpontot L3-továbbításra választják ki.
+
+Ez az opció a [domain_resolver](/configuration/shared/dial/#domain_resolver) mezővel azonos formátumot használ.
+
+Ha nincs megadva, a meglévő DNS-útválasztási szabályok és az alapértelmezett DNS érvényesülnek.
+
+Ez az opció nem érinti a WireGuard-partnerek címének feloldását, amely továbbra is a Dial-mezők `domain_resolver` beállítását használja.
 
 ### UDP NAT-mezők [#udp-nat-fields]
 
@@ -188,4 +234,44 @@ A használatot lásd: [Címkebeállítások](/configuration/shared/tag-options/)
 
 A használandó társ címkéje.
 
-Alapértelmezés szerint az első társ kerül felhasználásra.
+Ha minden partner elhagyja az `allowed_ips` mezőt, a `peer` elhagyása alapértelmezés szerint az első partneren keresztül irányítja a forgalmat. Kifejezett `allowed_ips` beállítás esetén az egyszerű kimenő hivatkozások a végpont kifejezett `allowed_ips` táblája alapján irányítják a forgalmat, míg a `peer` megadása dinamikusan, a feloldott cél-IP-cím alapján irányítja a nem helyi célokat (a végpont saját, aktív alagútcímeire irányuló forgalom továbbra is először helyben kerül feldolgozásra):
+
+- A kiválasztott partnerhez tartozó célok a végpont leghosszabb előtag szerinti `allowed_ips` táblájában az elsődleges alagúteszközt használják (beleértve a `system: true` módot is).
+- Más távoli célok (nem egyező vagy másik partnerhez tartozó célok) az adott partner független, felhasználói terű vermét használják.
+- Azon partnerek esetében, amelyek az `allowed_ips` és a `tag` mezőt is konfigurálják, a független, felhasználói terű vermük **csak kimenő** forgalomra korlátozódik (igény szerint, késleltetetten jön létre; az `allowed_ips` tartományon kívüli forrás-IP-címekről érkező, kéretlen bejövő kapcsolatok elvetésre kerülnek). Az `allowed_ips` mezőt elhagyó partnerek megőrzik az upstream kétirányú partnerverem-viselkedését.
+- A nem csatlakoztatott (unconnected) UDP-társítások célonként irányítják az egyes távoli datagramokat az elsődleges és a partneri socketek között (a forrásportok eltérhetnek az egyes vermeken vagy IP-címcsaládokban); a rendszer elutasítja a végpont saját, helyi alagútcímeire történő írást egy már létrehozott távoli UDP-társításon keresztül.
+
+### Cloudflare WARP WireGuard konfiguráció generálása
+
+A parancssoron (CLI) keresztül regisztrálhat egy Cloudflare WARP eszközt, és közvetlenül felhasználható `wireguard` végpont JSON-részletet írhat ki (kifejezetten beállítva az `mtu: 1280` és az alapértelmezett `2408` partnerport értékeket, elhagyva az `allowed_ips` mezőt az alapértelmezett útválasztási mód használatához, valamint dekódolva a `reserved` bájtokat a `client_id` értékből, ha meg van adva):
+
+```bash
+sing-box generate warp-wireguard --accept-tos
+```
+
+IPv6 külső végpont (`-6`/`--ipv6`), WARP+ licenc (`--license <key>`) vagy Cloudflare Zero Trust (`--jwt <token>`, kölcsönösen kizárja a `--license` kapcsolót) használatához:
+
+```bash
+sing-box generate warp-wireguard -6 --accept-tos
+sing-box generate warp-wireguard --license <warp-plus-license> --accept-tos
+sing-box generate warp-wireguard --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Alapértelmezés szerint a regisztráció állapotmentes. Adja meg a `--account-file <path>` kapcsolót (Unix alatt `0600` jogosultsággal, Windows alatt csak a tulajdonos számára hozzáférhető védett DACL-lel mentve) a hitelesítő adatok megőrzéséhez későbbi konfigurációfrissítéshez, licenctársításhoz, kulcscseréhez/alagútváltáshoz (`--re-enroll`) vagy a felhős eszköz törléséhez (`--delete`):
+
+```bash
+# Regisztráció és hitelesítő adatok mentése
+sing-box generate warp-wireguard --account-file warp.json --accept-tos
+
+# Mentett fiók újrafelhasználása a külső végpont címcsaládjának váltásához, WARP+ társításához vagy átnevezéshez
+sing-box generate warp-wireguard --account-file warp.json -6
+sing-box generate warp-wireguard --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# WireGuard-kulcs lecserélése (vagy meglévő MASQUE-fiókfájl átállítása WireGuardra)
+sing-box generate warp-wireguard --account-file warp.json --re-enroll
+
+# Eszköz törlése a Cloudflare-ből és a helyi fiókfájl eltávolítása
+sing-box generate warp-wireguard --account-file warp.json --delete
+```
+
+A `stdout` a végpont titkos kulcsát tartalmazza, a `--account-file` pedig emellett a Cloudflare kezelési bearer tokenjét is – mindkettőt kezelje bizalmasan. Ha a Cloudflare csak IPv4 vagy csak IPv6 helyi címeket oszt ki, a ki nem osztott címcsalád tárcsázása a felhasználói terű vermen a helyi cím hiányát jelző hibát ad vissza.

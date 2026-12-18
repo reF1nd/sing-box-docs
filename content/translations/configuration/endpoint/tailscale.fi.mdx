@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // tai {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // tai {}
 
   ... // Dial-kentät
 }
@@ -204,6 +207,10 @@ Ohita koordinointipalvelimen tarjoamat DERP-alueet.
 
 [Dial-kentät](/configuration/shared/dial/), joita käytetään suoriin yhteyksiin muihin solmuihin.
 
+`wireguard_dialer.udp_gso` ohjaa UDP GSO:ta suorien vertaispistokkeiden (ja `wireguard_dialer.detour`-UDP-pistokkeiden) osalta ylätason Dial-kentistä riippumatta.
+
+`wireguard_dialer.detour` on ristiriidassa `listen_port`- ja `relay_server_port`-asetusten kanssa.
+
 #### listen_port
 
 <Callout type="info" title="sing-box 1.14.0:sta alkaen" />
@@ -220,6 +227,18 @@ Portti, jota kuunnellaan muilta Tailscale-solmuilta saapuvia välitysyhteyksiä 
 
 Välityspalvelimelle ilmoitettavat staattiset päätepisteet.
 
+#### tcp_congestion_control
+
+Valitsee ruuhkanhallinta-algoritmin paikalliselle lähettäjälle tämän päätepisteen sisäisessä Go TCP -pinossa.
+
+Käytettävissä olevat arvot: `reno`, `cubic`, `bbr`. Kentän pois jättäminen käyttää oletusarvoa BBR (tässä haarassa). Tyhjiä arvoja ja arvoa `none` ei tueta.
+
+Vaikuttaa vain tämän päätepisteen sisäisen Go TCP -pinon päättämiin tai käynnistämiin TCP-yhteyksiin. Se ei vaikuta ytimen TCP-liikenteeseen, L3-tasolla välitettyyn TCP-liikenteeseen, UDP-liikenteeseen eikä sisempään QUIC-liikenteeseen. Vertaiset voivat valita eri algoritmit. Asetus vaikuttaa vain tämän päätepisteen lähettämään dataan; esimerkiksi kun päätepiste toimii poistumissolmuna (exit node) tai aliverkkoreitittimenä (subnet router), se ohjaa sisäisen pinon tailnet-vertaisille takaisin lähettämää TCP-dataa.
+
+Sallittu sekä arvolla `system_interface: false` että `system_interface: true`, mutta vaikuttaa vain sisäisen Go TCP -pinon käsittelemiin yhteyksiin. Järjestelmärajapinnan käyttöönotto ei ulota tätä asetusta ytimen TCP-liikenteeseen.
+
+Algoritmin vaihtaminen ei takaa suurempaa siirtonopeutta; testaa varsinaisella verkkoreitillä.
+
 #### system_interface
 
 Luo järjestelmän TUN-verkkoliitäntä Tailscalelle.
@@ -227,6 +246,22 @@ Luo järjestelmän TUN-verkkoliitäntä Tailscalelle.
 #### system_interface_name
 
 Mukautettu TUN-liitännän nimi. Oletuksena käytetään nimeä `tailscale` (tai macOS:ssä `utun`).
+
+#### system_interface_gso
+
+<Callout type="info">
+
+Tuettu vain Linuxissa.
+
+</Callout>
+
+Yrittää ottaa käyttöön yleisen segmentoinnin purun (GSO, generic segmentation offload) järjestelmärajapinnalle.
+
+Oletuksena käytössä, kun `system_interface` on `true`. Aseta arvoksi `false` poistaaksesi sen käytöstä.
+
+Tällä asetuksella ei ole vaikutusta, kun `system_interface` on `false`.
+
+Tämä asetus ohjaa järjestelmärajapintaa. Vertaisiin yhteyden muodostamiseen käytettyjen UDP-pistokkeiden osalta katso `wireguard_dialer.udp_gso` ([Dial-kentät](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ Oletuksena käytetään arvoa `Taildrop`.
 
 Salli päätepisteen yhteyden katkaiseminen tarvittaessa.
 
+Aktiiviset lähtevät yhteydet (mukaan lukien `exit_node`-tunnistevalinnasta johdetut lähtevät), käynnissä olevat kyselyt tähän päätepisteeseen viittaavalta [Tailscale DNS -palvelimelta](/configuration/dns/server/tailscale/) sekä käynnissä olevat pyynnöt [Tailscale-varmennepalveluntarjoajalta](/configuration/shared/certificate-provider/tailscale/) ylläpitävät tarvepohjaista (on-demand) aktiivisuutta ja lykkäävät keskeyttämistä, kunnes päätepiste on toimeton. `ssh_server` ja `taildrop_directory` eivät pidä pysyviä varauksia (lease) toimettomina ollessaan.
+
+#### inner_domain_resolver
+
+Määrittää DNS-nimenselvittäjän, jota käytetään Tailscale-tunnelin läpi kulkevien yhteyksien kohdeverkkotunnusten selvittämiseen.
+
+Sitä käytetään myös selvittämättömien verkkotunnuskohteiden selvittämiseen, kun tämä päätepiste valitaan L3-edelleenlähetykseen.
+
+Tämä asetus käyttää samaa muotoa kuin [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Jos asetusta ei ole määritetty, sovelletaan olemassa olevia DNS-reitityssääntöjä ja oletus-DNS:ää.
+
+Tämä asetus ei vaikuta ohjaustason osoitteiden selvittämiseen, jossa käytetään edelleen Dial-kenttien `domain_resolver`-asetusta.
+
 ### Dial-kentät [#dial-fields]
 
 <Callout type="info">
 
-Tailscale-päätepisteiden Dial-kentät ohjaavat vain yhteyden muodostamista ohjaustasoon eivätkä liity varsinaisiin yhteyksiin.
+Tailscale-päätepisteiden Dial-kentät ohjaavat vain sitä, miten päätepiste muodostaa yhteyden ohjaustasoon, eivätkä ne vaikuta varsinaisiin yhteyksiin. Suorat vertaisten UDP-yhteydet (mukaan lukien `udp_gso`) määritetään asetuksella [wireguard_dialer](#wireguard_dialer).
 
 </Callout>
 

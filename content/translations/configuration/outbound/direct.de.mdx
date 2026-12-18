@@ -20,6 +20,8 @@ Der `direct`-Outbound sendet Anfragen direkt.
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Dial-Felder
 }
@@ -47,6 +49,21 @@ Die Felder zum Überschreiben des Ziels sind seit sing-box 1.11.0 veraltet und w
 
 Überschreibt den Zielport der Verbindung.
 
+#### direct_domain_strategy
+
+Verfügbare Werte: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (oder leer / `as_is`, um Adressen unverändert beizubehalten).
+
+Steuert die Sortierung oder Filterung von IP-Adressfamilien beim Verbindungsaufbau über dieses `direct`-Ausgehend. Wenn Zieladressen noch nicht aufgelöst sind, werden Domain-Ziele zuerst über `domain_resolver` (oder den Standard-DNS) aufgelöst; `prefer_ipv4` / `prefer_ipv6` sortieren Adressen stabil nach Familie um, während `ipv4_only` / `ipv6_only` Adressen filtern und fehlschlagen, wenn keine übereinstimmen.
+
+#### proxy_protocol
+
+Schreibt das [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) in den Verbindungs-Header.
+
+Der Protokollwert kann `1` oder `2` sein.
+
 ### Dial-Felder [#dial-fields]
+
+Das Feld `domain_resolver` wird auch zum Auflösen unaufgelöster Domain-Ziele verwendet,
+wenn Direct für die L3-ICMP-Weiterleitung ausgewählt wird.
 
 Details findest du unter [Dial-Felder](/configuration/shared/dial/).

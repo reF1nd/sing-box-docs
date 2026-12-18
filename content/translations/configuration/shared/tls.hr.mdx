@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ Vrijednosti:
 Podržana polja:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ Podržana polja:
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 Nepodržana polja:
@@ -277,9 +282,21 @@ Ne šalje naziv poslužitelja u poruci ClientHello.
 
 #### server_name
 
-Koristi se za provjeru naziva glavnog računala na vraćenim certifikatima, osim ako je postavljeno `insecure`.
+Koristi se za provjeru naziva glavnog računala na vraćenim certifikatima osim ako su navedeni `certificate_server_name` ili `insecure`.
 
 Također se uključuje u klijentovo rukovanje radi podrške virtualnom hostingu, osim ako je riječ o IP adresi.
+
+#### certificate_server_name
+
+<Callout type="info" title="Od verzije sing-box 1.14.0" />
+
+**Samo klijent**
+
+Nadjačava naziv poslužitelja koji se koristi za provjeru naziva glavnog računala na vraćenim certifikatima.
+
+Za razliku od `server_name`, ova opcija ne utječe na naziv poslužitelja uključen u ClientHello (SNI).
+
+Ako je prazno, `server_name` se koristi za provjeru naziva glavnog računala certifikata.
 
 #### insecure
 
@@ -364,6 +381,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # Za certifikat s udaljenog poslužitelja
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**Samo klijent**
+
+Jedan SHA-256 otisak cijelog certifikata kodiranog u DER formatu, u heksadekadskom zapisu.
+Prihvaćaju se velika i mala slova, dvotočke kao razdjelnici te početne i završne bjeline.
+
+Podudarni završni certifikat (leaf) prihvaća se bez provjere naziva glavnog računala, razdoblja valjanosti ili lanca povjerenja sustava.
+Podudarni CA certifikat u lancu koristi se kao sidro povjerenja; tada se provjeravaju lanac, naziv glavnog računala, razdoblje valjanosti i namjena za autentikaciju poslužitelja završnog certifikata.
+Prikvačeni CA mora se pojaviti u lancu koji dohvati mehanizam; sustavni mehanizmi mogu pružiti lanac koji je izgradio operacijski sustav.
+
+Međusobno je isključivo s `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` i omogućenim `reality`; istodobno konfiguriranje uzrokuje pogrešku.
+Može se kombinirati s `insecure: true`, što ne zaobilazi provjeru prikvačenog otiska.
+Podržano u Go TLS, uTLS, Apple/Windows TLS i Apple HTTP mehanizmu.
+Go TLS i uTLS također dopuštaju `disable_sni`; prikvačeni CA certifikati i dalje provjeravaju odredišni naziv glavnog računala.
+
+Generirajte otisak naredbom:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

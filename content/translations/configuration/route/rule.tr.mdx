@@ -100,6 +100,7 @@ title: Yönlendirme Kuralı
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Yönlendirme Kuralı
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Yönlendirme Kuralı
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ Alan adını anahtar kelimeyle eşleştirir.
 #### domain_regex
 
 Alan adını düzenli ifadeyle eşleştirir.
+
+#### domain_match_strategy
+
+Bu kuraldaki alan adı koşulları (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` ve `preferred_by` alan adı eşleşmesi) tarafından hangi ana makine adının eşleştirileceğini seçer. Mantıksal kurallar stratejilerini strateji belirtmeyen alt kurallara aktarır.
+
+Kullanılabilir değerler:
+
+- `as_is` (varsayılan): [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) değerini (veya üst mantıksal kuralın stratejisini) devralır.
+- `prefer_sniffhost`: Algılanan (sniffed) ana makine adını tercih eder, özgün hedef alan adına geri döner.
+- `prefer_fqdn`: Özgün hedef alan adını tercih eder, algılanan (sniffed) ana makine adına geri döner.
+- `fqdn_only`: Yalnızca özgün hedef alan adını eşleştirir.
+- `sniffhost_only`: Yalnızca algılanan (sniffed) ana makine adını eşleştirir.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Clash modunu eşleştirir.
 
 <Callout type="info">
 
-Yalnızca Android ve Apple platformlarındaki grafik istemcilerde desteklenir.
+Yalnızca Android ve Apple platformlarındaki grafik istemcilerde ve Android çekirdeğinde desteklenir.
 
 </Callout>
 

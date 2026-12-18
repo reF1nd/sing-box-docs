@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ Mặc định là `false`. Bật tùy chọn này khi inbound được quản l�
 #### multiplex
 
 Xem [Multiplex](/configuration/shared/multiplex/#inbound) để biết chi tiết.
+
+#### obfs_mode
+
+Chế độ làm rối Simple-obfs cho các kết nối TCP. Các gói UDP gốc không bị làm rối.
+
+Một trong `http` `tls`, hoặc để trống để tắt.
+
+#### obfs_host
+
+Được chấp nhận để tương thích cấu hình; trường này không có tác dụng trên đầu vào.
+
+Tên máy chủ ngụy trang do máy khách đặt. Máy chủ không xác thực HTTP Host hoặc TLS SNI.

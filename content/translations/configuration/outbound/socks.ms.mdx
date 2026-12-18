@@ -17,7 +17,8 @@ Outbound `socks` ialah klien socks4/socks4a/socks5.
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // atau {}
 
   ... // Medan Dail
 }
@@ -64,6 +65,20 @@ Kedua-duanya didayakan secara lalai.
 Tetapan protokol UDP over TCP.
 
 Lihat [UDP over TCP](/configuration/shared/udp-over-tcp/) untuk butiran.
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+Hanya berkesan apabila `version` bernilai `4`. SOCKS4 tidak menyokong penghantaran nama domain, jadi domain mesti diselesaikan secara setempat sebelum bersambung.
+
+</Callout>
+
+Tetapkan penyelesai domain untuk menyelesaikan nama domain bagi sambungan yang dimajukan melalui SOCKS4.
+
+Pilihan ini menggunakan format yang sama seperti [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Apabila tidak ditetapkan, DNS lalai akan digunakan.
 
 ### Medan Dail [#dial-fields]
 

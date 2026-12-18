@@ -58,6 +58,7 @@ title: ਰੂਟ
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // ਜਾਂ {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ tun ਅਧੀਨ ਰੂਟਿੰਗ ਲੂਪਾਂ ਨੂੰ ਰੋਕਣ ਲ�
 
 ਜਦੋਂ `process_name`, `process_path` ਜਾਂ `process_path_regex` ਨਿਯਮ ਮੌਜੂਦ ਹੋਣ ਤਾਂ ਪ੍ਰਕਿਰਿਆ ਪਾਥ ਖੋਜ ਆਪਣੇ ਆਪ ਸਮਰੱਥ ਹੋ ਜਾਂਦੀ ਹੈ।
 
+Android CLI 'ਤੇ, ਸਾਕਟ UID ਪਹਿਲਾਂ ਐਪਲੀਕੇਸ਼ਨ ਪੈਕੇਜਾਂ ਦੀ ਪਛਾਣ ਕਰਦੇ ਹਨ। ਲਾਗਿੰਗ ਅਤੇ ਪੈਕੇਜ/ਯੂਜ਼ਰ ਨਿਯਮ
+ਪਛਾਣੀਆਂ ਗਈਆਂ ਐਪਲੀਕੇਸ਼ਨਾਂ ਲਈ procfs ਫਾਈਲ-ਡਿਸਕ੍ਰਿਪਟਰ ਸਕੈਨ ਨੂੰ ਮਜਬੂਰ ਕੀਤੇ ਬਿਨਾਂ ਇਸ ਪਛਾਣ ਦੀ ਵਰਤੋਂ ਕਰਦੇ ਹਨ;
+ਐਗਜ਼ੀਕਿਊਟੇਬਲ ਮਾਰਗ ਗ਼ੈਰ-ਹਾਜ਼ਰ ਹੋ ਸਕਦੇ ਹਨ। `process_name`, `process_path`, ਜਾਂ `process_path_regex` ਵਰਤਣ ਵਾਲੇ ਨਿਯਮ
+ਮੈਚਿੰਗ ਲਈ ਲੋੜ ਪੈਣ 'ਤੇ ਅਜੇ ਵੀ ਪੂਰੇ ਮਾਰਗ ਰਿਜ਼ੋਲਵ ਕਰਦੇ ਹਨ। ਪੈਕੇਜ ਮੈਪਿੰਗ ਤੋਂ ਬਿਨਾਂ ਮੂਲ ਪ੍ਰੋਸੈੱਸ
+ਸਭ ਤੋਂ ਵਧੀਆ-ਕੋਸ਼ਿਸ਼ ਮਾਰਗ ਜਾਣਕਾਰੀ ਲਈ ਥੋੜ੍ਹੇ ਸਮੇਂ ਦੇ ਸਨੈਪਸ਼ਾਟ ਵਰਤਦੇ ਹਨ।
+
 #### find_neighbor
 
 <Callout type="info" title="sing-box 1.14.0 ਤੋਂ" />
@@ -187,7 +194,7 @@ tun ਅਧੀਨ ਰੂਟਿੰਗ ਲੂਪਾਂ ਨੂੰ ਰੋਕਣ ਲ�
 
 <Callout type="info" title="sing-box 1.14.0 ਤੋਂ" />
 
-ਰਿਮੋਟ ਨਿਯਮ ਸੈੱਟਾਂ ਵੱਲੋਂ ਵਰਤੇ ਜਾਣ ਵਾਲੇ ਡਿਫ਼ੌਲਟ [HTTP ਕਲਾਇੰਟ](/configuration/shared/http-client/) ਦਾ ਟੈਗ।
+ਸਰੋਤ ਡਾਊਨਲੋਡਾਂ ਲਈ ਵਰਤੇ ਜਾਣ ਵਾਲੇ ਡਿਫਾਲਟ [HTTP ਕਲਾਇੰਟ](/configuration/shared/http-client/) ਦਾ ਟੈਗ।
 
 ਜੇ ਖਾਲੀ ਹੋਵੇ ਅਤੇ `http_clients` ਪਰਿਭਾਸ਼ਿਤ ਹੋਵੇ, ਤਾਂ ਪਹਿਲਾ HTTP ਕਲਾਇੰਟ ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ।
 
@@ -196,6 +203,17 @@ tun ਅਧੀਨ ਰੂਟਿੰਗ ਲੂਪਾਂ ਨੂੰ ਰੋਕਣ ਲ�
 ਵੇਰਵਿਆਂ ਲਈ [ਡਾਇਲ ਫ਼ੀਲਡ](/configuration/shared/dial/#domain_resolver) ਦੇਖੋ।
 
 `outbound.domain_resolver` ਵੱਲੋਂ ਓਵਰਰਾਈਡ ਕੀਤਾ ਜਾ ਸਕਦਾ ਹੈ।
+
+#### default_domain_match_strategy
+
+ਜਦੋਂ ਕੋਈ ਨਿਯਮ [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy) ਸੈੱਟ ਨਹੀਂ ਕਰਦਾ, ਤਾਂ ਡੋਮੇਨ ਰੂਟ ਨਿਯਮਾਂ (ਅਤੇ ਸਰੋਤ ਨਿਯਮ-ਸੈੱਟਾਂ) ਦੁਆਰਾ ਮੇਲ ਖਾਂਦੇ ਹੋਸਟਨਾਮ ਦੀ ਚੋਣ ਕਰਨ ਲਈ ਡਿਫਾਲਟ ਰਣਨੀਤੀ।
+
+ਉਪਲਬਧ ਮੁੱਲ:
+
+- `as_is` / `prefer_sniffhost` (ਡਿਫਾਲਟ): ਸਨਿਫ ਕੀਤੇ ਹੋਸਟਨਾਮ ਨੂੰ ਤਰਜੀਹ ਦਿਓ, ਮੂਲ ਮੰਜ਼ਿਲ ਡੋਮੇਨ 'ਤੇ ਫਾਲਬੈਕ ਕਰਦੇ ਹੋਏ।
+- `prefer_fqdn`: ਮੂਲ ਮੰਜ਼ਿਲ ਡੋਮੇਨ ਨੂੰ ਤਰਜੀਹ ਦਿਓ, ਸਨਿਫ ਕੀਤੇ ਹੋਸਟਨਾਮ 'ਤੇ ਫਾਲਬੈਕ ਕਰਦੇ ਹੋਏ।
+
+`fqdn_only` ਅਤੇ `sniffhost_only` ਦੀ ਇਜਾਜ਼ਤ ਸਿਰਫ਼ ਵਿਅਕਤੀਗਤ ਨਿਯਮਾਂ 'ਤੇ ਹੈ ਅਤੇ ਇਹਨਾਂ ਨੂੰ `default_domain_match_strategy` ਵਜੋਂ ਨਹੀਂ ਵਰਤਿਆ ਜਾ ਸਕਦਾ।
 
 #### default_network_strategy
 

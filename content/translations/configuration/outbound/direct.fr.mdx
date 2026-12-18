@@ -20,6 +20,8 @@ Le sortant `direct` envoie les requêtes directement.
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Champs de connexion
 }
@@ -47,6 +49,21 @@ Les champs de remplacement de destination sont obsolètes depuis sing-box 1.11.0
 
 Remplace le port de destination de la connexion.
 
+#### direct_domain_strategy
+
+Valeurs disponibles : `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (ou vide / `as_is` pour conserver les adresses telles quelles).
+
+Contrôle le tri ou le filtrage des familles d'adresses IP lors de la connexion via ce sortant `direct`. Si les adresses de destination ne sont pas encore résolues, les destinations par domaine sont d'abord résolues via `domain_resolver` (ou le DNS par défaut) ; `prefer_ipv4` / `prefer_ipv6` réordonnent les adresses de manière stable par famille, tandis que `ipv4_only` / `ipv6_only` filtrent les adresses et échouent si aucune ne correspond.
+
+#### proxy_protocol
+
+Écrit [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) dans l'en-tête de connexion.
+
+La valeur du protocole peut être `1` ou `2`.
+
 ### Champs de connexion [#dial-fields]
+
+Le champ `domain_resolver` est également utilisé pour résoudre les destinations par domaine non résolues
+lorsque Direct est sélectionné pour le transfert ICMP L3.
 
 Voir [Champs de connexion](/configuration/shared/dial/) pour plus de détails.

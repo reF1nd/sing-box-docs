@@ -56,6 +56,12 @@ korisnicima omogućuje postavljanje prilagođene vrijednosti.
 Budući da poslužiteljska implementacija otvorenog koda ne koristi te podatke i
 nemaju legitimnu svrhu, ovo se ne smatra promjenom koja narušava kompatibilnost.
 
+### 2026-08-05
+
+Radi kompatibilnosti, sada se koriste ugrađeni metapodaci klijenta kada je
+`client_metadata` izostavljeno. Izričito prazan niz i dalje šalje
+praznu vrijednost.
+
 ## Preporuke [#recommendations]
 
 Preporučujemo da protokol AnyTLS ukloni metapodatke klijenta ili ih zamijeni

@@ -22,6 +22,7 @@ title: שדות חיוג
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ➕ [tcp_keep_alive](#tcp_keep_alive)
 - ➕ [tcp_keep_alive_interval](#tcp_keep_alive_interval)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 - ➕ [bind_address_no_port](#bind_address_no_port)
 
 </Callout>
@@ -61,6 +62,8 @@ title: שדות חיוג
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
 
   "domain_resolver": "", // או {}
@@ -93,7 +96,7 @@ title: שדות חיוג
 
 ה-tag של ה-Outbound במעלה הזרם.
 
-אם מופעל, כל שאר השדות יתעלמו.
+אם מופעל, שדות חיוג (dial fields) אחרים של ה-socket יוזנחו. `udp_gso` עדיין חל על תעבורת quic-go של outbound זה עצמו, על מעקפי UDP של `wireguard_dialer` ב-Tailscale וב-NetBird ועל sockets של UDP ב-Tailcat.
 
 #### bind_interface
 
@@ -204,6 +207,22 @@ title: שדות חיוג
 מרווח TCP keep alive.
 
 כברירת מחדל נעשה שימוש ב-`75s`.
+
+#### tcp_keep_alive_count
+
+מספר בדיקות ה-TCP keep-alive.
+
+משתמש בברירת המחדל של המערכת אם לא הוגדר או הוגדר ל-`0`.
+
+#### udp_gso
+
+אפשר Generic Segmentation Offload עבור שליחות UDP ליעדים מרוחקים ב-outbound זה, כולל תעבורת QUIC מבוססת quic-go, נקודות קצה של WireGuard,‏ sockets מסוג `wireguard_dialer` של Tailscale ו-NetBird, ו-sockets של UDP ב-Tailcat.
+
+השמטת שדה זה או הגדרתו ל-`true` שומרת על זיהוי אוטומטי. הגדרה ל-`false` משביתה פילוח שליחה (send segmentation) תוך שמירה על שליחות וקבלות UDP באצווה (batch) רגילות. הגדרה זו אינה שולטת ב-GRO בצד הקבלה או באפשרות `gso` של TUN. פרוטוקולים המשתמשים במנועי רשת אחרים אינם נשלטים על ידי אפשרות זו.
+
+המשתנה `SING_BOX_DISABLE_GSO=true`, הנקרא בעת הפעלת התהליך, משבית GSO באופן גלובלי עבור UDP של sing,‏ quic-go,‏ WireGuard,‏ Tailscale ו-NetBird. המשתנה `QUIC_GO_DISABLE_GSO=true` ממשיך להשבית GSO רק ב-quic-go. הערך `udp_gso: true` אינו יכול לעקוף איסורים אלה או מגבלות פלטפורמה.
+
+עם `detour`, ה-outbound שמעליו (upstream) היוצר את ה-socket של ה-UDP בפועל שולט במדיניות ה-GSO שלו. אפשרות זו עדיין יכולה להשבית את תעבורת ה-quic-go של ה-outbound הנוכחי עצמו או את מעקף ה-UDP של `wireguard_dialer` ב-Tailscale/NetBird. עבור נקודות קצה של Tailscale ו-NetBird,‏ UDP GSO ישיר מול עמיתים נשלט אך ורק על ידי `wireguard_dialer.udp_gso` (ולא על ידי Dial Fields ברמה העליונה); Tailcat תמיד יוצרת את ה-sockets של ה-UDP שלה ישירות, ולכן ה-`udp_gso` שלה ברמה העליונה חל ללא תלות ב-`detour`.
 
 #### udp_fragment
 

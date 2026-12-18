@@ -49,6 +49,8 @@ veya
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+Windows üzerinde `make` ve `make install` komutları eşleşen `wintun.dll` dosyasını otomatik olarak `sing-box.exe` yanına yerleştirir. Doğrudan `go build` çalıştırıp Windows TUN özelliğini etkinleştirirseniz, hedef mimarinize (`amd64`, `arm64` veya `386`) uygun `wintun.dll` dosyasını `sing-box.exe` ile aynı dizine yerleştirin (örneğin `go run ./cmd/internal/stage_wintun <arch> <output_dir>` aracılığıyla).
+
 ## Derleme Etiketleri [#build-tags]
 
 | Derleme Etiketi                    | Varsayılan olarak etkin | Açıklama                                                                                                                                                                                                                                                                                                                    |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api`                   | ✅                      | Clash API desteğiyle derler; [Clash API](/configuration/experimental/clash-api/) bölümüne bakın.                                                                                                                                                                                                                            |
 | `with_v2ray_api`                   | ❌                      | V2Ray API desteğiyle derler; [V2Ray API](/configuration/experimental/v2ray-api/) bölümüne bakın.                                                                                                                                                                                                                            |
 | `with_gvisor`                      | ❌                      | Kullanımdan kaldırılmış `gvisor` / `mixed` [Tun yığınları](/configuration/inbound/tun/#stack) için gereken gVisor desteğiyle derler.                                                                                                                                                                                        |
+| `with_ebpf`                        | ❌     | Linux veya Android üzerinde deneysel eBPF geleni için saf Go çalışma zamanını derler. Bkz. [eBPF geleni](/configuration/inbound/ebpf/). |
 | `with_tailscale`                   | ✅                      | Tailscale desteğiyle derler; [Tailscale Uç Noktası](/configuration/endpoint/tailscale/), [Tailscale DNS Sunucusu](/configuration/dns/server/tailscale/), [Tailscale Sertifika Sağlayıcı](/configuration/shared/certificate-provider/tailscale/), [Tailcat Gelen](/configuration/inbound/tailcat/), [Tailcat Giden](/configuration/outbound/tailcat/) ve [DERP Hizmeti](/configuration/service/derp/) bölümlerine bakın. |
 | `with_netbird`                     | ✅                      | NetBird desteğiyle derler; [NetBird Uç Noktası](/configuration/endpoint/netbird/) ve [NetBird DNS Sunucusu](/configuration/dns/server/netbird/) bölümlerine bakın.                                                                                                                                                            |
 | `with_naive_outbound`              | ✅                      | NaiveProxy giden bağlantısı desteğiyle derler; [NaiveProxy giden](/configuration/outbound/naive/) bölümüne bakın.                                                                                                                                                                                                           |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0`             | ✅                      | Derlemenin `-checklinkname=0` bağlayıcı bayrağını kullandığını belirtir. `badlinkname` ile birlikte gereklidir.                                                                                                                                                                                                             |
 
 Ne eklediğinizi gerçekten bilmiyorsanız varsayılan derleme etiketi listesini değiştirmeniz önerilmez.
+
+### eBPF
+
+`with_ebpf` derleme etiketi, Linux ve Android üzerinde eBPF gelenini etkinleştirir.
+Gömülü nesneler sing-ebpf tarafından sağlanır; normal derlemeler cgo,
+Android NDK, clang veya libbpf gerektirmez.
+SFL Linux masaüstü paketleme derlemeleri, `cmd/internal/build_boxdd` aracılığıyla `with_ebpf` etiketini otomatik olarak ekler.
+
+Yerel kaynaklar, nesne oluşturma ve ABI bakımı
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md) deposuna aittir.
+Dağıtım için bkz. [Çekirdek gereksinimleri](/manual/misc/ebpf-kernel-requirements/).
 
 ## Bağlayıcı Bayrakları [#linker-flags]
 
@@ -91,7 +105,7 @@ Varsayılan derleme etiketi listeleri ve bağlayıcı bayrakları, alt akış pa
 | Dosya | Açıklama |
 |-------|----------|
 | `release/DEFAULT_BUILD_TAGS` | Linux (yaygın mimariler), Darwin ve Android için varsayılan. |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Windows için varsayılan (`with_purego` içerir). |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Windows `amd64` ve `arm64` için varsayılan (`with_purego` içerir). Normal Windows `386` ve Windows 7 eski (legacy) derlemeleri `with_naive_outbound`/`with_purego` içermez ve `release/DEFAULT_BUILD_TAGS_OTHERS` kullanır (Windows 7 ek olarak `with_usbip` etiketini de çıkarır). |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | Diğer platformlar için varsayılan (`with_naive_outbound` içermez). |
 | `release/LDFLAGS` | Gerekli bağlayıcı bayrakları (yukarıya bakın). |
 

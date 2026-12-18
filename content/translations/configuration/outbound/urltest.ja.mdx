@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ title: URLTest
 
 </Callout>
 
-**必須**
-
 テスト対象のアウトバウンドタグのリスト。
+
+#### providers
+
+テストする [プロバイダー](/configuration/provider/) タグのリストです。
+
+#### exclude
+
+`providers` ノードをフィルタリングする除外正規表現です。
+
+#### include
+
+`providers` ノードをフィルタリングする包含正規表現です。
 
 #### url
 
@@ -57,6 +78,26 @@ title: URLTest
 #### idle_timeout
 
 アイドルタイムアウト。空の場合は`30m`が使用されます。
+
+#### use_all_providers
+
+テストにすべてのプロバイダーを使用するかどうかです。空の場合は `false` が使用されます。
+
+#### fallback
+
+フォールバック選択の設定です。
+
+有効にすると、最小遅延のアウトバウンドを選択する代わりに、設定順で最初に利用可能なアウトバウンドが選択されます。
+
+##### fallback.enabled
+
+フォールバック選択を有効にします。
+
+##### fallback.max_delay
+
+許容される最大遅延です（`"1s"` や `"500ms"` などの期間形式）。
+
+遅延がこの値を超えるアウトバウンドはスキップされます。利用可能なすべてのアウトバウンドがこの値を超える場合、スキップされたアウトバウンドの中で最も遅延が低いものが選択されます。
 
 #### interrupt_exist_connections
 

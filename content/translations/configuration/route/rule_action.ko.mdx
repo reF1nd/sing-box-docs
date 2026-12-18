@@ -74,7 +74,7 @@ title: 규칙 동작
 
 <Callout type="info">
 
-`auto_redirect`가 활성화된 Linux에서만 지원됩니다.
+Linux TUN은 `auto_redirect`가 활성화된 경우 커널 우회를 지원합니다. Linux 및 Android의 [eBPF 인바운드](/configuration/inbound/ebpf/)도 가로채기 전에 제한된 정적 우회 규칙 세트를 적용할 수 있습니다.
 
 </Callout>
 
@@ -89,7 +89,7 @@ title: 규칙 동작
 
 `bypass`는 사전 매칭 단계에서 자동 리디렉션 연결에 대해 커널 수준에서 sing-box를 우회합니다.
 
-자동 리디렉션이 아닌 연결과 이미 설정된 연결의 경우, `outbound`가 지정되어 있으면 `route`와 동일하게 동작하고, 그렇지 않으면 규칙을 건너뜁니다.
+연결이 일반 사용자 공간 라우팅에 도달했을 때 `outbound`가 지정되어 있으면 동작은 `route`와 동일하며, 그렇지 않으면 규칙을 건너뜁니다.
 
 #### outbound
 
@@ -101,7 +101,7 @@ title: 규칙 동작
 
 대상 아웃바운드의 태그입니다.
 
-지정하지 않으면 규칙은 자동 리디렉션의 [사전 매칭](/configuration/shared/pre-match/)에서만 매칭되며 다른 상황에서는 건너뜁니다.
+지정하지 않으면 규칙은 auto redirect의 [사전 매칭](/configuration/shared/pre-match/) 중이거나 [eBPF 인바운드](/configuration/inbound/ebpf/)가 커널에 설치할 수 있는 경우에만 적용되며, 다른 컨텍스트에서는 건너뛰어집니다.
 
 #### route-options 필드
 
@@ -134,7 +134,7 @@ tun이 아닌 연결과 이미 설정된 연결은 단순히 닫힙니다.
 TCP 및 UDP 연결의 경우:
 
 - `default`: TCP 연결에는 TCP RST로, UDP 패킷에는 ICMP 포트 도달 불가로 응답합니다.
-- `drop`: 패킷을 폐기합니다.
+- `drop`: 패킷을 폐기합니다. [eBPF 인바운드](/configuration/inbound/ebpf/#static-pre-match) TC 데이터 플레인에 의해 컴파일되면, 명시적 `drop` 규칙은 TCP RST나 ICMP 오류를 보내지 않고 커널에서 일치하는 대상 포트를 조용히 드롭합니다.
 
 ICMP 에코 요청의 경우:
 

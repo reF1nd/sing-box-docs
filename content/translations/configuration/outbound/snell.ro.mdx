@@ -35,11 +35,12 @@ title: Snell
   "server": "127.0.0.1",
   "server_port": 1080,
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "userkey": "",
   "reuse": false,
   "network": "tcp",
   "mode": "",
+  "quic_proxy_mode": false,
 
   ... // Câmpuri de conectare
 }
@@ -63,18 +64,17 @@ Portul serverului.
 
 **Obligatoriu**
 
-Versiunea protocolului Snell, una dintre `4` `6`.
+Versiunea protocolului Snell, una dintre `1` `2` `3` `4` `5` `6`.
 
-Versiunea `4` acceptă obfuscare HTTP (`obfs_mode` / `obfs_host`); versiunea `6`
-o înlocuiește cu modelarea traficului (`mode`) și necesită un `psk` între 12 și 255
-de octeți.
+| Versiune | TCP | UDP |
+|----------|-----|-----|
+| 1, 2 | Da | Nu |
+| 3 | Da | UDP peste TCP |
+| 4 | Da | UDP peste TCP |
+| 5 | Da | QUIC Proxy pentru QUIC; UDP peste TCP altfel |
+| 6 | Da | UDP peste TCP; compatibilitate opțională QUIC Proxy |
 
-<Callout type="info">
-
-Întrucât nu acceptăm în mod intenționat modul proxy QUIC din Snell v5, protocolul de rețea v5
-este practic identic cu v4, motiv pentru care nu sunt oferite separat un server v4 sau un client v5.
-
-</Callout>
+Versiunile 4 și 5 utilizează același protocol de rețea TCP. Versiunea 5 adaugă doar QUIC Proxy Mode.
 
 #### psk
 
@@ -82,13 +82,17 @@ este practic identic cu v4, motiv pentru care nu sunt oferite separat un server 
 
 Cheia predistribuită.
 
+Versiunea 6 necesită o cheie PSK între 12 și 255 de octeți.
+
 #### userkey
 
 Cheia utilizatorului, folosită pentru autentificarea la un server multi-utilizator.
 
 #### reuse
 
-Activează reutilizarea conexiunii (comanda `CONNECT` din Snell v2).
+Activează reutilizarea conexiunii.
+
+Acceptat doar pentru versiunea de protocol Snell `4` sau mai mare.
 
 #### network
 
@@ -96,19 +100,24 @@ Rețea activată.
 
 Una dintre `tcp` `udp`.
 
-Ambele sunt activate implicit.
+TCP este activat implicit pentru v1/v2. TCP și UDP sunt activate implicit pentru
+v3-v6. UDP nu poate fi activat pentru v1/v2.
 
 #### obfs_mode
 
-**Doar versiunea 4**
+**Doar versiunile 1-5**
 
-Modul de obfuscare HTTP, unul dintre `none` `http`.
+Mod Simple-obfs. v1-v3 acceptă `http` și `tls`; v4/v5 acceptă `http`.
 
-Implicit se folosește `none`.
+Implicit se utilizează `none`.
+
+TLS simple-obfs este limitat intenționat la compatibilitatea cu versiunile vechi v1-v3 și nu
+este acceptat pentru v4/v5. Utilizați un detour [ShadowTLS](/configuration/outbound/shadowtls/)
+atunci când este necesară camuflarea TLS.
 
 #### obfs_host
 
-**Doar versiunea 4**
+**Doar versiunile 1-5**
 
 Antetul HTTP `Host` trimis atunci când `obfs_mode` este `http`.
 
@@ -121,6 +130,18 @@ Implicit se folosește `bing.com`.
 Modul de modelare a traficului, unul dintre `default` `unshaped` `unsafe-raw`.
 
 Implicit se folosește `default`.
+
+#### quic_proxy_mode
+
+**Doar versiunea 6**
+
+Activează modul vechi Snell v5 QUIC Proxy Mode pentru traficul QUIC, păstrând celălalt
+trafic UDP pe calea Snell v6 UDP peste TCP.
+
+Dezactivat implicit. Aceasta este o opțiune de compatibilitate pentru clienții Surge care utilizează
+QUIC Proxy Mode cu un nod Snell v6, chiar dacă protocolul standard Snell v6
+nu acceptă acest mod. Serverul trebuie să furnizeze ascultătorul UDP
+corespunzător pe portul Snell.
 
 ### Câmpuri de conectare [#dial-fields]
 

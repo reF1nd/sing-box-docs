@@ -74,7 +74,7 @@ Consulta los campos de `route-options` más abajo.
 
 <Callout type="info">
 
-Solo compatible con Linux con `auto_redirect` habilitado.
+Linux TUN admite el bypass en el kernel con `auto_redirect` habilitado. El [inbound eBPF](/configuration/inbound/ebpf/) en Linux y Android también puede aplicar un conjunto limitado de reglas estáticas de bypass antes de la intercepción.
 
 </Callout>
 
@@ -89,9 +89,7 @@ Solo compatible con Linux con `auto_redirect` habilitado.
 
 `bypass` omite sing-box a nivel del kernel para las conexiones de redirección automática en la precoincidencia.
 
-Para las conexiones que no son de redirección automática y las conexiones ya establecidas,
-si se especifica `outbound`, el comportamiento es el mismo que `route`;
-en caso contrario, se omite la regla.
+Cuando una conexión llega al enrutamiento normal en espacio de usuario, si se especifica `outbound`, el comportamiento es el mismo que `route`; de lo contrario, se omitirá la regla.
 
 #### outbound
 
@@ -103,8 +101,7 @@ Se admiten [Opciones de etiqueta](/configuration/shared/tag-options/).
 
 Etiqueta del saliente de destino.
 
-Si no se especifica, la regla solo coincide en la [precoincidencia](/configuration/shared/pre-match/)
-de la redirección automática y se omite en otros contextos.
+Si no se especifica, la regla se aplica únicamente durante la [pre-coincidencia](/configuration/shared/pre-match/) de auto redirect o cuando el [inbound eBPF](/configuration/inbound/ebpf/) puede instalarla en el kernel, y se omitirá en otros contextos.
 
 #### Campos de route-options
 
@@ -137,7 +134,7 @@ Las conexiones que no son TUN y las conexiones ya establecidas simplemente se ci
 Para las conexiones TCP y UDP:
 
 - `default`: responde con TCP RST a las conexiones TCP y con ICMP de puerto inalcanzable a los paquetes UDP.
-- `drop`: descarta los paquetes.
+- `drop`: descarta los paquetes. Cuando son compiladas por el plano de datos TC del [inbound eBPF](/configuration/inbound/ebpf/#static-pre-match), las reglas `drop` explícitas descartan silenciosamente los puertos de destino coincidentes en el kernel sin enviar errores TCP RST ni ICMP.
 
 Para las solicitudes de eco ICMP:
 

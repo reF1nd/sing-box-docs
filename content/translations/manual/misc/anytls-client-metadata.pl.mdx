@@ -56,6 +56,12 @@ pozwala użytkownikom ustawić własną wartość.
 Ponieważ otwartoźródłowa implementacja serwera nie używa tych informacji,
 a nie mają one żadnego uzasadnionego zastosowania, nie jest to uważane za zmianę niezgodną wstecz.
 
+### 2026-08-05
+
+Dla zgodności wbudowane metadane klienta są teraz używane, gdy pole
+`client_metadata` jest pominięte. Jawnie pusty ciąg znaków nadal wysyła
+pustą wartość.
+
 ## Zalecenia [#recommendations]
 
 Zalecamy, aby protokół AnyTLS usunął metadane klienta lub zastąpił

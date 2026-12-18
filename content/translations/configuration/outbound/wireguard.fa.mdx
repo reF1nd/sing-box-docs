@@ -2,9 +2,9 @@
 title: WireGuard
 ---
 
-<Callout type="error" title="منسوخ‌شده در sing-box 1.11.0">
+<Callout type="error" title="حذف‌شده در sing-box 1.13.0">
 
-خروجی WireGuard منسوخ شده است و در sing-box 1.13.0 حذف خواهد شد؛ [مهاجرت](/migration/#migrate-wireguard-outbound-to-endpoint) را ببینید.
+خروجی WireGuard در sing-box 1.11.0 منسوخ شد و در sing-box 1.13.0 حذف گردید. به‌جای آن از [نقطه پایانی WireGuard](/configuration/endpoint/wireguard/) استفاده کنید (که از گزینه‌هایی مانند `gso` پشتیبانی می‌کند) و [مهاجرت](/migration/#migrate-wireguard-outbound-to-endpoint) را بررسی نمایید.
 
 </Callout>
 
@@ -90,7 +90,7 @@ title: WireGuard
 
 <Callout type="error" title="منسوخ‌شده در sing-box 1.11.0">
 
-در صورت دسترس بودن GSO به‌طور خودکار فعال می‌شود.
+GSO در صورت در دسترس بودن به‌صورت خودکار فعال می‌شود. خروجی WireGuard در sing-box 1.13.0 حذف شد؛ به‌جای آن `gso` را روی [نقطه پایانی WireGuard](/configuration/endpoint/wireguard/) پیکربندی کنید.
 
 </Callout>
 

@@ -74,7 +74,7 @@ Pozrite polia `route-options` nižšie.
 
 <Callout type="info">
 
-Podporované iba v Linuxe so zapnutou voľbou `auto_redirect`.
+TUN v systéme Linux podporuje obídenie v jadre s povoleným `auto_redirect`. [Inbound eBPF](/configuration/inbound/ebpf/) v systémoch Linux a Android dokáže pred zachytením použiť aj obmedzenú sadu statických pravidiel obídenia.
 
 </Callout>
 
@@ -89,9 +89,7 @@ Podporované iba v Linuxe so zapnutou voľbou `auto_redirect`.
 
 `bypass` obchádza sing-box na úrovni jadra pre spojenia s automatickým presmerovaním v predbežnej zhode.
 
-Pri spojeniach bez automatického presmerovania a už nadviazaných spojeniach platí, že
-ak je zadané `outbound`, správanie je rovnaké ako pri `route`;
-inak sa pravidlo preskočí.
+Keď sa pripojenie dostane do bežného smerovania v používateľskom priestore, ak je zadaný `outbound`, správanie je rovnaké ako pri `route`; v opačnom prípade sa pravidlo preskočí.
 
 #### outbound
 
@@ -103,8 +101,7 @@ inak sa pravidlo preskočí.
 
 Značka cieľového odchádzajúceho spojenia.
 
-Ak nie je zadaná, pravidlo vyhovuje iba v [predbežnej zhode](/configuration/shared/pre-match/)
-z automatického presmerovania a v ostatných kontextoch sa preskočí.
+Ak nie je zadané, pravidlo sa uplatní iba počas [predbežnej zhody](/configuration/shared/pre-match/) z auto redirect alebo vtedy, keď ho [inbound eBPF](/configuration/inbound/ebpf/) dokáže nainštalovať do jadra, a v ostatných kontextoch sa preskočí.
 
 #### Polia route-options [#route-options-fields-1]
 
@@ -137,7 +134,7 @@ Spojenia mimo tun a už nadviazané spojenia sa jednoducho uzavrú.
 Pre spojenia TCP a UDP:
 
 - `default`: Odpovie paketom TCP RST pre spojenia TCP a správou ICMP port unreachable pre pakety UDP.
-- `drop`: Zahodí pakety.
+- `drop`: Zahodí pakety. Pri kompilácii dátovou rovinou TC [inboundu eBPF](/configuration/inbound/ebpf/#static-pre-match) explicitné pravidlá `drop` potichu zahadzujú zodpovedajúce cieľové porty v jadre bez odosielania TCP RST alebo chýb ICMP.
 
 Pre požiadavky ICMP echo:
 

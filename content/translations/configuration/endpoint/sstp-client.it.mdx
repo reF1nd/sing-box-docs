@@ -34,7 +34,10 @@ L’endpoint `sstp-client` è un client [SSTP](https://learn.microsoft.com/en-us
     "client_key_path": ""
   },
   "mppe": false,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // oppure {}
   "name": "",
   "mtu": 1500,
   "on_demand": false,
@@ -101,6 +104,15 @@ Metodi di autenticazione PPP in ordine di preferenza.
 
 Configurazione TLS per EAP-TLS e PEAP.
 
+Quando `eap_tls` è omesso, l'handshake TLS interno eredita le impostazioni di verifica del certificato applicabili dalla configurazione `tls` esterna (incluse `disable_sni`, `certificate_server_name`, `insecure`, `certificate`, `certificate_path`, `certificate_sha256`, `certificate_public_key_sha256` e `certificate_pin_sha256`). Quando `eap_tls` è impostato esplicitamente, utilizza invece una configurazione TLS interna indipendente.
+
+| Configurazione | Comportamento TLS interno effettivo |
+|---|---|
+| `eap_tls` omesso | Eredita le impostazioni di verifica del certificato applicabili dal `tls` esterno |
+| `tls.certificate_server_name` esterno impostato, `eap_tls` omesso | Ereditato dal TLS interno |
+| `tls.certificate_pin_sha256` esterno impostato, `eap_tls` omesso | Ereditato dal TLS interno |
+| `eap_tls` configurato esplicitamente | Utilizza impostazioni `eap_tls` indipendenti senza ereditare il `tls` esterno |
+
 #### eap_tls.server_name
 
 Nome del server per verificare il certificato del server TLS interno.
@@ -143,11 +155,51 @@ Il percorso della chiave privata del client, in formato PEM.
 
 Richiede la crittografia punto a punto di Microsoft (MPPE) durante la negoziazione PPP.
 
+#### tcp_congestion_control
+
+Seleziona l'algoritmo di controllo della congestione per il mittente locale nello stack TCP Go interno di questo endpoint.
+
+Valori disponibili: `reno`, `cubic`, `bbr`. Omettendo il campo viene utilizzato il valore predefinito, BBR (in questo fork). I valori vuoti e `none` non sono supportati.
+
+Influisce solo sulle connessioni TCP terminate o avviate dallo stack TCP Go interno di questo endpoint. Non influisce sul TCP del kernel, sul TCP inoltrato a livello L3, su UDP o sul QUIC interno. I peer possono selezionare algoritmi diversi; ad esempio, configurare questo campo sul server per controllare i dati TCP in download inviati dal suo stack interno al client.
+
+Consentito sia con `system: false` sia con `system: true`, ma si applica solo alle connessioni gestite dallo stack TCP Go interno. L'abilitazione dell'interfaccia di sistema non fa sì che questa impostazione influisca sul TCP del kernel.
+
+Cambiare algoritmo non garantisce un throughput più elevato; eseguire test sul percorso di rete effettivo.
+
 #### system
 
 Usa un’interfaccia di sistema.
 
 Richiede privilegi e non deve entrare in conflitto con le interfacce di sistema esistenti.
+
+Il traffico destinato all'indirizzo del tunnel locale attivo dell'endpoint stesso viene gestito localmente (tramite flusso loopback/host) anziché essere inviato indietro attraverso il tunnel, e i cicli diretti di autoconnessione (self-dial) vengono rifiutati.
+
+#### gso
+
+<Callout type="info">
+
+Supportato solo su Linux.
+
+</Callout>
+
+Tenta di abilitare il generic segmentation offload per l'interfaccia di sistema.
+
+Abilitato per impostazione predefinita quando `system` è `true`. Impostare su `false` per disabilitare.
+
+Questa opzione non ha effetto quando `system` è `false`.
+
+#### inner_domain_resolver
+
+Imposta il risolutore DNS utilizzato per i nomi di dominio di destinazione quando questo endpoint viene selezionato in uscita. Si applica a TCP e UDP.
+
+Viene utilizzato anche per risolvere le destinazioni di dominio non risolte quando questo endpoint viene selezionato per l'inoltro a livello L3.
+
+Questa opzione utilizza lo stesso formato di [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Quando non è impostata, si applicano le regole di routing DNS esistenti e il DNS predefinito. Le destinazioni IP non richiedono la risoluzione dei domini.
+
+Questa opzione non influisce sulla risoluzione dell'indirizzo del server SSTP, che continua a utilizzare `domain_resolver` dai campi di connessione.
 
 #### name
 
@@ -165,6 +217,11 @@ Per impostazione predefinita viene usato `1500`.
 
 Consente di disconnettere l’endpoint quando necessario.
 
+- La connessione in uscita con avvio a freddo (e il traffico non locale instradato) riattiva e stabilisce automaticamente il tunnel SSTP prima di effettuare la connessione; i probe di capacità con destinazione vuota non riattivano un endpoint sospeso.
+- Le connessioni TCP e UDP attive attraverso l'endpoint mantengono lo stato attivo su richiesta (on-demand) e rinviano la sospensione finché non si chiudono e l'endpoint diventa inattivo.
+- Più [server DNS SSTP](/configuration/dns/server/sstp/) che fanno riferimento allo stesso endpoint mantengono indipendentemente lo stato attivo mentre le query DNS sono in corso e le modifiche alle policy keep-idle si propagano a tutti i trasporti DNS associati.
+- L'accesso a sé stesso destinato all'indirizzo del tunnel locale attivo dell'endpoint stesso viene gestito localmente senza mantenere attivo il tunnel remoto.
+
 ### Campi NAT UDP [#udp-nat-fields]
 
 Consulta [Campi NAT UDP](/configuration/shared/udp-nat/) per i dettagli.
@@ -172,3 +229,15 @@ Consulta [Campi NAT UDP](/configuration/shared/udp-nat/) per i dettagli.
 ### Campi di connessione [#dial-fields]
 
 Consulta [Campi di connessione](/configuration/shared/dial/) per i dettagli.
+
+## Routing (`preferred_by`)
+
+Quando viene referenziato da una regola di routing [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Una volta configurato, corrisponde alle rotte del tunnel negoziate, agli indirizzi dei peer, agli indirizzi dei server DNS annunciati e ai domini di ricerca annunciati.
+- Esclude esplicitamente l'indirizzo IP effettivamente risolto del server VPN sottostante (underlay) per evitare cicli di routing.
+- Cancella tutte le corrispondenze alla chiusura del tunnel.
+
+## Supporto Fornitore
+
+Quando viene caricato da un [Fornitore](/configuration/provider/), `sstp-client` supporta [`override_dialer`](/configuration/provider/override_dialer/) e [`override_endpoint.on_demand`](/configuration/provider/override_endpoint/).

@@ -74,7 +74,7 @@ Lásd az alábbi `route-options` mezőket.
 
 <Callout type="info">
 
-Csak Linux rendszeren támogatott, engedélyezett `auto_redirect` mellett.
+A Linux TUN támogatja a kernelbeli megkerülést (kernel bypass), ha az `auto_redirect` engedélyezve van. A Linuxon és Androidon futó [eBPF inbound](/configuration/inbound/ebpf/) szintén alkalmazhatja a statikus megkerülési szabályok egy korlátozott készletét az elfogás előtt.
 
 </Callout>
 
@@ -89,9 +89,7 @@ Csak Linux rendszeren támogatott, engedélyezett `auto_redirect` mellett.
 
 A `bypass` kernelszinten kikerüli a sing-boxot az automatikusan átirányított kapcsolatoknál az előillesztés (pre-match) során.
 
-Nem automatikusan átirányított és már létrejött kapcsolatok esetén,
-ha az `outbound` meg van adva, a viselkedés megegyezik a `route` művelettel;
-ellenkező esetben a szabály kihagyásra kerül.
+Amikor egy kapcsolat eléri a szokásos felhasználói téri (userspace) útválasztást, ha az `outbound` meg van adva, a viselkedés megegyezik a `route` művelettel; ellenkező esetben a szabály átugrásra kerül.
 
 #### outbound
 
@@ -103,7 +101,7 @@ A [címkebeállítások](/configuration/shared/tag-options/) támogatottak.
 
 A cél outbound címkéje.
 
-Ha nincs megadva, a szabály csak az automatikus átirányításból származó [előillesztésben](/configuration/shared/pre-match/) illeszkedik, más kontextusokban kihagyásra kerül.
+Ha nincs megadva, a szabály csak az automatikus átirányításból (auto redirect) származó [előillesztés](/configuration/shared/pre-match/) során érvényesül, vagy amikor az [eBPF inbound](/configuration/inbound/ebpf/) telepíteni tudja a kernelbe, más környezetekben pedig átugrásra kerül.
 
 #### route-options mezők [#route-options-fields-1]
 
@@ -136,7 +134,7 @@ Nem tun és már létrejött kapcsolatok egyszerűen lezárásra kerülnek.
 TCP- és UDP-kapcsolatokhoz:
 
 - `default`: TCP-kapcsolatok esetén TCP RST válasszal, UDP-csomagok esetén ICMP port unreachable üzenettel válaszol.
-- `drop`: Csomagok eldobása.
+- `drop`: Csomagok eldobása. Amikor az [eBPF inbound](/configuration/inbound/ebpf/#static-pre-match) TC-adatsíkja lefordítja, az explicit `drop` szabályok TCP RST vagy ICMP hibák küldése nélkül, csendben eldobják az egyező célportokat a kernelben.
 
 ICMP echo kérésekhez:
 

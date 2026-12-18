@@ -12,6 +12,14 @@ Android (ผ่านฟีเจอร์การควบคุมระย�
 
 เซิร์ฟเวอร์ยังรองรับคำขอแบบ [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md) อีกด้วย
 
+ไคลเอนต์ `sing-box api` ที่มาพร้อมกันสามารถสอบถามบริการนี้ได้ สำหรับการวินิจฉัยรันไทม์
+ของ eBPF ให้ใช้ `sing-box api ebpf` และเพิ่ม `--deep` เพื่อตรวจสอบโปรแกรมและ map
+ที่เป็นเจ้าของแบบตามต้องการ โปรดดู [การแก้ไขปัญหา eBPF](/manual/misc/ebpf-troubleshooting/)
+
+เมื่อเปิดใช้งาน [ความสามารถในการสังเกตการณ์เชิงทดลอง](/configuration/experimental/observability/)
+API HTTP เฉพาะ `/observability/v1` จะถูกเมาต์บนตัวรับฟังนี้ด้วย และใช้
+`secret` และการกำหนดค่า TLS เดียวกัน
+
 ### โครงสร้าง [#structure]
 
 ```json

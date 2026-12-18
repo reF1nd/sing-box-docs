@@ -18,8 +18,10 @@ title: HTTP
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // HTTP2 alanları / QUIC alanları
@@ -77,11 +79,33 @@ Varsayılan olarak `2` kullanılır; `path` veya `Host` üstbilgisi ayarlanmış
 
 Daha düşük HTTP sürümüne otomatik geri dönüşü devre dışı bırakır.
 
+#### h3_congestion_control
+
+HTTP/3 bağlantıları için yerel gönderici tıkanıklık denetleyicisini seçer. Yalnızca HTTP/3 için geçerlidir.
+
+Kullanılabilir değerler: `new_reno`, `cubic`, `bbr`. HTTP vekil sunucuları başlangıçta `none` değerini reddeder.
+
+Alanın belirtilmemesi hem istemcide hem de sunucuda varsayılan olarak BBR kullanır (bu fork'ta). BBR, Standard profilini kullanır; profil ve bant genişliği parametreleri dışa açılmaz. Bu ayar yalnızca yerel gönderimi etkiler, bu nedenle iki eş farklı algoritmalar seçebilir.
+
+Yapılandırıldığında `version` açıkça `3` olmalıdır. QUIC desteği olmayan derlemeler bu ayarı reddeder.
+
+Bu alan sürüm geri dönüşünü değiştirmez. İstemci geri dönüşü `disable_version_fallback` tarafından denetlenmeye devam eder; HTTP/1 veya HTTP/2 sürümüne geri dönüşten sonra bu ayarın etkisi yoktur.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="sing-box 1.15.0 sürümünden itibaren" />
 
 HTTP/2 ve HTTP/3 bağlantı rotasyonu için [HTTP İstemcisi](/configuration/shared/http-client/#connection_rotation_interval) bölümüne bakın.
+
+#### udp_fast_open
+
+Vekil sunucunun yanıtını beklemeden `connect-udp` üzerinden UDP paketleri gönderir. Varsayılan olarak devre dışıdır.
+
+İstek gönderildiğinde tünel hazır olur; yanıt, el sıkışma zaman aşımı kapsamında arka planda eşzamansız olarak doğrulanır. Reddedilen veya zaman aşımına uğrayan bir istek (örneğin `407` veya `405`) akışı kapatır ve bağlantı kurulum hatası yerine sonraki okuma veya yazmalarda bağlantı hatası olarak bildirilir. Sürüm geri dönüşü etkilenmez.
+
+HTTP/3 için istemci, QUIC datagramlarının kullanılıp kullanılamayacağını bilmek amacıyla sunucunun SETTINGS çerçevesini yine de bekler. Erken QUIC datagramları, henüz kabul etmediği istek akışları için datagramları arabelleğe almayan sunucular tarafından düşürülebilir.
+
+Yalnızca `connect-udp` etkilenir; TCP `CONNECT` her zaman yanıtı bekler.
 
 #### tls
 

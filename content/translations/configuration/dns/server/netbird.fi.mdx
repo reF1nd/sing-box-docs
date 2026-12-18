@@ -31,13 +31,15 @@ title: NetBird
 
 [NetBird-endpointin](/configuration/endpoint/netbird/) tunniste.
 
+Tämän DNS-palvelimen keskeneräiset kyselyt pitävät yllä `on_demand`-aktiivisuusvuokraa viitatussa päätepisteessä, herättäen sen tarvittaessa (paitsi jos laite on tauolla) ja lykäten keskeytystä, kunnes aktiiviset kyselyt valmistuvat.
+
 #### accept_default_resolvers
 
 Käytä muissa kyselyissä nimipalvelimia, joilla ei ole täsmäysverkkotunnuksia.
 
 #### accept_search_domain
 
-Kokeile yksiosaista nimeä selvitettäessä kutakin hakuverkkotunnusta vuorotellen.
+Kokeile kutakin hakuverkkotunnusta järjestyksessä selvitettäessä yksiosaista (single-label) nimeä noudattaen NetBirdin ilmoittamaa aktiivista hakuverkkotunnusketjua.
 
 ### Esimerkki [#example]
 

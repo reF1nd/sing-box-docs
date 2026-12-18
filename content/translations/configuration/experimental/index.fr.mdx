@@ -16,7 +16,9 @@ title: Expérimental
   "experimental": {
     "cache_file": {},
     "clash_api": {},
-    "v2ray_api": {}
+    "observability": {},
+    "v2ray_api": {},
+    "urltest_unified_delay": false
   }
 }
 ```
@@ -27,4 +29,9 @@ title: Expérimental
 |--------------|----------------------------|
 | `cache_file` | [Fichier de cache](/configuration/experimental/cache-file/) |
 | `clash_api`  | [API Clash](/configuration/experimental/clash-api/)   |
+| `observability` | [Observabilité](/configuration/experimental/observability/) |
 | `v2ray_api`  | [API V2Ray](/configuration/experimental/v2ray-api/)   |
+
+#### urltest_unified_delay
+
+Lorsque cette option est activée, les tests URL envoient une seconde requête HTTP sur la même connexion établie et rapportent sa latence au lieu d'inclure le temps d'établissement de la négociation TCP/TLS.

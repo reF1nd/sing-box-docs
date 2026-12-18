@@ -53,6 +53,8 @@ Contoh:
 
 Hosts yang dipratentukan.
 
+Setiap entri memetakan nama domain kepada sama ada satu atau lebih alamat IP, atau nama domain lain (alias).
+
 Contoh:
 
 ```json
@@ -62,7 +64,8 @@ Contoh:
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

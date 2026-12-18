@@ -5,7 +5,7 @@ title: WireGuard
 <Callout type="info" title="Muutokset sing-box 1.15.0:ssa">
 
 - ➕ [peers.tag](#peerstag)
-- ⏳ [peers.allowed_ips](#peersallowed_ips)
+- ➕ [peers.allowed_ips](#peersallowed_ips) (säilytetty reF1nd-haarassa yhdessä vertaistunnisteiden tuen kanssa)
 - ➕ [on_demand](#on_demand)
 - ➕ [Tunnisteasetukset](#tag-options)
 
@@ -26,24 +26,24 @@ title: WireGuard
   "type": "wireguard",
   "tag": "wg-ep",
   
+  // "tcp_congestion_control": "bbr",
   "system": false,
   "name": "",
+  "gso": false,
   "mtu": 1408,
   "address": [],
   "private_key": "",
   "listen_port": 10000,
   "peers": [
     {
-      "tag": "",
+      "tag": "peer-a",
       "address": "127.0.0.1",
       "port": 10001,
       "public_key": "",
       "pre_shared_key": "",
+      "allowed_ips": ["10.1.0.0/16"],
       "persistent_keepalive_interval": 0,
-      "reserved": [0, 0, 0],
-
-      // Vanhentunut
-      "allowed_ips": []
+      "reserved": [0, 0, 0]
     }
   ],
 
@@ -51,6 +51,7 @@ title: WireGuard
 
   "workers": 0,
   "on_demand": false,
+  "inner_domain_resolver": "", // tai {}
  
   ... // Dial-kentät
 }
@@ -64,15 +65,45 @@ Voit jättää JSON-taulukon `[]`-hakasulkeet pois, kun sisältö koostuu vain y
 
 ### Kentät [#fields]
 
+#### tcp_congestion_control
+
+Valitsee ruuhkanhallinta-algoritmin paikalliselle lähettäjälle tämän päätepisteen sisäisessä Go TCP -pinossa.
+
+Käytettävissä olevat arvot: `reno`, `cubic`, `bbr`. Kentän pois jättäminen käyttää oletusarvoa BBR (tässä haarassa). Tyhjiä arvoja ja arvoa `none` ei tueta.
+
+Vaikuttaa vain tämän päätepisteen sisäisen Go TCP -pinon päättämiin tai käynnistämiin TCP-yhteyksiin. Se ei vaikuta ytimen TCP-liikenteeseen, L3-tasolla välitettyyn TCP-liikenteeseen, UDP-liikenteeseen eikä sisempään QUIC-liikenteeseen. Vertaiset voivat valita eri algoritmit. Asetus vaikuttaa vain tämän päätepisteen lähettämään dataan: sen tunnelin kautta käynnistämien TCP-yhteyksien lähetysliikenteeseen sekä, kun vertaiset reitittävät liikennettä tämän päätepisteen kautta, sisäisen pinon näille vertaisille takaisin lähettämään TCP-dataan.
+
+Sallittu sekä arvolla `system: false` että `system: true`, mutta vaikuttaa vain sisäisen Go TCP -pinon käsittelemiin yhteyksiin. Järjestelmärajapinnan käyttöönotto ei ulota tätä asetusta ytimen TCP-liikenteeseen.
+
+Algoritmin vaihtaminen ei takaa suurempaa siirtonopeutta; testaa varsinaisella verkkoreitillä.
+
 #### system
 
 Käytä järjestelmän verkkoliitäntää.
 
 Vaatii pääkäyttäjän oikeudet eikä saa olla ristiriidassa olemassa olevien järjestelmäliitäntöjen kanssa.
 
+Monivertaisessa L3-verkotuksessa, jossa vertaiset ottavat suoraan yhteyden tämän päätepisteen WireGuard-rajapinnan osoitteisiin sidottuihin palveluihin (säilyttäen kunkin vertaisen todellisen tunnelilähde-IP:n), määritä näille vertaisille nimenomaiset `peers[].allowed_ips`-arvot, jotta täsmäävät saapuvat paketit toimitetaan suoraan järjestelmärajapintaan sen sijaan, että ne ohjattaisiin käyttäjätilan vertaispinoon.
+
 #### name
 
 Mukautettu nimi järjestelmän verkkoliitännälle.
+
+#### gso
+
+<Callout type="info">
+
+Tuettu vain Linuxissa.
+
+</Callout>
+
+Yrittää ottaa käyttöön yleisen segmentoinnin purun (GSO, generic segmentation offload) järjestelmärajapinnalle.
+
+Oletuksena käytössä, kun `system` on `true`. Aseta arvoksi `false` poistaaksesi sen käytöstä.
+
+Tällä asetuksella ei ole vaikutusta, kun `system` on `false`.
+
+Tämä asetus ohjaa järjestelmärajapintaa. Vertaisiin yhteyden muodostamiseen käytetyn UDP-pistokkeen osalta katso `udp_gso` kohdassa [Dial-kentät](/configuration/shared/dial/#udp_gso).
 
 #### mtu
 
@@ -109,9 +140,9 @@ Luettelo WireGuard-vertaisista.
 
 <Callout type="info" title="sing-box 1.15.0:sta alkaen" />
 
-Vertaisen tunniste.
+Vertaisen tunniste, jota [tunnistevalinnat](#tag-options) (`peer`) käyttävät vertaisen nimenomaiseen valitsemiseen lähtevissä viittauksissa.
 
-Ristiriidassa kentän `allowed_ips` kanssa.
+On oltava epätyhjä määritettynä ja yksilöllinen päätepisteen sisällä. Voidaan määrittää yhdessä asetuksen [peers.allowed_ips](#peersallowed_ips) kanssa. Nimenomaisessa reititystilassa (kun jokin vertainen määrittää `allowed_ips`-kentän) niiden vertaisten, jotka jättävät `allowed_ips`-kentän pois, on määritettävä epätyhjä `tag`.
 
 #### peers.address
 
@@ -133,14 +164,17 @@ WireGuard-vertaisen esijaettu avain.
 
 #### peers.allowed_ips
 
-<Callout type="error" title="Vanhentunut sing-box 1.15.0:ssa">
+<Callout type="info" title="Säilytetty reF1nd-haarassa">
 
-`allowed_ips` on vanhentunut ja poistetaan sing-box 1.17.0:ssa,
-katso [Siirtyminen](/migration/#migrate-wireguard-allowed-ips).
+Toisin kuin alkuperäinen sing-box 1.15.0 (joka merkitsee `allowed_ips`-asetuksen vanhentuneeksi poistettavaksi versiossa 1.17.0), reF1nd-haara säilyttää `peers[].allowed_ips`-asetuksen pysyvästi ilman vanhentumisvaroitusta ja tukee sen yhdistämistä [peers.tag](#peerstag)-asetukseen saman päätepisteen sisällä. Katso [WireGuardin sallitut IP-osoitteet ja vertaisen valinta](/migration/#migrate-wireguard-allowed-ips).
 
 </Callout>
 
-WireGuardin sallitut IP-osoitteet.
+Luettelo IP-etuliitteistä, jotka reititetään tälle vertaiselle ja hyväksytään siltä (CryptoKey Routing, pisimmän etuliitteen täsmäys).
+
+- **Kaikki vertaiset jättävät `allowed_ips`-kentän pois** (alkuperäisen sing-boxin kanssa yhteensopiva tila): ensimmäinen vertainen saa automaattisesti etuliitteet `0.0.0.0/0` ja `::/0`, ja seuraavat vertaiset käyttävät erillisiä käyttäjätilan vertaispinoja.
+- **Mikä tahansa vertainen määrittää epätyhjän `allowed_ips`-kentän** (nimenomainen / sekareititystila): ensimmäinen vertainen ei enää saa implisiittisiä oletusreittejä. Vertaiset, joilla on `allowed_ips`, osallistuvat ensisijaiseen tunnelin reititystauluun (mukaan lukien `system: true` -rajapintatoimitus ja `preferred_by`-täsmäys); vertaisten, jotka jättävät `allowed_ips`-kentän pois, on asetettava epätyhjä `tag`, ja ne toimivat puhtaasti tunnisteen perusteella valittavina lähtevinä vertaisina.
+- Vertainen voi määrittää sekä `allowed_ips`- että `tag`-asetuksen. Nimenomaisesti tyhjät taulukot (`allowed_ips: []`) tai `null` hylätään.
 
 #### peers.persistent_keepalive_interval
 
@@ -163,6 +197,18 @@ Oletuksena käytetään suorittimen ydinten määrää.
 <Callout type="info" title="sing-box 1.15.0:sta alkaen" />
 
 Salli päätepisteen yhteyden katkaiseminen tarvittaessa.
+
+#### inner_domain_resolver
+
+Määrittää DNS-nimenselvittäjän, jota käytetään WireGuard-tunnelin läpi kulkevien yhteyksien kohdeverkkotunnusten selvittämiseen.
+
+Sitä käytetään myös selvittämättömien verkkotunnuskohteiden selvittämiseen, kun tämä päätepiste valitaan L3-edelleenlähetykseen.
+
+Tämä asetus käyttää samaa muotoa kuin [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Jos asetusta ei ole määritetty, sovelletaan olemassa olevia DNS-reitityssääntöjä ja oletus-DNS:ää.
+
+Tämä asetus ei vaikuta WireGuard-vertaisten osoitteiden selvittämiseen, jossa käytetään edelleen Dial-kenttien `domain_resolver`-asetusta.
 
 ### UDP NAT -kentät [#udp-nat-fields]
 
@@ -188,4 +234,44 @@ Katso käyttö kohdasta [Tunnisteasetukset](/configuration/shared/tag-options/).
 
 Käytettävän vertaisen tunniste.
 
-Oletuksena käytetään ensimmäistä vertaista.
+Kun kaikki vertaiset jättävät `allowed_ips`-kentän pois, `peer`-valinnan jättäminen pois reitittää oletuksena ensimmäisen vertaisen kautta. Kun nimenomaiset `allowed_ips`-arvot on määritetty, tavalliset lähtevät viittaukset reitittävät päätepisteen nimenomaisen `allowed_ips`-taulun kautta, kun taas `peer`-valinnan määrittäminen reitittää ei-paikalliset kohteet dynaamisesti selvitetyn kohde-IP:n mukaan (tämän päätepisteen omiin aktiivisiin tunneliosoitteisiin kohdistuva liikenne käsitellään silti ensin paikallisesti):
+
+- Kohteet, jotka kuuluvat valitulle vertaiselle päätepisteen pisimmän etuliitteen `allowed_ips`-taulussa, käyttävät ensisijaista tunnelilaitetta (mukaan lukien `system: true`).
+- Muut etäkohteet (täsmäämättömät tai toiselle vertaiselle kuuluvat) käyttävät kyseisen vertaisen erillistä käyttäjätilan pinoa.
+- Vertaisilla, jotka määrittävät sekä `allowed_ips`- että `tag`-asetuksen, erillinen käyttäjätilan pino on rajoitettu **vain lähteviin yhteyksiin** (luodaan tarpeen mukaan; pyytämättömät saapuvat yhteydet `allowed_ips`-alueen ulkopuolisista lähde-IP-osoitteista pudotetaan). Vertaiset, jotka jättävät `allowed_ips`-kentän pois, säilyttävät alkuperäisen kaksisuuntaisen vertaispinotoiminnan.
+- Yhdistämättömät UDP-assosiaatiot reitittävät kunkin etädatagrammin kohteen mukaan ensisijaisen ja vertaispistokkeen välillä (lähdeportit voivat vaihdella pinojen tai IP-perheiden välillä); lähettäminen tämän päätepisteen omiin paikallisiin tunneliosoitteisiin muodostetun etä-UDP-assosiaation kautta hylätään.
+
+### Cloudflare WARP WireGuard -määrityksen luominen
+
+Voit rekisteröidä Cloudflare WARP -laitteen ja tulostaa käyttövalmiin `wireguard`-päätepisteen JSON-katkelman komentoriviltä (asettaa nimenomaisesti `mtu: 1280`, oletusarvoisen vertaisportin `2408`, jättää `allowed_ips`-kentän pois oletusreititystilan käyttämiseksi ja purkaa `reserved`-tavut `client_id`-arvosta, jos se annetaan):
+
+```bash
+sing-box generate warp-wireguard --accept-tos
+```
+
+Ulommalle IPv6-päätepisteelle (`-6`/`--ipv6`), WARP+-lisenssille (`--license <key>`) tai Cloudflare Zero Trustille (`--jwt <token>`, toisensa poissulkeva `--license`-valitsimen kanssa):
+
+```bash
+sing-box generate warp-wireguard -6 --accept-tos
+sing-box generate warp-wireguard --license <warp-plus-license> --accept-tos
+sing-box generate warp-wireguard --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Oletuksena rekisteröinti on tilaton. Anna `--account-file <path>` (`0600`-käyttöoikeudet Unixissa ja vain omistajalle suojattu DACL Windowsissa) tallentaaksesi tunnistetiedot myöhempää määrityksen päivitystä, lisenssin liittämistä, avaimen vaihtamista / tunnelin vaihtamista (`--re-enroll`) tai pilvilaitteen rekisteröinnin poistoa (`--delete`) varten:
+
+```bash
+# Rekisteröi ja tallenna tunnistetiedot
+sing-box generate warp-wireguard --account-file warp.json --accept-tos
+
+# Käytä tallennettua tiliä ulomman päätepisteen osoiteperheen vaihtamiseen, WARP+:n liittämiseen tai uudelleennimeämiseen
+sing-box generate warp-wireguard --account-file warp.json -6
+sing-box generate warp-wireguard --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Vaihda WireGuard-avain (tai muunna olemassa oleva MASQUE-tilitiedosto WireGuardiksi)
+sing-box generate warp-wireguard --account-file warp.json --re-enroll
+
+# Poista laitteen rekisteröinti Cloudflaresta ja poista paikallinen tilitiedosto
+sing-box generate warp-wireguard --account-file warp.json --delete
+```
+
+`stdout` sisältää päätepisteen yksityisen avaimen ja `--account-file` sisältää lisäksi Cloudflaren hallinta-bearer-tunnuksen — pidä molemmat luottamuksellisina. Kun Cloudflare jakaa vain IPv4- tai vain IPv6-paikallisosoitteita, jakamattomaan osoiteperheeseen yhdistäminen käyttäjätilan pinossa ilmoittaa puuttuvasta paikallisesta osoitteesta.

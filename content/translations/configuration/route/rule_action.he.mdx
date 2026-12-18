@@ -74,7 +74,7 @@ title: פעולת כלל
 
 <Callout type="info">
 
-נתמך רק ב-Linux כאשר `auto_redirect` מופעל.
+‏TUN ב-Linux תומך בעקיפה בליבה (kernel bypass) כאשר `auto_redirect` מופעל. גם ה-[eBPF inbound](/configuration/inbound/ebpf/) ב-Linux וב-Android יכול להחיל קבוצה מוגבלת של כללי עקיפה סטטיים לפני היירוט.
 
 </Callout>
 
@@ -89,9 +89,7 @@ title: פעולת כלל
 
 ‏`bypass` עוקף את sing-box ברמת הליבה עבור חיבורי auto redirect בשלב ה-pre-match.
 
-עבור חיבורים שאינם auto redirect וחיבורים שכבר נוצרו,
-אם צוין `outbound`, ההתנהגות זהה ל-`route`;
-אחרת, המערכת תדלג על הכלל.
+כאשר חיבור מגיע לניתוב רגיל במרחב המשתמש, אם `outbound` מצוין, ההתנהגות זהה ל-`route`; אחרת, הכלל ידולג.
 
 #### outbound
 
@@ -103,8 +101,7 @@ title: פעולת כלל
 
 ה-tag של ה-Outbound היעד.
 
-אם לא צוין, הכלל מותאם רק ב-[pre-match](/configuration/shared/pre-match/)
-של auto redirect, וידולג בהקשרים אחרים.
+אם לא צוין, הכלל חל רק במהלך [התאמה מוקדמת](/configuration/shared/pre-match/) מ-auto redirect או כאשר ה-[eBPF inbound](/configuration/inbound/ebpf/) יכול להתקין אותו בליבה, והוא ידולג בהקשרים אחרים.
 
 #### שדות route-options [#route-options-fields-1]
 
@@ -137,7 +134,7 @@ title: פעולת כלל
 עבור חיבורי TCP ו-UDP:
 
 - `default`: מענה ב-TCP RST עבור חיבורי TCP, וב-ICMP port unreachable עבור מנות UDP.
-- `drop`: השלכת המנות.
+- `drop`: השלכת המנות. כאשר מהודר על ידי מישור הנתונים TC של [eBPF inbound](/configuration/inbound/ebpf/#static-pre-match), כללי `drop` מפורשים משליכים בשקט פורטי יעד תואמים בליבה מבלי לשלוח TCP RST או שגיאות ICMP.
 
 עבור בקשות ICMP echo:
 

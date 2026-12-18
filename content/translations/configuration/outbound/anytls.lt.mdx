@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // Dial laukai
@@ -58,6 +59,12 @@ Tikrinimo metu atviri paliekami bent pirmieji `n` neveiklių seansų. Numatytoji
 
 Žr. [AnyTLS kliento metaduomenys](/manual/misc/anytls-client-metadata/).
 
+Kai praleista, suderinamumui siunčiama `sing-anytls/0.0.13 sing-box/<version>`. Tai yra senoji tapatybė, o ne perrašytos bibliotekos versija. Aiškiai nurodyta tuščia eilutė siunčia tuščią `client=` nustatymą be kliento identifikavimo.
+
+#### disable_reuse
+
+Išjungia TLS ryšių pakartotinį naudojimą. Numatytoji reikšmė: false.
+
 #### tls
 
 **Privaloma**
@@ -67,3 +74,5 @@ TLS konfigūracija; žr. [TLS](/configuration/shared/tls/#outbound).
 ### Dial laukai [#dial-fields]
 
 Išsamiau žr. [Dial laukai](/configuration/shared/dial/).
+
+`tcp_fast_open` yra palaikomas.

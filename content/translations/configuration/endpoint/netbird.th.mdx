@@ -22,10 +22,13 @@ title: NetBird
   "relay_dialer": {},
   "wireguard_dialer": {},
   "listen_port": 0,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
   "name": "",
   "mtu": 1280,
   "on_demand": false,
+  "inner_domain_resolver": "", // หรือ {}
 
   ... // UDP NAT Fields
   ... // Dial Fields
@@ -91,6 +94,8 @@ ID เครือข่ายของโหนดออก หรือชื�
 
 [ฟิลด์ Dial](/configuration/shared/dial/) ที่ใช้สำหรับการเชื่อมต่อโดยตรงไปยังเพียร์อื่น
 
+`wireguard_dialer.udp_gso` ควบคุม UDP GSO สำหรับ peer socket โดยตรง (และ UDP socket ของ `wireguard_dialer.detour`) โดยแยกอิสระจาก Dial Fields ระดับบนสุด
+
 #### listen_port
 
 พอร์ต UDP สำหรับรับฟัง
@@ -99,11 +104,39 @@ ID เครือข่ายของโหนดออก หรือชื�
 
 ขัดแย้งกับ `wireguard_dialer.detour`
 
+#### tcp_congestion_control
+
+เลือกตัวควบคุมความแออัด (congestion controller) สำหรับผู้ส่งในเครื่องในสแต็ก Go TCP ภายในของ endpoint นี้ (รวมถึง outbound ของ `exit_node` ที่ถูกสร้างขึ้น)
+
+ค่าที่ใช้ได้: `reno`, `cubic`, `bbr` หากละเว้นฟิลด์นี้จะใช้ค่าเริ่มต้นคือ BBR (ใน fork นี้) ไม่รองรับค่าว่างและ `none`
+
+มีผลเฉพาะกับการเชื่อมต่อ TCP ที่สิ้นสุดหรือเริ่มต้นโดยสแต็ก Go TCP ภายในของ endpoint นี้เท่านั้น ไม่มีผลต่อ kernel TCP, TCP ที่ส่งต่อในระดับ L3, UDP หรือ QUIC ภายใน โดย peer อาจเลือกใช้อัลกอริทึมที่ต่างกันได้
+
+สามารถใช้ได้ทั้งกับ `system: false` และ `system: true` แต่จะมีผลเฉพาะกับการเชื่อมต่อที่จัดการโดยสแต็ก Go TCP ภายในเท่านั้น การเปิดใช้งานอินเทอร์เฟซของระบบไม่ได้ทำให้การตั้งค่านี้มีผลต่อ kernel TCP
+
 #### system
 
 ใช้อินเทอร์เฟซระบบ
 
 ต้องมีสิทธิ์ผู้ดูแลระบบและต้องไม่ซ้ำกับอินเทอร์เฟซระบบที่มีอยู่แล้ว
+
+ทราฟฟิกที่ส่งไปยังที่อยู่อุโมงค์ภายในเครื่องที่ใช้งานอยู่ของ endpoint เองจะถูกจัดการภายในเครื่อง (ผ่านโฟลว์ loopback/host) แทนที่จะส่งกลับเข้าไปในอุโมงค์ และสิทธิ์ความเป็นเจ้าของจะถูกเพิกถอนเมื่อออฟไลน์หรือถูกพักการทำงาน ที่อยู่และพอร์ต TCP/UDP ของ DNS forwarder ของ NetBird จะยังคงทำงานผ่านสแต็กอุปกรณ์ NetBird ต่อไปและจะไม่ถูกแย่งจับโดยการเข้าถึงตัวเองภายในเครื่องตามปกติ การเชื่อมโยง UDP ระยะไกลที่ไม่ได้เชื่อมต่อ (unconnected) ไม่สามารถเขียนกลับไปยังที่อยู่อุโมงค์ภายในเครื่องทั่วไปได้ (ยกเว้น NetBird DNS forwarder) และการเข้าถึงตัวเองภายในเครื่องโดยตรงจะไม่ถือครอง lease กิจกรรมระยะไกลที่ว่างอยู่
+
+#### gso
+
+<Callout type="info">
+
+รองรับบน Linux เท่านั้น
+
+</Callout>
+
+พยายามเปิดใช้งาน Generic Segmentation Offload สำหรับอินเทอร์เฟซของระบบ
+
+เปิดใช้งานเป็นค่าเริ่มต้นเมื่อ `system` เป็น `true` ให้ตั้งเป็น `false` เพื่อปิดใช้งาน
+
+ตัวเลือกนี้จะไม่มีผลใดๆ เมื่อ `system` เป็น `false`
+
+ตัวเลือกนี้ควบคุมอินเทอร์เฟซของระบบ สำหรับ UDP socket ที่ใช้เชื่อมต่อกับ peer ให้ดูที่ `wireguard_dialer.udp_gso` ([Dial Fields](/configuration/shared/dial/#udp_gso))
 
 #### name
 
@@ -121,6 +154,20 @@ ID เครือข่ายของโหนดออก หรือชื�
 
 อนุญาตให้ตัดการเชื่อมต่อปลายทางเมื่อจำเป็น
 
+การเชื่อมต่อขาออกที่ยังทำงานอยู่ (รวมถึง outbound แบบ `exit_node` ที่สร้างจาก tag-option), คำร้องขอที่อยู่ระหว่างดำเนินการจาก [เซิร์ฟเวอร์ NetBird DNS](/configuration/dns/server/netbird/) ที่อ้างอิงถึง endpoint นี้ และทราฟฟิกแพ็กเก็ตที่ยังทำงานอยู่ จะช่วยชะลอการเข้าสู่โหมดพักจนกว่าจะไม่มีการใช้งาน การพักอุปกรณ์ (device pause) จะไม่บังคับให้ปลุกการทำงาน
+
+#### inner_domain_resolver
+
+ตั้งค่า DNS resolver ที่ใช้สำหรับแปลงชื่อโดเมนปลายทางของการเชื่อมต่อที่ผ่านอุโมงค์ NetBird
+
+นอกจากนี้ยังถูกใช้โดยระบบค้นหาโฟลว์ในตัวของ NetBird เมื่อทำการ resolve ปลายทางที่เป็นโดเมนที่ยังไม่ถูก resolve สำหรับการส่งต่อระดับ L3 (action `resolve` ที่มาก่อนหน้าโดยไม่มี `route_only` จะยังคงมีลำดับความสำคัญเหนือกว่า)
+
+ตัวเลือกนี้ใช้รูปแบบเดียวกับ [domain_resolver](/configuration/shared/dial/#domain_resolver)
+
+เมื่อไม่ได้ตั้งค่า กฎการกำหนดเส้นทาง DNS ที่มีอยู่และ DNS เริ่มต้นจะมีผลบังคับใช้
+
+ตัวเลือกนี้ไม่มีผลต่อการแปลงที่อยู่ของส่วนจัดการ/control-plane (ซึ่งยังคงใช้ `domain_resolver` จาก dial fields) หรือคำร้องขอ DNS ที่มาจาก peer
+
 ### ฟิลด์ UDP NAT [#udp-nat-fields]
 
 ดูรายละเอียดที่[ฟิลด์ UDP NAT](/configuration/shared/udp-nat/)
@@ -129,7 +176,7 @@ ID เครือข่ายของโหนดออก หรือชื�
 
 <Callout type="info">
 
-ฟิลด์ Dial ในปลายทาง NetBird ใช้ควบคุมเฉพาะวิธีการเชื่อมต่อไปยังระนาบควบคุมเท่านั้น
+Dial Fields ใน NetBird endpoints ใช้ควบคุมวิธีการเชื่อมต่อไปยัง control plane และ `domain_resolver` ระดับบนสุดของมันยังถูกสืบทอดไปยัง `relay_dialer` และ `wireguard_dialer` ด้วย เว้นแต่ dialers ที่ซ้อนอยู่เหล่านั้นจะระบุ `domain_resolver` ของตนเอง การเชื่อมต่อ peer UDP โดยตรง (รวมถึง `udp_gso`) กำหนดค่าผ่าน [wireguard_dialer](#wireguard_dialer) และการเชื่อมต่อแบบ relay กำหนดค่าผ่าน [relay_dialer](#relay_dialer) ซ็อกเก็ต underlay ที่รองรับจะเข้าร่วมใน eBPF self-bypass โดยอัตโนมัติ
 
 </Callout>
 

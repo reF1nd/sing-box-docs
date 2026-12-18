@@ -20,6 +20,8 @@ A `direct` outbound közvetlenül küldi a kéréseket.
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Dial-mezők
 }
@@ -47,6 +49,21 @@ A cél-felülbírálási mezők elavulttá váltak a sing-box 1.11.0 verziójáb
 
 A kapcsolat célportjának felülbírálása.
 
+#### direct_domain_strategy
+
+Elérhető értékek: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (vagy üres / `as_is` a címek változatlanul hagyásához).
+
+Szabályozza az IP-címcsaládok sorrendjét vagy szűrését az ezen a `direct` kimenőn keresztüli tárcsázáskor. Ha a célcímek még nincsenek feloldva, a rendszer először a `domain_resolver` (vagy az alapértelmezett DNS) segítségével oldja fel a domain típusú célokat; a `prefer_ipv4` / `prefer_ipv6` stabilan átrendezi a címeket címcsalád szerint, míg az `ipv4_only` / `ipv6_only` szűri a címeket, és hibával leáll, ha egyik sem egyezik.
+
+#### proxy_protocol
+
+Kiírja a [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) fejlécet a kapcsolat fejlécébe.
+
+A protokoll értéke `1` vagy `2` lehet.
+
 ### Dial-mezők [#dial-fields]
+
+A `domain_resolver` mező a feloldatlan domain típusú célok feloldására is használatos,
+amikor a Direct van kiválasztva L3 ICMP-továbbításra.
 
 Részletekért lásd: [Dial-mezők](/configuration/shared/dial/).

@@ -37,10 +37,12 @@ TUN `stack` વિકલ્પ નાપસંદ છે અને sing-box 1.17
 
 #### WireGuard `allowed_ips` પીઅર વિકલ્પ [#wireguard-allowed_ips-peer-option]
 
-WireGuard એન્ડપોઇન્ટ પીઅર્સમાં `allowed_ips` વિકલ્પ નાપસંદ છે,
-[સ્થાનાંતરણ](/migration/#migrate-wireguard-allowed-ips) જુઓ.
+<Callout type="info" title="reF1nd ફોર્કમાં જાળવી રાખેલ">
 
-જૂનું ફીલ્ડ sing-box 1.17.0માં દૂર કરવામાં આવશે.
+અપસ્ટ્રીમ sing-box 1.15.0 એ 1.17.0 માં દૂર કરવા માટે WireGuard એન્ડપોઇન્ટ્સમાં `peers[].allowed_ips` ને અપ્રચલિત કર્યું હતું.
+reF1nd ફોર્ક `peers[].allowed_ips` ને કાયમી ધોરણે જાળવી રાખે છે (અપ્રચલિત ચેતવણી વિના) અને તેને `peers[].tag` સાથે મિશ્રિત કરવાની મંજૂરી આપે છે; [WireGuard મંજૂર IP અને પીઅર પસંદગી](/migration/#migrate-wireguard-allowed-ips) જુઓ.
+
+</Callout>
 
 ## 1.14.10
 

@@ -74,7 +74,7 @@ title: 規則動作
 
 <Callout type="info">
 
-僅支援 Linux，且需啟用 `auto_redirect`。
+Linux TUN 在啟用 `auto_redirect` 時支援內核繞過（bypass）。Linux 及 Android 上的 [eBPF 入站](/configuration/inbound/ebpf/) 亦可在攔截前套用有限的一組靜態繞過規則。
 
 </Callout>
 
@@ -89,7 +89,7 @@ title: 規則動作
 
 `bypass` 會在預先匹配階段，於核心層面讓 auto redirect 連接繞過 sing-box。
 
-對於非 auto redirect 連接及已建立的連接，如已指定 `outbound`，行為與 `route` 相同；否則將略過此規則。
+當連線到達一般用戶空間路由時，如果指定了 `outbound`，行為與 `route` 相同；否則規則將被跳過。
 
 #### outbound
 
@@ -101,7 +101,7 @@ title: 規則動作
 
 目標出站的標籤。
 
-如未指定，此規則只會在來自 auto redirect 的[預先匹配](/configuration/shared/pre-match/)中匹配，在其他情況下將被略過。
+如果未指定，規則僅在來自 auto redirect 的[預匹配](/configuration/shared/pre-match/)期間，或當 [eBPF 入站](/configuration/inbound/ebpf/) 能夠將其安裝至內核時套用，並在其他情況下被跳過。
 
 #### route-options 欄位
 
@@ -134,7 +134,7 @@ title: 規則動作
 對於 TCP 與 UDP 連接：
 
 - `default`：對 TCP 連接回覆 TCP RST，對 UDP 封包回覆 ICMP 埠無法連接。
-- `drop`：丟棄封包。
+- `drop`：丟棄封包。當由 [eBPF 入站](/configuration/inbound/ebpf/#static-pre-match) TC 數據平面編譯時，明確的 `drop` 規則會在內核中靜默丟棄匹配的目標連接埠，而不傳送 TCP RST 或 ICMP 錯誤。
 
 對於 ICMP echo 請求：
 

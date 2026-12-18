@@ -21,14 +21,24 @@ A `masque-client` végpont egy HTTP feletti IP-proxyzás ([RFC 9484](https://dat
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
   "http2_connect_mode": "extended",
   "disable_capsule_context_id": false,
   "tls": {},
   "address": [],
+  // "address_mode": "static",
   "advertise_routes": [],
+  "warp": {
+    "enabled": false,
+    "private_key": "",
+    "peer_public_key": ""
+  },
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // vagy {}
   "name": "",
   "mtu": 1280,
   "on_demand": false,
@@ -97,6 +107,24 @@ Alapértelmezés szerint `3`.
 
 Az alacsonyabb HTTP-verzióra való automatikus visszalépés letiltása.
 
+Ha a verzióvisszalépés engedélyezett, a HTTP/3 alagút-megnyitási kísérletenként egyetlen streamnyitási határidőt (deadline) számít ki (amelyet a `TCPConnectTimeout`, illetve a hívó fél fennmaradó határidejének fele korlátoz). Az adott megnyitási kísérleten belüli engedélyezett belső újrapróbálkozások ezen a határidőn osztoznak ahelyett, hogy újraindítanák a teljes külső időtúllépést; ez az időkeret kizárólag a HTTP/3 alagútstream megnyitására vonatkozik, nem a már létrehozott munkamenet élettartamára vagy a válasz olvasására. Ha a HTTP/3 nem érhető el (beleértve azt az esetet is, amikor a QUIC-útvonal nem képes továbbítani az 1280 bájtos minimális kapcsolat-MTU-t), vagy egy létrehozott munkamenet szándékos leállításon és hálózatváltáson kívül HTTP/3-elérhetetlenségi hibával meghiúsul, a következő kapcsolódási kísérlet alacsonyabb HTTP-verzióra lép vissza.
+
+#### h3_congestion_control
+
+Kiválasztja a helyi küldő torlódásvezérlő algoritmusát a HTTP/3-kapcsolatokhoz. Kizárólag a HTTP/3-ra vonatkozik.
+
+Elérhető értékek: `new_reno`, `cubic`, `bbr`, `none`.
+
+A mező elhagyása esetén az alapértelmezett érték BBR mind a kliensen, mind a szerveren (ebben a forkban). A BBR a Standard profilt használja; a profil- és sávszélesség-paraméterek nincsenek kitéve. A beállítás csak a helyi küldést érinti, így a két társ különböző algoritmusokat választhat.
+
+A beállítás megadásakor a `version` mezőnek elhagyottnak kell lennie, vagy `3` értéket kell felvennie; a `0` az alapértelmezett `3` verzióra oldódik fel. A QUIC-támogatás nélküli buildek elutasítják ezt a beállítást.
+
+Ez a mező nem módosítja a verzióvisszalépést. A kliens visszalépését továbbra is a `disable_version_fallback` szabályozza; HTTP/1-re vagy HTTP/2-re történő visszalépés után a beállítás nincs hatással.
+
+A `none` csak az IP-forgalmat szállító QUIC DATAGRAM-csomagok esetében kerüli meg a külső torlódási ablakot és ütemezést (pacing). A vezérlőstreamek, a kézfogás (handshake) és a megbízható Capsule-ok megtartják a normál torlódásvezérlést. A Capsule-visszalépés továbbra is elérhető, ha a DATAGRAM nem támogatott. A mentesített csomagok megőrzik az ACK- és csomagvesztés-követést, az útvonal-MTU-t és az erőforrás-korlátokat, valamint a Not-ECT jelölést használják.
+
+A `none` használata előtt győződjön meg arról, hogy az alagúton továbbított forgalom rendelkezik megfelelő torlódásvezérléssel, vagy a telepítési környezet biztosítja a megfelelő forgalomkezelést. Önmagában az UDP vagy a KCP nem igazolja ezt. Az alacsonyabb késleltetés nem garantált. Mindkét küldési irány mentesítéséhez mindkét felet konfigurálni kell.
+
 #### connection_rotation_interval
 
 A HTTP/2- és HTTP/3-kapcsolatok rotációjáról lásd: [HTTP-kliens](/configuration/shared/http-client/#connection_rotation_interval).
@@ -122,7 +150,37 @@ HTTP/3 esetén kötelező.
 
 Az interfészhez rendelendő IP-előtagok listája.
 
-Ha üres, a kliens a szervertől kéri le őket.
+Ha üres, a kliens szabványos helyettesítő (wildcard) `ADDRESS_REQUEST` egyeztetéssel kér címeket a szervertől (dinamikus vagy a szerver által fenntartott gazdacímeket kapva), a címek kiosztása után elindítja a helyi alagúteszközt, és a kiosztások változásakor dinamikusan frissíti az alagút konfigurációját.
+Ha `static` módban (alapértelmezett az `address_mode` elhagyásakor) vagy Cloudflare WARP módban (`warp.enabled` értéke `true`) van megadva, a helyi alagúteszköz már a végpont indításakor inicializálódik és elindul ezekkel a címekkel (lehetővé téve, hogy a helyi bejövők ezekhez a címekhez kötődjenek, amikor a `system` értéke `true`, még az alagút csatlakozása előtt).
+Ha az `address_mode` értéke `request`, az eszköz indítása addig késleltetve marad, amíg a kezdeti címegyeztetés meg nem állapítja a tényleges cím(ek)et. Az automatikusan generált interfésznevek az alagút újrakonfigurálása és az eszköz újraépítése során is fenntartva maradnak.
+
+A megadott címek használatát normál kapcsolatok esetén az [address_mode](#address_mode) szabályozza (elhagyásakor alapértelmezés szerint `static`, az upstream viselkedéssel összhangban).
+Cloudflare WARP módban (`warp.enabled` értéke `true`) az `address` mindig tisztán statikus: a WARP-alagút létrehozása után a kliens ezeket a címeket használja az alagút forgalmához, kihagyja az `ADDRESS_REQUEST` kérést, és figyelmen kívül hagyja a szerver címkapszuláit (address capsule).
+
+#### address_mode
+
+Kiválasztja, hogyan történjen a megadott [address](#address) bejegyzések kezelése normál (nem WARP) kapcsolatok esetén. Megköveteli, hogy az `address` ne legyen üres, és nem állítható be, ha a `warp.enabled` értéke `true`.
+
+Elérhető értékek:
+
+- `static` (elhagyáskor alapértelmezett): szigorú, rögzített címes mód, amely megegyezik a hivatalos sing-box viselkedésével. Minden kapcsolaton közvetlenül a konfigurált előtagokat használja, kihagyja az `ADDRESS_REQUEST` kérést, figyelmen kívül hagyja a szerver `ADDRESS_ASSIGN` válaszát, az [advertise_routes](#advertise_routes) mellett az ezekbe az előtagokba tartozó csomagokat is elfogadja, IP-címcsaládonként több előtagot is megenged, és a végpont indításakor előre elindítja a helyi alagúteszközt, hogy a helyi bejövők már az alagút csatlakozása előtt kötődhessenek ezekhez a címekhez. Használja a `static` módot (megfelelő szerveroldali foglalással vagy statikus szerverbeállítással együtt), ha a kliens soha nem fogadhat el eltérő címet.
+- `request`: RFC 9484 szerinti preferált cím egyeztetése visszalépési lehetőséggel (legfeljebb egy IPv4- és egy IPv6-előtag; IPv4-leképezett IPv6 nem engedélyezett). Kizárólag az `address` mezőben szereplő IP-címcsaládokat kéri le és engedélyezi helyben (a nem konfigurált címcsaládok címeit, útvonalait és csomagjait kiszűri). A helyi alagúteszköz addig nem indul el, amíg a kezdeti egyeztetés legalább egy érvényes címet meg nem állapít. Ha a szerver megerősíti a kért gazda-IP-címet, a kliens megőrzi a konfigurált interfész-előtaghosszt (például `10.80.1.8/24`); ha a szerver eltérő IP-címet vagy hálózati előtagot oszt ki (például ha a kért IP foglalt, a fiókhoz más szerveroldali foglalás tartozik, vagy a partner egy olyan hivatalos szerver, amely figyelmen kívül hagyja a kifejezett kéréseket), a kliens figyelmeztetést naplóz, és szigorúan átveszi a szerver által kiosztott címet és előtaghosszt. Ha egy kért címcsaládot kifejezetten elutasít a szerver használható tartalék kiosztás nélkül, a kliens egyszer újra megpróbálja azt a címcsaládot egy helyettesítő (wildcard) `ADDRESS_REQUEST` kéréssel (`0.0.0.0/32` vagy `::/128`). A kettős vermű (dual-stack) konfigurációk figyelmeztetéssel állnak készenlétbe, ha legalább egy konfigurált címcsalád érvényes címet kap; egyeztetési időtúllépés esetén a kliens a már megkapott érvényes, szerver által kiosztott címre esik vissza, és csak akkor bontja a kapcsolatot újrapróbálkozáshoz, ha egyetlen ilyen sem áll rendelkezésre. Működés közben a későbbi `ADDRESS_ASSIGN` frissítések dinamikusan alkalmazzák a címváltozásokat, vagy teljes visszavonás esetén a munkamenet bontása nélkül szüneteltetik a készenléti állapotot.
+
+Példák:
+
+```json
+{
+  "address": ["10.80.1.8/24"],
+  "address_mode": "static"
+}
+```
+
+```json
+{
+  "address": ["10.80.1.8/24", "fd80::8/64"],
+  "address_mode": "request"
+}
+```
 
 #### advertise_routes
 
@@ -132,11 +190,119 @@ A kiszolgáló az elfogadott előtagokra irányuló forgalmat ebbe a végpontba 
 
 A sing-box kiszolgálók csak a [users.allowed_routes](/configuration/endpoint/masque-server/#usersallowed_routes) által engedélyezett előtagokat fogadják el.
 
+Az `address_mode: "request"` módban az útvonalakat a kezdeti címegyeztetés sikere után, az aktuálisan aktív IP-címcsaládokra szűrve hirdeti meg (az aktív címcsaládok változásakor vagy az összes cím visszavonásakor automatikusan frissítve vagy visszavonva azokat).
+Cloudflare WARP módban az `advertise_routes` nem engedélyezett, ha a `version` kifejezetten `2`. Ha a `version` el van hagyva/`0` vagy `3`, az útvonalakat a HTTP/3-munkameneteken hirdeti meg, és figyelmeztetéssel kihagyja, ha a munkamenet WARP HTTP/2-re lép vissza (vagy QUIC nélkül azon indul el).
+
+#### warp
+
+Cloudflare WARP MASQUE kompatibilitási mód (`cf-connect-ip` HTTP/3 vagy HTTP/2 felett).
+
+Ha a `warp.enabled` értéke `true`:
+
+- Az `address` és a `warp.private_key` megadása kötelező. A `warp.peer_public_key` szintén kötelező, kivéve ha a `tls.insecure` értéke `true`, vagy meg van adva a `tls.certificate_public_key_sha256` / `tls.certificate_sha256`.
+- Csak a `0` (elhagyáskor alapértelmezettként `3`), `3` és `2` értékű `version` támogatott; a WARP soha nem lép vissza HTTP/1-re vagy szabványos RFC 9484 HTTP/2-re.
+- Ha a `version` el van hagyva/`0` vagy `3`, és a `disable_version_fallback` értéke `false` (alapértelmezett), HTTP/3-elérhetetlenség esetén a kliens azonos végpontú WARP HTTP/2-re lép vissza (a `server`/`server_port` végpontnak támogatnia kell mind a QUIC/UDP, mind a WARP HTTP/2/TCP protokollt, például a Cloudflare `.2:443` kétprotokollos végpontjainak). Az aktív HTTP/2-munkamenetek fennmaradnak, és a visszalépési várakozási idő (backoff) lejárta utáni következő újracsatlakozáskor vagy hálózatváltáskor újra megpróbálják a HTTP/3-at. Állítsa a `disable_version_fallback` mezőt `true` értékre a kizárólagos HTTP/3 használathoz; a kifejezett `version: 2` csak WARP HTTP/2-re rögzíti a kapcsolatot.
+- QUIC-támogatás nélküli buildekben (`!with_quic`) a `version` elhagyása (vagy `0` beállítása) a `disable_version_fallback` értékétől függetlenül automatikusan WARP HTTP/2-t használ, míg a kifejezett `version: 3` a QUIC hiányát jelző hibával meghiúsul.
+- A TLS automatikusan engedélyezve van `consumer-masque.cloudflareclient.com` alapértelmezett SNI-vel (a `tls.server_name` mezővel felülírható, például Zero Trust esetén `zt-masque.cloudflareclient.com`). Az alapértelmezett HTTP authority `cloudflareaccess.com` (HTTP/2 esetén `cloudflareaccess.com:443`), a HTTP/3 alapértelmezett útvonala pedig `/`.
+- Nem támogatottak: `username`, `password`, `protocol`, `http2_connect_mode`, `disable_capsule_context_id`, `address_mode`, rendszerszintű TLS-motorok (`apple` / `windows`), `tls.reality`, `tls.utls` (elhagyott/`0` vagy `3` értékű `version` esetén), valamint az `advertise_routes` kifejezett `version: 2` mellett.
+
+#### warp.enabled
+
+Engedélyezi a Cloudflare WARP MASQUE kompatibilitási módot.
+
+#### warp.private_key
+
+Regisztrált (enrolled) ECDSA P-256 kliens oldali titkos kulcs (base64 SEC1/PKCS#8 DER vagy PEM formátumban).
+
+Igény szerint ideiglenes, önaláírt klienstanúsítvány jön létre, amely lejárat előtt automatikusan megújul. Ütközik a statikus `tls.client_certificate` / `tls.client_key` beállításokkal.
+
+#### warp.peer_public_key
+
+Cloudflare WARP végpont nyilvános kulcsa a tanúsítvány nyilvános kulcsának rögzítéséhez (pinning) (PEM `PUBLIC KEY` vagy base64 PKIX SPKI DER formátumban). Ütközik az egyéni `tls.certificate` vagy más tanúsítványrögzítési opciókkal.
+
+#### WARP MASQUE konfiguráció generálása
+
+A parancssoron (CLI) keresztül regisztrálhat egy eszközt, és közvetlenül felhasználható `masque-client` végpont JSON-részletet írhat ki:
+
+```bash
+sing-box generate warp-masque --accept-tos
+```
+
+HTTP/2 (`--version 2`), IPv6 külső végpont (`--ipv6`), WARP+ licenc (`--license <key>`) vagy Cloudflare Zero Trust (`--jwt <token>`, kölcsönösen kizárja a `--license` kapcsolót) használatához:
+
+```bash
+sing-box generate warp-masque --version 2 --accept-tos
+sing-box generate warp-masque --license <warp-plus-license> --accept-tos
+sing-box generate warp-masque --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Alapértelmezés szerint a regisztráció állapotmentes. Adja meg a `--account-file <path>` kapcsolót (Unix alatt `0600` jogosultsággal, Windows alatt csak a tulajdonos számára hozzáférhető védett DACL-lel mentve) a `device_id`, a kezelési `token` és a kliens titkos kulcsának megőrzéséhez, így az eszköz később új regisztráció létrehozása nélkül újra felhasználható:
+
+```bash
+# Regisztráció és hitelesítő adatok mentése
+sing-box generate warp-masque --account-file warp.json --accept-tos
+
+# Mentett fiók újrafelhasználása HTTP/2, IPv6, WARP+ licenc társítása/módosítása vagy átnevezés céljából
+sing-box generate warp-masque --account-file warp.json --version 2
+sing-box generate warp-masque --account-file warp.json --ipv6
+sing-box generate warp-masque --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Eszközkulcs lecserélése (vagy meglévő WireGuard-fiókfájl átállítása MASQUE-ra)
+sing-box generate warp-masque --account-file warp.json --re-enroll
+
+# Eszköz törlése a Cloudflare-ből és a helyi fiókfájl eltávolítása
+sing-box generate warp-masque --account-file warp.json --delete
+```
+
+A `stdout` a kliens titkos kulcsát tartalmazó végpont-konfigurációt írja ki; az opcionális `--account-file` emellett tárolja a Cloudflare kezelési bearer tokenjét is – mindkettőt kezelje bizalmasan. Ha egy új regisztráció a kezdeti eszköz létrehozása után, a MASQUE-regisztráció (enrollment) közben meghiúsul, a mentett fiókfájl megőrzi az érvényes kezdeti WireGuard-ellenőrzőpontot, és a `sing-box generate warp-masque --account-file <path> --re-enroll` paranccsal befejezhető.
+
+A generált `--version 3` konfigurációk kifejezetten tartalmazzák a `"version": 3` mezőt és a regisztrációs API HTTP/3-végpontját (általában `.1`). Az azonos végpontú HTTP/3 → HTTP/2 visszalépés engedélyezéséhez állítsa a `server` és `server_port` mezőket egy olyan végpontra, amely mind a QUIC/UDP, mind a WARP HTTP/2/TCP protokollt támogatja (például Consumer esetén `162.159.198.2` / `443`, Zero Trust esetén `162.159.197.2` / `443`, amelyeket a `stderr` kiír); ahhoz pedig, hogy a QUIC-támogatás nélküli buildek is futni tudjanak WARP HTTP/2-n, hagyja el a `version` mezőt, vagy állítsa `0` értékre.
+
+#### tcp_congestion_control
+
+Kiválasztja a helyi küldő torlódásvezérlő algoritmusát ennek a végpontnak a belső Go TCP-vermében.
+
+Elérhető értékek: `reno`, `cubic`, `bbr`. A mező elhagyása az alapértelmezett BBR értéket használja (ebben a forkban). Az üres értékek és a `none` nem támogatottak.
+
+Csak az ennek a végpontnak a belső Go TCP-verme által lezárt vagy kezdeményezett TCP-kapcsolatokat érinti. Nem érinti a kernel TCP-t, az L3-szinten továbbított TCP-t, az UDP-t és a belső QUIC-ot. A felek eltérő algoritmusokat választhatnak; például a szerveren állítsa be ezt a mezőt a belső verme által a kliensnek küldött TCP letöltési adatok szabályozásához.
+
+Mind `system: false`, mind `system: true` esetén engedélyezett, de kizárólag a belső Go TCP-verem által kezelt kapcsolatokra vonatkozik. A rendszerinterfész engedélyezésével ez a beállítás továbbra sem érinti a kernel TCP-t.
+
+A HTTP/1, HTTP/2 és HTTP/3 protokollokra egyaránt vonatkozik, verzióvisszalépés (fallback) után is. Nem igényel QUIC-támogatással készült buildet. Ez a mező független a külső HTTP/3 torlódásvezérlést szabályozó `h3_congestion_control` beállítástól, és kombinálható annak `none` értékével.
+
+Az algoritmus módosítása nem garantál nagyobb átviteli sebességet; tesztelje a tényleges hálózati útvonalon.
+
 #### system
 
 Rendszerinterfész használata.
 
 Rendszergazdai jogosultságot igényel, és nem ütközhet meglévő rendszerinterfészekkel.
+
+#### gso
+
+<Callout type="info">
+
+Csak Linux rendszeren támogatott.
+
+</Callout>
+
+Megpróbálja engedélyezni az általános szegmentálási tehermentesítést (generic segmentation offload) a rendszerinterfészen.
+
+Alapértelmezés szerint engedélyezett, ha a `system` értéke `true`. Állítsa `false` értékre a letiltáshoz.
+
+Ez az opció nincs hatással, ha a `system` értéke `false`.
+
+#### inner_domain_resolver
+
+Beállítja a cél domainneveinek feloldásához használt DNS-feloldót, amikor ez a végpont kimenőként van kiválasztva. TCP-re és UDP-re egyaránt vonatkozik.
+
+Akkor is ezt használja a feloldatlan domain típusú célok feloldására, amikor ezt a végpontot L3-továbbításra választják ki.
+
+Ez az opció a [domain_resolver](/configuration/shared/dial/#domain_resolver) mezővel azonos formátumot használ.
+
+Ha nincs megadva, a meglévő DNS-útválasztási szabályok és az alapértelmezett DNS érvényesülnek. Az IP-célok nem igényelnek domainfeloldást.
+
+Ez az opció nem érinti a MASQUE-szerver címének feloldását, amely továbbra is a Dial-mezők `domain_resolver` beállítását használja.
 
 #### name
 
@@ -173,3 +339,11 @@ Részletekért lásd: [UDP NAT-mezők](/configuration/shared/udp-nat/).
 ### Dial-mezők [#dial-fields]
 
 Részletekért lásd: [Dial-mezők](/configuration/shared/dial/).
+
+## Útválasztás (`preferred_by`)
+
+Ha egy [`preferred_by`](/configuration/route/rule/#preferred_by) útválasztási szabály hivatkozik rá:
+
+- Csak akkor egyezik a szerver által meghirdetett útvonalakkal, amikor a kliens konfigurálva van és készen áll (kapcsolatfelépítés előtt vagy felfüggesztett állapotban nincs találat).
+- Betartja a meghirdetett útvonaltartományokra vonatkozó TCP-, UDP- és ICMP-protokollkorlátozásokat (az ICMP vezérlőforgalom illeszkedik a protokollhoz kötött útvonalakra; az ismeretlen vagy meg nem adott hálózattípusú kérések csak a helyettesítő (wildcard) protokollt használó útvonalakra illeszkednek).
+- Nem egyezik domainnevekkel.

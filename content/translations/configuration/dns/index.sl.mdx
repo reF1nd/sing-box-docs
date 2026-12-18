@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // ali {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // Zastarelo
@@ -93,11 +97,35 @@ V sporu z `optimistic`.
 
 Za posebne namene naredi predpomnilnik vsakega strežnika DNS neodvisen. Če je omogočeno, nekoliko poslabša zmogljivost.
 
+#### round_robin_cache
+
+Krožno izmenjuje vrstni red predpomnjenih naslovov v odgovorih.
+
 #### cache_capacity
 
 Zmogljivost predpomnilnika LRU.
 
 Vrednosti, manjše od 1024, se prezrejo.
+
+#### min_cache_ttl
+
+Najmanjši TTL predpomnilnika DNS v sekundah.
+
+Vrednosti TTL pod to mejo se pred predpomnjenjem in vračilom odgovora povišajo.
+
+`0` onemogoči omejitev najmanjšega TTL.
+
+#### max_cache_ttl
+
+Največji TTL predpomnilnika DNS v sekundah.
+
+Vrednosti TTL nad to mejo se pred predpomnjenjem in vračilom odgovora znižajo.
+
+`0` onemogoči omejitev največjega TTL. Če nobena od obeh možnosti ni nastavljena, se ohrani TTL, pridobljen iz odgovora DNS.
+
+Če je `min_cache_ttl` večji od neničelne vrednosti `max_cache_ttl`, se `min_cache_ttl` uporabi za obe meji.
+
+Dejanje `rewrite_ttl` na ravni pravila se uporabi po teh omejitvah in ima prednost pred njimi.
 
 #### optimistic
 
@@ -143,6 +171,14 @@ Po odgovoru na poizvedbo DNS shrani obratno preslikavo naslovov IP, da lahko pri
 
 Ker ta postopek temelji na tem, da aplikacija razreši ime domene, preden pošlje zahtevo, je lahko
 problematičen v okoljih, kot je macOS, kjer sistem DNS posreduje prek proxyja in predpomni.
+
+#### allow_resolver_discovery
+
+Dovoli, da poizvedbe za odkrivanje razreševalnika sledijo običajnim pravilom DNS in izbiri strežnika.
+
+Privzeto onemogočeno. Ko je onemogočeno, poizvedbe SVCB, katerih imena se začnejo z `_dns.` (ne glede na velikost črk), na primer `_dns.resolver.arpa.`, prejmejo prazen uspešen odgovor (`NOERROR`), še preden se upoštevajo pravila DNS ali nadrejeni strežniki.
+
+Nastavite na `true`, da odstranite to vgrajeno zavrnitev. Pravila DNS lahko te poizvedbe še vedno zavrnejo. Na druge vrste poizvedb in imena to ne vpliva.
 
 #### client_subnet
 

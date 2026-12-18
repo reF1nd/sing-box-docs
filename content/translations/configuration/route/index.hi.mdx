@@ -58,6 +58,7 @@ title: रूट
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // या {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ tun के अंतर्गत रूटिंग लूप रोकने �
 
 जब `process_name`, `process_path` या `process_path_regex` नियम मौजूद हों तो प्रोसेस पाथ खोज अपने आप चालू हो जाती है।
 
+Android CLI पर, सॉकेट UID पहले एप्लिकेशन पैकेज की पहचान करते हैं। लॉगिंग और पैकेज/उपयोगकर्ता नियम
+पहचाने गए एप्लिकेशन के लिए procfs फ़ाइल-डिस्क्रिप्टर स्कैन को बाध्य किए बिना इस पहचान का उपयोग करते हैं;
+एक्ज़ीक्यूटेबल पथ अनुपस्थित हो सकते हैं। `process_name`, `process_path`, या `process_path_regex` का उपयोग करने वाले नियम
+मिलान के लिए आवश्यक होने पर अब भी पूरे पथ रिज़ॉल्व करते हैं। पैकेज मैपिंग रहित नेटिव प्रक्रियाएँ
+सर्वोत्तम-प्रयास पथ जानकारी के लिए अल्पकालिक स्नैपशॉट का उपयोग करती हैं।
+
 #### find_neighbor
 
 <Callout type="info" title="sing-box 1.14.0 से" />
@@ -187,7 +194,7 @@ tun के अंतर्गत रूटिंग लूप रोकने �
 
 <Callout type="info" title="sing-box 1.14.0 से" />
 
-रिमोट रूल-सेट द्वारा इस्तेमाल किए जाने वाले डिफ़ॉल्ट [HTTP क्लाइंट](/configuration/shared/http-client/) का टैग।
+संसाधन डाउनलोड के लिए उपयोग किए जाने वाले डिफ़ॉल्ट [HTTP क्लाइंट](/configuration/shared/http-client/) का टैग।
 
 खाली होने और `http_clients` परिभाषित होने पर पहला HTTP क्लाइंट इस्तेमाल होता है।
 
@@ -196,6 +203,17 @@ tun के अंतर्गत रूटिंग लूप रोकने �
 विवरण के लिए [डायल फ़ील्ड](/configuration/shared/dial/#domain_resolver) देखें।
 
 `outbound.domain_resolver` से ओवरराइड किया जा सकता है।
+
+#### default_domain_match_strategy
+
+जब कोई नियम [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy) सेट नहीं करता है, तो डोमेन रूटिंग नियमों (और सोर्स रूल-सेट) द्वारा मिलान किए जाने वाले होस्टनाम को चुनने की डिफ़ॉल्ट रणनीति।
+
+उपलब्ध मान:
+
+- `as_is` / `prefer_sniffhost` (डिफ़ॉल्ट): स्निफ़ किए गए होस्टनाम को प्राथमिकता दें, और न मिलने पर मूल गंतव्य डोमेन पर फ़ॉलबैक करें।
+- `prefer_fqdn`: मूल गंतव्य डोमेन को प्राथमिकता दें, और न मिलने पर स्निफ़ किए गए होस्टनाम पर फ़ॉलबैक करें।
+
+`fqdn_only` और `sniffhost_only` केवल अलग-अलग नियमों पर अनुमत हैं और इन्हें `default_domain_match_strategy` के रूप में उपयोग नहीं किया जा सकता।
 
 #### default_network_strategy
 

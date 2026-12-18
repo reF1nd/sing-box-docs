@@ -16,6 +16,7 @@ Krajnja točka `masque-server` je poslužitelj za IP proxy preko HTTP-a ([RFC 94
   ... // Polja za osluškivanje
 
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "",
@@ -28,7 +29,10 @@ Krajnja točka `masque-server` je poslužitelj za IP proxy preko HTTP-a ([RFC 94
   "path": "",
   "address": [],
   "advertise_routes": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // ili {}
   "name": "",
   "mtu": 1280,
 
@@ -59,6 +63,22 @@ Zadano se koriste sve verzije.
 
 Za `3` potreban je TLS.
 
+#### h3_congestion_control
+
+Odabire kontroler zagušenja za lokalnog pošiljatelja na HTTP/3 vezama. Primjenjuje se samo na HTTP/3.
+
+Dostupne vrijednosti: `new_reno`, `cubic`, `bbr`, `none`.
+
+Izostavljanjem polja zadana vrijednost je BBR i na klijentu i na poslužitelju (u ovom forku). BBR koristi profil Standard; parametri profila i propusnosti nisu izloženi. Postavka utječe samo na lokalno slanje, pa dva ravnopravna čvora mogu odabrati različite algoritme.
+
+Kada je postavljeno, polje `version` mora uključivati `3`. Zadani popis verzija uključuje `3`. Izgradnje bez podrške za QUIC odbijaju ovu postavku.
+
+Ovo polje ne mijenja prebacivanje na nižu verziju. Prebacivanjem na klijentu i dalje upravlja `disable_version_fallback`; postavka nema učinka nakon prebacivanja na HTTP/1 ili HTTP/2.
+
+`none` zaobilazi vanjski prozor zagušenja i regulaciju brzine (pacing) samo za QUIC DATAGRAM pakete koji prenose IP promet. Kontrolni tokovi, rukovanje (handshake) i pouzdane kapsule zadržavaju uobičajenu kontrolu zagušenja. Prebacivanje na kapsule ostaje dostupno kada DATAGRAM nije podržan. Izuzeti paketi zadržavaju praćenje ACK-a i gubitaka, ograničenja MTU-a putanje i resursa te koriste Not-ECT.
+
+Prije upotrebe vrijednosti `none` provjerite ima li tunelirani promet odgovarajuću kontrolu zagušenja ili osigurava li okruženje prikladno upravljanje prometom. Sama upotreba UDP-a ili KCP-a to ne dokazuje. Niža latencija nije zajamčena. Konfigurirajte obje strane kako biste izuzeli oba smjera slanja.
+
 #### users
 
 HTTP korisnici, provjeravaju se putem zaglavlja `Authorization`.
@@ -69,6 +89,62 @@ Ako je prazno, provjera autentičnosti nije potrebna.
 
 Popis IP prefiksa unutar [address](#address) rezerviranih za korisnika.
 
+Polje `users[].address` koristi jedinstvenu shemu CIDR prefiksa `VPNServerUser` (prihvaća jedan CIDR niz ili popis CIDR prefiksa). Koristite `/32` (IPv4) ili `/128` (IPv6) za rezervaciju fiksne adrese glavnog računala ili veći maskirani CIDR prefiks (primjerice `/28`) za rezervaciju namjenskog skupa adresa po korisniku. Izostavljanjem polja `address` ili postavljanjem na `[]` koristi se dijeljeni dinamički skup adresa.
+
+- Postavljanje polja `users[].address` zahtijeva neprazno polje `username`. Više unosa koji dijele isti `username` ne može definirati sukobljene popise `address`.
+- Svaki prefiks mora biti valjan maskirani mrežni prefiks (s bitovima glavnog računala postavljenim na nulu) sadržan unutar konfiguriranog vršnog skupa `address` iste IP obitelji te mora uključivati barem jednu dodjeljivu adresu (isključujući vlastitu adresu poslužitelja, mrežnu adresu i IPv4 broadcast adresu).
+- Rezervirani korisnički skupovi adresa ne smiju se međusobno preklapati između korisnika.
+- Rezervirani korisnički prefiksi isključeni su iz dijeljenog dinamičkog alokatora i druge ih sesije ne mogu zauzeti ni koristiti kao izvorišne adrese (uključujući putem `advertise_routes`), čak ni dok je vlasnički korisnik izvan mreže.
+- Kada korisnik ima rezervirani skup za neku IP obitelj, sesije tog korisnika dodjeljuju adrese isključivo iz tog korisničkog skupa; ako nijedna adresa nije dostupna ni u jednoj konfiguriranoj obitelji (primjerice, rezervaciju `/32` ili `/128` već zauzima aktivna sesija), nova se sesija odbija uz `503 Service Unavailable`. U konfiguracijama s dvojnim stogom (dual-stack), rezervacija prefiksa samo za jednu IP obitelj zadržava dijeljenu dinamičku dodjelu za drugu obitelj.
+- Kada klijent pošalje izričit RFC 9484 `ADDRESS_REQUEST` za IP glavnog računala (`/32` ili `/128`), poslužitelj prebacuje sesiju na taj IP ako je dodjeljiv unutar odgovarajućeg skupa, dopušten za korisnika (unutar korisnikova vlastitog skupa kada je konfiguriran za tu obitelj, ili u suprotnom izvan rezerviranih skupova svih drugih korisnika) i trenutačno ga ne zauzima druga sesija; inače poslužitelj odbija zahtjev prema RFC 9484 uz zadržavanje postojećih dodjela. Za dinamičke ili anonimne sesije, IP koji je zatražio klijent vraća se u skup adresa nakon zatvaranja sesije umjesto da bude trajno rezerviran.
+- Aktivne dodjele adresa ostaju vezane za svoju vlasničku sesiju i oslobađa ih samo ta sesija pri promjeni adrese ili prekidu veze.
+
+Primjer isječka polja (dodajte polja za osluškivanje i TLS za konfiguraciju spremnu za pokretanje):
+
+```json
+{
+  "type": "masque-server",
+  "address": [
+    "10.80.1.1/24",
+    "fd00::1/64"
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "password": "<password>",
+      "address": [
+        "10.80.1.8/32",
+        "fd00::8/128"
+      ]
+    },
+    {
+      "username": "bob",
+      "password": "<password>",
+      "address": [
+        "10.80.1.16/28"
+      ]
+    },
+    {
+      "username": "other",
+      "password": "<password>"
+    }
+  ]
+}
+```
+
+<Callout type="warn" title="Migracija sa zastarjelih IP adresa bez prefiksa">
+
+Nizovi IP adresa bez prefiksa u polju `users[].address` više se ne prihvaćaju; pretvorite fiksne rezervacije glavnih računala u CIDR prefikse `/32` ili `/128`:
+
+| Zastarjela vrijednost | Nova CIDR vrijednost |
+|---|---|
+| `"10.80.1.8"` | `"10.80.1.8/32"` |
+| `"fd00::8"` | `"fd00::8/128"` |
+| `["10.80.1.8", "fd00::8"]` | `["10.80.1.8/32", "fd00::8/128"]` |
+| Korisnički skup s više adresa | Valjan, maskirani CIDR prefiks (primjerice `"10.80.1.16/28"`) |
+
+</Callout>
+
 #### users.allowed_routes
 
 Popis IP prefiksa koje korisnik smije oglašavati poslužitelju.
@@ -76,6 +152,8 @@ Popis IP prefiksa koje korisnik smije oglašavati poslužitelju.
 Oglašene rute ograničene su na te prefikse, uz izuzetak mreže tunela.
 
 Prema zadanim postavkama ne prihvaća se nijedna oglašena ruta.
+
+Postavljanje polja `users[].allowed_routes` zahtijeva neprazno polje `username`, a više unosa koji dijele isti `username` ne može definirati sukobljene neprazne popise `allowed_routes`. Svaki unos mora biti maskirani mrežni prefiks koji nije u potpunosti sadržan unutar poslužiteljskog skupa `address`, a dopuštene rute ne smiju se preklapati između različitih korisnika. Prihvaćaju se nadmrežni prefiksi koji sadrže mrežu tunela, pri čemu se mreža tunela oduzima iz efektivnog dopuštenog skupa; rute koje se stvarno prihvaćaju za sesiju čine presjek ruta koje oglašava klijent i korisnikova efektivnog dopuštenog skupa.
 
 #### tls
 
@@ -105,11 +183,51 @@ Promet klijenata prema drugim odredištima se odbija.
 
 Zadano se oglašavaju sve adrese.
 
+#### tcp_congestion_control
+
+Odabire kontroler zagušenja za lokalnog pošiljatelja u internom Go TCP stogu ove krajnje točke.
+
+Dostupne vrijednosti: `reno`, `cubic`, `bbr`. Izostavljanjem polja koristi se zadana vrijednost, BBR (u ovom forku). Prazne vrijednosti i `none` nisu podržani.
+
+Utječe samo na TCP veze koje završava ili pokreće interni Go TCP stog ove krajnje točke. Ne utječe na TCP jezgre, TCP proslijeđen na razini L3, UDP ni unutarnji QUIC. Druge strane mogu odabrati različite algoritme; primjerice, konfigurirajte ovo polje na poslužitelju kako biste kontrolirali TCP podatke preuzimanja koje njegov interni stog šalje klijentu.
+
+Dopušteno i uz `system: false` i uz `system: true`, ali se primjenjuje samo na veze kojima upravlja interni Go TCP stog. Omogućivanje sučelja sustava ne uzrokuje da ova postavka utječe na TCP jezgre.
+
+Primjenjuje se na HTTP/1, HTTP/2 i HTTP/3, uključujući i nakon prebacivanja na nižu verziju. Ne zahtijeva izgradnju s podrškom za QUIC. Ovo polje neovisno je o polju `h3_congestion_control`, koje kontrolira vanjsko zagušenje za HTTP/3, i može se kombinirati s njegovom vrijednošću `none`.
+
+Promjena algoritma ne jamči veću propusnost; testirajte na stvarnoj mrežnoj putanji.
+
 #### system
 
 Koristi sustavsko sučelje.
 
 Zahtijeva privilegije i ne smije biti u sukobu s postojećim sustavskim sučeljima.
+
+#### gso
+
+<Callout type="info">
+
+Podržano samo na Linuxu.
+
+</Callout>
+
+Pokušava omogućiti generičko rasterećenje segmentacije (GSO) za sučelje sustava.
+
+Omogućeno po zadanom kada je polje `system` postavljeno na `true`. Postavite na `false` za onemogućivanje.
+
+Ova opcija nema učinka kada je polje `system` postavljeno na `false`.
+
+#### inner_domain_resolver
+
+Postavlja DNS razrješivač koji se koristi za odredišne nazive domena kada je ova krajnja točka odabrana kao odlazna. Primjenjuje se na TCP i UDP.
+
+Također se koristi za razrješavanje nerazriješenih domenskih odredišta kada je ova krajnja točka odabrana za L3 prosljeđivanje.
+
+Ova opcija koristi isti format kao [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kada nije postavljeno, primjenjuju se postojeća pravila DNS usmjeravanja i zadani DNS. IP odredišta ne zahtijevaju razrješavanje domena.
+
+Ovaj razrješivač također razrješava nazive domena u parametru `target` putanje CONNECT-IP zahtjeva. Razriješene adrese i dalje podliježu opciji `advertise_routes`.
 
 #### name
 
@@ -138,3 +256,12 @@ Pojedinosti potražite u [Polja za QUIC](/configuration/shared/quic/).
 ### Polja za UDP NAT [#udp-nat-fields]
 
 Pojedinosti potražite u [Polja za UDP NAT](/configuration/shared/udp-nat/).
+
+## Usmjeravanje (`preferred_by`)
+
+Kada se na nju referencira pravilo usmjeravanja [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Aktivna je tek nakon što se poslužiteljska krajnja točka pokrene.
+- Podudara se s IP adresama trenutačno dodijeljenima klijentskim sesijama na mreži i aktivnim rutama koje oglašavaju povezani klijenti (uz poštovanje filtara protokola TCP, UDP i ICMP; zahtjevi s nepoznatom ili nenavedenom mrežom podudaraju se samo s rutama sa zamjenskim protokolom).
+- Ne podudara se s vlastitim adresama tunela poslužitelja ni s rezerviranim prefiksima `users[].address` korisnika koji su izvan mreže te odmah uklanja podudaranja kada se klijentska sesija zatvori.
+- Ne podudara se s nazivima domena.

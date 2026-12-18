@@ -53,6 +53,8 @@ Esempio:
 
 Host predefiniti.
 
+Ogni voce mappa un nome di dominio a uno o più indirizzi IP oppure a un altro nome di dominio (alias).
+
 Esempio:
 
 ```json
@@ -62,7 +64,8 @@ Esempio:
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

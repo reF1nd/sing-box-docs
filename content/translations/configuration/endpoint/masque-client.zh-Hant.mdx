@@ -21,14 +21,24 @@ title: MASQUE 用戶端
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
   "http2_connect_mode": "extended",
   "disable_capsule_context_id": false,
   "tls": {},
   "address": [],
+  // "address_mode": "static",
   "advertise_routes": [],
+  "warp": {
+    "enabled": false,
+    "private_key": "",
+    "peer_public_key": ""
+  },
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // 或 {}
   "name": "",
   "mtu": 1280,
   "on_demand": false,
@@ -97,6 +107,24 @@ HTTP 版本。
 
 停用自動回退至較低的 HTTP 版本。
 
+啟用版本回退時，HTTP/3 會在每次開啟隧道嘗試時僅計算一次開啟串流的截止時間（受 `TCPConnectTimeout` 與呼叫端剩餘截止時間的一半限制）。該次開啟嘗試內允許的內部重試會共用此截止時間，而不會重設完整的外層逾時；此時間預算僅適用於開啟 HTTP/3 隧道串流，不適用於已建立工作階段的生命週期或回應讀取。若 HTTP/3 無法使用（包含 QUIC 路徑無法承載 1280 位元組的最小鏈路 MTU），或已建立的工作階段在非主動關閉與非網路變更的情況下因 HTTP/3 無法使用的錯誤而失敗，下次連線嘗試將會回退至較低的 HTTP 版本。
+
+#### h3_congestion_control
+
+選擇 HTTP/3 連線的本機傳送端壅塞控制演算法。僅適用於 HTTP/3。
+
+可用值：`new_reno`、`cubic`、`bbr`、`none`。
+
+省略此欄位時，用戶端與伺服器端皆預設使用 BBR（在此分支版本中）。BBR 使用 Standard 設定檔；不公開設定檔與頻寬參數。此設定僅影響本地傳送，因此通訊雙方可選擇不同的演算法。
+
+設定此欄位時，`version` 必須為 `3` 或省略；`0` 會解析為預設版本 `3`。不包含 QUIC 支援的建置會拒絕此設定。
+
+此欄位不會變更版本回退行為。用戶端回退仍由 `disable_version_fallback` 控制；回退至 HTTP/1 或 HTTP/2 後，此設定不會生效。
+
+`none` 僅對承載 IP 流量的 QUIC DATAGRAM 封包繞過外層壅塞視窗與 pacing。控制串流、交握與可靠 Capsule 仍保留正常的壅塞控制。當不支援 DATAGRAM 時，仍可使用 Capsule 回退。獲得豁免的封包仍保留 ACK／遺失追蹤、路徑 MTU 與資源限制，並使用 Not-ECT。
+
+使用 `none` 前，請確認隧道內的流量具備適當的壅塞控制，或部署環境提供合適的流量管理。僅憑 UDP 或 KCP 本身並不足以確認這一點。不保證能降低延遲。若要豁免雙向傳送，請在兩端分別進行設定。
+
 #### connection_rotation_interval
 
 請參閱 [HTTP 用戶端](/configuration/shared/http-client/#connection_rotation_interval)了解 HTTP/2 與 HTTP/3 連線輪換。
@@ -122,7 +150,37 @@ HTTP/3 必須設定。
 
 要指派給介面的 IP 前綴清單。
 
-若為空，則向伺服器請求。
+若留空，用戶端會透過標準萬用字元 `ADDRESS_REQUEST` 協商向伺服器請求位址（接收動態或伺服器保留的主機位址），在位址分配完成後啟動本機隧道裝置，並在分配變更時動態更新隧道設定。
+在 `static` 模式（省略 `address_mode` 時的預設模式）或 Cloudflare WARP 模式（`warp.enabled` 為 `true`）下，本機隧道裝置會在端點啟動期間即使用這些位址初始化並啟動（當 `system` 為 `true` 時，允許本機入站在隧道連線前繫結這些位址）。
+當 `address_mode` 為 `request` 時，裝置啟動會延後至初始位址協商確定有效位址後再進行。自動產生的介面名稱會在隧道重新設定與裝置重建期間保持保留。
+
+一般連線上如何套用已設定的位址，由 [address_mode](#address_mode) 控制（省略時預設為 `static`，與上游行為一致）。
+在 Cloudflare WARP 模式（`warp.enabled` 為 `true`）下，`address` 始終為純靜態：一旦 WARP 隧道建立，用戶端便使用這些位址處理隧道流量、略過 `ADDRESS_REQUEST`，並忽略伺服器的位址 Capsule。
+
+#### address_mode
+
+選擇在一般（非 WARP）連線上如何處理已設定的 [address](#address) 項目。要求 `address` 為非空，且當 `warp.enabled` 為 `true` 時不可設定。
+
+可用值：
+
+- `static`（省略時的預設值）：嚴格的固定位址模式，與官方 sing-box 行為一致。每次連線直接使用已設定的前綴、略過 `ADDRESS_REQUEST`、忽略伺服器的 `ADDRESS_ASSIGN`、除 [advertise_routes](#advertise_routes) 外也接受目標為這些前綴的封包、允許每個 IP 位址族設定多個前綴，並在端點啟動期間預先啟動本機隧道裝置，使本機入站可在隧道連線前繫結這些位址。當用戶端絕不能接受替代位址時，請使用 `static`（並搭配相應的伺服器保留設定或靜態伺服器設定）。
+- `request`：RFC 9484 偏好位址協商與回退模式（最多一個 IPv4 前綴與一個 IPv6 前綴，不支援 IPv4 映射的 IPv6）。僅會請求並在本機啟用 `address` 中出現的 IP 位址族（未設定位址族的位址、路由與封包會被過濾掉）。在初始協商確定至少一個有效位址前，不會啟動本機隧道裝置。若伺服器確認了請求的主機 IP，用戶端會保留其設定的介面前綴長度（例如 `10.80.1.8/24`）；若伺服器分配了替代 IP 或網路前綴（例如請求的 IP 已被佔用、該帳號在伺服器上有不同的保留位址，或對端是忽略明確請求的官方伺服器），用戶端會記錄警告並嚴格採用伺服器分配的位址與前綴長度。若某請求的位址族被明確拒絕且無可用的回退分配，用戶端會使用萬用字元 `ADDRESS_REQUEST`（`0.0.0.0/32` 或 `::/128`）對該位址族重試一次。雙堆疊設定只要至少有一個已設定的位址族取得有效位址，即會記錄警告並進入就緒狀態；協商逾時時，用戶端會回退採用已收到的任何有效伺服器分配位址，僅在完全無可用位址時才會中斷連線以重試。連線就緒後，後續的 `ADDRESS_ASSIGN` 更新會動態套用位址變更，或在全部撤回時暫停就緒狀態，而不會終止工作階段。
+
+範例：
+
+```json
+{
+  "address": ["10.80.1.8/24"],
+  "address_mode": "static"
+}
+```
+
+```json
+{
+  "address": ["10.80.1.8/24", "fd80::8/64"],
+  "address_mode": "request"
+}
+```
 
 #### advertise_routes
 
@@ -132,11 +190,119 @@ HTTP/3 必須設定。
 
 sing-box 伺服器僅接受 [users.allowed_routes](/configuration/endpoint/masque-server/#usersallowed_routes) 允許的前綴。
 
+在 `address_mode: "request"` 下，路由會在初始位址協商成功後通告，並會依目前作用中的 IP 位址族進行過濾（若作用中的位址族變更或所有位址皆被撤回，會自動更新或撤回）。
+在 Cloudflare WARP 模式下，當 `version` 明確設為 `2` 時，會拒絕 `advertise_routes`。當 `version` 省略／`0` 或為 `3` 時，路由會在 HTTP/3 工作階段上通告；若工作階段回退至（或在無 QUIC 支援下啟動於）WARP HTTP/2，則會略過通告並記錄警告。
+
+#### warp
+
+Cloudflare WARP MASQUE 相容模式（透過 HTTP/3 或 HTTP/2 的 `cf-connect-ip`）。
+
+當 `warp.enabled` 為 `true` 時：
+
+- 必須設定 `address` 與 `warp.private_key`。除非 `tls.insecure` 為 `true` 或已設定 `tls.certificate_public_key_sha256` / `tls.certificate_sha256`，否則必須設定 `warp.peer_public_key`。
+- 僅支援 `version` 為 `0`（省略，預設為 `3`）、`3` 與 `2`；WARP 絕不會回退至 HTTP/1 或標準 RFC 9484 HTTP/2。
+- 當 `version` 省略／`0` 或為 `3` 且 `disable_version_fallback` 為 `false`（預設）時，HTTP/3 無法使用將會回退至同端點的 WARP HTTP/2（`server`/`server_port` 必須同時接受 QUIC/UDP 與 WARP HTTP/2/TCP，例如 Cloudflare 的 `.2:443` 雙協定端點）。使用中的 HTTP/2 工作階段會維持連線，並於退避期限到期後的下次重新連線或發生網路變更時再次探測 HTTP/3。將 `disable_version_fallback` 設為 `true` 可鎖定僅使用 HTTP/3；明確指定 `version: 2` 則鎖定僅使用 WARP HTTP/2。
+- 在不包含 QUIC 支援的建置（`!with_quic`）中，無論 `disable_version_fallback` 為何，省略 `version`（或設為 `0`）都會自動使用 WARP HTTP/2；明確指定 `version: 3` 則會因未包含 QUIC 而失敗。
+- TLS 會自動啟用，預設 SNI 為 `consumer-masque.cloudflareclient.com`（可透過 `tls.server_name` 覆寫，例如 Zero Trust 使用 `zt-masque.cloudflareclient.com`）。預設 HTTP authority 為 `cloudflareaccess.com`（HTTP/2 為 `cloudflareaccess.com:443`），預設 HTTP/3 路徑為 `/`。
+- 不支援 `username`、`password`、`protocol`、`http2_connect_mode`、`disable_capsule_context_id`、`address_mode`、系統 TLS 引擎（`apple` / `windows`）、`tls.reality`、`version` 省略／`0` 或 `3` 時的 `tls.utls`，以及明確指定 `version: 2` 時的 `advertise_routes`。
+
+#### warp.enabled
+
+啟用 Cloudflare WARP MASQUE 相容模式。
+
+#### warp.private_key
+
+已註冊的 ECDSA P-256 用戶端私鑰（base64 SEC1/PKCS#8 DER 或 PEM）。
+
+會按需產生暫時性的自簽用戶端憑證，並在到期前自動輪替。與靜態 `tls.client_certificate` / `tls.client_key` 衝突。
+
+#### warp.peer_public_key
+
+用於憑證公鑰固定的 Cloudflare WARP 端點公鑰（PEM `PUBLIC KEY` 或 base64 PKIX SPKI DER）。與自訂 `tls.certificate` 或其他憑證固定選項衝突。
+
+#### 產生 WARP MASQUE 設定
+
+您可以透過 CLI 註冊裝置並列印立即可用的 `masque-client` 端點 JSON 片段：
+
+```bash
+sing-box generate warp-masque --accept-tos
+```
+
+若要使用 HTTP/2（`--version 2`）、IPv6 外層端點（`--ipv6`）、WARP+ 授權（`--license <key>`）或 Cloudflare Zero Trust（`--jwt <token>`，與 `--license` 互斥）：
+
+```bash
+sing-box generate warp-masque --version 2 --accept-tos
+sing-box generate warp-masque --license <warp-plus-license> --accept-tos
+sing-box generate warp-masque --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+預設註冊為無狀態。傳入 `--account-file <path>`（在 Unix 上以 `0600` 權限儲存，在 Windows 上以僅限擁有者的受保護 DACL 儲存）可持久保存 `device_id`、管理 `token` 與用戶端私鑰，以便稍後重複使用同一裝置而無須重新註冊：
+
+```bash
+# 註冊並儲存憑證資訊
+sing-box generate warp-masque --account-file warp.json --accept-tos
+
+# 重複使用已儲存的帳號以切換至 HTTP/2、IPv6、繫結／變更 WARP+ 授權或重新命名
+sing-box generate warp-masque --account-file warp.json --version 2
+sing-box generate warp-masque --account-file warp.json --ipv6
+sing-box generate warp-masque --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# 輪替裝置金鑰（或將現有的 WireGuard 帳號檔案切換為 MASQUE）
+sing-box generate warp-masque --account-file warp.json --re-enroll
+
+# 在 Cloudflare 上取消註冊該裝置並刪除本機帳號檔案
+sing-box generate warp-masque --account-file warp.json --delete
+```
+
+`stdout` 會印出包含用戶端私鑰的端點設定；選用的 `--account-file` 還會額外儲存 Cloudflare 管理 bearer token，請務必妥善保管兩者。若全新註冊在建立初始裝置後於 MASQUE 註冊（enrollment）階段失敗，已儲存的帳號檔案會保留有效的初始 WireGuard 檢查點，可使用 `sing-box generate warp-masque --account-file <path> --re-enroll` 完成。
+
+產生的 `--version 3` 設定會明確輸出 `"version": 3` 及註冊 API 的 HTTP/3 端點（通常為 `.1`）。若要啟用同端點 HTTP/3 → HTTP/2 回退，請將 `server` 與 `server_port` 設為同時支援 QUIC/UDP 與 WARP HTTP/2/TCP 的端點（例如 Consumer 為 `162.159.198.2` / `443`，Zero Trust 為 `162.159.197.2` / `443`，會印出於 `stderr`）；若也希望允許不含 QUIC 支援的建置在 WARP HTTP/2 上執行，請省略 `version` 或將其設為 `0`。
+
+#### tcp_congestion_control
+
+選擇此端點內部 Go TCP 堆疊中本機傳送端的壅塞控制演算法。
+
+可用值：`reno`、`cubic`、`bbr`。省略此欄位將使用預設值 BBR（在此分支版本中）。不支援空值與 `none`。
+
+僅影響由此端點內部 Go TCP 堆疊終止或發起的 TCP 連線，不影響核心 TCP、在 L3 轉送的 TCP、UDP 或內層 QUIC。對端可選擇不同的演算法；例如，在伺服器端設定此欄位以控制其內部堆疊傳送至用戶端的 TCP 下載資料。
+
+無論 `system: false` 或 `system: true` 皆允許設定，但僅套用於由內部 Go TCP 堆疊處理的連線。啟用系統介面不會使此設定影響核心 TCP。
+
+適用於 HTTP/1、HTTP/2 與 HTTP/3，包含版本回退後的情況。不要求建置包含 QUIC 支援。此欄位獨立於控制外層 HTTP/3 壅塞控制的 `h3_congestion_control`，可與其 `none` 值搭配使用。
+
+變更演算法並不保證能提升吞吐量；請在實際網路路徑上進行測試。
+
 #### system
 
 使用系統介面。
 
 需要特權，且不能與現有的系統介面衝突。
+
+#### gso
+
+<Callout type="info">
+
+僅支援 Linux。
+
+</Callout>
+
+嘗試為系統介面啟用通用分段卸載。
+
+當 `system` 為 `true` 時預設啟用。設為 `false` 可停用。
+
+當 `system` 為 `false` 時，此選項沒有效果。
+
+#### inner_domain_resolver
+
+設定當此端點被選為出站時，用於解析目標網域名稱的 DNS 解析器。適用於 TCP 與 UDP。
+
+當此端點被選用於 L3 轉送時，也會使用此解析器解析尚未解析的網域目標。
+
+此選項使用與 [domain_resolver](/configuration/shared/dial/#domain_resolver) 相同的格式。
+
+未設定時，套用現有的 DNS 路由規則與預設 DNS。IP 目標不需要進行網域解析。
+
+此選項不影響 MASQUE 伺服器位址的解析；伺服器位址仍使用撥號欄位中的 `domain_resolver`。
 
 #### name
 
@@ -173,3 +339,11 @@ sing-box 伺服器僅接受 [users.allowed_routes](/configuration/endpoint/masqu
 ### 撥號欄位
 
 請參閱[撥號欄位](/configuration/shared/dial/)了解詳情。
+
+## 路由（`preferred_by`）
+
+當被 [`preferred_by`](/configuration/route/rule/#preferred_by) 路由規則參照時：
+
+- 僅在用戶端已完成設定且處於就緒狀態時，符合伺服器通告的路由（連線建立前或暫停期間不回傳符合項目）。
+- 遵循通告路由範圍對 TCP、UDP 與 ICMP 的協定限制（ICMP 控制流量符合受協定限制的路由；網路類型未知或未指定的請求僅符合萬用字元協定路由）。
+- 不符合網域名稱。

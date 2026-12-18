@@ -16,6 +16,7 @@ title: DNS over HTTP3 (DoH3)
         "server_port": 443,
         
         "path": "",
+        "method": "",
         "headers": {},
         
         "tls": {},
@@ -55,6 +56,14 @@ Port pelayan DNS.
 Laluan pelayan DNS.
 
 `/dns-query` akan digunakan secara lalai.
+
+#### method
+
+Kaedah HTTP bagi pelayan DNS.
+
+Hanya `GET` dan `POST` disokong.
+
+`POST` akan digunakan secara lalai.
 
 #### headers
 

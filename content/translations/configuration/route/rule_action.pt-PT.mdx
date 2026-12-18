@@ -74,7 +74,7 @@ Consulte os campos de `route-options` abaixo.
 
 <Callout type="info">
 
-Suportado apenas em Linux com `auto_redirect` ativado.
+O TUN em Linux suporta bypass no kernel com `auto_redirect` ativado. A [entrada eBPF](/configuration/inbound/ebpf/) em Linux e Android também pode aplicar um conjunto limitado de regras estáticas de bypass antes da interceção.
 
 </Callout>
 
@@ -89,9 +89,7 @@ Suportado apenas em Linux com `auto_redirect` ativado.
 
 `bypass` contorna o sing-box ao nível do kernel para ligações de redirecionamento automático na pré-correspondência.
 
-Para ligações que não são de redirecionamento automático e ligações já estabelecidas,
-se `outbound` for especificado, o comportamento é o mesmo de `route`;
-caso contrário, a regra é ignorada.
+Quando uma ligação chega ao encaminhamento normal em espaço de utilizador, se `outbound` for especificado, o comportamento é igual ao de `route`; caso contrário, a regra será ignorada.
 
 #### outbound
 
@@ -103,8 +101,7 @@ São suportadas [Opções de etiqueta](/configuration/shared/tag-options/).
 
 Etiqueta da saída de destino.
 
-Se não for especificado, a regra só corresponde na [pré-correspondência](/configuration/shared/pre-match/)
-do redirecionamento automático e é ignorada nos outros contextos.
+Se não for especificado, a regra aplica-se apenas durante a [pré-correspondência](/configuration/shared/pre-match/) do redirecionamento automático ou quando a [entrada eBPF](/configuration/inbound/ebpf/) a consegue instalar no kernel, sendo ignorada noutros contextos.
 
 #### Campos de route-options
 
@@ -137,7 +134,7 @@ As ligações que não são TUN e as ligações já estabelecidas são simplesme
 Para ligações TCP e UDP:
 
 - `default`: responde com TCP RST às ligações TCP e com ICMP de porta inacessível aos pacotes UDP.
-- `drop`: descarta os pacotes.
+- `drop`: descarta os pacotes. Quando compiladas pelo plano de dados TC da [entrada eBPF](/configuration/inbound/ebpf/#static-pre-match), as regras `drop` explícitas descartam silenciosamente as portas de destino correspondentes no kernel sem enviar TCP RST nem erros ICMP.
 
 Para pedidos de eco ICMP:
 

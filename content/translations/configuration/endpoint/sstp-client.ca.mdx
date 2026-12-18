@@ -34,7 +34,10 @@ El punt final `sstp-client` és un client [SSTP](https://learn.microsoft.com/en-
     "client_key_path": ""
   },
   "mppe": false,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // o {}
   "name": "",
   "mtu": 1500,
   "on_demand": false,
@@ -101,6 +104,15 @@ Mètodes d’autenticació PPP per ordre de preferència.
 
 Configuració TLS per a EAP-TLS i PEAP.
 
+Quan s’omet `eap_tls`, l’encaixada de mans TLS interna hereta la configuració aplicable de verificació de certificats de la configuració `tls` externa (incloent-hi `disable_sni`, `certificate_server_name`, `insecure`, `certificate`, `certificate_path`, `certificate_sha256`, `certificate_public_key_sha256` i `certificate_pin_sha256`). Quan `eap_tls` s’estableix explícitament, utilitza en el seu lloc una configuració TLS interna independent.
+
+| Configuració | Comportament efectiu del TLS intern |
+|---|---|
+| `eap_tls` omès | Hereta la configuració aplicable de verificació de certificats del `tls` extern |
+| `tls.certificate_server_name` extern configurat, `eap_tls` omès | Heretat pel TLS intern |
+| `tls.certificate_pin_sha256` extern configurat, `eap_tls` omès | Heretat pel TLS intern |
+| `eap_tls` configurat explícitament | Utilitza una configuració `eap_tls` independent sense heretar el `tls` extern |
+
 #### eap_tls.server_name
 
 Nom del servidor per verificar el certificat del servidor TLS intern.
@@ -143,11 +155,51 @@ El camí de la clau privada del client, en format PEM.
 
 Sol·licita el xifratge punt a punt de Microsoft (MPPE) durant la negociació PPP.
 
+#### tcp_congestion_control
+
+Selecciona el controlador de congestió per a l’emissor local de la pila TCP de Go interna d’aquest punt final.
+
+Valors disponibles: `reno`, `cubic`, `bbr`. Ometre el camp utilitza el valor predeterminat, BBR (en aquest fork). Els valors buits i `none` no són compatibles.
+
+Només afecta les connexions TCP terminades o iniciades per la pila TCP de Go interna d’aquest punt final. No afecta el TCP del nucli, el TCP reexpedit en L3, l’UDP ni el QUIC intern. Els parells poden seleccionar algorismes diferents; per exemple, configura aquest camp al servidor per controlar les dades de baixada TCP que la seva pila interna envia al client.
+
+Es permet tant amb `system: false` com amb `system: true`, però només s’aplica a les connexions gestionades per la pila TCP de Go interna. Activar la interfície del sistema no fa que aquesta configuració afecti el TCP del nucli.
+
+Canviar d’algorisme no garanteix un rendiment més alt; fes proves a la ruta de xarxa real.
+
 #### system
 
 Utilitza una interfície del sistema.
 
 Requereix privilegis i no pot entrar en conflicte amb les interfícies del sistema existents.
+
+El trànsit dirigit a la pròpia adreça de túnel local activa del punt final es gestiona localment (mitjançant el flux de bucle local/amfitrió) en lloc de tornar-se a enviar pel túnel, i es rebutgen els bucles directes d’autoconnexió.
+
+#### gso
+
+<Callout type="info">
+
+Només és compatible amb Linux.
+
+</Callout>
+
+Intenta activar la descàrrega genèrica de segmentació per a la interfície del sistema.
+
+Activada per defecte quan `system` és `true`. Estableix el valor a `false` per desactivar-la.
+
+Aquesta opció no té efecte quan `system` és `false`.
+
+#### inner_domain_resolver
+
+Estableix el resolutor DNS utilitzat per als noms de domini de destinació quan aquest punt final se selecciona com a sortida. S’aplica a TCP i UDP.
+
+També s’utilitza per resoldre destinacions de domini no resoltes quan aquest punt final se selecciona per a la reexpedició L3.
+
+Aquesta opció utilitza el mateix format que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Quan no està configurada, s’apliquen les regles d’encaminament DNS existents i el DNS per defecte. Les destinacions IP no requereixen resolució de domini.
+
+Aquesta opció no afecta la resolució de l’adreça del servidor SSTP, que continua utilitzant `domain_resolver` dels camps de connexió.
 
 #### name
 
@@ -165,6 +217,11 @@ Per defecte s’utilitza `1500`.
 
 Permet desconnectar el punt final quan calgui.
 
+- La connexió de sortida en arrencada en fred (i el trànsit no local encaminat) desperta i estableix automàticament el túnel SSTP abans de connectar; les sondes de capacitat amb destinació buida no desperten un punt final suspès.
+- Les connexions TCP i UDP actives a través del punt final mantenen l’activitat sota demanda i posposen la suspensió fins que es tanquin i el punt final quedi inactiu.
+- Diversos [servidors DNS SSTP](/configuration/dns/server/sstp/) que facin referència al mateix punt final mantenen l’activitat de manera independent mentre hi ha consultes DNS en curs, i els canvis de la política de manteniment en inactivitat (keep-idle) es propaguen a tots els transports DNS associats.
+- L’autoaccés dirigit a la pròpia adreça de túnel local activa del punt final es gestiona localment sense mantenir despert el túnel remot.
+
 ### Camps de NAT UDP [#udp-nat-fields]
 
 Consulta [Camps de NAT UDP](/configuration/shared/udp-nat/) per a més detalls.
@@ -172,3 +229,15 @@ Consulta [Camps de NAT UDP](/configuration/shared/udp-nat/) per a més detalls.
 ### Camps de connexió [#dial-fields]
 
 Consulta [Camps de connexió](/configuration/shared/dial/) per a més detalls.
+
+## Encaminament (`preferred_by`)
+
+Quan es referencia en una regla d’encaminament [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Coincideix amb les rutes negociades del túnel, les adreces dels parells, les adreces de servidor DNS anunciades i els dominis de cerca anunciats un cop configurats.
+- Exclou explícitament l’adreça IP resolta del servidor VPN subjacent per evitar bucles d’encaminament.
+- Esborra totes les coincidències quan es tanca el túnel.
+
+## Compatibilitat amb proveïdors
+
+Quan es carrega des d’un [Proveïdor](/configuration/provider/), `sstp-client` admet [`override_dialer`](/configuration/provider/override_dialer/) i [`override_endpoint.on_demand`](/configuration/provider/override_endpoint/).

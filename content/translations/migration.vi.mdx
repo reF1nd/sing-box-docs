@@ -126,16 +126,19 @@ và [`tls_fragment`](/configuration/route/rule_action/#tls_fragment).
 - Với HTTP/2, sao chép giá trị của `stream_receive_window` sang `connection_receive_window`, sau đó giảm một nửa `stream_receive_window`.
 - Với QUIC, đổi tên `quic_session_receive_window` thành `connection_receive_window`.
 
-### Di chuyển các IP được phép của WireGuard [#migrate-wireguard-allowed-ips]
+### Địa chỉ IP được phép của WireGuard và lựa chọn nút ngang hàng [#migrate-wireguard-allowed-ips]
 
-Kể từ sing-box 1.15.0, các peer WireGuard được chọn bằng tùy chọn tag
-[peer](/configuration/endpoint/wireguard/#peer) thay vì `allowed_ips`.
+Trong sing-box 1.15.0 ở nhánh gốc, các nút ngang hàng WireGuard chuyển sang tùy chọn thẻ
+[peer](/configuration/endpoint/wireguard/#peer) và ngừng hỗ trợ `allowed_ips`.
+Trong nhánh reF1nd, **`peers[].allowed_ips` được giữ lại vĩnh viễn mà không có cảnh báo ngừng hỗ trợ** và có thể được kết hợp với `peers[].tag` trong cùng một điểm cuối:
 
-Hãy xóa `allowed_ips` khỏi các peer. Để sử dụng các peer khác ngoài peer đầu tiên,
-hãy đặt `tag` cho chúng và chỉ định tùy chọn tag `peer`.
+- Các cấu hình `allowed_ips` nhiều nút ngang hàng tường minh hiện có vẫn tiếp tục hoạt động mà không cần di chuyển.
+- Bỏ qua `allowed_ips` trên tất cả các nút ngang hàng khớp với hành vi của sing-box 1.15.0 ở nhánh gốc (nút ngang hàng đầu tiên nhận `0.0.0.0/0` và `::/0`; các nút ngang hàng khác được chọn qua `tag`).
+- Đối với mạng L3 `system: true` nhiều nút ngang hàng (nơi nhiều nút ngang hàng truy cập các dịch vụ liên kết với địa chỉ giao diện WireGuard và giữ nguyên IP nguồn đường hầm thực của chúng), hãy giữ `allowed_ips` tường minh trên các nút ngang hàng đó — việc chuyển sang chế độ thẻ bỏ qua toàn bộ của nhánh gốc sẽ định tuyến các nút ngang hàng không phải đầu tiên qua các ngăn xếp nút ngang hàng không gian người dùng thay vì giao diện hệ thống.
+- Bạn có thể thêm `tag` trực tiếp vào các nút ngang hàng có `allowed_ips` (ngăn xếp nút ngang hàng không gian người dùng của chúng chỉ đầu ra) và/hoặc thêm các nút ngang hàng thoát thuần thẻ bỏ qua `allowed_ips` trong cùng một điểm cuối.
 
-<Tabs items={["Đã ngừng hỗ trợ", "Sau khi di chuyển"]}>
-<Tab value="Đã ngừng hỗ trợ">
+<Tabs items={["Tuyến tường minh", "Lựa chọn tương thích nhánh gốc", "Định tuyến kết hợp"]}>
+<Tab value="Tuyến tường minh">
 
 ```json
 {
@@ -143,14 +146,16 @@ hãy đặt `tag` cho chúng và chỉ định tùy chọn tag `peer`.
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -158,7 +163,7 @@ hãy đặt `tag` cho chúng và chỉ định tùy chọn tag `peer`.
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -167,7 +172,7 @@ hãy đặt `tag` cho chúng và chỉ định tùy chọn tag `peer`.
 ```
 
 </Tab>
-<Tab value="Sau khi di chuyển">
+<Tab value="Lựa chọn tương thích nhánh gốc">
 
 ```json
 {
@@ -197,6 +202,60 @@ hãy đặt `tag` cho chúng và chỉ định tùy chọn tag `peer`.
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="Định tuyến kết hợp">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

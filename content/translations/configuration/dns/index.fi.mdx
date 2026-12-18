@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // tai {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // Vanhentunut
@@ -93,11 +97,35 @@ Ristiriidassa kentän `optimistic` kanssa.
 
 Tekee kunkin DNS-palvelimen välimuistista erillisen erityistarkoituksia varten. Käyttöönotto heikentää suorituskykyä hieman.
 
+#### round_robin_cache
+
+Vaihtaa välimuistiin tallennettujen vastausosoitteiden järjestystä kiertävästi round-robin-menetelmällä.
+
 #### cache_capacity
 
 LRU-välimuistin kapasiteetti.
 
 Arvot, jotka ovat alle 1024, ohitetaan.
+
+#### min_cache_ttl
+
+DNS-välimuistin vähimmäis-TTL sekunteina.
+
+Tätä arvoa pienemmät TTL-arvot nostetaan tähän arvoon ennen vastauksen tallentamista välimuistiin ja palauttamista.
+
+Arvo `0` poistaa vähimmäis-TTL-rajoituksen käytöstä.
+
+#### max_cache_ttl
+
+DNS-välimuistin enimmäis-TTL sekunteina.
+
+Tätä arvoa suuremmat TTL-arvot pienennetään ennen vastauksen tallentamista välimuistiin ja palauttamista.
+
+Arvo `0` poistaa enimmäis-TTL-rajoituksen käytöstä. Jos kumpaakaan asetusta ei määritetä, säilytetään DNS-vastauksesta johdettu TTL.
+
+Jos `min_cache_ttl` on suurempi kuin nollasta poikkeava `max_cache_ttl`, käytetään `min_cache_ttl`-arvoa kumpanakin rajana.
+
+Sääntötason `rewrite_ttl`-toiminto suoritetaan näiden rajoitusten jälkeen ja menee niiden edelle.
 
 #### optimistic
 
@@ -143,6 +171,14 @@ Tallentaa IP-osoitteiden käänteisen yhdistämisen DNS-kyselyyn vastaamisen jä
 
 Koska tämä edellyttää, että sovellus selvittää verkkotunnukset ennen pyynnön tekemistä, se voi olla
 ongelmallista ympäristöissä, kuten macOS:ssä, joissa järjestelmä välittää ja tallentaa DNS:n välimuistiin.
+
+#### allow_resolver_discovery
+
+Sallii nimenselvittäjän etsintäkyselyiden (resolver discovery) noudattaa normaaleja DNS-sääntöjä ja palvelimen valintaa.
+
+Oletuksena pois käytöstä. Kun asetus on pois käytöstä, SVCB-kyselyt, joiden nimi alkaa merkkijonolla `_dns.` (kirjainkoosta riippumatta), kuten `_dns.resolver.arpa.`, saavat tyhjän onnistuneen vastauksen (`NOERROR`) ennen kuin DNS-sääntöjä tai upstream-palvelimia käytetään.
+
+Aseta arvoksi `true` poistaaksesi tämän sisäänrakennetun hylkäyksen. DNS-säännöt voivat silti hylätä nämä kyselyt. Asetus ei vaikuta muihin kyselytyyppeihin eikä nimiin.
 
 #### client_subnet
 

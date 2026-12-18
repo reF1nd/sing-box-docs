@@ -20,6 +20,8 @@ Połączenie wychodzące `direct` wysyła żądania bezpośrednio.
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Pola wybierania
 }
@@ -47,6 +49,21 @@ Pola nadpisywania celu są przestarzałe od sing-box 1.11.0 i zostaną usunięte
 
 Nadpisuje port docelowy połączenia.
 
+#### direct_domain_strategy
+
+Dostępne wartości: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (lub puste / `as_is`, aby zachować adresy bez zmian).
+
+Kontroluje kolejność lub filtrowanie rodzin adresów IP podczas wybierania połączeń przez ten element wychodzący `direct`. Jeśli adresy docelowe nie są jeszcze rozwiązane, domeny docelowe są najpierw rozwiązywane za pomocą `domain_resolver` (lub domyślnego DNS); `prefer_ipv4` / `prefer_ipv6` stabilnie zmieniają kolejność adresów według rodziny, natomiast `ipv4_only` / `ipv6_only` filtrują adresy i kończą się błędem, jeśli żaden nie pasuje.
+
+#### proxy_protocol
+
+Zapisuje [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) w nagłówku połączenia.
+
+Wartością protokołu może być `1` lub `2`.
+
 ### Pola wybierania [#dial-fields]
+
+Pole `domain_resolver` jest również używane do rozwiązywania nierozwiązanych domen docelowych,
+gdy Direct jest wybrane do przekazywania ICMP w warstwie L3.
 
 Szczegóły w sekcji [Pola wybierania](/configuration/shared/dial/).

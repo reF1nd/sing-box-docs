@@ -22,6 +22,7 @@ title: Полета за свързване
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ➕ [tcp_keep_alive](#tcp_keep_alive)
 - ➕ [tcp_keep_alive_interval](#tcp_keep_alive_interval)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 - ➕ [bind_address_no_port](#bind_address_no_port)
 
 </Callout>
@@ -61,6 +62,8 @@ title: Полета за свързване
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
 
   "domain_resolver": "", // или {}
@@ -93,7 +96,7 @@ title: Полета за свързване
 
 Етикетът на изходящата връзка от по-високо ниво.
 
-Ако е активирано, всички останали полета ще бъдат пренебрегнати.
+Ако е активирано, останалите полета за набиране на сокети се игнорират. `udp_gso` все пак се прилага за собствения quic-go транспорт на този изходящ интерфейс, UDP пренасочванията на `wireguard_dialer` за Tailscale и NetBird и UDP сокетите на Tailcat.
 
 #### bind_interface
 
@@ -204,6 +207,22 @@ IPv6 адресът или префиксът, към който да се из�
 Интервал на TCP keep-alive.
 
 По подразбиране се използва `75s`.
+
+#### tcp_keep_alive_count
+
+Брой проверки за TCP keep-alive.
+
+Използва системната стойност по подразбиране, ако не е зададено или е зададено на `0`.
+
+#### udp_gso
+
+Позволява общо разтоварване на сегментацията (GSO) при изпращане по UDP към отдалечени възли през този изходящ интерфейс, включително базирани на quic-go QUIC транспорти, крайни точки WireGuard, сокети `wireguard_dialer` на Tailscale и NetBird и UDP сокети на Tailcat.
+
+Пропускането на това поле или задаването му на `true` запазва автоматичното откриване. Задаването на `false` деактивира сегментацията при изпращане, като запазва обичайното пакетно изпращане и получаване по UDP. Това не управлява GRO от страната на получаване или опцията `gso` на TUN. Протоколите, използващи други мрежови машини, не се управляват от тази опция.
+
+`SING_BOX_DISABLE_GSO=true`, прочитано при стартиране на процеса, деактивира GSO глобално за sing UDP, quic-go, WireGuard, Tailscale и NetBird. `QUIC_GO_DISABLE_GSO=true` продължава да деактивира GSO само в quic-go. `udp_gso: true` не може да отмени тези забрани или ограниченията на платформата.
+
+При `detour` горният изходящ интерфейс, който създава действителния UDP сокет, управлява неговата GSO политика. Тази опция все още може да деактивира собствения quic-go транспорт на текущия изходящ интерфейс или UDP пренасочването на `wireguard_dialer` за Tailscale/NetBird. За крайните точки Tailscale и NetBird директното UDP GSO към равноправни възли се управлява единствено от `wireguard_dialer.udp_gso` (не от полетата за набиране от най-високо ниво); Tailcat винаги създава своите UDP сокети директно, така че неговото `udp_gso` от най-високо ниво се прилага независимо от `detour`.
 
 #### udp_fragment
 

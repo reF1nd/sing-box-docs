@@ -22,10 +22,13 @@ title: NetBird
   "relay_dialer": {},
   "wireguard_dialer": {},
   "listen_port": 0,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
   "name": "",
   "mtu": 1280,
   "on_demand": false,
+  "inner_domain_resolver": "", // o {}
 
   ... // Camps de NAT UDP
   ... // Camps de connexió
@@ -91,6 +94,8 @@ Per defecte s’utilitza el node de sortida que aplica automàticament el servid
 
 [Camps de connexió](/configuration/shared/dial/) utilitzats per a les connexions directes amb altres iguals.
 
+`wireguard_dialer.udp_gso` controla UDP GSO per als sòcols directes entre parells (i els sòcols UDP de `wireguard_dialer.detour`), independentment dels camps de marcatge de nivell superior.
+
 #### listen_port
 
 El port UDP on s’escolta.
@@ -99,11 +104,39 @@ Per defecte es tria un port automàticament.
 
 Entra en conflicte amb `wireguard_dialer.detour`.
 
+#### tcp_congestion_control
+
+Selecciona el controlador de congestió per a l'emissor local a la pila TCP interna de Go d'aquest punt final (inclosos els sortints derivats d'`exit_node`).
+
+Valors disponibles: `reno`, `cubic`, `bbr`. Ometre el camp utilitza el valor predeterminat, BBR (en aquest fork). Els valors buits i `none` no són compatibles.
+
+Només afecta les connexions TCP terminades o iniciades per la pila TCP interna de Go d'aquest punt final. No afecta el TCP del nucli, el TCP reenviat a L3, UDP ni QUIC intern. Els parells poden seleccionar algorismes diferents.
+
+Es permet tant amb `system: false` com amb `system: true`, però només s'aplica a les connexions gestionades per la pila TCP interna de Go. Habilitar la interfície del sistema no fa que aquesta opció afecti el TCP del nucli.
+
 #### system
 
 Utilitza una interfície del sistema.
 
 Requereix privilegis i no pot entrar en conflicte amb les interfícies del sistema existents.
+
+El trànsit adreçat a la pròpia adreça de túnel local activa del punt final es gestiona localment (mitjançant el flux de loopback/amfitrió) en lloc de tornar-se a enviar pel túnel, i la propietat es revoca quan està fora de línia o suspès. Les adreces i ports TCP/UDP del reenviador DNS de NetBird continuen passant per la pila del dispositiu NetBird i no són interceptats per l'autoaccés local ordinari. Les associacions UDP remotes no connectades no poden escriure de retorn a adreces de túnel locals ordinàries (excepte el reenviador DNS de NetBird), i l'autoaccés local directe no reté concessions d'activitat remota inactiva.
+
+#### gso
+
+<Callout type="info">
+
+Només compatible amb Linux.
+
+</Callout>
+
+Intenta habilitar la descàrrega de segmentació genèrica per a la interfície del sistema.
+
+Habilitat per defecte quan `system` és `true`. Establiu-lo a `false` per deshabilitar-lo.
+
+Aquesta opció no té cap efecte quan `system` és `false`.
+
+Això controla la interfície del sistema. Per als sòcols UDP utilitzats per arribar als parells, vegeu `wireguard_dialer.udp_gso` ([Camps de marcatge](/configuration/shared/dial/#udp_gso)).
 
 #### name
 
@@ -121,6 +154,20 @@ Per defecte s’utilitza `1280`.
 
 Permet desconnectar el punt final quan calgui.
 
+Les connexions sortints actives (inclosos els sortints derivats de l'opció d'etiqueta `exit_node`), les consultes en curs d'un [servidor DNS de NetBird](/configuration/dns/server/netbird/) que faci referència a aquest punt final i el trànsit de paquets actiu ajornen la suspensió fins que quedi inactiu; posar el dispositiu en pausa no força la reactivació.
+
+#### inner_domain_resolver
+
+Estableix el resolutor DNS utilitzat per resoldre noms de domini de destinació de les connexions que passen pel túnel de NetBird.
+
+També el fa servir la cerca de fluxos nativa de NetBird en resoldre destinacions de domini sense resoldre per al reenviament L3 (una acció `resolve` anterior sense `route_only` continua tenint precedència).
+
+Aquesta opció utilitza el mateix format que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Quan no s'estableix, s'apliquen les regles d'encaminament DNS existents i el DNS predeterminat.
+
+Aquesta opció no afecta la resolució d'adreces de gestió/pla de control (que continua utilitzant `domain_resolver` dels camps de marcatge) ni les sol·licituds DNS que arriben dels parells.
+
 ### Camps de NAT UDP [#udp-nat-fields]
 
 Consulta [Camps de NAT UDP](/configuration/shared/udp-nat/) per a més detalls.
@@ -129,7 +176,7 @@ Consulta [Camps de NAT UDP](/configuration/shared/udp-nat/) per a més detalls.
 
 <Callout type="info">
 
-Als punts finals NetBird, els camps de connexió només controlen com es connecta al pla de control.
+Els camps Dial Fields als punts finals de NetBird controlen com es connecta al pla de control, i el seu `domain_resolver` de nivell superior també l'hereten `relay_dialer` i `wireguard_dialer` llevat que aquests marcadors imbricats especifiquin el seu propi `domain_resolver`. Les connexions UDP directes entre parells (inclòs `udp_gso`) es configuren mitjançant [wireguard_dialer](#wireguard_dialer), i les connexions de retransmissió mitjançant [relay_dialer](#relay_dialer). Els sòcols subjacents compatibles participen automàticament en l'autoderivació d'eBPF.
 
 </Callout>
 

@@ -58,6 +58,7 @@ title: Маршруттау
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // немесе {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,8 @@ tun режимінде маршруттау ілмектерін болдырм�
 
 `process_name`, `process_path` немесе `process_path_regex` ережелері бар болғанда процесс жолын іздеу автоматты түрде қосылады.
 
+Android CLI режимінде сокет UID мәндері алдымен қолданба бумаларын (package) анықтайды. Журналға жазу және бума/пайдаланушы ережелері анықталған қолданбалар үшін procfs файл дескрипторларын мәжбүрлі түрде сканерлемей-ақ осы сәйкестендіргішті пайдаланады; орындалатын файл жолдары болмауы мкін. `process_name`, `process_path` немесе `process_path_regex` қолданатын ережелер сәйкестендіру қажет болғанда толық жолдарды бұрынғыдай анықтайды. Бума сәйкестігі жоқ түпнұсқалық (native) процестер жол туралы мүмкіндігінше ақпарат алу үшін қысқа мерзімді суреттерді (snapshots) пайдаланады.
+
 #### find_neighbor
 
 <Callout type="info" title="sing-box 1.14.0 нұсқасынан бастап" />
@@ -187,7 +190,7 @@ tun режимінде маршруттау ілмектерін болдырм�
 
 <Callout type="info" title="sing-box 1.14.0 нұсқасынан бастап" />
 
-Қашықтағы ережелер жинағы пайдаланатын әдепкі [HTTP клиентінің](/configuration/shared/http-client/) тегі.
+Ресурстарды жүктеу үшін қолданылатын әдепкі [HTTP клиенті](/configuration/shared/http-client/) тегі.
 
 Бос болса және `http_clients` анықталған болса, бірінші HTTP клиенті қолданылады.
 
@@ -196,6 +199,17 @@ tun режимінде маршруттау ілмектерін болдырм�
 Толығырақ: [Dial өрістері](/configuration/shared/dial/#domain_resolver).
 
 `outbound.domain_resolver` арқылы қайта анықталуы мүмкін.
+
+#### default_domain_match_strategy
+
+Ереже [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy) параметрін орнатпаған кезде домендік бағыттау ережелері (және бастапқы пішімдегі ережелер жиындары) сәйкестендіретін хост атауын таңдаудың әдепкі стратегиясы.
+
+Қолжетімді мәндер:
+
+- `as_is` / `prefer_sniffhost` (әдепкі): Анықталған (sniffed) хост атауына басымдық беру, болмаса бастапқы мақсатты доменді қолдану.
+- `prefer_fqdn`: Бастапқы мақсатты доменге басымдық беру, болмаса анықталған (sniffed) хост атауын қолдану.
+
+`fqdn_only` және `sniffhost_only` мәндері тек жеке ережелерде ғана рұқсат етіледі және `default_domain_match_strategy` ретінде пайдаланыла алмайды.
 
 #### default_network_strategy
 

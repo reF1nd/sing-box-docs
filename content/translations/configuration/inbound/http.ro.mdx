@@ -12,6 +12,7 @@ title: HTTP
   ... // Câmpuri de ascultare
   
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "admin",
@@ -42,6 +43,18 @@ Valori disponibile: `1`, `2`, `3`.
 Implicit se folosesc `1` și `2`.
 
 TLS este necesar pentru `3`.
+
+#### h3_congestion_control
+
+Selectează algoritmul de control al congestiei al emițătorului local pentru conexiunile HTTP/3. Se aplică doar pentru HTTP/3.
+
+Valori disponibile: `new_reno`, `cubic`, `bbr`. Proxy-urile HTTP resping `none` la pornire.
+
+Omiterea câmpului folosește implicit BBR atât pe client, cât și pe server (în acest fork). BBR utilizează profilul Standard; parametrii de profil și de lățime de bandă nu sunt expuși. Setarea afectează doar trimiterea locală, astfel încât cei doi parteneri pot selecta algoritmi diferiți.
+
+Când este configurat, `version` trebuie să includă `3`. Lista implicită de versiuni nu include `3`; activați-l explicit. Compilările fără suport QUIC resping această setare.
+
+Acest câmp nu modifică revenirea la o versiune inferioară. Revenirea la o versiune inferioară pe client rămâne controlată de `disable_version_fallback`; setarea nu are niciun efect după revenirea la HTTP/1 sau HTTP/2.
 
 #### tls
 

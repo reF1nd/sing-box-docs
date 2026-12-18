@@ -100,6 +100,7 @@ title: قاعدة التوجيه
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: قاعدة التوجيه
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: قاعدة التوجيه
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ title: قاعدة التوجيه
 #### domain_regex
 
 مطابقة النطاق باستخدام تعبير نمطي.
+
+#### domain_match_strategy
+
+يحدد اسم المضيف الذي تطابقه شروط النطاق (`domain`، و`domain_suffix`، و`domain_keyword`، و`domain_regex`، ومطابقة نطاق `preferred_by`) في هذه القاعدة. تمرر القواعد المنطقية استراتيجيتها إلى القواعد الفرعية التي لا تحدد استراتيجيةً خاصةً بها.
+
+القيم المتاحة:
+
+- `as_is` (افتراضي): وراثة [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (أو استراتيجية القاعدة المنطقية الأصل).
+- `prefer_sniffhost`: تفضيل اسم المضيف المُستكشَف (sniffed)، مع الرجوع إلى نطاق الوجهة الأصلي.
+- `prefer_fqdn`: تفضيل نطاق الوجهة الأصلي، مع الرجوع إلى اسم المضيف المُستكشَف.
+- `fqdn_only`: مطابقة نطاق الوجهة الأصلي فقط.
+- `sniffhost_only`: مطابقة اسم المضيف المُستكشَف فقط.
 
 #### geosite
 
@@ -433,7 +449,7 @@ GeoIP مُهمَل وستتم إزالته في sing-box 1.12.0، راجع [ال
 
 <Callout type="info">
 
-مدعوم فقط في العملاء الرسومية على Android ومنصات Apple.
+مدعوم فقط في العملاء الرسوميين على منصتَي Android وApple وفي نواة Android.
 
 </Callout>
 

@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ Lalai ialah `false`. Dayakan ini apabila inbound diuruskan oleh [SSM API](/confi
 #### multiplex
 
 Lihat [Multiplex](/configuration/shared/multiplex/#inbound) untuk butiran.
+
+#### obfs_mode
+
+Mod pengaburan Simple-obfs bagi sambungan TCP. Paket UDP asli tidak dikaburkan.
+
+Salah satu daripada `http` `tls`, atau kosong untuk melumpuhkan.
+
+#### obfs_host
+
+Diterima untuk keserasian konfigurasi; medan ini tidak memberi kesan pada masuk.
+
+Nama hos penyamaran ditetapkan oleh klien. Pelayan tidak mengesahkan HTTP Host atau TLS SNI.

@@ -21,7 +21,14 @@ title: Selector
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "default": "proxy-c",
+  "use_all_providers": false,
   "interrupt_exist_connections": false
 }
 ```
@@ -42,9 +49,23 @@ Les [opcions d’etiqueta](/configuration/shared/tag-options/) són compatibles.
 
 </Callout>
 
-**Obligatori**
-
 Llista d’etiquetes de sortida entre les quals triar.
+
+#### providers
+
+Llista d’etiquetes de [Proveïdor](/configuration/provider/) per seleccionar.
+
+#### use_all_providers
+
+Inclou sortides de tots els proveïdors. Per defecte és `false`.
+
+#### exclude
+
+Expressió regular d’exclusió per filtrar els nodes de `providers`. La prioritat de l’expressió d’exclusió és superior a la de l’expressió d’inclusió.
+
+#### include
+
+Expressió regular d’inclusió per filtrar els nodes de `providers`.
 
 #### default
 
@@ -54,7 +75,11 @@ Les [opcions d’etiqueta](/configuration/shared/tag-options/) són compatibles.
 
 </Callout>
 
-L’etiqueta de la sortida per defecte. Si és buit, s’utilitza la primera sortida.
+La sortida que se selecciona en iniciar. Per a un membre d’un proveïdor, utilitza la seva etiqueta completa, com ara `provider-a/node-1`. El proveïdor ha de pertànyer al grup i el membre ha de passar els filtres `include` i `exclude`.
+
+Un membre seleccionat mitjançant l’API o restaurat des del [fitxer de memòria cau](/configuration/experimental/cache-file/) té prioritat quan està disponible. Altrament, el selector utilitza `default`, o el primer membre si `default` està buit. Si el membre del proveïdor configurat continua sense existir un cop carregats tots els proveïdors, el selector registra un avís i aplica el mateix comportament alternatiu. Un grup sense membres disponibles utilitza `Compatible`.
+
+Després de l’inici, una actualització de proveïdor conserva la selecció actual mentre estigui disponible. Una selecció explícita torna a tenir efecte si el seu membre torna a estar disponible.
 
 #### interrupt_exist_connections
 

@@ -2,9 +2,9 @@
 title: WireGuard
 ---
 
-<Callout type="error" title="Obsolète depuis sing-box 1.11.0">
+<Callout type="error" title="Supprimé dans sing-box 1.13.0">
 
-Le sortant WireGuard est obsolète et sera supprimé dans sing-box 1.13.0 ; voir [Migration](/migration/#migrate-wireguard-outbound-to-endpoint).
+Le sortant WireGuard est obsolète depuis sing-box 1.11.0 et a été supprimé dans sing-box 1.13.0. Utilisez [Point de terminaison WireGuard](/configuration/endpoint/wireguard/) à la place (où des options telles que `gso` sont prises en charge), et consultez [Migration](/migration/#migrate-wireguard-outbound-to-endpoint).
 
 </Callout>
 
@@ -90,7 +90,7 @@ Nom d’interface personnalisé pour l’interface système.
 
 <Callout type="error" title="Obsolète depuis sing-box 1.11.0">
 
-GSO est activé automatiquement lorsqu’il est disponible.
+GSO est activé automatiquement lorsqu'il est disponible. Le sortant WireGuard a été supprimé dans sing-box 1.13.0 ; configurez plutôt `gso` sur [Point de terminaison WireGuard](/configuration/endpoint/wireguard/).
 
 </Callout>
 

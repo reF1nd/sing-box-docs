@@ -16,6 +16,7 @@ title: DNS over HTTP3 (DoH3)
         "server_port": 443,
         
         "path": "",
+        "method": "",
         "headers": {},
         
         "tls": {},
@@ -55,6 +56,14 @@ DNS সার্ভারের পোর্ট।
 DNS সার্ভারের পাথ।
 
 ডিফল্টভাবে `/dns-query` ব্যবহার করা হবে।
+
+#### method
+
+DNS সার্ভারের HTTP মেথড।
+
+শুধুমাত্র `GET` এবং `POST` সমর্থিত।
+
+ডিফল্টভাবে `POST` ব্যবহৃত হবে।
 
 #### headers
 

@@ -20,6 +20,8 @@ title: Direct
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // ダイヤルフィールド
 }
@@ -47,6 +49,20 @@ title: Direct
 
 接続の宛先ポートを上書きします。
 
+#### direct_domain_strategy
+
+利用可能な値: `prefer_ipv4`、`prefer_ipv6`、`ipv4_only`、`ipv6_only`（アドレスをそのまま保持する場合は空または `as_is`）。
+
+この `direct` アウトバウンド経由でダイヤルする際のIPアドレスファミリーの順序付けまたはフィルタリングを制御します。宛先アドレスがまだ解決されていない場合、ドメイン宛先はまず `domain_resolver`（またはデフォルトDNS）経由で解決されます。`prefer_ipv4` / `prefer_ipv6` はファミリーごとにアドレスの順序を安定的に並べ替え、`ipv4_only` / `ipv6_only` はアドレスをフィルタリングし、一致するものがない場合は失敗します。
+
+#### proxy_protocol
+
+接続ヘッダーに [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) を書き込みます。
+
+プロトコル値は `1` または `2` を指定できます。
+
 ### ダイヤルフィールド
+
+DirectがL3 ICMP転送用に選択された場合、未解決のドメイン宛先を解決するためにも `domain_resolver` フィールドが使用されます。
 
 詳細は[ダイヤルフィールド](/configuration/shared/dial/)を参照してください。

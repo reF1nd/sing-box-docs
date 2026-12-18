@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // 撥號欄位
@@ -58,6 +59,12 @@ AnyTLS 密碼。
 
 請參閱 [AnyTLS 用戶端中繼資料](/manual/misc/anytls-client-metadata/)。
 
+省略時，為維持相容性會傳送 `sing-anytls/0.0.13 sing-box/<version>`。這是沿用的舊版身分標識，並非重寫後程式庫的版本。明確設為空字串時，會傳送空的 `client=` 設定，不包含用戶端識別資訊。
+
+#### disable_reuse
+
+停用 TLS 連線重複使用。預設：false。
+
 #### tls
 
 **必填**
@@ -67,3 +74,5 @@ TLS 設定，請參閱 [TLS](/configuration/shared/tls/#出站)。
 ### 撥號欄位
 
 請參閱[撥號欄位](/configuration/shared/dial/)了解詳情。
+
+支援 `tcp_fast_open`。

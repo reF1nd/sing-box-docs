@@ -33,6 +33,8 @@ Eticheta [punctului final client SSTP](/configuration/endpoint/sstp-client/).
 
 Interogările DNS sunt trimise prin punctul final către serverele DNS anunțate de serverul SSTP.
 
+Când punctul final referit folosește `on_demand`, interogările DNS active trezesc punctul final, iar mai multe servere DNS `sstp` care fac referire la același punct final mențin independent starea activă cât timp interogările sunt în desfășurare.
+
 #### accept_default_resolvers
 
 Folosește serverele DNS ale VPN-ului pentru interogările din afara domeniilor de căutare anunțate.

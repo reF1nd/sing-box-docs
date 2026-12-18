@@ -28,7 +28,8 @@ title: Bridge
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -69,3 +70,12 @@ title: Bridge
 Αρχικός δείκτης κανόνα iproute2 Linux.
 
 Από προεπιλογή χρησιμοποιείται `100`.
+
+#### domain_resolver
+
+Ορίζει τον αναλυτή τομέα που χρησιμοποιείται για την επίλυση μη επιλυμένων προορισμών τομέα όταν αυτό το
+εξερχόμενο επιλέγεται για προώθηση επιπέδου L3.
+
+Αυτή η επιλογή χρησιμοποιεί την ίδια μορφή με το [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Όταν δεν έχει οριστεί, χρησιμοποιείται το προεπιλεγμένο DNS.

@@ -126,16 +126,19 @@ title: הגירה
 - עבור HTTP/2, העתיקו את הערך של `stream_receive_window` אל `connection_receive_window`, ולאחר מכן הקטינו את `stream_receive_window` בחצי.
 - עבור QUIC, שנו את השם של `quic_session_receive_window` ל-`connection_receive_window`.
 
-### הגירה של כתובות ה-IP המותרות של WireGuard [#migrate-wireguard-allowed-ips]
+### כתובות IP מותרות ובחירת עמית ב-WireGuard [#migrate-wireguard-allowed-ips]
 
-החל מ-sing-box 1.15.0, עמיתי WireGuard נבחרים באמצעות אפשרות ה-tag
-[peer](/configuration/endpoint/wireguard/#peer) במקום `allowed_ips`.
+ב-sing-box 1.15.0 המקורי, עמיתי WireGuard עוברים לאפשרות התג
+[peer](/configuration/endpoint/wireguard/#peer) ומוציאים משימוש את `allowed_ips`.
+ב-fork של reF1nd, **`peers[].allowed_ips` נשמר לצמיתות ללא אזהרת הוצאה משימוש** וניתן לשילוב עם `peers[].tag` באותה נקודת קצה:
 
-יש להסיר את `allowed_ips` מהעמיתים. כדי להשתמש בעמיתים שאינם הראשון,
-יש להגדיר עבורם `tag` ולציין את אפשרות ה-tag `peer`.
+- תצורות `allowed_ips` מפורשות קיימות עם עמיתים מרובים ממשיכות לפעול ללא צורך במעבר (migration).
+- השמטת `allowed_ips` בכל העמיתים תואמת להתנהגות של sing-box 1.15.0 המקורי (העמית הראשון מקבל `0.0.0.0/0` ו-`::/0`; עמיתים אחרים נבחרים באמצעות `tag`).
+- עבור רשת L3 מרובת עמיתים עם `system: true` (שבה עמיתים מרובים פונים לשירותים הקשורים לכתובת ממשק ה-WireGuard תוך שמירה על כתובת ה-IP האמיתית שלהם במנהרה), שמרו על `allowed_ips` מפורשים בעמיתים אלו — מעבר למצב התג המקורי שבו כל הערכים מושמטים מנתב עמיתים שאינם הראשונים דרך מחסניות עמיתים במרחב המשתמש במקום ממשק המערכת.
+- באפשרותכם להוסיף `tag` ישירות לעמיתים עם `allowed_ips` (שמחסנית העמית במרחב המשתמש שלהם היא יוצאת בלבד) ו/או להוסיף עמיתי יציאה המבוססים על תג בלבד המשמיטים את `allowed_ips` באותה נקודת קצה.
 
-<Tabs items={["הוצא משימוש", "לאחר ההגירה"]}>
-<Tab value="הוצא משימוש">
+<Tabs items={["נתיבים מפורשים", "בחירה תואמת upstream", "ניתוב מעורב"]}>
+<Tab value="נתיבים מפורשים">
 
 ```json
 {
@@ -143,14 +146,16 @@ title: הגירה
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -158,7 +163,7 @@ title: הגירה
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -167,7 +172,7 @@ title: הגירה
 ```
 
 </Tab>
-<Tab value="לאחר ההגירה">
+<Tab value="בחירה תואמת upstream">
 
 ```json
 {
@@ -197,6 +202,60 @@ title: הגירה
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="ניתוב מעורב">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

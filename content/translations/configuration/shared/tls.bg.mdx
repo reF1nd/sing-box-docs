@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ TLS ядрото, което да се използва.
 Поддържани полета:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ TLS ядрото, което да се използва.
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 Неподдържани полета:
@@ -277,9 +282,21 @@ TLS 1.3 се договаря само на Windows 11 или Windows Server 202
 
 #### server_name
 
-Използва се за проверка на името на хоста в получените сертификати, освен ако не е зададено `insecure`.
+Използва се за проверка на името на хоста в получените сертификати, освен ако не са зададени `certificate_server_name` или `insecure`.
 
 Също така се включва в ръкостискането на клиента за поддръжка на виртуален хостинг, освен ако не е IP адрес.
+
+#### certificate_server_name
+
+<Callout type="info" title="От sing-box 1.14.0" />
+
+**Само за клиент**
+
+Замества името на сървъра, използвано за проверка на името на хоста в получените сертификати.
+
+За разлика от `server_name`, тази опция не засяга името на сървъра, включено в ClientHello (SNI).
+
+Ако е празно, `server_name` се използва за проверка на името на хоста в сертификата.
 
 #### insecure
 
@@ -364,6 +381,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # За сертификат от отдалечен сървър
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**Само за клиент**
+
+Единичен SHA-256 отпечатък на целия DER-кодиран сертификат в шестнадесетичен формат.
+Приемат се главни и малки букви, разделители с двоеточие и заобикалящи интервали.
+
+Съвпадащ краен сертификат (leaf) се приема без проверка на името на хоста, срока на валидност или системната верига на доверие.
+Съвпадащ CA сертификат във веригата се използва като доверен корен (trust anchor); след това се проверяват веригата, името на хоста, срокът на валидност и предназначението за сървърно удостоверяване на крайния сертификат.
+Фиксираният CA трябва да присъства във веригата, получена от механизма; системните механизми може да предоставят верига, изградена от операционната система.
+
+Взаимно изключващ се с `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` и активирано `reality`; едновременното им конфигуриране е грешка.
+Може да се комбинира с `insecure: true`, което не заобикаля проверката на отпечатъка (pin).
+Поддържа се от Go TLS, uTLS, Apple/Windows TLS и Apple HTTP механизма.
+Go TLS и uTLS позволяват и `disable_sni`; фиксираните CA все пак проверяват целевото име на хоста.
+
+Генерирайте отпечатъка с:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

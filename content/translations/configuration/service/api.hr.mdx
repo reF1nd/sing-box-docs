@@ -12,6 +12,14 @@ Android (putem značajke daljinskog upravljanja) ili putem
 
 Poslužitelj također prihvaća zahtjeve [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md).
 
+Ugrađeni klijent `sing-box api` može slati upite ovoj usluzi. Za eBPF dijagnostiku
+tijekom izvođenja koristite `sing-box api ebpf`; dodajte `--deep` za pregled na zahtjev
+pripadajućih programa i mapa. Pogledajte [Rješavanje problema s eBPF-om](/manual/misc/ebpf-troubleshooting/).
+
+Kada je omogućena [eksperimentalna promatrljivost](/configuration/experimental/observability/),
+namjenski HTTP API `/observability/v1` također se montira na ovaj osluškivač i koristi
+istu vrijednost `secret` i TLS konfiguraciju.
+
 ### Struktura [#structure]
 
 ```json

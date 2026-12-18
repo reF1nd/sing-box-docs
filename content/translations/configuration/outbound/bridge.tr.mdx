@@ -28,7 +28,8 @@ Makinenin yerel adreslerine (geri döngü veya ağ arabirimlerine atanmış adre
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -69,3 +70,12 @@ Yalnızca Linux’ta desteklenir.
 Linux iproute2 kural başlangıç dizini.
 
 Varsayılan olarak `100` kullanılır.
+
+#### domain_resolver
+
+Bu giden L3 iletimi için seçildiğinde henüz çözümlenmemiş alan adı hedeflerini çözümlemek için
+kullanılan alan adı çözümleyicisini ayarlar.
+
+Bu seçenek [domain_resolver](/configuration/shared/dial/#domain_resolver) ile aynı biçimi kullanır.
+
+Ayarlanmadığında varsayılan DNS kullanılır.

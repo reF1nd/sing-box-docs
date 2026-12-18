@@ -53,6 +53,8 @@ Windows वर डिफॉल्टनुसार `C:\Windows\System32\Drivers
 
 पूर्वनिर्धारित होस्ट.
 
+प्रत्येक नोंद डोमेन नावाला एक किंवा अधिक IP पत्त्यांशी किंवा दुसऱ्या डोमेन नावाशी (alias) मॅप करते.
+
 उदाहरण :
 
 ```json
@@ -62,7 +64,8 @@ Windows वर डिफॉल्टनुसार `C:\Windows\System32\Drivers
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

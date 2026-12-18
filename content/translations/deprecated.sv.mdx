@@ -37,10 +37,12 @@ Använd `connection_receive_window` istället. Se [Migrering](/migration/#migrat
 
 #### WireGuard-motpartsalternativet `allowed_ips` [#wireguard-allowed_ips-peer-option]
 
-Alternativet `allowed_ips` i motparter för WireGuard-slutpunkter är föråldrat,
-se [Migrering](/migration/#migrate-wireguard-allowed-ips).
+<Callout type="info" title="Behålls i reF1nd-forken">
 
-Det gamla fältet tas bort i sing-box 1.17.0.
+Uppströms sing-box 1.15.0 föråldrade `peers[].allowed_ips` i WireGuard-slutpunkter för borttagning i 1.17.0.
+reF1nd-forken behåller permanent `peers[].allowed_ips` (utan föråldringsvarning) och tillåter att den kombineras med `peers[].tag`; se [WireGuard tillåtna IP-adresser och motpartsval](/migration/#migrate-wireguard-allowed-ips).
+
+</Callout>
 
 ## 1.14.10
 

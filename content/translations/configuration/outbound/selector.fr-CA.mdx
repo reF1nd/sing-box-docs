@@ -21,7 +21,14 @@ title: Selector
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "default": "proxy-c",
+  "use_all_providers": false,
   "interrupt_exist_connections": false
 }
 ```
@@ -42,9 +49,23 @@ Les [options d’étiquette](/configuration/shared/tag-options/) sont prises en 
 
 </Callout>
 
-**Obligatoire**
-
 Liste des étiquettes de sortants parmi lesquelles choisir.
+
+#### providers
+
+Liste des étiquettes de [Fournisseur](/configuration/provider/) à sélectionner.
+
+#### use_all_providers
+
+Inclut les sortants de tous les fournisseurs. Par défaut : `false`.
+
+#### exclude
+
+Expression régulière d’exclusion pour filtrer les nœuds `providers`. L’expression d’exclusion a priorité sur l’expression d’inclusion.
+
+#### include
+
+Expression régulière d’inclusion pour filtrer les nœuds `providers`.
 
 #### default
 
@@ -54,7 +75,11 @@ Les [options d’étiquette](/configuration/shared/tag-options/) sont prises en 
 
 </Callout>
 
-L’étiquette du sortant par défaut. Le premier sortant est utilisé si ce champ est vide.
+Le sortant à sélectionner au démarrage. Pour un membre d’un fournisseur, utilisez son étiquette complète, comme `provider-a/node-1`. Le fournisseur doit appartenir au groupe et le membre doit passer les filtres `include` et `exclude`.
+
+Un membre sélectionné par l’API ou restauré à partir du [fichier de cache](/configuration/experimental/cache-file/) a priorité lorsqu’il est disponible. Sinon, le sélecteur utilise `default`, ou le premier membre si `default` est vide. Si le membre de fournisseur configuré est toujours absent après le chargement de tous les fournisseurs, le sélecteur journalise un avertissement et applique le même repli. Un groupe sans membre disponible utilise `Compatible`.
+
+Après le démarrage, une mise à jour de fournisseur conserve la sélection actuelle tant qu’elle est disponible. Une sélection explicite reprend effet si son membre réapparaît.
 
 #### interrupt_exist_connections
 

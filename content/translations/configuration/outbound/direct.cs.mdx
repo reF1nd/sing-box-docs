@@ -20,6 +20,8 @@ Odchozí spojení `direct` odesílá požadavky přímo.
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Pole vytáčení
 }
@@ -47,6 +49,21 @@ Pole pro přepsání cíle jsou v sing-box 1.11.0 zastaralá a budou odstraněna
 
 Přepíše cílový port spojení.
 
+#### direct_domain_strategy
+
+Dostupné hodnoty: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (nebo prázdné / `as_is` pro ponechání adres beze změny).
+
+Řídí řazení nebo filtrování rodin IP adres při vytáčení přes toto odchozí typu `direct`. Pokud cílové adresy ještě nejsou přeloženy, doménové cíle se nejprve přeloží pomocí `domain_resolver` (nebo výchozího DNS); `prefer_ipv4` / `prefer_ipv6` stabilně změní pořadí adres podle rodiny, zatímco `ipv4_only` / `ipv6_only` adresy filtrují a selžou, pokud žádná nevyhovuje.
+
+#### proxy_protocol
+
+Zapíše [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) do hlavičky připojení.
+
+Hodnota protokolu může být `1` nebo `2`.
+
 ### Pole vytáčení [#dial-fields]
+
+Pole `domain_resolver` se také používá k překladu dosud nepřeložených doménových cílů,
+když je pro předávání L3 ICMP vybráno odchozí Direct.
 
 Podrobnosti viz [Pole vytáčení](/configuration/shared/dial/).

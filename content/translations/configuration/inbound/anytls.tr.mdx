@@ -18,7 +18,17 @@ title: AnyTLS
     }
   ],
   "padding_scheme": [],
-  "tls": {}
+  "tls": {},
+  "fallback": {
+    "server": "127.0.0.1",
+    "server_port": 8080
+  },
+  "fallback_for_alpn": {
+    "http/1.1": {
+      "server": "127.0.0.1",
+      "server_port": 8081
+    }
+  }
 }
 ```
 
@@ -57,3 +67,23 @@ Varsayılan dolgu şeması:
 #### tls
 
 TLS yapılandırması; [TLS](/configuration/shared/tls/#inbound) bölümüne bakın.
+
+#### fallback
+
+<Callout type="error">
+
+GFW’nin HTTP yanıtlarına göre AnyTLS sunucularını tespit edip engellediğine dair hiçbir kanıt yoktur ve sunucuda standart http/s bağlantı noktasını açmak çok daha büyük bir imzadır.
+
+</Callout>
+
+Geri dönüş sunucusu yapılandırması. `fallback` ve `fallback_for_alpn` boşsa devre dışı bırakılır.
+
+#### fallback_for_alpn
+
+Belirtilen ALPN için geri dönüş sunucusu yapılandırması.
+
+Boş değilse, ALPN değeri bu tabloda yer almayan TLS geri dönüş istekleri reddedilir.
+
+TLS gerektirir. Hiçbir ALPN müzakere edilmezse `fallback` kullanılır;
+varsayılan geri dönüş yapılandırılmamışsa bağlantı reddedilir. Özgün istek verileri
+seçilen geri dönüş sunucusuna iletilir.

@@ -37,10 +37,12 @@ title: רשימת תכונות שהוצאו משימוש
 
 #### האפשרות `allowed_ips` של עמיתי WireGuard [#wireguard-allowed_ips-peer-option]
 
-האפשרות `allowed_ips` בעמיתים של נקודת הקצה WireGuard הוצאה משימוש;
-ראו [הגירה](/migration/#migrate-wireguard-allowed-ips).
+<Callout type="info" title="נשמר ב-fork של reF1nd">
 
-השדה הישן יוסר ב-sing-box 1.17.0.
+גרסת sing-box 1.15.0 המקורית הוציאה משימוש את `peers[].allowed_ips` בנקודות קצה של WireGuard להסרה בגרסה 1.17.0.
+ה-fork של reF1nd משמר לצמיתות את `peers[].allowed_ips` (ללא אזהרת הוצאה משימוש) ומאפשר לשלב אותו עם `peers[].tag`; ראו [כתובות IP מותרות ובחירת עמית ב-WireGuard](/migration/#migrate-wireguard-allowed-ips).
+
+</Callout>
 
 ## 1.14.10
 

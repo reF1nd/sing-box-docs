@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ Se admiten [Opciones de etiqueta](/configuration/shared/tag-options/).
 
 </Callout>
 
-**Obligatorio**
-
 Lista de etiquetas de salientes que se prueban.
+
+#### providers
+
+Lista de etiquetas de [Proveedor](/configuration/provider/) para probar.
+
+#### exclude
+
+Expresión regular de exclusión para filtrar nodos de `providers`.
+
+#### include
+
+Expresión regular de inclusión para filtrar nodos de `providers`.
 
 #### url
 
@@ -57,6 +78,26 @@ La tolerancia de la prueba, en milisegundos. Si está vacía, se usa `50`.
 #### idle_timeout
 
 El tiempo de espera de inactividad. Si está vacío, se usa `30m`.
+
+#### use_all_providers
+
+Si se deben utilizar todos los proveedores para las pruebas. Se utilizará `false` si está vacío.
+
+#### fallback
+
+Configuración de selección de respaldo.
+
+Cuando está habilitada, se selecciona el primer saliente disponible en el orden de configuración en lugar de seleccionar el saliente con la menor latencia.
+
+##### fallback.enabled
+
+Habilita la selección de respaldo.
+
+##### fallback.max_delay
+
+Latencia máxima aceptable (duración, como `"1s"` o `"500ms"`).
+
+Se omite cualquier saliente cuya latencia supere este valor. Si todos los salientes disponibles superan el valor, se selecciona el saliente omitido con la menor latencia.
 
 #### interrupt_exist_connections
 

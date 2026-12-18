@@ -123,14 +123,19 @@ sing-box 1.15.0 sürümünden itibaren TLS parçalama yöntemleri [`fragment`](/
 - HTTP/2 için `stream_receive_window` değerini `connection_receive_window` alanına kopyalayın, ardından `stream_receive_window` değerini yarıya indirin.
 - QUIC için `quic_session_receive_window` alanını `connection_receive_window` olarak yeniden adlandırın.
 
-### WireGuard izin verilen IP’lerini geçirme [#migrate-wireguard-allowed-ips]
+### WireGuard izin verilen IP adresleri ve eş seçimi [#migrate-wireguard-allowed-ips]
 
-sing-box 1.15.0 sürümünden itibaren WireGuard eşleri `allowed_ips` yerine [peer](/configuration/endpoint/wireguard/#peer) etiket seçeneğiyle seçilir.
+Üst akış sing-box 1.15.0 sürümünde WireGuard eşleri
+[peer](/configuration/endpoint/wireguard/#peer) etiket seçeneğine geçer ve `allowed_ips` kullanımdan kaldırılır.
+reF1nd fork içinde **`peers[].allowed_ips` herhangi bir kullanımdan kaldırma uyarısı olmadan kalıcı olarak korunur** ve aynı uç noktada `peers[].tag` ile birleştirilebilir:
 
-Eşlerden `allowed_ips` alanını kaldırın. İlk eş dışındaki eşleri kullanmak için bunlara `tag` ayarlayın ve `peer` etiket seçeneğini belirtin.
+- Mevcut açık çok eşli `allowed_ips` yapılandırmaları geçiş yapılmadan çalışmaya devam eder.
+- Tüm eşlerde `allowed_ips` belirtilmemesi üst akış sing-box 1.15.0 davranışıyla eşleşir (ilk eş `0.0.0.0/0` ve `::/0` alır; diğer eşler `tag` üzerinden seçilir).
+- Çok eşli `system: true` L3 ağ kurulumları için (birden fazla eşin gerçek tünel kaynak IP adresleri korunarak WireGuard arayüz adresine bağlı hizmetlere ulaştığı durumlar) bu eşlerde açık `allowed_ips` değerlerini koruyun—üst akışın tümünün belirtilmediği etiket moduna geçmek ilk dışındaki eşleri sistem arayüzü yerine kullanıcı alanı eş yığınlarına yönlendirir.
+- `allowed_ips` içeren eşlere doğrudan `tag` ekleyebilir (kullanıcı alanı eş yığınları yalnızca giden amaçlıdır) ve/veya aynı uç noktada `allowed_ips` belirtmeyen yalnızca etiketle seçilen çıkış eşleri ekleyebilirsiniz.
 
-<Tabs items={["Kullanımdan Kaldırılan", "Geçirilmiş"]}>
-<Tab value="Kullanımdan Kaldırılan">
+<Tabs items={["Açık rotalar", "Üst akış uyumlu seçim", "Karma yönlendirme"]}>
+<Tab value="Açık rotalar">
 
 ```json
 {
@@ -138,14 +143,16 @@ Eşlerden `allowed_ips` alanını kaldırın. İlk eş dışındaki eşleri kull
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -153,7 +160,7 @@ Eşlerden `allowed_ips` alanını kaldırın. İlk eş dışındaki eşleri kull
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -162,7 +169,7 @@ Eşlerden `allowed_ips` alanını kaldırın. İlk eş dışındaki eşleri kull
 ```
 
 </Tab>
-<Tab value="Geçirilmiş">
+<Tab value="Üst akış uyumlu seçim">
 
 ```json
 {
@@ -192,6 +199,60 @@ Eşlerden `allowed_ips` alanını kaldırın. İlk eş dışındaki eşleri kull
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="Karma yönlendirme">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

@@ -2,9 +2,9 @@
 title: WireGuard
 ---
 
-<Callout type="error" title="مُهمَل في sing-box 1.11.0">
+<Callout type="error" title="أُزيل في sing-box 1.13.0">
 
-صادر WireGuard مُهمَل وستتم إزالته في sing-box 1.13.0، يرجى مراجعة [الترحيل](/migration/#migrate-wireguard-outbound-to-endpoint).
+أُهمل صادر WireGuard في sing-box 1.11.0 وأُزيل في sing-box 1.13.0. استخدم [نقطة نهاية WireGuard](/configuration/endpoint/wireguard/) بدلًا منه (حيث تُدعم خيارات مثل `gso`)، وراجع [الترحيل](/migration/#migrate-wireguard-outbound-to-endpoint).
 
 </Callout>
 
@@ -90,7 +90,7 @@ title: WireGuard
 
 <Callout type="error" title="مُهمَل في sing-box 1.11.0">
 
-سيتم تفعيل GSO تلقائيًا عند توفره.
+يُفعَّل GSO تلقائيًا عند توفره. أُزيل صادر WireGuard في sing-box 1.13.0؛ اضبط `gso` في [نقطة نهاية WireGuard](/configuration/endpoint/wireguard/) بدلًا من ذلك.
 
 </Callout>
 

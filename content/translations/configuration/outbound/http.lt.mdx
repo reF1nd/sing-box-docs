@@ -18,8 +18,10 @@ title: HTTP
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // HTTP2 laukai / QUIC laukai
@@ -77,11 +79,33 @@ Kai `3`, [HTTP2 laukai](#http2-fields) pakeičiami [QUIC laukais](#quic-fields).
 
 Išjungti automatinį grįžimą prie žemesnės HTTP versijos.
 
+#### h3_congestion_control
+
+Pasirenka vietinio siuntėjo perkrovos valdiklį HTTP/3 ryšiams. Taikoma tik HTTP/3.
+
+Galimos reikšmės: `new_reno`, `cubic`, `bbr`. HTTP tarpiniai serveriai paleidimo metu atmeta `none`.
+
+Praleidus šį lauką, tiek kliente, tiek serveryje pagal numatytuosius nustatymus naudojamas BBR (šiame šakojime). BBR naudoja Standard profilį; profilio ir pralaidumo parametrai nėra pateikiami. Šis nustatymas veikia tik vietinį siuntimą, todėl abu lygiaverčiai mazgai gali pasirinkti skirtingus algoritmus.
+
+Kai šis laukas sukonfigūruotas, `version` turi būti aiškiai nustatytas į `3`. Dariniai be QUIC palaikymo atmeta šį nustatymą.
+
+Šis laukas nekeičia perėjimo prie žemesnės versijos. Kliento perėjimą prie žemesnės versijos toliau valdo `disable_version_fallback`; perėjus prie HTTP/1 arba HTTP/2, šis nustatymas neturi poveikio.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="Nuo sing-box 1.15.0" />
 
 Apie HTTP/2 ir HTTP/3 ryšių rotaciją žr. [HTTP klientas](/configuration/shared/http-client/#connection_rotation_interval).
+
+#### udp_fast_open
+
+Siunčia UDP paketus per `connect-udp` nelaukdamas tarpinio serverio atsakymo. Pagal numatytuosius nustatymus išjungta.
+
+Tunelis yra paruoštas išsiuntus užklausą; atsakymas patikrinamas asinchroniškai fone per pasisveikinimo (handshake) skirtąjį laiką. Atmesta užklausa (pavyzdžiui, `407` arba `405`) arba užklausa, kuriai baigėsi skirtasis laikas, uždaro srautą ir vėlesnių skaitymų ar rašymų metu pateikiama kaip ryšio klaida, o ne prisijungimo klaida. Perėjimas prie žemesnės versijos nepaveikiamas.
+
+HTTP/3 atveju klientas vis tiek laukia serverio SETTINGS, kad žinotų, ar galima naudoti QUIC datagramas. Ankstyvosios QUIC datagramos gali būti atmestos serverių, kurie nekaupia buferyje datagramų dar nepriimtiems užklausų srautams.
+
+Paveikiamas tik `connect-udp`; TCP `CONNECT` visada laukia atsakymo.
 
 #### tls
 

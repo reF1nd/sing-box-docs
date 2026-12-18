@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ Les [options d’étiquette](/configuration/shared/tag-options/) sont prises en 
 
 </Callout>
 
-**Obligatoire**
-
 Liste des étiquettes de sortants à tester.
+
+#### providers
+
+Liste des tags de [Fournisseur](/configuration/provider/) à tester.
+
+#### exclude
+
+Expression régulière d'exclusion pour filtrer les nœuds `providers`.
+
+#### include
+
+Expression régulière d'inclusion pour filtrer les nœuds `providers`.
 
 #### url
 
@@ -57,6 +78,26 @@ La tolérance du test, en millisecondes. `50` est utilisé si ce champ est vide.
 #### idle_timeout
 
 Le délai d’inactivité. `30m` est utilisé si ce champ est vide.
+
+#### use_all_providers
+
+Indique s'il faut utiliser tous les fournisseurs pour les tests. `false` est utilisé si ce champ est vide.
+
+#### fallback
+
+Configuration de la sélection de repli.
+
+Lorsqu'elle est activée, le premier sortant disponible est sélectionné dans l'ordre de configuration au lieu de sélectionner le sortant présentant le délai le plus faible.
+
+##### fallback.enabled
+
+Active la sélection de repli.
+
+##### fallback.max_delay
+
+Délai maximal acceptable (durée, telle que `"1s"` ou `"500ms"`).
+
+Un sortant dont le délai dépasse cette valeur est ignoré. Si tous les sortants disponibles dépassent cette valeur, le sortant ignoré ayant le délai le plus faible est sélectionné.
 
 #### interrupt_exist_connections
 

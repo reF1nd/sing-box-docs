@@ -21,7 +21,14 @@ title: Selector
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "default": "proxy-c",
+  "use_all_providers": false,
   "interrupt_exist_connections": false
 }
 ```
@@ -42,9 +49,23 @@ Selectoria voidaan tällä hetkellä ohjata vain [Clash API:n](/configuration/ex
 
 </Callout>
 
-**Pakollinen**
-
 Luettelo valittavista outbound-tunnisteista.
+
+#### providers
+
+Luettelo valittavista [palveluntarjoajan](/configuration/provider/) tunnisteista.
+
+#### use_all_providers
+
+Sisällytä kaikkien palveluntarjoajien lähtevät. Oletuksena `false`.
+
+#### exclude
+
+Säännöllinen lauseke, jolla suodatetaan `providers`-solmuja pois. Poissulkevan lausekkeen prioriteetti on suurempi kuin sisällyttävän lausekkeen.
+
+#### include
+
+Säännöllinen lauseke, jolla sisällytetään `providers`-solmuja.
 
 #### default
 
@@ -54,7 +75,11 @@ Luettelo valittavista outbound-tunnisteista.
 
 </Callout>
 
-Oletusarvoinen outbound-tunniste. Jos kenttä on tyhjä, käytetään ensimmäistä outboundia.
+Käynnistyksen yhteydessä valittava lähtevä. Käytä palveluntarjoajan jäsenelle sen koko tunnistetta, kuten `provider-a/node-1`. Palveluntarjoajan on kuuluttava ryhmään ja jäsenen on läpäistävä `include`- ja `exclude`-suodattimet.
+
+API:n kautta valittu tai [välimuistitiedostosta](/configuration/experimental/cache-file/) palautettu jäsen saa etusijan ollessaan saatavilla. Muutoin valitsin käyttää `default`-arvoa tai ensimmäistä jäsentä, jos `default` on tyhjä. Jos määritetty palveluntarjoajan jäsen puuttuu edelleen kaikkien palveluntarjoajien latautumisen jälkeen, valitsin kirjaa varoituksen ja käyttää samaa varatapaa. Ryhmä, jossa ei ole käytettävissä olevia jäseniä, käyttää arvoa `Compatible`.
+
+Käynnistyksen jälkeen palveluntarjoajan päivitys säilyttää nykyisen valinnan niin kauan kuin se on saatavilla. Nimenomainen valinta tulee uudelleen voimaan, jos sen jäsen palaa.
 
 #### interrupt_exist_connections
 

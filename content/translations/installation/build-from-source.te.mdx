@@ -49,6 +49,8 @@ TAGS="tag_a tag_b" make
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+Windowsలో, `make` మరియు `make install` స్వయంచాలకంగా సరిపోయే `wintun.dll`ని `sing-box.exe` పక్కన సిద్ధం చేస్తాయి. మీరు నేరుగా `go build` నడిపి Windows TUNని ప్రారంభించినట్లయితే, మీ లక్ష్య ఆర్కిటెక్చర్ (`amd64`, `arm64`, లేదా `386`) కోసం `wintun.dll`ని `sing-box.exe` ఉన్న అదే డైరెక్టరీలో ఉంచండి (ఉదాహరణకు `go run ./cmd/internal/stage_wintun <arch> <output_dir>` ద్వారా).
+
 ## బిల్డ్ ట్యాగ్‌లు [#build-tags]
 
 | బిల్డ్ ట్యాగ్ | డిఫాల్ట్‌గా ప్రారంభించబడింది | వివరణ |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api` | ✅ | Clash API మద్దతుతో బిల్డ్ చేయండి, [Clash API](/configuration/experimental/clash-api/) చూడండి. |
 | `with_v2ray_api` | ❌ | V2Ray API మద్దతుతో బిల్డ్ చేయండి, [V2Ray API](/configuration/experimental/v2ray-api/) చూడండి. |
 | `with_gvisor` | ❌ | gVisor మద్దతుతో బిల్డ్ చేయండి, నిలిపివేయబడిన `gvisor` / `mixed` [Tun స్టాక్‌లకు](/configuration/inbound/tun/#stack) అవసరం. |
+| `with_ebpf`                        | ❌     | Linux లేదా Android పై ప్రయోగాత్మక eBPF ఇన్‌బౌండ్ కోసం ప్యూర్-Go రన్‌టైమ్‌ను బిల్డ్ చేయండి. [eBPF ఇన్‌బౌండ్](/configuration/inbound/ebpf/) చూడండి. |
 | `with_tailscale` | ✅ | Tailscale మద్దతుతో బిల్డ్ చేయండి, [Tailscale ఎండ్‌పాయింట్](/configuration/endpoint/tailscale/), [Tailscale DNS సర్వర్](/configuration/dns/server/tailscale/), [Tailscale సర్టిఫికెట్ ప్రొవైడర్](/configuration/shared/certificate-provider/tailscale/), [Tailcat ఇన్‌బౌండ్](/configuration/inbound/tailcat/), [Tailcat అవుట్‌బౌండ్](/configuration/outbound/tailcat/) మరియు [DERP సేవ](/configuration/service/derp/) చూడండి. |
 | `with_netbird` | ✅ | NetBird మద్దతుతో బిల్డ్ చేయండి, [NetBird ఎండ్‌పాయింట్](/configuration/endpoint/netbird/) మరియు [NetBird DNS సర్వర్](/configuration/dns/server/netbird/) చూడండి. |
 | `with_naive_outbound` | ✅ | NaiveProxy అవుట్‌బౌండ్ మద్దతుతో బిల్డ్ చేయండి, [NaiveProxy అవుట్‌బౌండ్](/configuration/outbound/naive/) చూడండి. |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0` | ✅ | బిల్డ్ `-checklinkname=0` లింకర్ ఫ్లాగ్‌ను ఉపయోగిస్తుందని సూచిస్తుంది. `badlinkname` తో కలిపి అవసరం. |
 
 మీరు ఏమి జోడిస్తున్నారో మీకు నిజంగా తెలిస్తే తప్ప డిఫాల్ట్ బిల్డ్ ట్యాగ్ జాబితాను మార్చడం సిఫారసు చేయబడదు.
+
+### eBPF
+
+`with_ebpf` బిల్డ్ ట్యాగ్ Linux మరియు Android పై eBPF ఇన్‌బౌండ్‌ను ప్రారంభిస్తుంది.
+ఎంబెడెడ్ ఆబ్జెక్ట్‌లు sing-ebpf ద్వారా అందించబడతాయి; సాధారణ బిల్డ్‌లకు cgo,
+Android NDK, clang లేదా libbpf అవసరం లేదు.
+SFL డెస్క్‌టాప్ Linux ప్యాకేజింగ్ బిల్డ్‌లు `cmd/internal/build_boxdd` ద్వారా స్వయంచాలకంగా `with_ebpf` ను జతచేస్తాయి.
+
+స్థానిక (native) సోర్స్‌లు, ఆబ్జెక్ట్ ఉత్పత్తి మరియు ABI నిర్వహణ
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md) కి చెందినవి.
+డిప్లాయ్‌మెంట్ కోసం [కెర్నల్ అవసరాలు](/manual/misc/ebpf-kernel-requirements/) చూడండి.
 
 ## లింకర్ ఫ్లాగ్‌లు [#linker-flags]
 
@@ -91,7 +105,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | ఫైల్ | వివరణ |
 |---|---|
 | `release/DEFAULT_BUILD_TAGS` | Linux (సాధారణ ఆర్కిటెక్చర్‌లు), Darwin మరియు Android కోసం డిఫాల్ట్. |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Windows కోసం డిఫాల్ట్ (`with_purego` ను కలిగి ఉంటుంది). |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Windows `amd64` మరియు `arm64` కోసం డిఫాల్ట్ (`with_purego` కలిగి ఉంటుంది). సాధారణ Windows `386` మరియు Windows 7 legacy builds‌లో `with_naive_outbound`/`with_purego` ఉండవు మరియు `release/DEFAULT_BUILD_TAGS_OTHERS` ఉపయోగిస్తాయి (Windows 7 అదనంగా `with_usbip`ని కూడా తొలగిస్తుంది). |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | ఇతర ప్లాట్‌ఫారమ్‌ల కోసం డిఫాల్ట్ (`with_naive_outbound` లేదు). |
 | `release/LDFLAGS` | అవసరమైన లింకర్ ఫ్లాగ్‌లు (పైన చూడండి). |
 

@@ -49,6 +49,8 @@ eller
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+På Windows placerar `make` och `make install` automatiskt motsvarande `wintun.dll` bredvid `sing-box.exe`. Om du kör `go build` direkt och aktiverar Windows TUN, placera `wintun.dll` för din målarkitektur (`amd64`, `arm64` eller `386`) i samma katalog som `sing-box.exe` (till exempel via `go run ./cmd/internal/stage_wintun <arch> <output_dir>`).
+
 ## Byggtaggar [#build-tags]
 
 | Byggtagg | Aktiverad som standard | Beskrivning |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api` | ✅ | Bygg med stöd för Clash API, se [Clash API](/configuration/experimental/clash-api/). |
 | `with_v2ray_api` | ❌ | Bygg med stöd för V2Ray API, se [V2Ray API](/configuration/experimental/v2ray-api/). |
 | `with_gvisor` | ❌ | Bygg med gVisor-stöd, krävs av de föråldrade [Tun-stackarna](/configuration/inbound/tun/#stack) `gvisor` / `mixed`. |
+| `with_ebpf`                        | ❌     | Bygg den rena Go-körtiden för den experimentella eBPF-inkommande på Linux eller Android. Se [eBPF-inkommande](/configuration/inbound/ebpf/). |
 | `with_tailscale` | ✅ | Bygg med Tailscale-stöd, se [Tailscale-endpoint](/configuration/endpoint/tailscale/), [Tailscale-DNS-server](/configuration/dns/server/tailscale/), [Tailscale-certifikatleverantör](/configuration/shared/certificate-provider/tailscale/), [Tailcat-inbound](/configuration/inbound/tailcat/), [Tailcat-outbound](/configuration/outbound/tailcat/) och [DERP-tjänst](/configuration/service/derp/). |
 | `with_netbird` | ✅ | Bygg med NetBird-stöd, se [NetBird-endpoint](/configuration/endpoint/netbird/) och [NetBird-DNS-server](/configuration/dns/server/netbird/).                                                                   |
 | `with_naive_outbound` | ✅ | Bygg med stöd för NaiveProxy-outbound, se [NaiveProxy-outbound](/configuration/outbound/naive/). |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0` | ✅ | Anger att bygget använder länkarflaggan `-checklinkname=0`. Krävs tillsammans med `badlinkname`. |
 
 Vi rekommenderar inte att du ändrar standardlistan med byggtaggar om du inte verkligen vet vad du lägger till.
+
+### eBPF
+
+Byggtaggen `with_ebpf` aktiverar eBPF-inkommande på Linux och Android.
+Inbäddade objekt tillhandahålls av sing-ebpf; vanliga byggen kräver inte cgo,
+Android NDK, clang eller libbpf.
+SFL:s paketeringsbyggen för Linux-skrivbord lägger automatiskt till `with_ebpf` via `cmd/internal/build_boxdd`.
+
+Nativ källkod, objektgenerering och ABI-underhåll hör hemma i
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md).
+Se [Kärnkrav](/manual/misc/ebpf-kernel-requirements/) för driftsättning.
 
 ## Länkarflaggor [#linker-flags]
 
@@ -91,7 +105,7 @@ Standardlistorna med byggtaggar och länkarflaggorna finns som filer i förråde
 | Fil | Beskrivning |
 |------|-------------|
 | `release/DEFAULT_BUILD_TAGS` | Standard för Linux (vanliga arkitekturer), Darwin och Android. |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Standard för Windows (inkluderar `with_purego`). |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Standard för Windows `amd64` och `arm64` (inkluderar `with_purego`). Vanliga Windows `386`- och äldre Windows 7-byggen inkluderar inte `with_naive_outbound`/`with_purego` och använder `release/DEFAULT_BUILD_TAGS_OTHERS` (Windows 7 utelämnar dessutom `with_usbip`). |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | Standard för andra plattformar (utan `with_naive_outbound`). |
 | `release/LDFLAGS` | Länkarflaggor som krävs (se ovan). |
 

@@ -17,7 +17,8 @@ Odhodna povezava `socks` je odjemalec za socks4/socks4a/socks5.
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // ali {}
 
   ... // Polja za povezovanje
 }
@@ -64,6 +65,20 @@ Privzeto sta omogočeni obe.
 Nastavitve protokola UDP prek TCP.
 
 Podrobnosti so v [UDP prek TCP](/configuration/shared/udp-over-tcp/).
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+Učinkuje samo, ko je `version` nastavljen na `4`. SOCKS4 ne podpira prenosa domenskih imen, zato je treba domeno pred povezovanjem razrešiti lokalno.
+
+</Callout>
+
+Nastavi razreševalnik domen za razreševanje domenskih imen povezav, posredovanih prek SOCKS4.
+
+Ta možnost uporablja isto obliko zapisa kot [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Če ni nastavljena, se uporabi privzeti DNS.
 
 ### Polja za povezovanje [#dial-fields]
 

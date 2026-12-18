@@ -20,6 +20,8 @@ Outbound `direct` menghantar permintaan secara terus.
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Medan Dail
 }
@@ -47,6 +49,21 @@ Medan tulis ganti destinasi telah ditamatkan dalam sing-box 1.11.0 dan akan dial
 
 Tulis ganti port destinasi sambungan.
 
+#### direct_domain_strategy
+
+Nilai yang tersedia: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (atau kosong / `as_is` untuk mengekalkan alamat seadanya).
+
+Mengawal susunan atau penapisan keluarga alamat IP semasa mendail melalui keluar `direct` ini. Jika alamat destinasi belum diselesaikan, destinasi domain akan diselesaikan melalui `domain_resolver` (atau DNS lalai) terlebih dahulu; `prefer_ipv4` / `prefer_ipv6` menyusun semula alamat secara stabil mengikut keluarga, manakala `ipv4_only` / `ipv6_only` menapis alamat dan gagal jika tiada yang sepadan.
+
+#### proxy_protocol
+
+Tulis [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) dalam pengepala sambungan.
+
+Nilai protokol boleh jadi `1` atau `2`.
+
 ### Medan Dail [#dial-fields]
+
+Medan `domain_resolver` juga digunakan untuk menyelesaikan destinasi domain yang belum diselesaikan
+apabila Direct dipilih untuk pemajuan ICMP L3.
 
 Lihat [Medan Dail](/configuration/shared/dial/) untuk butiran.

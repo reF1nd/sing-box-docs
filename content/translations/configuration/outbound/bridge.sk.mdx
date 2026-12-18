@@ -36,7 +36,8 @@ nemožno smerovať.
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -77,3 +78,11 @@ Podporované iba v Linuxe.
 Počiatočný index pravidiel iproute2 v Linuxe.
 
 Predvolene sa používa `100`.
+
+#### domain_resolver
+
+Nastaví resolver domén používaný na preklad nepreložených doménových cieľov, keď je toto odchádzajúce pripojenie vybrané na preposielanie na vrstve L3.
+
+Táto možnosť používa rovnaký formát ako [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Ak nie je nastavená, použije sa predvolené DNS.

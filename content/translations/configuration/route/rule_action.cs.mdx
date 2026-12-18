@@ -74,7 +74,7 @@ Viz pole `route-options` níže.
 
 <Callout type="info">
 
-Podporováno pouze v Linuxu s povolenou volbou `auto_redirect`.
+Linux TUN podporuje obcházení v jádru při povoleném `auto_redirect`. [Příchozí rozhraní eBPF](/configuration/inbound/ebpf/) na systémech Linux a Android může rovněž před zachycením uplatnit omezenou sadu statických pravidel obcházení.
 
 </Callout>
 
@@ -89,9 +89,7 @@ Podporováno pouze v Linuxu s povolenou volbou `auto_redirect`.
 
 `bypass` obchází sing-box na úrovni jádra pro spojení s automatickým přesměrováním v předběžné shodě.
 
-U spojení bez automatického přesměrování a již navázaných spojení platí, že
-pokud je zadáno `outbound`, chování je stejné jako u `route`;
-jinak bude pravidlo přeskočeno.
+Když spojení dosáhne běžného směrování v uživatelském prostoru a je zadáno `outbound`, je chování stejné jako u `route`; v opačném případě bude pravidlo přeskočeno.
 
 #### outbound
 
@@ -103,8 +101,7 @@ jinak bude pravidlo přeskočeno.
 
 Značka cílového odchozího spojení.
 
-Pokud není zadána, pravidlo vyhovuje pouze v [předběžné shodě](/configuration/shared/pre-match/)
-z automatického přesměrování a v ostatních kontextech bude přeskočeno.
+Pokud není zadáno, pravidlo se uplatní pouze během [předběžné shody](/configuration/shared/pre-match/) z automatického přesměrování nebo tehdy, když jej [příchozí rozhraní eBPF](/configuration/inbound/ebpf/) dokáže nainstalovat do jádra; v ostatních kontextech bude přeskočeno.
 
 #### Pole route-options [#route-options-fields-1]
 
@@ -137,7 +134,7 @@ Spojení mimo tun a již navázaná spojení budou jednoduše uzavřena.
 Pro spojení TCP a UDP:
 
 - `default`: Odpoví paketem TCP RST pro TCP spojení a zprávou ICMP port unreachable pro UDP pakety.
-- `drop`: Zahodí pakety.
+- `drop`: Zahodí pakety. Při kompilaci datovou rovinou TC [příchozího rozhraní eBPF](/configuration/inbound/ebpf/#static-pre-match) zahazují explicitní pravidla `drop` odpovídající cílové porty v jádru tiše bez odesílání TCP RST nebo ICMP chyb.
 
 Pro požadavky ICMP echo:
 

@@ -10,6 +10,14 @@ iOS, macOS, Android용 [sing-box 그래픽 클라이언트](/clients/)(원격 �
 
 서버는 [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md) 요청도 허용합니다.
 
+내장된 `sing-box api` 클라이언트로 이 서비스를 쿼리할 수 있습니다. eBPF 런타임
+진단에는 `sing-box api ebpf`를 사용하고, 소유 프로그램 및 맵에 대한 온디맨드 검사를 수행하려면 `--deep`을 추가하세요.
+[eBPF 문제 해결](/manual/misc/ebpf-troubleshooting/)을 참조하세요.
+
+[실험적 관측 가능성](/configuration/experimental/observability/)이 활성화되면
+전용 `/observability/v1` HTTP API도 이 리스너에 마운트되며
+동일한 `secret`과 TLS 구성을 사용합니다.
+
 ### 구조
 
 ```json

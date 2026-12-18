@@ -16,6 +16,7 @@ title: DNS over HTTP3 (DoH3)
         "server_port": 443,
         
         "path": "",
+        "method": "",
         "headers": {},
         
         "tls": {},
@@ -55,6 +56,14 @@ Alapértelmezés szerint `443`.
 A DNS-kiszolgáló elérési útja.
 
 Alapértelmezés szerint `/dns-query`.
+
+#### method
+
+A DNS-szerver HTTP-metódusa.
+
+Csak a `GET` és a `POST` támogatott.
+
+Alapértelmezés szerint a `POST` kerül használatra.
 
 #### headers
 

@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ title: TLS
 ฟิลด์ที่รองรับ:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ title: TLS
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 ฟิลด์ที่ไม่รองรับ:
@@ -277,9 +282,21 @@ TLS 1.3 จะถูกเจรจาเฉพาะบน Windows 11 หรื
 
 #### server_name
 
-ใช้เพื่อตรวจสอบชื่อโฮสต์บนใบรับรองที่ส่งกลับมาเว้นแต่จะตั้งค่า insecure
+ใช้สำหรับตรวจสอบชื่อโฮสต์บนใบรับรองที่ส่งกลับมา เว้นแต่จะระบุ `certificate_server_name` หรือ `insecure`
 
 นอกจากนี้ยังถูกรวมไว้ในการจับมือของไคลเอนต์เพื่อรองรับ virtual hosting เว้นแต่จะเป็นที่อยู่ IP
+
+#### certificate_server_name
+
+<Callout type="info" title="ตั้งแต่ sing-box 1.14.0" />
+
+**สำหรับไคลเอนต์เท่านั้น**
+
+แทนที่ชื่อเซิร์ฟเวอร์ที่ใช้ตรวจสอบชื่อโฮสต์บนใบรับรองที่ส่งกลับมา
+
+ต่างจาก `server_name` ตัวเลือกนี้จะไม่ส่งผลต่อชื่อเซิร์ฟเวอร์ที่รวมอยู่ใน ClientHello (SNI)
+
+หากเว้นว่างไว้ จะใช้ `server_name` สำหรับการตรวจสอบชื่อโฮสต์ของใบรับรอง
 
 #### insecure
 
@@ -363,6 +380,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # สำหรับใบรับรองจากเซิร์ฟเวอร์ระยะไกล
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**สำหรับไคลเอนต์เท่านั้น**
+
+ลายนิ้วมือ SHA-256 เดียวของใบรับรองที่เข้ารหัสแบบ DER ทั้งฉบับในรูปแบบเลขฐานสิบหก
+รองรับตัวพิมพ์ใหญ่ ตัวพิมพ์เล็ก ตัวคั่นด้วยเครื่องหมายโคลอน และช่องว่างหน้าหลัง
+
+ใบรับรองระดับล่างสุด (leaf certificate) ที่ตรงกันจะได้รับการยอมรับโดยไม่ตรวจสอบชื่อโฮสต์ ช่วงเวลาใช้งาน หรือสายความเชื่อถือของระบบ
+ใบรับรอง CA ที่ตรงกันในสายความเชื่อถือจะถูกใช้เป็นจุดยึดความเชื่อถือ (trust anchor) จากนั้นจะตรวจสอบสายความเชื่อถือ ชื่อโฮสต์ ช่วงเวลาใช้งาน และการใช้งานแบบ server-auth ของใบรับรองระดับล่างสุด
+CA ที่ปักหมุดไว้ต้องปรากฏอยู่ในสายความเชื่อถือที่เอนจินได้รับ โดยเอนจินของระบบอาจจัดหาสายความเชื่อถือที่สร้างขึ้นโดยระบบปฏิบัติการ
+
+ไม่สามารถใช้ร่วมกับ `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` และการเปิดใช้งาน `reality` ได้ การกำหนดค่าร่วมกันจะทำให้เกิดข้อผิดพลาด
+สามารถใช้ร่วมกับ `insecure: true` ได้ ซึ่งจะไม่ข้ามการตรวจสอบ pin
+รองรับโดย Go TLS, uTLS, Apple/Windows TLS และเอนจิน Apple HTTP
+Go TLS และ uTLS ยังอนุญาตให้ใช้ `disable_sni` ได้ด้วย โดยการปักหมุด CA จะยังคงตรวจสอบชื่อโฮสต์เป้าหมายอยู่
+
+สร้างลายนิ้วมือได้ด้วยคำสั่ง:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

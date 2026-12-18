@@ -30,9 +30,12 @@ TUN `stack` விருப்பம் வழக்கொழிந்தது,
 
 #### WireGuard `allowed_ips` சக விருப்பம் [#wireguard-allowed_ips-peer-option]
 
-WireGuard எண்ட்பாயின்ட் சகாக்களில் உள்ள `allowed_ips` விருப்பம் வழக்கொழிந்தது; [இடம்பெயர்வு](/migration/#migrate-wireguard-allowed-ips) ஐப் பார்க்கவும்.
+<Callout type="info" title="reF1nd ஃபோர்க்கில் தக்கவைக்கப்பட்டுள்ளது">
 
-பழைய புலம் sing-box 1.17.0 இல் அகற்றப்படும்.
+அப்ஸ்ட்ரீம் sing-box 1.15.0 ஆனது 1.17.0 இல் நீக்குவதற்காக WireGuard எண்ட்பாயின்ட்களில் `peers[].allowed_ips` ஐ வழக்கொழிந்ததாக அறிவித்தது.
+reF1nd ஃபோர்க் `peers[].allowed_ips` ஐ நிரந்தரமாகத் தக்கவைக்கிறது (வழக்கொழிவு எச்சரிக்கை இல்லாமல்) மற்றும் அதை `peers[].tag` உடன் கலந்து பயன்படுத்த அனுமதிக்கிறது; [WireGuard அனுமதிக்கப்பட்ட IP கள் மற்றும் பியர் தேர்வு](/migration/#migrate-wireguard-allowed-ips) பகுதியைப் பார்க்கவும்.
+
+</Callout>
 
 ## 1.14.10
 

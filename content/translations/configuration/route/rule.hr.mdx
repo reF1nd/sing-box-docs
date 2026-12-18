@@ -100,6 +100,7 @@ title: Pravilo usmjeravanja
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Pravilo usmjeravanja
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Pravilo usmjeravanja
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ Podudaranje domene pomoću ključne riječi.
 #### domain_regex
 
 Podudaranje domene pomoću regularnog izraza.
+
+#### domain_match_strategy
+
+Odabire s kojim se nazivom glavnog računala podudaraju uvjeti domene (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` i podudaranje domene za `preferred_by`) u ovom pravilu. Logička pravila prosljeđuju svoju strategiju podređenim pravilima koja ne navode vlastitu.
+
+Dostupne vrijednosti:
+
+- `as_is` (zadano): nasljeđuje [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (ili strategiju nadređenog logičkog pravila).
+- `prefer_sniffhost`: daje prednost prepoznatom nazivu glavnog računala, uz prebacivanje na izvornu odredišnu domenu.
+- `prefer_fqdn`: daje prednost izvornoj odredišnoj domeni, uz prebacivanje na prepoznati naziv glavnog računala.
+- `fqdn_only`: podudara se samo s izvornom odredišnom domenom.
+- `sniffhost_only`: podudara se samo s prepoznatim nazivom glavnog računala.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Podudaranje načina rada Clash.
 
 <Callout type="info">
 
-Podržano samo u grafičkim klijentima na Androidu i Appleovim platformama.
+Podržano samo u grafičkim klijentima na platformama Android i Apple te u Android jezgri.
 
 </Callout>
 

@@ -33,6 +33,8 @@ title: SSTP
 
 DNS 查詢會透過此端點，傳送至 SSTP 伺服器通告的 DNS 伺服器。
 
+當所參照的端點使用 `on_demand` 時，進行中的 DNS 查詢會喚醒該端點；多個參照同一端點的 `sstp` DNS 伺服器會在各自查詢進行期間獨立維持活躍狀態。
+
 #### accept_default_resolvers
 
 將 VPN 的 DNS 伺服器用於通告的搜尋網域以外的查詢。

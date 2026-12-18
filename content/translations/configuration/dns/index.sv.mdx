@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // eller {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // Föråldrat
@@ -93,11 +97,35 @@ Står i konflikt med `optimistic`.
 
 Gör varje DNS-servers cache oberoende för särskilda ändamål. Om det är aktiverat försämras prestandan något.
 
+#### round_robin_cache
+
+Rotera ordningen på cachade svarsadresser enligt round robin.
+
 #### cache_capacity
 
 LRU-cachens kapacitet.
 
 Värden under 1024 ignoreras.
+
+#### min_cache_ttl
+
+Minsta TTL för DNS-cache i sekunder.
+
+TTL-värden under detta värde ökas innan ett svar cachas och returneras.
+
+`0` inaktiverar den minsta TTL-gränsen.
+
+#### max_cache_ttl
+
+Högsta TTL för DNS-cache i sekunder.
+
+TTL-värden över detta värde minskas innan ett svar cachas och returneras.
+
+`0` inaktiverar den högsta TTL-gränsen. Om båda alternativen lämnas oangivna bevaras den TTL som härleds från DNS-svaret.
+
+Om `min_cache_ttl` är större än ett `max_cache_ttl` skilt från noll används `min_cache_ttl` som båda gränserna.
+
+En regelbaserad `rewrite_ttl`-åtgärd tillämpas efter dessa gränser och har företräde framför dem.
 
 #### optimistic
 
@@ -143,6 +171,14 @@ Lagrar en omvänd mappning av IP-adresser efter att en DNS-fråga besvarats, så
 
 Eftersom detta förutsätter att en app slår upp domännamn innan den skickar en begäran kan det vara
 problematiskt i miljöer som macOS, där DNS skickas via proxy och cachas av systemet.
+
+#### allow_resolver_discovery
+
+Tillåt att förfrågningar för resolverupptäckt följer de vanliga DNS-reglerna och servervalet.
+
+Inaktiverat som standard. När det är inaktiverat får SVCB-förfrågningar vars namn börjar med `_dns.` (skiftlägesokänsligt), till exempel `_dns.resolver.arpa.`, ett tomt lyckat svar (`NOERROR`) innan DNS-regler eller uppströmsservrar konsulteras.
+
+Ange `true` för att ta bort denna inbyggda avvisning. DNS-regler kan fortfarande avvisa dessa förfrågningar. Övriga förfrågningstyper och namn påverkas inte.
 
 #### client_subnet
 

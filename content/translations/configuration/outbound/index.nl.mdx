@@ -42,6 +42,7 @@ title: Uitgaand
 | `selector`     | [Selector](/configuration/outbound/selector/)         |
 | `urltest`      | [URLTest](/configuration/outbound/urltest/)           |
 | `naive`        | [NaiveProxy](/configuration/outbound/naive/)          |
+| `loadbalance`  | [LoadBalance](/configuration/outbound/loadbalance/)   |
 
 #### tag
 
@@ -51,4 +52,4 @@ De tag van de uitgaande verbinding.
 
 #### Uitgaande verbindingstypen met IP-ondersteuning [#outbounds-that-support-ip-connection]
 
-* `WireGuard`
+* `WireGuard` (verouderd in sing-box 1.11.0 en verwijderd in sing-box 1.13.0; gebruik in plaats daarvan [WireGuard-eindpunt](/configuration/endpoint/wireguard/))

@@ -22,6 +22,7 @@ title: Dial-kentät
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ➕ [tcp_keep_alive](#tcp_keep_alive)
 - ➕ [tcp_keep_alive_interval](#tcp_keep_alive_interval)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 - ➕ [bind_address_no_port](#bind_address_no_port)
 
 </Callout>
@@ -61,6 +62,8 @@ title: Dial-kentät
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
 
   "domain_resolver": "", // tai {}
@@ -93,7 +96,7 @@ Voit jättää JSON-taulukon []-merkit pois, kun sisältönä on vain yksi kohde
 
 Ylävirran outboundin tunniste.
 
-Jos tämä on käytössä, kaikki muut kentät ohitetaan.
+Jos käytössä, muut pistokkeen valintakentät ohitetaan. `udp_gso` koskee silti tämän lähdön omaa quic-go-siirtokerrosta, Tailscale- ja NetBird-päätepisteiden `wireguard_dialer`-UDP-kiertoteitä (`detour`) sekä Tailcat-UDP-pistokkeita.
 
 #### bind_interface
 
@@ -204,6 +207,22 @@ Oletuksena käytetään arvoa `5m`.
 TCP keep alive -toiminnon väli.
 
 Oletuksena käytetään arvoa `75s`.
+
+#### tcp_keep_alive_count
+
+TCP keep-alive -tunnustelujen määrä.
+
+Käyttää järjestelmän oletusta, jos arvoa ei ole asetettu tai se on `0`.
+
+#### udp_gso
+
+Salli Generic Segmentation Offload UDP-lähetyksille etäkohteisiin tässä lähdössä, mukaan lukien quic-go-pohjaiset QUIC-siirtokerrokset, WireGuard-päätepisteet, Tailscale- ja NetBird-`wireguard_dialer`-pistokkeet sekä Tailcat-UDP-pistokkeet.
+
+Tämän kentän poisjättäminen tai asettaminen arvoon `true` säilyttää automaattisen tunnistuksen. Asettaminen arvoon `false` poistaa lähetyksen segmentoinnin käytöstä säilyttäen tavalliset UDP-erälähetykset ja -vastaanotot. Tämä ei ohjaa vastaanottopuolen GRO:ta eikä TUN:n `gso`-asetusta. Tämä asetus ei ohjaa muita verkkomoottoreita käyttäviä protokollia.
+
+Prosessiin käynnistyksen yhteydessä luettava `SING_BOX_DISABLE_GSO=true` poistaa GSO:n käytöstä yleisesti sing UDP:lle, quic-go:lle, WireGuardille, Tailscalelle ja NetBirdille. `QUIC_GO_DISABLE_GSO=true` poistaa GSO:n edelleen käytöstä vain quic-go:ssa. `udp_gso: true` ei voi ohittaa näitä kieltoja tai alustarajoituksia.
+
+`detour`-asetuksen kanssa todellisen UDP-pistokkeen luova ylävirran lähtö ohjaa sen GSO-käytäntöä. Tämä asetus voi silti poistaa käytöstä nykyisen lähdön oman quic-go-siirtokerroksen tai Tailscale/NetBird-`wireguard_dialer`-UDP-kiertotien. Tailscale- ja NetBird-päätepisteissä suoran vertais-UDP GSO:n ohjaa yksinomaan `wireguard_dialer.udp_gso` (eivät ylätason valintakentät); Tailcat luo aina UDP-pistokkeensa suoraan, joten sen ylätason `udp_gso` pätee riippumatta `detour`-asetuksesta.
 
 #### udp_fragment
 

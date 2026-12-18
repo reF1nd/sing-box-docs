@@ -35,11 +35,12 @@ title: Snell
   "server": "127.0.0.1",
   "server_port": 1080,
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "userkey": "",
   "reuse": false,
   "network": "tcp",
   "mode": "",
+  "quic_proxy_mode": false,
 
   ... // Dial laukai
 }
@@ -63,17 +64,17 @@ Serverio prievadas.
 
 **Privaloma**
 
-Snell protokolo versija: viena iš `4` `6`.
+Snell protokolo versija, viena iš `1` `2` `3` `4` `5` `6`.
 
-`4` versija palaiko HTTP maskavimą (`obfs_mode` / `obfs_host`); `6` versija
-ją pakeičia srauto formavimu (`mode`) ir reikalauja 12–255 baitų `psk`.
+| Versija | TCP | UDP |
+|---------|-----|-----|
+| 1, 2 | Taip | Ne |
+| 3 | Taip | UDP per TCP |
+| 4 | Taip | UDP per TCP |
+| 5 | Taip | QUIC Proxy skirtas QUIC; kitam srautui – UDP per TCP |
+| 6 | Taip | UDP per TCP; pasirenkamas QUIC Proxy suderinamumas |
 
-<Callout type="info">
-
-Kadangi sąmoningai nepalaikome Snell v5 QUIC tarpinio serverio režimo, v5 tinklo protokolas
-iš esmės sutampa su v4, todėl atskiro v4 serverio ar v5 kliento nėra.
-
-</Callout>
+4 ir 5 versijos naudoja tą patį TCP tinklo protokolą. 5 versija tik prideda QUIC tarpinio serverio režimą (QUIC Proxy Mode).
 
 #### psk
 
@@ -81,13 +82,17 @@ iš esmės sutampa su v4, todėl atskiro v4 serverio ar v5 kliento nėra.
 
 Iš anksto bendrinamas raktas (pre-shared key).
 
+6 versija reikalauja 12–255 baitų PSK.
+
 #### userkey
 
 Naudotojo raktas, skirtas autentifikuotis kelių naudotojų serveryje.
 
 #### reuse
 
-Įjungti ryšio pakartotinį naudojimą (Snell v2 `CONNECT` komanda).
+Įjungia pakartotinį ryšių naudojimą.
+
+Palaikoma tik `4` ar naujesnėje Snell protokolo versijoje.
 
 #### network
 
@@ -95,19 +100,24 @@ Naudotojo raktas, skirtas autentifikuotis kelių naudotojų serveryje.
 
 Vienas iš `tcp` `udp`.
 
-Pagal numatytuosius nustatymus įjungti abu.
+TCP pagal numatytuosius nustatymus įjungtas v1/v2. TCP ir UDP pagal numatytuosius nustatymus įjungti
+v3–v6. UDP negali būti įjungtas v1/v2.
 
 #### obfs_mode
 
-**Tik 4 versija**
+**Tik 1–5 versijos**
 
-HTTP maskavimo režimas: vienas iš `none` `http`.
+Simple-obfs režimas. v1–v3 palaiko `http` ir `tls`; v4/v5 palaiko `http`.
 
-Numatytoji reikšmė – `none`.
+Pagal numatytuosius nustatymus naudojamas `none`.
+
+TLS simple-obfs sąmoningai apribotas senųjų v1–v3 suderinamumui ir
+nepalaikomas v4/v5. Kai reikalingas TLS maskavimas, naudokite [ShadowTLS](/configuration/outbound/shadowtls/)
+tarpinį nukreipimą (detour).
 
 #### obfs_host
 
-**Tik 4 versija**
+**Tik 1–5 versijos**
 
 Siunčiama HTTP `Host` antraštė, kai `obfs_mode` yra `http`.
 
@@ -120,6 +130,18 @@ Numatytoji reikšmė – `bing.com`.
 Srauto formavimo režimas: vienas iš `default` `unshaped` `unsafe-raw`.
 
 Numatytoji reikšmė – `default`.
+
+#### quic_proxy_mode
+
+**Tik 6 versija**
+
+Įjungia senąjį Snell v5 QUIC tarpinio serverio režimą (QUIC Proxy Mode) QUIC srautui, o kitą
+UDP srautą palieka Snell v6 UDP per TCP kelyje.
+
+Pagal numatytuosius nustatymus išjungta. Tai suderinamumo parinktis Surge klientams, kurie naudoja
+QUIC Proxy Mode su Snell v6 mazgu, nors standartinis Snell v6 protokolas
+šio režimo nepalaiko. Serveris privalo teikti atitinkamą UDP
+klausiklį Snell prievade.
 
 ### Dial laukai [#dial-fields]
 

@@ -58,6 +58,7 @@ title: Útválasztás
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // vagy {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ Folyamat-elérésiút-keresés engedélyezése naplózáshoz.
 
 A folyamat-elérésiút-keresés automatikusan engedélyezésre kerül, ha `process_name`, `process_path` vagy `process_path_regex` szabályok léteznek.
 
+Android CLI esetén a socket-UID-ek először az alkalmazáscsomagokat azonosítják. A naplózás és a csomag-/felhasználói szabályok
+ezt az azonosítót használják anélkül, hogy az azonosított alkalmazásoknál procfs fájlleíró-vizsgálatot kényszerítenének ki;
+a végrehajtható fájlok útvonala hiányozhat. A `process_name`, `process_path` vagy `process_path_regex` szabályok
+továbbra is feloldják a teljes útvonalakat, ha az egyezéshez szükség van rájuk. A csomaghozzárendeléssel nem rendelkező natív folyamatok
+rövid élettartamú pillanatképeket használnak a lehetőségekhez mért útvonal-információkhoz.
+
 #### find_neighbor
 
 <Callout type="info" title="A sing-box 1.14.0 verziója óta" />
@@ -187,7 +194,7 @@ Egyéni DHCP bérletifájl-elérési utak az állomásnév és a MAC-cím felold
 
 <Callout type="info" title="A sing-box 1.14.0 verziója óta" />
 
-A távoli szabálykészletek által használt alapértelmezett [HTTP-kliens](/configuration/shared/http-client/) címkéje.
+Az erőforrások letöltéséhez használt alapértelmezett [HTTP-kliens](/configuration/shared/http-client/) címkéje.
 
 Ha üres és a `http_clients` definiálva van, az első HTTP-kliens kerül felhasználásra.
 
@@ -196,6 +203,17 @@ Ha üres és a `http_clients` definiálva van, az első HTTP-kliens kerül felha
 Részletekért lásd: [Dial-mezők](/configuration/shared/dial/#domain_resolver).
 
 Felülbírálható az `outbound.domain_resolver` mezővel.
+
+#### default_domain_match_strategy
+
+Alapértelmezett stratégia az olyan domain-útválasztási szabályok (és forrásformátumú szabálykészletek) által egyeztetett gazdanév kiválasztásához, amelyek nem állítanak be [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy) értéket.
+
+Elérhető értékek:
+
+- `as_is` / `prefer_sniffhost` (alapértelmezett): Előnyben részesíti a felismert (sniffed) gazdanevet, és az eredeti céldomainre esik vissza.
+- `prefer_fqdn`: Előnyben részesíti az eredeti céldomaint, és a felismert (sniffed) gazdanévre esik vissza.
+
+Az `fqdn_only` és a `sniffhost_only` csak egyedi szabályokon engedélyezettek, és nem használhatók `default_domain_match_strategy` értékként.
 
 #### default_network_strategy
 

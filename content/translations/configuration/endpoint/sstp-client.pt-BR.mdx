@@ -34,7 +34,10 @@ O endpoint `sstp-client` é um cliente [SSTP](https://learn.microsoft.com/en-us/
     "client_key_path": ""
   },
   "mppe": false,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // ou {}
   "name": "",
   "mtu": 1500,
   "on_demand": false,
@@ -101,6 +104,15 @@ Métodos de autenticação PPP em ordem de preferência.
 
 Configuração de TLS para EAP-TLS e PEAP.
 
+Quando `eap_tls` é omitido, o handshake TLS interno herda as configurações de verificação de certificado aplicáveis da configuração `tls` externa (incluindo `disable_sni`, `certificate_server_name`, `insecure`, `certificate`, `certificate_path`, `certificate_sha256`, `certificate_public_key_sha256` e `certificate_pin_sha256`). Quando `eap_tls` é definido explicitamente, ele usa uma configuração TLS interna independente.
+
+| Configuração | Comportamento TLS interno efetivo |
+|---|---|
+| `eap_tls` omitido | Herda as configurações de verificação de certificado aplicáveis de `tls` externa |
+| `tls.certificate_server_name` externo definido, `eap_tls` omitido | Herdado pelo TLS interno |
+| `tls.certificate_pin_sha256` externo definido, `eap_tls` omitido | Herdado pelo TLS interno |
+| `eap_tls` configurado explicitamente | Usa configurações `eap_tls` independentes sem herdar `tls` externa |
+
 #### eap_tls.server_name
 
 Nome do servidor para verificar o certificado do servidor TLS interno.
@@ -143,11 +155,51 @@ O caminho da chave privada do cliente, no formato PEM.
 
 Solicita a criptografia ponto a ponto da Microsoft (MPPE) durante a negociação PPP.
 
+#### tcp_congestion_control
+
+Seleciona o controlador de congestionamento para o remetente local na pilha TCP Go interna deste endpoint.
+
+Valores disponíveis: `reno`, `cubic`, `bbr`. Omitir o campo usa o padrão BBR (neste fork). Valores vazios e `none` não são suportados.
+
+Afeta apenas conexões TCP encerradas ou iniciadas pela pilha TCP Go interna deste endpoint. Não afeta o TCP do kernel, o TCP encaminhado na L3, UDP nem o QUIC interno. Os pares podem selecionar algoritmos diferentes; por exemplo, configure este campo no servidor para controlar os dados TCP de download enviados por sua pilha interna ao cliente.
+
+Permitido tanto com `system: false` quanto com `system: true`, mas se aplica apenas às conexões tratadas pela pilha TCP Go interna. Ativar a interface do sistema não faz com que essa configuração afete o TCP do kernel.
+
+Alterar o algoritmo não garante maior taxa de transferência; teste no caminho de rede real.
+
 #### system
 
 Usa a interface do sistema.
 
 Requer privilégios e não pode conflitar com interfaces do sistema existentes.
+
+O tráfego destinado ao próprio endereço de túnel local ativo do endpoint é tratado localmente (via fluxo loopback/host) em vez de ser enviado de volta pelo túnel, e loops diretos de autodiscagem são rejeitados.
+
+#### gso
+
+<Callout type="info">
+
+Compatível apenas com Linux.
+
+</Callout>
+
+Tenta ativar o descarregamento genérico de segmentação (GSO) para a interface do sistema.
+
+Ativado por padrão quando `system` é `true`. Defina como `false` para desativar.
+
+Esta opção não tem efeito quando `system` é `false`.
+
+#### inner_domain_resolver
+
+Define o resolvedor DNS usado para nomes de domínio de destino quando este endpoint é selecionado como saída. Aplica-se a TCP e UDP.
+
+Também é usado para resolver destinos de domínio não resolvidos quando este endpoint é selecionado para encaminhamento L3.
+
+Esta opção usa o mesmo formato que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Quando não definida, aplicam-se as regras de roteamento DNS existentes e o DNS padrão. Destinos IP não exigem resolução de domínio.
+
+Esta opção não afeta a resolução do endereço do servidor SSTP, que continua usando `domain_resolver` dos campos de discagem.
 
 #### name
 
@@ -165,6 +217,11 @@ MTU do túnel.
 
 Permite que o endpoint seja desconectado quando necessário.
 
+- A discagem de saída a frio (e o tráfego não local roteado) desperta automaticamente e estabelece o túnel SSTP antes da discagem; sondagens de capacidade com destino vazio não despertam um endpoint suspenso.
+- Conexões TCP e UDP ativas através do endpoint mantêm a atividade sob demanda e adiam a suspensão até que sejam encerradas e o endpoint fique ocioso.
+- Vários [servidores DNS SSTP](/configuration/dns/server/sstp/) que referenciam o mesmo endpoint mantêm a atividade de forma independente enquanto houver consultas DNS em andamento, e atualizações da política keep-idle se propagam a todos os transportes DNS associados.
+- O autoacesso destinado ao próprio endereço de túnel local ativo do endpoint é tratado localmente sem manter o túnel remoto ativo.
+
 ### Campos de UDP NAT
 
 Consulte [Campos de UDP NAT](/configuration/shared/udp-nat/) para mais detalhes.
@@ -172,3 +229,15 @@ Consulte [Campos de UDP NAT](/configuration/shared/udp-nat/) para mais detalhes.
 ### Campos de discagem
 
 Consulte [Campos de discagem](/configuration/shared/dial/) para mais detalhes.
+
+## Roteamento (`preferred_by`)
+
+Quando referenciado por uma regra de rota [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Corresponde às rotas negociadas do túnel, aos endereços dos pares, aos endereços de servidores DNS anunciados e aos domínios de pesquisa anunciados após a configuração.
+- Exclui explicitamente o endereço IP resolvido do servidor VPN subjacente para evitar loops de roteamento.
+- Limpa todas as correspondências quando o túnel é encerrado.
+
+## Suporte a provedores
+
+Quando carregado de um [Provedor](/configuration/provider/), `sstp-client` oferece suporte a [`override_dialer`](/configuration/provider/override_dialer/) e [`override_endpoint.on_demand`](/configuration/provider/override_endpoint/).

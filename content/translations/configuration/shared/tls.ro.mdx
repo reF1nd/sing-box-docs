@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ Valori:
 Câmpuri acceptate:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ Câmpuri acceptate:
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 Câmpuri neacceptate:
@@ -277,9 +282,21 @@ Nu trimite numele serverului în mesajul ClientHello.
 
 #### server_name
 
-Utilizat pentru a verifica numele de gazdă de pe certificatele returnate, cu excepția cazului în care este specificat `insecure`.
+Utilizat pentru a verifica numele de gazdă de pe certificatele returnate, cu excepția cazului în care este furnizat `certificate_server_name` sau `insecure`.
 
 Este inclus și în negocierea clientului pentru a accepta găzduirea virtuală, cu excepția cazului în care este o adresă IP.
+
+#### certificate_server_name
+
+<Callout type="info" title="Începând cu sing-box 1.14.0" />
+
+**Doar client**
+
+Suprascrie numele de server utilizat pentru a verifica numele de gazdă de pe certificatele returnate.
+
+Spre deosebire de `server_name`, această opțiune nu afectează numele de server inclus în ClientHello (SNI).
+
+Dacă este gol, se utilizează `server_name` pentru verificarea numelui de gazdă al certificatului.
 
 #### insecure
 
@@ -364,6 +381,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # Pentru un certificat de pe un server la distanță
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**Doar client**
+
+O singură amprentă SHA-256 a întregului certificat codificat DER, în format hexazecimal.
+Sunt acceptate majuscule, minuscule, separatori cu două puncte și spații albe la capete.
+
+Un certificat frunză care se potrivește este acceptat fără verificarea numelui de gazdă, a perioadei de valabilitate sau a lanțului de încredere al sistemului.
+Un certificat CA din lanț care se potrivește este utilizat ca ancoră de încredere; lanțul, numele de gazdă, perioada de valabilitate și utilizarea pentru autentificarea serverului ale certificatului frunză sunt apoi verificate.
+CA-ul fixat trebuie să apară în lanțul obținut de motor; motoarele de sistem pot furniza un lanț construit de sistemul de operare.
+
+Reciproc exclusiv cu `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` și `reality` activat; configurarea lor împreună generează o eroare.
+Poate fi combinat cu `insecure: true`, ceea ce nu ocolește verificarea pin-ului.
+Acceptat de Go TLS, uTLS, Apple/Windows TLS și motorul Apple HTTP.
+Go TLS și uTLS permit și `disable_sni`; pin-urile CA verifică în continuare numele de gazdă țintă.
+
+Generați amprenta cu:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

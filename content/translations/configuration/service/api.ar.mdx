@@ -12,6 +12,14 @@ title: sing-box API
 
 يقبل الخادم أيضًا طلبات [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md).
 
+يمكن لعميل `sing-box api` المدمج الاستعلام عن هذه الخدمة. وللحصول على تشخيصات وقت
+تشغيل eBPF، استخدم `sing-box api ebpf`؛ وأضف `--deep` للفحص عند الطلب
+للبرامج والخرائط المملوكة. راجع [استكشاف أخطاء eBPF وإصلاحها](/manual/misc/ebpf-troubleshooting/).
+
+عند تفعيل [قابلية المراقبة التجريبية](/configuration/experimental/observability/)،
+تُثبَّت أيضًا واجهة برمجة تطبيقات HTTP المخصَّصة `/observability/v1` على هذا المستمع وتستخدم
+قيمة `secret` وإعداد TLS نفسيهما.
+
 ### الهيكل [#structure]
 
 ```json

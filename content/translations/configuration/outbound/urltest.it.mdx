@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ Le [opzioni del tag](/configuration/shared/tag-options/) sono supportate.
 
 </Callout>
 
-**Obbligatorio**
-
 Elenco dei tag degli outbound da testare.
+
+#### providers
+
+Elenco di tag [Fornitore](/configuration/provider/) da testare.
+
+#### exclude
+
+Espressione regolare di esclusione per filtrare i nodi `providers`.
+
+#### include
+
+Espressione regolare di inclusione per filtrare i nodi `providers`.
 
 #### url
 
@@ -57,6 +78,26 @@ La tolleranza del test in millisecondi. Se vuoto, viene usato `50`.
 #### idle_timeout
 
 Il timeout di inattività. Se vuoto, viene usato `30m`.
+
+#### use_all_providers
+
+Indica se utilizzare tutti i fornitori per i test. Se vuoto, viene utilizzato `false`.
+
+#### fallback
+
+Configurazione della selezione di fallback.
+
+Quando è abilitato, viene selezionata la prima uscita disponibile in ordine di configurazione anziché selezionare l'uscita con la latenza più bassa.
+
+##### fallback.enabled
+
+Abilita la selezione di fallback.
+
+##### fallback.max_delay
+
+Ritardo massimo accettabile (durata, ad esempio `"1s"` or `"500ms"`).
+
+An outbound whose delay exceeds this value is skipped. If every available outbound exceeds the value, the skipped outbound with the lowest delay is selected.
 
 #### interrupt_exist_connections
 

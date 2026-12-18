@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ title: URLTest
 
 </Callout>
 
-**Wajib**
-
 Daftar tag outbound untuk diuji.
+
+#### providers
+
+Daftar tag [Penyedia](/configuration/provider/) yang akan diuji.
+
+#### exclude
+
+Ekspresi reguler pengecualian untuk memfilter node `providers`.
+
+#### include
+
+Ekspresi reguler penyertaan untuk memfilter node `providers`.
 
 #### url
 
@@ -57,6 +78,26 @@ Toleransi pengujian dalam milidetik. `50` akan digunakan jika kosong.
 #### idle_timeout
 
 Batas waktu diam (idle). `30m` akan digunakan jika kosong.
+
+#### use_all_providers
+
+Apakah akan menggunakan semua penyedia untuk pengujian. `false` akan digunakan jika kosong.
+
+#### fallback
+
+Konfigurasi pemilihan fallback.
+
+Saat diaktifkan, keluar pertama yang tersedia dipilih sesuai urutan konfigurasi alih-alih memilih keluar dengan latensi terendah.
+
+##### fallback.enabled
+
+Aktifkan pemilihan fallback.
+
+##### fallback.max_delay
+
+Latensi maksimum yang dapat diterima (durasi, seperti `"1s"` atau `"500ms"`).
+
+Keluar yang latensinya melebihi nilai ini akan dilewati. Jika setiap keluar yang tersedia melebihi nilai ini, keluar yang dilewati dengan latensi terendah akan dipilih.
 
 #### interrupt_exist_connections
 

@@ -21,7 +21,14 @@ title: Selector
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "default": "proxy-c",
+  "use_all_providers": false,
   "interrupt_exist_connections": false
 }
 ```
@@ -42,9 +49,23 @@ A [címkebeállítások](/configuration/shared/tag-options/) támogatottak.
 
 </Callout>
 
-**Kötelező**
-
 A választható outbound címkék listája.
+
+#### providers
+
+A kiválasztandó [Szolgáltató](/configuration/provider/) címkék listája.
+
+#### use_all_providers
+
+Tartalmazza az összes szolgáltató kimenőit. Alapértelmezés szerint `false`.
+
+#### exclude
+
+Kizáró reguláris kifejezés a `providers` csomópontok szűréséhez. A kizáró kifejezés prioritása magasabb, mint a befoglaló kifejezésé.
+
+#### include
+
+Befoglaló reguláris kifejezés a `providers` csomópontok szűréséhez.
 
 #### default
 
@@ -54,7 +75,11 @@ A [címkebeállítások](/configuration/shared/tag-options/) támogatottak.
 
 </Callout>
 
-Az alapértelmezett outbound címke. Üres érték esetén az első outbound kerül felhasználásra.
+Az indításkor kiválasztandó kimenő. Szolgáltató-tag esetén a teljes címkéjét használja, például `provider-a/node-1`. A szolgáltatónak a csoporthoz kell tartoznia, a tagnak pedig át kell mennie az `include` és `exclude` szűrőkön.
+
+Az API-n keresztül kiválasztott vagy a [gyorsítótárfájlból](/configuration/experimental/cache-file/) visszaállított tag elsőbbséget élvez, ha elérhető. Ellenkező esetben a választó a `default` értéket használja, vagy az első tagot, ha a `default` üres. Ha a konfigurált szolgáltató-tag az összes szolgáltató betöltése után is hiányzik, a választó figyelmeztetést naplóz, és ugyanezt a visszalépést alkalmazza. Elérhető tagok nélküli csoport esetén a `Compatible` kerül használatra.
+
+Indítás után egy szolgáltató-frissítés megőrzi az aktuális választást, amíg az elérhető. Egy kifejezett választás ismét érvénybe lép, ha a tagja visszatér.
 
 #### interrupt_exist_connections
 

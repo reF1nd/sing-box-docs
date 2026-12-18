@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ Wartości:
 Obsługiwane pola:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ Obsługiwane pola:
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 Nieobsługiwane pola:
@@ -277,9 +282,21 @@ Nie wysyła nazwy serwera w ClientHello.
 
 #### server_name
 
-Używana do weryfikacji nazwy hosta w zwróconych certyfikatach, chyba że podano insecure.
+Używane do weryfikacji nazwy hosta w zwracanych certyfikatach, chyba że podano `certificate_server_name` lub `insecure`.
 
 Jest również dołączana do uzgadniania klienta w celu obsługi hostingu wirtualnego, chyba że jest adresem IP.
+
+#### certificate_server_name
+
+<Callout type="info" title="Od sing-box 1.14.0" />
+
+**Tylko klient**
+
+Nadpisuje nazwę serwera używaną do weryfikacji nazwy hosta w zwracanych certyfikatach.
+
+W przeciwieństwie do `server_name` ta opcja nie wpływa na nazwę serwera zawartą w ClientHello (SNI).
+
+Jeśli pole jest puste, do weryfikacji nazwy hosta certyfikatu używane jest `server_name`.
 
 #### insecure
 
@@ -364,6 +381,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # Dla certyfikatu z serwera zdalnego
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**Tylko klient**
+
+Pojedynczy odcisk palca SHA-256 całego certyfikatu zakodowanego w formacie DER, w postaci szesnastkowej.
+Akceptowane są wielkie i małe litery, separatory dwukropkowe oraz otaczające białe znaki.
+
+Pasujący certyfikat liścia jest akceptowany bez sprawdzania nazwy hosta, okresu ważności ani systemowego łańcucha zaufania.
+Pasujący certyfikat CA w łańcuchu jest używany jako kotwica zaufania; następnie weryfikowane są łańcuch, nazwa hosta, okres ważności oraz przeznaczenie uwierzytelniania serwera dla certyfikatu liścia.
+Przypięty certyfikat CA musi pojawić się w łańcuchu uzyskanym przez silnik; silniki systemowe mogą dostarczać łańcuch zbudowany przez system operacyjny.
+
+Wzajemnie wyklucza się z `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` oraz włączonym `reality`; jednoczesna konfiguracja powoduje błąd.
+Może być łączone z `insecure: true`, co nie omija weryfikacji odcisku (pin).
+Obsługiwane przez Go TLS, uTLS, Apple/Windows TLS oraz silnik Apple HTTP.
+Go TLS i uTLS pozwalają również na `disable_sni`; przypięte certyfikaty CA nadal weryfikują docelową nazwę hosta.
+
+Wygeneruj odcisk palca poleceniem:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

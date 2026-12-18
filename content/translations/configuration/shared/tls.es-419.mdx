@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ Valores:
 Campos compatibles:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ Campos compatibles:
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 Campos no compatibles:
@@ -277,9 +282,21 @@ No envía el nombre del servidor en el ClientHello.
 
 #### server_name
 
-Se usa para verificar el nombre de host de los certificados devueltos, salvo que se indique insecure.
+Se utiliza para verificar el nombre de host en los certificados devueltos, a menos que se proporcione `certificate_server_name` o `insecure`.
 
 También se incluye en el handshake del cliente para admitir hosting virtual, salvo que sea una dirección IP.
+
+#### certificate_server_name
+
+<Callout type="info" title="Desde sing-box 1.14.0" />
+
+**Solo cliente**
+
+Anula el nombre de servidor utilizado para verificar el nombre de host en los certificados devueltos.
+
+A diferencia de `server_name`, esta opción no afecta al nombre de servidor incluido en ClientHello (SNI).
+
+Si está vacío, se utiliza `server_name` para la verificación del nombre de host del certificado.
 
 #### insecure
 
@@ -364,6 +381,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # Para un certificado de un servidor remoto
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**Solo cliente**
+
+Una única huella SHA-256 del certificado completo codificado en DER, en formato hexadecimal.
+Se aceptan mayúsculas, minúsculas, separadores de dos puntos y espacios en blanco al inicio o al final.
+
+Un certificado hoja coincidente se acepta sin comprobar su nombre de host, período de validez ni cadena de confianza del sistema.
+Un certificado CA coincidente en la cadena se utiliza como ancla de confianza; luego se verifican la cadena, el nombre de host, el período de validez y el uso de autenticación de servidor del certificado hoja.
+La CA fijada debe aparecer en la cadena obtenida por el motor; los motores del sistema pueden proporcionar una cadena construida por el sistema operativo.
+
+Mutuamente excluyente con `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` y `reality` habilitado; configurarlos juntos es un error.
+Puede combinarse con `insecure: true`, lo cual no omite la verificación de fijación.
+Compatible con Go TLS, uTLS, Apple/Windows TLS y el motor HTTP de Apple.
+Go TLS y uTLS también permiten `disable_sni`; las fijaciones de CA aún verifican el nombre de host de destino.
+
+Genera la huella con:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

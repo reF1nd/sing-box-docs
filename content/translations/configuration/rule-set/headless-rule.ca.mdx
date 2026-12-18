@@ -24,6 +24,12 @@ title: Regla sense capçalera
 
 </Callout>
 
+### domain_match_strategy
+
+Les regles per defecte i lògiques en format font admeten `domain_match_strategy`. Les regles lògiques passen la seva estratègia a les filles que no n’especifiquin cap; altrament, s’aplica el valor per defecte a nivell d’encaminament.
+
+El format actual de conjunts de regles binaris no pot conservar una estratègia explícita. Compilar aquestes regles retorna un error; utilitza el format font. A iOS, aquestes regles font romanen en memòria en lloc de convertir-se a emmagatzematge mmap.
+
 ### Estructura [#structure]
 
 ```json
@@ -252,7 +258,7 @@ Coincideix amb el nom del paquet d’Android mitjançant una expressió regular.
 
 <Callout type="info">
 
-Només compatible amb clients gràfics en plataformes Android i d’Apple.
+Només és compatible amb els clients gràfics en plataformes Android i Apple i amb el nucli d’Android.
 
 </Callout>
 

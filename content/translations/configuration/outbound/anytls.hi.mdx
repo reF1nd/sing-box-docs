@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // डायल फ़ील्ड
@@ -58,6 +59,12 @@ AnyTLS पासवर्ड।
 
 [AnyTLS क्लाइंट मेटाडेटा](/manual/misc/anytls-client-metadata/) देखें।
 
+छोड़े जाने पर, संगतता के लिए `sing-anytls/0.0.13 sing-box/<version>` भेजता है। यह एक पुरानी पहचान है, पुनः लिखे गए लाइब्रेरी का संस्करण नहीं। स्पष्ट खाली स्ट्रिंग क्लाइंट पहचान के बिना एक खाली `client=` सेटिंग भेजती है।
+
+#### disable_reuse
+
+TLS कनेक्शन पुनःउपयोग अक्षम करें। डिफ़ॉल्ट: false।
+
 #### tls
 
 **ज़रूरी**
@@ -67,3 +74,5 @@ TLS कॉन्फ़िगरेशन, [TLS](/configuration/shared/tls/#outbo
 ### डायल फ़ील्ड [#dial-fields]
 
 विवरण के लिए [डायल फ़ील्ड](/configuration/shared/dial/) देखें।
+
+`tcp_fast_open` समर्थित है।

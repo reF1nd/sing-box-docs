@@ -15,6 +15,7 @@ title: Snell
 
   "version": 5,
   "psk": "password",
+  "multi_user_authentication": "userkey",
   "users": [
     {
       "name": "sekai",
@@ -35,7 +36,7 @@ title: Snell
   ... // リッスンフィールド
 
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "users": [
     {
       "name": "sekai",
@@ -56,30 +57,27 @@ title: Snell
 
 **必須**
 
-Snellプロトコルのバージョン。`5`、`6`のいずれかです。
+Snellプロトコルのバージョンです（`5` `6` のいずれか）。
 
-バージョン`5`はHTTP難読化（`obfs_mode`）をサポートします。バージョン`6`はこれをトラフィックシェーピング（`mode`）に置き換え、
-12〜255バイトの`psk`が必要です。
+バージョン `5` はHTTP難読化とQUIC Proxy Modeをサポートします。バージョン `6` は難読化をトラフィックシェーピングに置き換え、12〜255バイトのPSKを必要とします。
 
-<Callout type="info">
-
-Snell v5のQUICプロキシモードは意図的にサポートしていないため、v5のワイヤプロトコルは実質的にv4と同一です。
-そのため、v4サーバやv5クライアントは個別に提供していません。
-
-</Callout>
+Surgeとの互換性のため、バージョン `6` のインバウンドはSnellポートのUDPでもリッスンし、従来のv5 QUIC Proxyワイヤーフォーマットを受け入れます。標準のv6 UDPトラフィックは引き続きUDP over TCPを使用します。
 
 #### psk
 
-**必須**
-
-事前共有鍵。
+シングルユーザーモードおよび `userkey` マルチユーザーモードでは必須です。`psk` マルチユーザーモードでは省略する必要があります。
 
 #### users
 
-Snellユーザ。
+Snellユーザーです。
 
-設定すると、サーバはマルチユーザモードで動作します。各エントリには`name`（省略可能、ログで使用）と
-`userkey`（ユーザの鍵）があります。
+`multi_user_authentication: userkey` の場合、各ユーザーには `userkey` が含まれている必要があり、`psk` を含めることはできません。`multi_user_authentication: psk` の場合、各ユーザーには独立した `psk` が含まれている必要があり、`userkey` を含めることはできません。
+
+#### multi_user_authentication
+
+マルチユーザー認証モードです（`userkey` または `psk` のいずれか）。デフォルトは `userkey` です。このオプションは `users` が設定されている場合にのみ有効です。
+
+`psk` モードはv5およびv6の `default` / `unshaped` をサポートします。プロトコルがPSKを暗号学的に使用しないv6の `unsafe-raw` では拒否されます。
 
 #### obfs_mode
 
@@ -88,6 +86,8 @@ Snellユーザ。
 HTTP難読化モード。`none`、`http`のいずれかです。
 
 デフォルトは`none`です。
+
+TLS simple-obfsは意図的にサポートされていません。TLS偽装が必要な場合は、Snellの前段に [ShadowTLS](/configuration/inbound/shadowtls/) インバウンドを配置してください。
 
 #### mode
 

@@ -5,7 +5,7 @@ title: WireGuard
 <Callout type="info" title="Ändringar i sing-box 1.15.0">
 
 - ➕ [peers.tag](#peerstag)
-- ⏳ [peers.allowed_ips](#peersallowed_ips)
+- ➕ [peers.allowed_ips](#peersallowed_ips) (behålls i reF1nd-forken med stöd för blandad motpartstagg)
 - ➕ [on_demand](#on_demand)
 - ➕ [Taggalternativ](#tag-options)
 
@@ -26,24 +26,24 @@ title: WireGuard
   "type": "wireguard",
   "tag": "wg-ep",
   
+  // "tcp_congestion_control": "bbr",
   "system": false,
   "name": "",
+  "gso": false,
   "mtu": 1408,
   "address": [],
   "private_key": "",
   "listen_port": 10000,
   "peers": [
     {
-      "tag": "",
+      "tag": "peer-a",
       "address": "127.0.0.1",
       "port": 10001,
       "public_key": "",
       "pre_shared_key": "",
+      "allowed_ips": ["10.1.0.0/16"],
       "persistent_keepalive_interval": 0,
-      "reserved": [0, 0, 0],
-
-      // Föråldrat
-      "allowed_ips": []
+      "reserved": [0, 0, 0]
     }
   ],
 
@@ -51,6 +51,7 @@ title: WireGuard
 
   "workers": 0,
   "on_demand": false,
+  "inner_domain_resolver": "", // eller {}
  
   ... // Dial-fält
 }
@@ -64,15 +65,45 @@ Du kan utelämna JSON-arrayklamrarna `[]` när innehållet bara består av ett e
 
 ### Fält [#fields]
 
+#### tcp_congestion_control
+
+Väljer trängselkontroll för den lokala sändaren i denna slutpunkts interna Go TCP-stack.
+
+Tillgängliga värden: `reno`, `cubic`, `bbr`. Om fältet utelämnas används standardvärdet BBR (i denna fork). Tomma värden och `none` stöds inte.
+
+Påverkar endast TCP-anslutningar som termineras eller initieras av denna slutpunkts interna Go TCP-stack. Det påverkar inte kärnans TCP, TCP som vidarebefordras på L3, UDP eller inre QUIC. Motparter kan välja olika algoritmer. Inställningen påverkar endast data som skickas av denna slutpunkt: uppladdningar över TCP-anslutningar som den initierar genom tunneln och, när motparter routrar trafik genom denna slutpunkt, TCP-data som dess interna stack skickar tillbaka till dessa motparter.
+
+Tillåtet med både `system: false` och `system: true`, men gäller endast anslutningar som hanteras av den interna Go TCP-stacken. Att aktivera systemgränssnittet gör inte att denna inställning påverkar kärnans TCP.
+
+Att byta algoritm garanterar inte högre genomströmning; testa på den faktiska nätverksvägen.
+
 #### system
 
 Använd systemgränssnitt.
 
 Kräver särskilda behörigheter och får inte komma i konflikt med befintliga systemgränssnitt.
 
+För L3-nätverk med flera motparter där motparterna når tjänster bundna till denna slutpunkts WireGuard-gränssnittsadresser direkt (med bevarad verklig käll-IP i tunneln för varje motpart) konfigurerar du explicita `peers[].allowed_ips` för dessa motparter så att matchade inkommande paket levereras direkt till systemgränssnittet i stället för att omdirigeras till en motpartsstack i användarrymden.
+
 #### name
 
 Anpassat gränssnittsnamn för systemgränssnitt.
+
+#### gso
+
+<Callout type="info">
+
+Stöds endast på Linux.
+
+</Callout>
+
+Försök att aktivera generell segmenteringsavlastning (GSO) för systemgränssnittet.
+
+Aktiverat som standard när `system` är `true`. Ange `false` för att inaktivera.
+
+Detta alternativ har ingen effekt när `system` är `false`.
+
+Detta styr systemgränssnittet. För den UDP-socket som används för att nå motparter, se `udp_gso` i [Dial-fält](/configuration/shared/dial/#udp_gso).
 
 #### mtu
 
@@ -109,9 +140,9 @@ Lista över WireGuard-motparter.
 
 <Callout type="info" title="Sedan sing-box 1.15.0" />
 
-Motpartens tagg.
+Motpartens tagg, som används av [Taggalternativ](#tag-options) (`peer`) för att uttryckligen välja en motpart i utgående referenser.
 
-I konflikt med `allowed_ips`.
+Måste vara icke-tom när den anges och unik inom slutpunkten. Kan konfigureras tillsammans med [peers.allowed_ips](#peersallowed_ips). I explicit routningsläge (när någon motpart anger `allowed_ips`) måste motparter som utelämnar `allowed_ips` konfigurera en icke-tom `tag`.
 
 #### peers.address
 
@@ -133,14 +164,17 @@ Fördelad nyckel för WireGuard-motparten.
 
 #### peers.allowed_ips
 
-<Callout type="error" title="Föråldrat i sing-box 1.15.0">
+<Callout type="info" title="Behålls i reF1nd-forken">
 
-`allowed_ips` är föråldrat och tas bort i sing-box 1.17.0,
-se [Migrering](/migration/#migrate-wireguard-allowed-ips).
+Till skillnad från uppströms sing-box 1.15.0 (som föråldrar `allowed_ips` för borttagning i 1.17.0) behåller reF1nd-forken permanent `peers[].allowed_ips` utan föråldringsvarning och stöder att kombinera den med [peers.tag](#peerstag) inom samma slutpunkt. Se [WireGuard tillåtna IP-adresser och motpartsval](/migration/#migrate-wireguard-allowed-ips).
 
 </Callout>
 
-Tillåtna IP-adresser för WireGuard.
+Lista över IP-prefix som routas till och accepteras från denna motpart (CryptoKey Routing, längsta prefixmatchning).
+
+- **Alla motparter utelämnar `allowed_ips`** (uppströmskompatibelt läge): den första motparten får automatiskt `0.0.0.0/0` och `::/0`, och efterföljande motparter använder oberoende motpartsstackar i användarrymden.
+- **Någon motpart anger icke-tom `allowed_ips`** (explicit / blandat routningsläge): den första motparten får inte längre implicita standardrutter. Motparter med `allowed_ips` deltar i den primära tunnelroutningstabellen (inklusive leverans via gränssnittet med `system: true` och `preferred_by`-matchning); motparter som utelämnar `allowed_ips` måste ange en icke-tom `tag` och fungerar som rena taggvalda utgående motparter.
+- En motpart kan ange både `allowed_ips` och `tag`. Explicita tomma arrayer (`allowed_ips: []`) eller `null` avvisas.
 
 #### peers.persistent_keepalive_interval
 
@@ -163,6 +197,18 @@ Antalet CPU-kärnor används som standard.
 <Callout type="info" title="Sedan sing-box 1.15.0" />
 
 Tillåt att slutpunkten kopplas från vid behov.
+
+#### inner_domain_resolver
+
+Ange vilken DNS-resolver som används för att lösa måldomännamn för anslutningar som passerar genom WireGuard-tunneln.
+
+Den används också för att lösa oupplösta domänmål när denna slutpunkt väljs för L3-vidarebefordran.
+
+Detta alternativ använder samma format som [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+När det inte är angivet gäller befintliga DNS-routningsregler och standard-DNS.
+
+Detta alternativ påverkar inte upplösningen av WireGuard-motpartens adress, som fortsätter att använda `domain_resolver` från dial-fälten.
 
 ### UDP NAT-fält [#udp-nat-fields]
 
@@ -188,4 +234,44 @@ Se [Taggalternativ](/configuration/shared/tag-options/) för användning.
 
 Taggen för den motpart som ska användas.
 
-Den första motparten används som standard.
+När alla motparter utelämnar `allowed_ips` routas trafiken som standard genom den första motparten om `peer` utelämnas. När explicita `allowed_ips` konfigureras routas vanliga utgående referenser via slutpunktens explicita `allowed_ips`-tabell, medan angivande av `peer` routar icke-lokala mål dynamiskt per upplöst mål-IP (trafik riktad mot denna slutpunkts egna aktiva tunneladresser hanteras fortfarande lokalt först):
+
+- Mål som ägs av den valda motparten i slutpunktens `allowed_ips`-tabell (längsta prefix) använder den primära tunnelenheten (inklusive `system: true`).
+- Övriga fjärrmål (omatchade eller ägda av en annan motpart) använder den motpartens oberoende stack i användarrymden.
+- För motparter som konfigurerar både `allowed_ips` och `tag` begränsas deras oberoende stack i användarrymden till **endast utgående** (skapas först vid behov; oombedda inkommande anslutningar från käll-IP:er utanför `allowed_ips` kasseras). Motparter som utelämnar `allowed_ips` behåller uppströms dubbelriktat beteende för motpartsstacken.
+- Icke-anslutna UDP-associationer routar varje fjärrdatagram per mål mellan primära socketar och motpartssocketar (källportar kan skilja sig mellan stackar eller IP-familjer); skrivning till denna slutpunkts egna lokala tunneladresser över en etablerad fjärransluten UDP-association avvisas.
+
+### Generera en Cloudflare WARP WireGuard-konfiguration
+
+Du kan registrera en Cloudflare WARP-enhet och skriva ut ett färdigt JSON-avsnitt för en `wireguard`-slutpunkt via CLI (där `mtu: 1280` och standardporten `2408` för motparten anges uttryckligen, `allowed_ips` utelämnas för att använda standardroutningsläget och `reserved`-byte avkodas från `client_id` när det anges):
+
+```bash
+sing-box generate warp-wireguard --accept-tos
+```
+
+För yttre IPv6-slutpunkt (`-6`/`--ipv6`), WARP+-licens (`--license <key>`) eller Cloudflare Zero Trust (`--jwt <token>`, ömsesidigt uteslutande med `--license`):
+
+```bash
+sing-box generate warp-wireguard -6 --accept-tos
+sing-box generate warp-wireguard --license <warp-plus-license> --accept-tos
+sing-box generate warp-wireguard --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Som standard är registreringen tillståndslös. Skicka `--account-file <path>` (behörigheterna `0600` på Unix och en skyddad ägarspecifik DACL på Windows) för att spara autentiseringsuppgifter för senare konfigurationsuppdatering, licensbindning, nyckelrotation/tunnelbyte (`--re-enroll`) eller avregistrering av molnenheten (`--delete`):
+
+```bash
+# Registrera och spara autentiseringsuppgifter
+sing-box generate warp-wireguard --account-file warp.json --accept-tos
+
+# Återanvänd sparat konto för att byta adressfamilj för yttre slutpunkt, koppla WARP+ eller byta namn
+sing-box generate warp-wireguard --account-file warp.json -6
+sing-box generate warp-wireguard --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Rotera WireGuard-nyckel (eller byt en befintlig MASQUE-kontofil till WireGuard)
+sing-box generate warp-wireguard --account-file warp.json --re-enroll
+
+# Avregistrera enheten hos Cloudflare och ta bort den lokala kontofilen
+sing-box generate warp-wireguard --account-file warp.json --delete
+```
+
+`stdout` innehåller slutpunktens privata nyckel och `--account-file` innehåller dessutom Cloudflares bearer-token för hantering – håll båda konfidentiella. När Cloudflare endast tilldelar lokala IPv4- eller IPv6-adresser rapporterar uppringning till den otilldelade adressfamiljen på stacken i användarrymden att lokal adress saknas.

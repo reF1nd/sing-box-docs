@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // oder {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // Veraltet
@@ -93,11 +97,35 @@ Nicht kombinierbar mit `optimistic`.
 
 Macht den Cache jedes DNS-Servers für besondere Zwecke unabhängig. Ist dies aktiviert, verschlechtert sich die Leistung geringfügig.
 
+#### round_robin_cache
+
+Rotiert die Reihenfolge der zwischengespeicherten Antwortadressen im Round-Robin-Verfahren.
+
 #### cache_capacity
 
 Kapazität des LRU-Caches.
 
 Werte kleiner als 1024 werden ignoriert.
+
+#### min_cache_ttl
+
+Minimale DNS-Cache-TTL in Sekunden.
+
+TTL-Werte unterhalb dieses Werts werden erhöht, bevor eine Antwort zwischengespeichert und zurückgegeben wird.
+
+`0` deaktiviert die minimale TTL-Begrenzung.
+
+#### max_cache_ttl
+
+Maximale DNS-Cache-TTL in Sekunden.
+
+TTL-Werte oberhalb dieses Werts werden verringert, bevor eine Antwort zwischengespeichert und zurückgegeben wird.
+
+`0` deaktiviert die maximale TTL-Begrenzung. Bleiben beide Optionen ungesetzt, wird die aus der DNS-Antwort abgeleitete TTL beibehalten.
+
+Ist `min_cache_ttl` größer als ein `max_cache_ttl` ungleich null, wird `min_cache_ttl` für beide Begrenzungen verwendet.
+
+Eine `rewrite_ttl`-Aktion auf Regelebene wird nach diesen Begrenzungen angewendet und hat Vorrang vor ihnen.
 
 #### optimistic
 
@@ -143,6 +171,14 @@ Speichert nach der Beantwortung einer DNS-Abfrage eine umgekehrte Zuordnung der 
 
 Da dieser Vorgang darauf angewiesen ist, dass eine Anwendung Domainnamen auflöst, bevor sie eine Anfrage stellt, kann er
 in Umgebungen wie macOS problematisch sein, in denen DNS vom System weitergeleitet und zwischengespeichert wird.
+
+#### allow_resolver_discovery
+
+Erlaubt es Resolver-Discovery-Abfragen, den normalen DNS-Regeln und der Serverauswahl zu folgen.
+
+Standardmäßig deaktiviert. Wenn deaktiviert, erhalten SVCB-Abfragen, deren Namen mit `_dns.` beginnen (unabhängig von Groß-/Kleinschreibung), wie etwa `_dns.resolver.arpa.`, eine leere erfolgreiche Antwort (`NOERROR`), bevor DNS-Regeln oder Upstream-Server abgefragt werden.
+
+Auf `true` setzen, um diese integrierte Ablehnung zu entfernen. DNS-Regeln können diese Abfragen weiterhin ablehnen. Andere Abfragetypen und Namen bleiben unberührt.
 
 #### client_subnet
 

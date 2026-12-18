@@ -20,7 +20,10 @@ title: Client OpenConnect
   "type": "openconnect",
   "tag": "oc-client",
 
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // ou {}
   "name": "",
 
   ... // Champs UDP NAT
@@ -130,11 +133,49 @@ Vous pouvez omettre les crochets de tableau JSON [] lorsque le contenu ne compor
 
 ### Champs [#fields]
 
+#### tcp_congestion_control
+
+Sélectionne l’algorithme de contrôle de congestion pour l’émetteur local dans la pile TCP Go interne de ce point de terminaison.
+
+Valeurs disponibles : `reno`, `cubic`, `bbr`. Omettre le champ utilise la valeur par défaut, BBR (dans cet embranchement). Les valeurs vides et `none` ne sont pas prises en charge.
+
+Ne s’applique qu’aux connexions TCP terminées ou initiées par la pile TCP Go interne de ce point de terminaison. Cela n’a aucune incidence sur le TCP du noyau, le TCP transféré à la couche 3 (L3), l’UDP ou le QUIC interne. Ce paramètre ne s’applique qu’aux données envoyées par ce point de terminaison, comme les téléversements sur les connexions TCP qu’il initie à travers le tunnel. Les données reçues par le tunnel sont cadencées par l’émetteur TCP distant.
+
+Autorisé avec `system: false` ou `system: true`, mais s’applique uniquement aux connexions traitées par la pile TCP Go interne. L’activation de l’interface système ne fait pas en sorte que ce paramètre s’applique au TCP du noyau.
+
+Changer d’algorithme ne garantit pas un débit supérieur; testez sur le chemin réseau réel.
+
 #### system
 
 Utilise une interface système.
 
 Nécessite des privilèges et ne doit pas entrer en conflit avec des interfaces système existantes.
+
+#### gso
+
+<Callout type="info">
+
+Pris en charge uniquement sur Linux.
+
+</Callout>
+
+Tente d’activer le délestage de segmentation générique (GSO) pour l’interface système.
+
+Activé par défaut lorsque `system` vaut `true`. Définir à `false` pour désactiver.
+
+Cette option n’a aucun effet lorsque `system` vaut `false`.
+
+#### inner_domain_resolver
+
+Définit le résolveur DNS utilisé pour les noms de domaine de destination lorsque ce point de terminaison est sélectionné comme sortant. S’applique à TCP et à UDP.
+
+Il est également utilisé pour résoudre les destinations de domaine non résolues lorsque ce point de terminaison est sélectionné pour le transfert de couche 3 (L3).
+
+Cette option utilise le même format que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Lorsqu’elle n’est pas définie, les règles de routage DNS existantes et le DNS par défaut s’appliquent. Les destinations IP ne nécessitent pas de résolution de domaine.
+
+Cette option n’a aucune incidence sur la résolution de l’adresse du serveur VPN, qui continue d’utiliser `domain_resolver` des champs de connexion.
 
 #### name
 
@@ -635,6 +676,8 @@ Incompatible avec `form_entries.value`.
 <Callout type="info" title="Depuis sing-box 1.15.0" />
 
 Autorise la déconnexion du point de terminaison lorsque c’est nécessaire.
+
+Les connexions sortantes actives et les requêtes en cours provenant d’un [serveur DNS OpenConnect](/configuration/dns/server/openconnect/) référençant ce point de terminaison maintiennent l’activité à la demande et reportent la suspension jusqu’à l’inactivité; les mises à jour de la politique de délai d’inactivité (keep-idle) se propagent également aux résolveurs du transport DNS associé.
 
 ### Champs UDP NAT [#udp-nat-fields]
 

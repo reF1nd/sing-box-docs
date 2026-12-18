@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ Há suporte a [Opções de tag](/configuration/shared/tag-options/).
 
 </Callout>
 
-**Obrigatório**
-
 Lista de tags de saída a testar.
+
+#### providers
+
+Lista de tags de [Provedor](/configuration/provider/) para testar.
+
+#### exclude
+
+Expressão regular de exclusão para filtrar nós de `providers`.
+
+#### include
+
+Expressão regular de inclusão para filtrar nós de `providers`.
 
 #### url
 
@@ -57,6 +78,26 @@ A tolerância do teste, em milissegundos. Se estiver vazia, `50` será usado.
 #### idle_timeout
 
 O tempo limite de ociosidade. Se estiver vazio, `30m` será usado.
+
+#### use_all_providers
+
+Define se todos os provedores devem ser usados para teste. `false` será usado se estiver vazio.
+
+#### fallback
+
+Configuração de seleção por fallback.
+
+Quando ativada, a primeira saída disponível é selecionada na ordem de configuração em vez de selecionar a saída com a menor latência.
+
+##### fallback.enabled
+
+Ativa a seleção por fallback.
+
+##### fallback.max_delay
+
+Atraso máximo aceitável (duração, como `"1s"` ou `"500ms"`).
+
+Uma saída cujo atraso exceda esse valor é ignorada. Se todas as saídas disponíveis excederem o valor, será selecionada a saída ignorada com o menor atraso.
 
 #### interrupt_exist_connections
 

@@ -53,6 +53,8 @@ hosts 檔案的路徑清單。
 
 預先定義的 hosts。
 
+每筆項目將一個網域名稱對應至一或多個 IP 位址，或另一個網域名稱（別名）。
+
 範例：
 
 ```json
@@ -62,7 +64,8 @@ hosts 檔案的路徑清單。
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

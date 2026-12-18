@@ -12,6 +12,14 @@ Sitä voidaan käyttää iOS:n, macOS:n ja Androidin [graafisilla sing-box-asiak
 
 Palvelin hyväksyy myös [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md)-pyynnöt.
 
+Mukana toimitettu `sing-box api` -asiakas voi tehdä kyselyitä tähän palveluun. eBPF:n ajonaikaiseen
+vianmääritykseen käytä komentoa `sing-box api ebpf`; lisää `--deep` omistettujen
+ohjelmien ja karttojen (map) tarpeenmukaiseen tarkasteluun. Katso [eBPF-vianmääritys](/manual/misc/ebpf-troubleshooting/).
+
+Kun [kokeellinen havainnoitavuus](/configuration/experimental/observability/) on käytössä,
+erillinen `/observability/v1`-HTTP-API liitetään myös tähän kuuntelijaan ja se käyttää
+samaa `secret`-arvoa ja TLS-määritystä.
+
 ### Rakenne [#structure]
 
 ```json

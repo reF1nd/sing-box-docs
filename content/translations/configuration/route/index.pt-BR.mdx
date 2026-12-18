@@ -58,6 +58,7 @@ title: Roteamento
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // ou {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,8 @@ Ativa a busca do caminho do processo para o log.
 
 A busca do caminho do processo é ativada automaticamente quando existem regras `process_name`, `process_path` ou `process_path_regex`.
 
+Na CLI do Android, os UIDs de socket identificam primeiro os pacotes de aplicativos. O registro de logs e as regras de pacote/usuário usam essa identidade sem forçar uma varredura de descritores de arquivo do procfs para aplicativos identificados; os caminhos executáveis podem estar ausentes. Regras que usam `process_name`, `process_path` ou `process_path_regex` ainda resolvem os caminhos completos quando necessário para a correspondência. Processos nativos sem mapeamento de pacote usam instantâneos de curta duração para obter informações de caminho da melhor forma possível.
+
 #### find_neighbor
 
 <Callout type="info" title="Desde o sing-box 1.14.0" />
@@ -187,7 +190,7 @@ Se estiver vazio, são detectados automaticamente a partir de servidores DHCP co
 
 <Callout type="info" title="Desde o sing-box 1.14.0" />
 
-Tag do [cliente HTTP](/configuration/shared/http-client/) padrão usado pelos conjuntos de regras remotos.
+Tag do [Cliente HTTP](/configuration/shared/http-client/) padrão usado para downloads de recursos.
 
 Se estiver vazio e `http_clients` estiver definido, o primeiro cliente HTTP será usado.
 
@@ -196,6 +199,17 @@ Se estiver vazio e `http_clients` estiver definido, o primeiro cliente HTTP ser�
 Consulte [Campos de discagem](/configuration/shared/dial/#domain_resolver) para mais detalhes.
 
 Pode ser substituído por `outbound.domain_resolver`.
+
+#### default_domain_match_strategy
+
+Estratégia padrão para selecionar o nome de host correspondido por regras de rota de domínio (e conjuntos de regras em formato de origem) quando uma regra não define [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy).
+
+Valores disponíveis:
+
+- `as_is` / `prefer_sniffhost` (padrão): prefere o nome de host detectado (sniffed), recorrendo ao domínio de destino original como fallback.
+- `prefer_fqdn`: prefere o domínio de destino original, recorrendo ao nome de host detectado (sniffed) como fallback.
+
+`fqdn_only` e `sniffhost_only` só são permitidos em regras individuais e não podem ser usados como `default_domain_match_strategy`.
 
 #### default_network_strategy
 

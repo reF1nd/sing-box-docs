@@ -46,7 +46,10 @@ title: IKEv2 klientas
   "dpd_interval": "2m",
   "ike_lifetime": "4h",
   "child_lifetime": "2h",
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // arba {}
   "name": "",
   "mtu": 0,
   "on_demand": false,
@@ -254,11 +257,49 @@ Didžiausia Child SA galiojimo trukmė.
 
 Numatytoji reikšmė – `2h`.
 
+#### tcp_congestion_control
+
+Pasirenka šio galinio taško vidinio Go TCP steko vietinio siuntėjo perkrovos valdiklį.
+
+Galimos reikšmės: `reno`, `cubic`, `bbr`. Praleidus šį lauką naudojama numatytoji reikšmė – BBR (šiame šakojime). Tuščios reikšmės ir `none` nepalaikomi.
+
+Turi įtakos tik TCP ryšiams, kuriuos užbaigia arba inicijuoja šio galinio taško vidinis Go TCP stekas. Tai neturi įtakos branduolio TCP, L3 lygmenyje persiunčiamam TCP, UDP ar vidiniam QUIC. Abu mazgai gali pasirinkti skirtingus algoritmus; pavyzdžiui, sukonfigūruokite šį lauką serveryje, kad valdytumėte TCP atsisiuntimo duomenis, kuriuos jo vidinis stekas siunčia klientui.
+
+Leidžiama naudoti tiek su `system: false`, tiek su `system: true`, tačiau taikoma tik ryšiams, kuriuos apdoroja vidinis Go TCP stekas. Įjungus sistemos sąsają, šis nustatymas nepradeda veikti branduolio TCP.
+
+Algoritmo keitimas negarantuoja didesnio pralaidumo; išbandykite realiame tinklo kelyje.
+
 #### system
 
 Naudoti sistemos sąsają.
 
 Reikia privilegijų, be to, ji negali konfliktuoti su esamomis sistemos sąsajomis.
+
+#### gso
+
+<Callout type="info">
+
+Palaikoma tik Linux sistemoje.
+
+</Callout>
+
+Bando įjungti bendrąjį segmentavimo iškrovimą (GSO) sistemos sąsajai.
+
+Pagal numatytuosius nustatymus įjungta, kai `system` yra `true`. Nustatykite `false`, kad išjungtumėte.
+
+Ši parinktis neturi jokio poveikio, kai `system` yra `false`.
+
+#### inner_domain_resolver
+
+Nustato DNS sprendiklį, naudojamą paskirties domenų vardams, kai šis galinis taškas pasirenkamas kaip išeinantis. Taikoma TCP ir UDP.
+
+Jis taip pat naudojamas dar neišspręstų paskirties domenų vardams nustatyti, kai šis galinis taškas pasirenkamas L3 persiuntimui.
+
+Ši parinktis naudoja tą patį formatą kaip [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kai nenustatyta, taikomos esamos DNS maršrutizavimo taisyklės ir numatytasis DNS. IP paskirties adresams domenų sprendimas nereikalingas.
+
+Ši parinktis neturi įtakos VPN serverio adreso sprendimui – jam toliau naudojamas `domain_resolver` iš Dial laukų.
 
 #### name
 

@@ -18,8 +18,10 @@ Odchozí spojení `http` je klient proxy HTTP CONNECT.
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // Pole HTTP2 / Pole QUIC
@@ -77,11 +79,33 @@ Při `3` jsou [pole HTTP2](#http2-fields) nahrazena [poli QUIC](#quic-fields).
 
 Zakáže automatický přechod na nižší verzi HTTP.
 
+#### h3_congestion_control
+
+Vybere algoritmus řízení zahlcení lokálního odesílatele pro připojení HTTP/3. Platí pouze pro HTTP/3.
+
+Dostupné hodnoty: `new_reno`, `cubic`, `bbr`. Proxy servery HTTP odmítají hodnotu `none` při spuštění.
+
+Vynechání pole použije jako výchozí BBR na straně klienta i serveru (v tomto forku). BBR používá profil Standard; parametry profilu a šířky pásma nejsou zpřístupněny. Nastavení ovlivňuje pouze lokální odesílání, takže obě protistrany mohou zvolit různé algoritmy.
+
+Pokud je nastaveno, `version` musí být explicitně `3`. Sestavení bez podpory QUIC toto nastavení odmítají.
+
+Toto pole nemění přechod na nižší verzi. Přechod na nižší verzi na straně klienta zůstává řízen volbou `disable_version_fallback`; po přechodu na HTTP/1 nebo HTTP/2 toto nastavení nemá žádný účinek.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="Od sing-box 1.15.0" />
 
 Rotaci spojení HTTP/2 a HTTP/3 popisuje [Klient HTTP](/configuration/shared/http-client/#connection_rotation_interval).
+
+#### udp_fast_open
+
+Odesílá pakety UDP přes `connect-udp` bez čekání na odpověď proxy serveru. Ve výchozím nastavení je zakázáno.
+
+Tunel je připraven hned po odeslání požadavku; odpověď se ověřuje asynchronně na pozadí v rámci časového limitu handshake. Odmítnutý požadavek nebo požadavek, kterému vypršel časový limit (například `407` nebo `405`), uzavře proud a je nahlášen jako chyba připojení při následném čtení nebo zápisu namísto chyby vytáčení. Přechod na nižší verzi není ovlivněn.
+
+U HTTP/3 klient stále čeká na SETTINGS ze serveru, aby věděl, zda lze použít datagramy QUIC. Časné datagramy QUIC mohou být zahozeny servery, které neukládají datagramy do vyrovnávací paměti pro proudy požadavků, které ještě nepřijaly.
+
+Ovlivněno je pouze `connect-udp`; TCP `CONNECT` vždy čeká na odpověď.
 
 #### tls
 

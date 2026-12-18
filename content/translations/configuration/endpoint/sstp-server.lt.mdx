@@ -38,7 +38,10 @@ title: SSTP serveris
   "dns": [],
   "search_domains": [],
   "wins": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // arba {}
   "name": "",
   "mtu": 1500,
 
@@ -61,6 +64,8 @@ Išsamiau žr. [Listen laukai](/configuration/shared/listen/).
 TLS konfigūracija, žr. [TLS](/configuration/shared/tls/#inbound).
 
 EAP-TLS ir PEAP naudoja tą patį serverio sertifikatą kaip SSTP.
+
+Kai `sstp-server` galinis taškas įkeliamas iš dinaminio [Tiekėjo](/configuration/provider/) (`remote` arba `local`), įterptieji (inline) `tls.certificate_provider` objektai nepalaikomi; vietoj jų nurodykite bendrinamą `certificate_provider` žymę (tas pats apribojimas taikomas ir `ikev2-server`).
 
 #### address
 
@@ -118,11 +123,47 @@ DNS paieškos domenai, siunčiami klientams.
 
 Windows Internet Name Service (WINS) serverių IPv4 adresai, siunčiami klientams.
 
+#### tcp_congestion_control
+
+Pasirenka šio galinio taško vidinio Go TCP steko vietinio siuntėjo perkrovos valdiklį.
+
+Galimos reikšmės: `reno`, `cubic`, `bbr`. Praleidus šį lauką naudojama numatytoji reikšmė – BBR (šiame šakojime). Tuščios reikšmės ir `none` nepalaikomi.
+
+Turi įtakos tik TCP ryšiams, kuriuos užbaigia arba inicijuoja šio galinio taško vidinis Go TCP stekas. Tai neturi įtakos branduolio TCP, L3 lygmenyje persiunčiamam TCP, UDP ar vidiniam QUIC. Abu mazgai gali pasirinkti skirtingus algoritmus; pavyzdžiui, sukonfigūruokite šį lauką serveryje, kad valdytumėte TCP atsisiuntimo duomenis, kuriuos jo vidinis stekas siunčia klientui.
+
+Leidžiama naudoti tiek su `system: false`, tiek su `system: true`, tačiau taikoma tik ryšiams, kuriuos apdoroja vidinis Go TCP stekas. Įjungus sistemos sąsają, šis nustatymas nepradeda veikti branduolio TCP.
+
+Algoritmo keitimas negarantuoja didesnio pralaidumo; išbandykite realiame tinklo kelyje.
+
 #### system
 
 Naudoti sistemos sąsają.
 
 Reikia privilegijų, be to, ji negali konfliktuoti su esamomis sistemos sąsajomis.
+
+#### gso
+
+<Callout type="info">
+
+Palaikoma tik Linux sistemoje.
+
+</Callout>
+
+Bando įjungti bendrąjį segmentavimo iškrovimą (GSO) sistemos sąsajai.
+
+Pagal numatytuosius nustatymus įjungta, kai `system` yra `true`. Nustatykite `false`, kad išjungtumėte.
+
+Ši parinktis neturi jokio poveikio, kai `system` yra `false`.
+
+#### inner_domain_resolver
+
+Nustato DNS sprendiklį, naudojamą paskirties domenų vardams, kai šis galinis taškas pasirenkamas kaip išeinantis. Taikoma TCP ir UDP.
+
+Jis taip pat naudojamas dar neišspręstų paskirties domenų vardams nustatyti, kai šis galinis taškas pasirenkamas L3 persiuntimui.
+
+Ši parinktis naudoja tą patį formatą kaip [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kai nenustatyta, taikomos esamos DNS maršrutizavimo taisyklės ir numatytasis DNS. IP paskirties adresams domenų sprendimas nereikalingas.
 
 #### name
 
@@ -139,3 +180,11 @@ Numatytoji reikšmė – `1500`.
 ### UDP NAT laukai [#udp-nat-fields]
 
 Išsamiau žr. [UDP NAT laukai](/configuration/shared/udp-nat/).
+
+## Maršrutizavimas (`preferred_by`)
+
+Kai nurodomas maršrutizavimo taisyklės [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Atitinka IP adresus, šiuo metu priskirtus prisijungusiems klientams.
+- Uždarius kliento tunelį išvalo atitiktis.
+- Neatitinka domenų vardų.

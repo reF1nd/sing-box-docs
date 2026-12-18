@@ -20,7 +20,10 @@ title: Ứng dụng khách OpenConnect
   "type": "openconnect",
   "tag": "oc-client",
 
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // hoặc {}
   "name": "",
 
   ... // Trường UDP NAT
@@ -130,11 +133,49 @@ Bạn có thể bỏ qua dấu mảng JSON `[]` khi nội dung chỉ có một m
 
 ### Các trường [#fields]
 
+#### tcp_congestion_control
+
+Chọn thuật toán kiểm soát tắc nghẽn cho phía gửi cục bộ trong ngăn xếp Go TCP nội bộ của điểm cuối này.
+
+Các giá trị khả dụng: `reno`, `cubic`, `bbr`. Nếu bỏ qua trường này, giá trị mặc định là BBR (trong bản fork này). Các giá trị rỗng và `none` không được hỗ trợ.
+
+Chỉ ảnh hưởng đến các kết nối TCP được kết thúc hoặc khởi tạo bởi ngăn xếp Go TCP nội bộ của điểm cuối này. Không ảnh hưởng đến TCP của nhân hệ điều hành, TCP chuyển tiếp ở tầng L3, UDP hoặc QUIC bên trong. Cài đặt này chỉ ảnh hưởng đến dữ liệu do điểm cuối này gửi đi, chẳng hạn như dữ liệu tải lên qua các kết nối TCP do nó khởi tạo qua đường hầm. Dữ liệu nhận được qua đường hầm được điều tốc bởi phía gửi TCP ở đầu xa.
+
+Được phép sử dụng với cả `system: false` và `system: true`, nhưng chỉ áp dụng cho các kết nối do ngăn xếp Go TCP nội bộ xử lý. Bật giao diện hệ thống không khiến cài đặt này ảnh hưởng đến TCP của nhân hệ điều hành.
+
+Thay đổi thuật toán không đảm bảo tăng thông lượng; hãy kiểm thử trên đường truyền mạng thực tế.
+
 #### system
 
 Sử dụng giao diện hệ thống.
 
 Yêu cầu quyền nâng cao và không thể xung đột với các giao diện hệ thống hiện có.
+
+#### gso
+
+<Callout type="info">
+
+Chỉ hỗ trợ trên Linux.
+
+</Callout>
+
+Cố gắng bật giảm tải phân đoạn chung (generic segmentation offload) cho giao diện hệ thống.
+
+Mặc định được bật khi `system` là `true`. Đặt thành `false` để tắt.
+
+Tùy chọn này không có tác dụng khi `system` là `false`.
+
+#### inner_domain_resolver
+
+Đặt trình phân giải DNS được sử dụng cho các tên miền đích khi điểm cuối này được chọn làm đầu ra. Áp dụng cho TCP và UDP.
+
+Tùy chọn này cũng được sử dụng để phân giải các đích tên miền chưa được phân giải khi điểm cuối này được chọn cho chuyển tiếp L3.
+
+Tùy chọn này sử dụng cùng định dạng với [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Khi chưa được thiết lập, các quy tắc định tuyến DNS hiện có và DNS mặc định sẽ được áp dụng. Các đích IP không cần phân giải tên miền.
+
+Tùy chọn này không ảnh hưởng đến việc phân giải địa chỉ máy chủ VPN; địa chỉ máy chủ vẫn tiếp tục sử dụng `domain_resolver` từ các trường Dial.
 
 #### name
 
@@ -635,6 +676,8 @@ Xung đột với `form_entries.value`.
 <Callout type="info" title="Kể từ sing-box 1.15.0" />
 
 Cho phép ngắt kết nối điểm cuối khi cần thiết.
+
+Các kết nối đầu ra đang hoạt động và các truy vấn đang diễn ra từ [máy chủ DNS OpenConnect](/configuration/dns/server/openconnect/) tham chiếu điểm cuối này sẽ duy trì trạng thái hoạt động theo yêu cầu và hoãn việc tạm ngừng cho đến khi nhàn rỗi; các cập nhật chính sách duy trì nhàn rỗi (keep-idle) cũng được lan truyền tới các trình phân giải của lớp truyền tải DNS đính kèm.
 
 ### Trường UDP NAT [#udp-nat-fields]
 

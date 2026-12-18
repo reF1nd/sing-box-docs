@@ -49,6 +49,8 @@ atau
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+Pada Windows, `make` dan `make install` secara automatik menyediakan `wintun.dll` yang sepadan di sebelah `sing-box.exe`. Jika anda menjalankan `go build` secara terus dan mengaktifkan Windows TUN, sediakan `wintun.dll` untuk seni bina sasaran anda (`amd64`, `arm64`, atau `386`) ke dalam direktori yang sama dengan `sing-box.exe` (contohnya melalui `go run ./cmd/internal/stage_wintun <arch> <output_dir>`).
+
 ## Tag binaan [#build-tags]
 
 | Tag binaan                          | Didayakan secara lalai | Penerangan                                                                                                                                                                                                                                                                                                                    |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api`                   | ✅     | Bina dengan sokongan Clash API, lihat [Clash API](/configuration/experimental/clash-api/).                                                                                                                                                                                                                                         |
 | `with_v2ray_api`                   | ❌    | Bina dengan sokongan V2Ray API, lihat [V2Ray API](/configuration/experimental/v2ray-api/).                                                                                                                                                                                                                                         |
 | `with_gvisor`                      | ❌     | Bina dengan sokongan gVisor, diperlukan oleh [tindanan Tun](/configuration/inbound/tun/#stack) `gvisor` / `mixed` yang telah ditamatkan.                                                                                                                                                                   |
+| `with_ebpf`                        | ❌     | Bina masa jalan Go tulen untuk masuk eBPF eksperimen pada Linux atau Android. Lihat [masuk eBPF](/configuration/inbound/ebpf/). |
 | `with_tailscale`                   | ✅     | Bina dengan sokongan Tailscale, lihat [Titik Akhir Tailscale](/configuration/endpoint/tailscale/), [Pelayan DNS Tailscale](/configuration/dns/server/tailscale/), [Penyedia Sijil Tailscale](/configuration/shared/certificate-provider/tailscale/), [Inbound Tailcat](/configuration/inbound/tailcat/), [Outbound Tailcat](/configuration/outbound/tailcat/) dan [Perkhidmatan DERP](/configuration/service/derp/). |
 | `with_netbird`                     | ✅     | Bina dengan sokongan NetBird, lihat [Titik Akhir NetBird](/configuration/endpoint/netbird/) dan [Pelayan DNS NetBird](/configuration/dns/server/netbird/).                                                                                                                                                                         |
 | `with_naive_outbound`              | ✅     | Bina dengan sokongan outbound NaiveProxy, lihat [outbound NaiveProxy](/configuration/outbound/naive/).                                                                                                                                                                                                                             |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0`             | ✅     | Menandakan binaan menggunakan bendera linker `-checklinkname=0`. Diperlukan bersama `badlinkname`.                                                                                                                                                                                                                            |
 
 Tidak disyorkan untuk menukar senarai tag binaan lalai melainkan anda benar-benar tahu apa yang anda tambah.
+
+### eBPF
+
+Tag binaan `with_ebpf` mendayakan masuk eBPF pada Linux dan Android.
+Objek terbenam dibekalkan oleh sing-ebpf; binaan biasa tidak memerlukan cgo,
+Android NDK, clang atau libbpf.
+Binaan pembungkusan Linux desktop SFL melampirkan `with_ebpf` secara automatik melalui `cmd/internal/build_boxdd`.
+
+Sumber asli, penjanaan objek dan penyelenggaraan ABI terletak di
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md).
+Lihat [Keperluan kernel](/manual/misc/ebpf-kernel-requirements/) untuk penerapan.
 
 ## Bendera Linker [#linker-flags]
 
@@ -91,7 +105,7 @@ Senarai tag binaan lalai dan bendera linker tersedia sebagai fail dalam reposito
 | Fail | Penerangan |
 |------|-------------|
 | `release/DEFAULT_BUILD_TAGS` | Lalai untuk Linux (seni bina biasa), Darwin dan Android. |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Lalai untuk Windows (termasuk `with_purego`). |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Lalai untuk Windows `amd64` dan `arm64` (termasuk `with_purego`). Binaan biasa Windows `386` dan binaan legasi Windows 7 tidak menyertakan `with_naive_outbound`/`with_purego` serta menggunakan `release/DEFAULT_BUILD_TAGS_OTHERS` (Windows 7 juga menggugurkan `with_usbip`). |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | Lalai untuk platform lain (tanpa `with_naive_outbound`). |
 | `release/LDFLAGS` | Bendera linker yang diperlukan (lihat di atas). |
 

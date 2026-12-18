@@ -17,7 +17,8 @@ title: SOCKS
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // ή {}
 
   ... // Πεδία Dial
 }
@@ -64,6 +65,20 @@ title: SOCKS
 Ρυθμίσεις πρωτοκόλλου UDP over TCP.
 
 Για λεπτομέρειες, ανατρέξτε στο [UDP Over TCP](/configuration/shared/udp-over-tcp/).
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+Ισχύει μόνο όταν το `version` είναι `4`. Το SOCKS4 δεν υποστηρίζει τη μετάδοση ονόματος τομέα, επομένως ο τομέας πρέπει να επιλυθεί τοπικά πριν από τη σύνδεση.
+
+</Callout>
+
+Ορίζει τον αναλυτή τομέα για την επίλυση ονομάτων τομέα των συνδέσεων που προωθούνται μέσω SOCKS4.
+
+Αυτή η επιλογή χρησιμοποιεί την ίδια μορφή με το [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Όταν δεν έχει οριστεί, χρησιμοποιείται το προεπιλεγμένο DNS.
 
 ### Πεδία Dial [#dial-fields]
 

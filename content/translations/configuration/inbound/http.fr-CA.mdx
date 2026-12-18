@@ -12,6 +12,7 @@ title: HTTP
   ... // Champs d’écoute
   
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "admin",
@@ -42,6 +43,18 @@ Valeurs disponibles : `1`, `2`, `3`.
 `1` et `2` sont utilisés par défaut.
 
 TLS est requis pour `3`.
+
+#### h3_congestion_control
+
+Sélectionne l’algorithme de contrôle de congestion de l’émetteur local pour les connexions HTTP/3. S’applique uniquement à HTTP/3.
+
+Valeurs disponibles : `new_reno`, `cubic`, `bbr`. Les proxys HTTP rejettent `none` au démarrage.
+
+Omettre le champ sélectionne BBR par défaut tant côté client que côté serveur (dans cet embranchement). BBR utilise le profil Standard; les paramètres de profil et de bande passante ne sont pas exposés. Ce paramètre n'affecte que l'envoi local, de sorte que les deux pairs peuvent choisir des algorithmes différents.
+
+Lorsqu’il est configuré, `version` doit inclure `3`. La liste de versions par défaut n’inclut pas `3`; activez-la explicitement. Les compilations sans prise en charge de QUIC rejettent ce paramètre.
+
+Ce champ ne modifie pas le repli de version. Le repli côté client demeure contrôlé par `disable_version_fallback`; ce paramètre n’a aucun effet après un repli vers HTTP/1 ou HTTP/2.
 
 #### tls
 

@@ -4,7 +4,15 @@ title: Clash API
 
 <Callout type="info" title="Promjene u verziji sing-box 1.15.0">
 
+- ➕ [external_ui_update_interval](#external_ui_update_interval)
 - ⚠️ [external_ui_download_detour](#external_ui_download_detour)
+
+</Callout>
+
+<Callout type="info" title="Promjene u verziji sing-box 1.14.0">
+
+- ➕ [external_ui_http_client](#external_ui_http_client)
+- ⏳ [external_ui_download_detour](#external_ui_download_detour)
 
 </Callout>
 
@@ -35,7 +43,8 @@ title: Clash API
   "external_controller": "127.0.0.1:9090",
   "external_ui": "",
   "external_ui_download_url": "",
-  "external_ui_download_detour": "", // ili {}
+  "external_ui_http_client": "", // ili {}
+  "external_ui_update_interval": "",
   "secret": "",
   "default_mode": "",
   "access_control_allow_origin": [],
@@ -43,6 +52,7 @@ title: Clash API
 
   // Zastarjelo
 
+  "external_ui_download_detour": "", // ili {}
   "store_mode": false,
   "store_selected": false,
   "store_fakeip": false,
@@ -70,9 +80,10 @@ title: Clash API
 
 ```json
 {
-  "external_controller": "0.0.0.0:9090",
-  "external_ui": "dashboard"
-  // "external_ui_download_detour": "direct"
+  "external_controller": "127.0.0.1:9090",
+  "external_ui": "dashboard",
+  "external_ui_http_client": "my-http-client",
+  "secret": "replace-with-a-long-secret"
 }
 ```
 
@@ -82,6 +93,14 @@ title: Clash API
 <Callout type="info">
 
 Možete izostaviti oznaku JSON polja `[]` kada sadržaj ima samo jednu stavku.
+
+</Callout>
+
+<Callout type="info" title="API za promatrljivost">
+
+Kada je omogućena [eksperimentalna promatrljivost](/configuration/experimental/observability/), njezin namjenski
+HTTP API `/observability/v1` montira se na ovaj kontroler i zaštićen je
+istom vrijednošću `secret`.
 
 </Callout>
 
@@ -101,7 +120,34 @@ URL za preuzimanje ZIP arhive vanjskog korisničkog sučelja; koristi se ako je 
 
 Ako je prazno, koristit će se `https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip`.
 
+#### external_ui_http_client
+
+<Callout type="info" title="Od verzije sing-box 1.14.0" />
+
+HTTP klijent za preuzimanje vanjskog korisničkog sučelja.
+
+Pogledajte [Polja HTTP klijenta](/configuration/shared/http-client/) za pojedinosti.
+
+Ako je prazno, koristi se zadani HTTP klijent: klijent odabran putem
+[`route.default_http_client`](/configuration/route/#default_http_client) ili prvi vršni unos `http_clients` ako zadana oznaka nije navedena.
+
+Kada je preuzimanje vanjskog korisničkog sučelja omogućeno, konfiguracija klijenta provjerava se pri pokretanju, čak i ako datoteke sučelja već postoje.
+Ovo polje ne može se kombinirati s `external_ui_download_detour`.
+
+<Callout type="error" title="Implicitna zadana vrijednost zastarjela je u verziji sing-box 1.14.0">
+
+Ako nisu konfigurirani ni klijent ni zastarjeli detour za preuzimanje, preuzimanja se vraćaju na implicitni HTTP klijent putem zadane odlazne veze.
+To zamjensko ponašanje zastarjelo je u verziji sing-box 1.14.0 i bit će uklonjeno u verziji sing-box 1.16.0. Definirajte `http_clients` ili izričito konfigurirajte ovo polje.
+
+</Callout>
+
 #### external_ui_download_detour
+
+<Callout type="error" title="Zastarjelo u verziji sing-box 1.14.0">
+
+Polje `external_ui_download_detour` zastarjelo je u verziji sing-box 1.14.0 i bit će uklonjeno u verziji sing-box 1.16.0; umjesto njega koristite `external_ui_http_client`.
+
+</Callout>
 
 <Callout type="info" title="Promjene u verziji sing-box 1.15.0">
 
@@ -111,7 +157,15 @@ Ako je prazno, koristit će se `https://github.com/MetaCubeX/Yacd-meta/archive/g
 
 Oznaka odlazne veze za preuzimanje vanjskog korisničkog sučelja.
 
-Ako je prazno, koristit će se zadana odlazna veza.
+#### external_ui_update_interval
+
+<Callout type="info" title="Od verzije sing-box 1.15.0" />
+
+Interval ažuriranja vanjskog korisničkog sučelja. Onemogućeno po zadanom (izostavite ovo polje ili postavite na `0` / `0s` za onemogućivanje automatskih ažuriranja).
+
+Minimalni interval je jedan sat.
+
+Kada je `cache_file.enabled` omogućeno, promjena `external_ui_download_url` uzrokuje ponovno preuzimanje vanjskog korisničkog sučelja.
 
 #### secret
 

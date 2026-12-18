@@ -35,11 +35,12 @@ title: Snell
   "server": "127.0.0.1",
   "server_port": 1080,
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "userkey": "",
   "reuse": false,
   "network": "tcp",
   "mode": "",
+  "quic_proxy_mode": false,
 
   ... // Medan Dail
 }
@@ -63,18 +64,17 @@ Port pelayan.
 
 **Wajib**
 
-Versi protokol Snell, salah satu daripada `4` `6`.
+Versi protokol Snell, salah satu daripada `1` `2` `3` `4` `5` `6`.
 
-Versi `4` menyokong pengaburan HTTP (`obfs_mode` / `obfs_host`); versi `6`
-menggantikannya dengan pembentukan trafik (`mode`) dan memerlukan `psk` sepanjang 12 hingga 255
-bait.
+| Versi | TCP | UDP |
+|-------|-----|-----|
+| 1, 2 | Ya | Tidak |
+| 3 | Ya | UDP melalui TCP |
+| 4 | Ya | UDP melalui TCP |
+| 5 | Ya | Proksi QUIC untuk QUIC; UDP melalui TCP jika sebaliknya |
+| 6 | Ya | UDP melalui TCP; keserasian Proksi QUIC pilihan |
 
-<Callout type="info">
-
-Memandangkan kami sengaja tidak menyokong mod proksi QUIC bagi Snell v5, protokol wayar v5
-pada dasarnya sama dengan v4, oleh itu tiada pelayan v4 atau klien v5 yang berasingan disediakan.
-
-</Callout>
+Versi 4 dan 5 menggunakan protokol wayar TCP yang sama. Versi 5 hanya menambah Mod Proksi QUIC.
 
 #### psk
 
@@ -82,13 +82,17 @@ pada dasarnya sama dengan v4, oleh itu tiada pelayan v4 atau klien v5 yang beras
 
 Kunci pradikongsi.
 
+Versi 6 memerlukan PSK antara 12 hingga 255 bait.
+
 #### userkey
 
 Kunci pengguna, digunakan untuk pengesahan terhadap pelayan berbilang pengguna.
 
 #### reuse
 
-Dayakan penggunaan semula sambungan (perintah `CONNECT` Snell v2).
+Dayakan guna semula sambungan.
+
+Hanya disokong untuk versi protokol Snell `4` atau ke atas.
 
 #### network
 
@@ -96,19 +100,24 @@ Rangkaian didayakan.
 
 Salah satu daripada `tcp` `udp`.
 
-Kedua-duanya didayakan secara lalai.
+TCP didayakan secara lalai untuk v1/v2. TCP dan UDP didayakan secara lalai untuk
+v3-v6. UDP tidak boleh didayakan untuk v1/v2.
 
 #### obfs_mode
 
-**Versi 4 sahaja**
+**Versi 1-5 sahaja**
 
-Mod pengaburan HTTP, salah satu daripada `none` `http`.
+Mod Simple-obfs. v1-v3 menyokong `http` dan `tls`; v4/v5 menyokong `http`.
 
 `none` digunakan secara lalai.
 
+Simple-obfs TLS sengaja dihadkan kepada keserasian v1-v3 legasi dan tidak
+disokong untuk v4/v5. Gunakan detour [ShadowTLS](/configuration/outbound/shadowtls/)
+apabila penyamaran TLS diperlukan.
+
 #### obfs_host
 
-**Versi 4 sahaja**
+**Versi 1-5 sahaja**
 
 Pengepala HTTP `Host` yang dihantar apabila `obfs_mode` ialah `http`.
 
@@ -121,6 +130,18 @@ Pengepala HTTP `Host` yang dihantar apabila `obfs_mode` ialah `http`.
 Mod pembentukan trafik, salah satu daripada `default` `unshaped` `unsafe-raw`.
 
 `default` digunakan secara lalai.
+
+#### quic_proxy_mode
+
+**Versi 6 sahaja**
+
+Dayakan Mod Proksi QUIC Snell v5 legasi untuk trafik QUIC sambil mengekalkan trafik
+UDP lain pada laluan UDP melalui TCP Snell v6.
+
+Dilumpuhkan secara lalai. Ini ialah pilihan keserasian untuk klien Surge yang menggunakan
+Mod Proksi QUIC dengan nod Snell v6, walaupun protokol Snell v6 standard
+tidak menyokong mod tersebut. Pelayan mesti menyediakan pendengar UDP yang
+sepadan pada port Snell.
 
 ### Medan Dail [#dial-fields]
 

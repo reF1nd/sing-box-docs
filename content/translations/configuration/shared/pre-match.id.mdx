@@ -29,7 +29,7 @@ Ketika sebuah aturan cocok dengan aksi yang memerlukan lebih banyak data koneksi
 
 #### reject
 
-Menolak dengan TCP RST / ICMP unreachable.
+Menolak dengan TCP RST / ICMP unreachable. Aturan `drop` TC statis yang dikompilasi oleh [eBPF inbound](/configuration/inbound/ebpf/#static-pre-match) menjatuhkan paket secara diam-diam tanpa menghasilkan TCP RST atau kesalahan ICMP.
 
 Lihat [reject](/configuration/route/rule_action/#reject) untuk detailnya.
 
@@ -50,11 +50,9 @@ Target yang didukung:
 - Koneksi ICMP: Outbound Direct dan Bridge, serta endpoint.
 - Koneksi TCP dan UDP: Outbound Bridge, serta endpoint.
 
-Penerusan L3 juga berlaku ketika tidak ada aturan yang cocok dan outbound default merupakan target
-yang didukung; untuk grup outbound, outbound yang sedang dipilih akan digunakan.
+Penerusan L3 juga berlaku saat tidak ada aturan yang cocok dan keluar default merupakan target yang didukung; untuk grup keluar, keluar yang sedang dipilih akan digunakan.
 
-Tujuan FakeIP memerlukan aksi `resolve` yang dijalankan dalam pra-pencocokan,
-jika tidak, koneksi akan ditolak.
+Untuk tujuan domain yang belum teresolusi yang dipulihkan dari FakeIP atau ditimpa oleh sniffing protokol, resolver domain milik outbound terpilih digunakan: WireGuard, Tailscale, OpenConnect, OpenVPN, MASQUE, IKEv2, dan SSTP menggunakan `inner_domain_resolver`, NetBird menggunakan pencarian aliran aslinya yang didukung oleh `inner_domain_resolver`, sedangkan Direct dan Bridge menggunakan `domain_resolver`. Tindakan `resolve` sebelumnya tanpa `route_only` diprioritaskan dan dapat menimpa perilaku ini. Lalu lintas yang menargetkan alamat terowongan lokal aktif milik endpoint itu sendiri ditangani secara lokal alih-alih di-loop kembali ke penerusan L3 (kecuali penerus DNS NetBird, yang tetap berjalan melalui tumpukan perangkat NetBird).
 
 Lihat [route](/configuration/route/rule_action/#route) untuk detailnya.
 
@@ -74,14 +72,13 @@ Lihat [sniff](/configuration/route/rule_action/#sniff) untuk detailnya.
 
 <Callout type="info">
 
-Hanya didukung di Linux dengan `auto_redirect` diaktifkan.
+Linux TUN mendukung bypass kernel dengan `auto_redirect` diaktifkan. [eBPF inbound](/configuration/inbound/ebpf/) di Linux dan Android juga dapat menerapkan sekumpulan terbatas aturan bypass statis sebelum intersepsi (dikompilasi saat startup dan dikompilasi ulang secara dinamis pada pembaruan aturan atau rule-set di fork ini).
 
 </Callout>
 
 Melewati sing-box dan terhubung langsung di tingkat kernel.
 
-Jika `outbound` tidak ditentukan, aturan hanya cocok pada pra-pencocokan dari auto redirect,
-dan akan dilewati dalam konteks lain.
+Tanpa `outbound`, aturan hanya berlaku selama pre-match auto redirect atau ketika eBPF inbound dapat menginstalnya di kernel.
 
 Untuk semua konteks lainnya, `bypass` dengan `outbound` berperilaku seperti aksi `route`.
 

@@ -10,6 +10,14 @@ title: sing-box API
 
 Ο διακομιστής αποδέχεται επίσης αιτήματα [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md).
 
+Το ενσωματωμένο πρόγραμμα-πελάτης `sing-box api` μπορεί να υποβάλει ερωτήματα σε αυτήν την υπηρεσία. Για διαγνωστικά χρόνου εκτέλεσης eBPF,
+χρησιμοποιήστε το `sing-box api ebpf`· προσθέστε `--deep` για επιθεώρηση κατ' απαίτηση των
+προγραμμάτων και χαρτών (maps) που κατέχει. Ανατρέξτε στο [Αντιμετώπιση προβλημάτων eBPF](/manual/misc/ebpf-troubleshooting/).
+
+Όταν είναι ενεργοποιημένη η [πειραματική παρατηρησιμότητα](/configuration/experimental/observability/),
+το αποκλειστικό HTTP API `/observability/v1` προσαρτάται (mounted) επίσης σε αυτόν τον ακροατή (listener) και χρησιμοποιεί την
+ίδια διαμόρφωση `secret` και TLS.
+
 ### Δομή [#structure]
 
 ```json

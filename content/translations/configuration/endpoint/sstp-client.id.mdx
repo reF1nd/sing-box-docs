@@ -34,7 +34,10 @@ Endpoint `sstp-client` adalah klien [SSTP](https://learn.microsoft.com/en-us/ope
     "client_key_path": ""
   },
   "mppe": false,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // atau {}
   "name": "",
   "mtu": 1500,
   "on_demand": false,
@@ -101,6 +104,15 @@ Metode autentikasi PPP, diurutkan berdasarkan preferensi.
 
 Konfigurasi TLS untuk EAP-TLS dan PEAP.
 
+Saat `eap_tls` tidak disertakan, handshake TLS bagian dalam mewarisi pengaturan verifikasi sertifikat yang berlaku dari konfigurasi `tls` bagian luar (termasuk `disable_sni`, `certificate_server_name`, `insecure`, `certificate`, `certificate_path`, `certificate_sha256`, `certificate_public_key_sha256`, dan `certificate_pin_sha256`). Saat `eap_tls` diatur secara eksplisit, konfigurasi TLS bagian dalam yang independen digunakan sebagai gantinya.
+
+| Konfigurasi | Perilaku TLS bagian dalam yang efektif |
+|---|---|
+| `eap_tls` tidak disertakan | Mewarisi pengaturan verifikasi sertifikat yang berlaku dari `tls` bagian luar |
+| `tls.certificate_server_name` luar diatur, `eap_tls` tidak disertakan | Diwarisi oleh TLS bagian dalam |
+| `tls.certificate_pin_sha256` luar diatur, `eap_tls` tidak disertakan | Diwarisi oleh TLS bagian dalam |
+| `eap_tls` dikonfigurasi secara eksplisit | Menggunakan pengaturan `eap_tls` independen tanpa mewarisi `tls` bagian luar |
+
 #### eap_tls.server_name
 
 Nama server untuk memverifikasi sertifikat server TLS bagian dalam.
@@ -143,11 +155,51 @@ Jalur ke kunci privat klien, dalam format PEM.
 
 Meminta Microsoft Point-to-Point Encryption (MPPE) selama negosiasi PPP.
 
+#### tcp_congestion_control
+
+Memilih pengendali kongesti untuk pengirim lokal di stack TCP Go internal endpoint ini.
+
+Nilai yang tersedia: `reno`, `cubic`, `bbr`. Mengabaikan bidang ini menggunakan nilai default, BBR (di fork ini). Nilai kosong dan `none` tidak didukung.
+
+Hanya memengaruhi koneksi TCP yang diterminasi atau diinisiasi oleh stack TCP Go internal endpoint ini. Tidak memengaruhi TCP kernel, TCP yang diteruskan pada L3, UDP, atau QUIC bagian dalam. Peer dapat memilih algoritma yang berbeda; misalnya, konfigurasikan field ini di server untuk mengontrol data unduhan TCP yang dikirim oleh stack internalnya ke klien.
+
+Diizinkan baik dengan `system: false` maupun `system: true`, tetapi hanya berlaku untuk koneksi yang ditangani oleh stack TCP Go internal. Mengaktifkan antarmuka sistem tidak membuat pengaturan ini memengaruhi TCP kernel.
+
+Mengubah algoritma tidak menjamin throughput yang lebih tinggi; uji pada jalur jaringan yang sebenarnya.
+
 #### system
 
 Menggunakan antarmuka sistem.
 
 Memerlukan hak akses dan tidak boleh bertentangan dengan antarmuka sistem yang ada.
+
+Lalu lintas yang menargetkan alamat tunnel lokal aktif milik endpoint sendiri ditangani secara lokal (melalui alur loopback/host) alih-alih dikirim kembali melalui tunnel, dan loop dial ke diri sendiri secara langsung ditolak.
+
+#### gso
+
+<Callout type="info">
+
+Hanya didukung di Linux.
+
+</Callout>
+
+Mencoba mengaktifkan generic segmentation offload untuk antarmuka sistem.
+
+Diaktifkan secara default saat `system` bernilai `true`. Atur ke `false` untuk menonaktifkan.
+
+Opsi ini tidak berpengaruh saat `system` bernilai `false`.
+
+#### inner_domain_resolver
+
+Atur resolver DNS yang digunakan untuk nama domain tujuan saat endpoint ini dipilih sebagai keluar. Berlaku untuk TCP dan UDP.
+
+Opsi ini juga digunakan untuk meresolusi tujuan domain yang belum diresolusi saat endpoint ini dipilih untuk penerusan L3.
+
+Opsi ini menggunakan format yang sama dengan [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Jika tidak diatur, aturan perutean DNS yang ada dan DNS default akan berlaku. Tujuan IP tidak memerlukan resolusi domain.
+
+Opsi ini tidak memengaruhi resolusi alamat server SSTP, yang tetap menggunakan `domain_resolver` dari Field Dial.
 
 #### name
 
@@ -165,6 +217,11 @@ MTU terowongan.
 
 Mengizinkan endpoint diputus koneksinya saat diperlukan.
 
+- Dialing keluar saat cold-start (dan lalu lintas non-lokal yang dirutekan) secara otomatis membangunkan dan membangun tunnel SSTP sebelum melakukan dial; probe kapabilitas dengan tujuan kosong tidak membangunkan endpoint yang sedang ditangguhkan.
+- Koneksi TCP dan UDP aktif melalui endpoint menahan aktivitas on-demand dan menunda penangguhan hingga koneksi ditutup dan endpoint menjadi idle.
+- Beberapa [server DNS SSTP](/configuration/dns/server/sstp/) yang mereferensikan endpoint yang sama secara independen menahan aktivitas selama kueri DNS masih berlangsung, dan perubahan kebijakan keep-idle diteruskan ke semua transport DNS yang terpasang.
+- Akses mandiri yang menargetkan alamat tunnel lokal aktif milik endpoint sendiri ditangani secara lokal tanpa membuat tunnel jarak jauh tetap terjaga.
+
 ### Field UDP NAT [#udp-nat-fields]
 
 Lihat [Field UDP NAT](/configuration/shared/udp-nat/) untuk detailnya.
@@ -172,3 +229,15 @@ Lihat [Field UDP NAT](/configuration/shared/udp-nat/) untuk detailnya.
 ### Field Dial [#dial-fields]
 
 Lihat [Field Dial](/configuration/shared/dial/) untuk detailnya.
+
+## Perutean (`preferred_by`)
+
+Saat direferensikan oleh aturan rute [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Mencocokkan rute tunnel yang dinegosiasikan, alamat peer, alamat server DNS yang diiklankan, dan domain pencarian yang diiklankan setelah dikonfigurasi.
+- Secara eksplisit mengecualikan alamat IP server VPN underlay yang diresolusi untuk mencegah loop perutean.
+- Menghapus semua kecocokan saat tunnel ditutup.
+
+## Dukungan Penyedia
+
+Saat dimuat dari [Penyedia](/configuration/provider/), `sstp-client` mendukung [`override_dialer`](/configuration/provider/override_dialer/) dan [`override_endpoint.on_demand`](/configuration/provider/override_endpoint/).

@@ -27,7 +27,7 @@ title: 预匹配
 
 #### reject
 
-以 TCP RST / ICMP 不可达拒绝。
+以 TCP RST / ICMP 不可达拒绝。由 [eBPF 入站](/configuration/inbound/ebpf/#静态预匹配) 编译下发的静态 TC `drop` 规则会静默丢包，不生成 TCP RST 或 ICMP 错误。
 
 详情参阅 [reject](/configuration/route/rule_action/#reject)。
 
@@ -48,7 +48,10 @@ title: 预匹配
 
 当没有规则匹配且默认出站为受支持的目标时，L3 转发同样生效；对于出站组，使用当前选中的出站。
 
-FakeIP 目标需要在预匹配中先执行 `resolve` 动作，否则连接将被拒绝。
+对于从 FakeIP 还原或由协议探测覆盖的未解析域名目标，将使用选中出站的域名解析器：
+WireGuard、Tailscale、OpenConnect、OpenVPN、MASQUE、IKEv2 和 SSTP 使用 `inner_domain_resolver`，
+NetBird 使用由 `inner_domain_resolver` 支撑的原生流域名查找，direct 和 bridge 使用
+`domain_resolver`。更早执行且未启用 `route_only` 的 `resolve` 动作优先，可用于覆盖此行为。发往端点自身当前有效本地隧道地址的流量会在本地处理而不会回灌 L3 转发（NetBird DNS 转发器除外，其继续经由 NetBird 设备栈处理）。
 
 详情参阅 [route](/configuration/route/rule_action/#route)。
 
@@ -68,13 +71,13 @@ FakeIP 目标需要在预匹配中先执行 `resolve` 动作，否则连接将�
 
 <Callout type="info">
 
-仅支持 Linux，且需要启用 `auto_redirect`。
+Linux TUN 启用 `auto_redirect` 后支持内核绕过。Linux 和 Android 的 [eBPF 入站](/configuration/inbound/ebpf/) 也能在接管前应用部分静态绕过规则（本分支在启动时编译，并在规则启停或规则集更新时动态重编译）。
 
 </Callout>
 
 在内核层面绕过 sing-box 直接连接。
 
-如果未指定 `outbound`，规则仅在来自 auto redirect 的预匹配中匹配，在其他场景中将被跳过。
+如果未指定 `outbound`，规则只在 auto redirect 预匹配或 eBPF 入站能将其下发到内核时生效。
 
 对于其他所有场景，指定了 `outbound` 的 bypass 行为与 `route` 相同。
 

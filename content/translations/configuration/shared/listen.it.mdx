@@ -12,6 +12,7 @@ title: Campi di ascolto
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Campi di ascolto
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ Intervallo del keep alive TCP.
 
 Per impostazione predefinita viene usato `75s`.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="Da sing-box 1.13.0" />
+
+Numero di probe TCP keep-alive.
+
+Utilizza il valore predefinito di sistema se non è impostato o se è impostato su `0`.
+
+#### udp_gso
+
+Consente il Generic Segmentation Offload per le risposte UDP verso i client su questo servizio in entrata, inclusi i trasporti QUIC basati su quic-go.
+
+Omettere questo campo o impostarlo su `true` mantiene il rilevamento automatico. Impostarlo su `false` disabilita la segmentazione in invio mantenendo gli ordinari invii e ricezioni UDP in batch.
+Questo non controlla il GRO lato ricezione né l'opzione `gso` di TUN. I protocolli che utilizzano altri motori di rete non sono controllati da questa opzione.
+
+`SING_BOX_DISABLE_GSO=true`, letto all'avvio del processo, disabilita globalmente GSO per sing UDP, quic-go, WireGuard, Tailscale e NetBird.
+`QUIC_GO_DISABLE_GSO=true` continua a disabilitare il GSO solo in quic-go. `udp_gso: true` non può ignorare questi divieti né le limitazioni della piattaforma.
+
 #### udp_fragment
 
 Abilita la frammentazione UDP.
@@ -222,3 +243,11 @@ nella risposta viene inviato l’indirizzo originale del pacchetto invece del do
 
 Questa opzione serve per la compatibilità con i client
 che non supportano la ricezione di pacchetti UDP con indirizzi di dominio, come Surge.
+
+#### proxy_protocol
+
+Analizza il [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) nell'intestazione della connessione.
+
+#### proxy_protocol_accept_no_header
+
+Accetta connessioni senza intestazione Proxy Protocol.

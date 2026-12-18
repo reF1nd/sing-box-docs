@@ -16,7 +16,9 @@ title: Experimentální
   "experimental": {
     "cache_file": {},
     "clash_api": {},
-    "v2ray_api": {}
+    "observability": {},
+    "v2ray_api": {},
+    "urltest_unified_delay": false
   }
 }
 ```
@@ -27,4 +29,9 @@ title: Experimentální
 |---|---|
 | `cache_file` | [Soubor mezipaměti](/configuration/experimental/cache-file/) |
 | `clash_api` | [Clash API](/configuration/experimental/clash-api/) |
+| `observability` | [Pozorovatelnost](/configuration/experimental/observability/) |
 | `v2ray_api` | [V2Ray API](/configuration/experimental/v2ray-api/) |
+
+#### urltest_unified_delay
+
+Pokud je povoleno, testy URL odešlou druhý požadavek HTTP přes stejné již navázané připojení a nahlásí jeho latenci namísto zahrnutí času navázání handshake TCP/TLS.

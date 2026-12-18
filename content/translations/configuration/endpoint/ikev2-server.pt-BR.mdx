@@ -48,7 +48,10 @@ O endpoint `ikev2-server` é um servidor IKEv2/IPsec ([RFC 7296](https://datatra
   "advertise_routes": [],
   "dns": [],
   "split_dns_domains": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // ou {}
   "name": "",
   "mtu": 0,
 
@@ -126,6 +129,12 @@ Quando é uma string, a tag de um [provedor de certificados](/configuration/shar
 Quando é um objeto, um provedor de certificados inline. Consulte [Provedor de certificados](/configuration/shared/certificate-provider/) para ver os tipos e campos disponíveis.
 
 Conflita com `certificate`, `certificate_path`, `key` e `key_path`.
+
+O certificado é solicitado usando a identidade de nome de domínio solicitada pelo cliente (seu `remote_id`) como nome do servidor.
+Quando o cliente não solicita nenhuma identidade ou solicita uma identidade que não é um domínio, o nome do servidor fica vazio,
+de modo que o provedor deve fornecer um certificado sem nome de servidor, por exemplo [default_server_name](/configuration/shared/certificate-provider/acme/#default_server_name) do provedor ACME.
+
+Quando um endpoint `ikev2-server` é carregado de um [Provedor](/configuration/provider/) dinâmico (`remote` ou `local`), objetos `certificate_provider` inline não são compatíveis; em vez disso, referencie uma tag `certificate_provider` compartilhada.
 
 #### pre_shared_key
 
@@ -240,11 +249,47 @@ Os nomes nesses domínios são resolvidos com os servidores DNS enviados.
 
 Requer `dns`.
 
+#### tcp_congestion_control
+
+Seleciona o controlador de congestionamento para o remetente local na pilha TCP Go interna deste endpoint.
+
+Valores disponíveis: `reno`, `cubic`, `bbr`. Omitir o campo usa o padrão BBR (neste fork). Valores vazios e `none` não são suportados.
+
+Afeta apenas conexões TCP encerradas ou iniciadas pela pilha TCP Go interna deste endpoint. Não afeta o TCP do kernel, o TCP encaminhado na L3, UDP nem o QUIC interno. Os pares podem selecionar algoritmos diferentes; por exemplo, configure este campo no servidor para controlar os dados TCP de download enviados por sua pilha interna ao cliente.
+
+Permitido tanto com `system: false` quanto com `system: true`, mas se aplica apenas às conexões tratadas pela pilha TCP Go interna. Ativar a interface do sistema não faz com que essa configuração afete o TCP do kernel.
+
+Alterar o algoritmo não garante maior taxa de transferência; teste no caminho de rede real.
+
 #### system
 
 Usa a interface do sistema.
 
 Requer privilégios e não pode conflitar com interfaces do sistema existentes.
+
+#### gso
+
+<Callout type="info">
+
+Compatível apenas com Linux.
+
+</Callout>
+
+Tenta ativar o descarregamento genérico de segmentação (GSO) para a interface do sistema.
+
+Ativado por padrão quando `system` é `true`. Defina como `false` para desativar.
+
+Esta opção não tem efeito quando `system` é `false`.
+
+#### inner_domain_resolver
+
+Define o resolvedor DNS usado para nomes de domínio de destino quando este endpoint é selecionado como saída. Aplica-se a TCP e UDP.
+
+Também é usado para resolver destinos de domínio não resolvidos quando este endpoint é selecionado para encaminhamento L3.
+
+Esta opção usa o mesmo formato que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Quando não definida, aplicam-se as regras de roteamento DNS existentes e o DNS padrão. Destinos IP não exigem resolução de domínio.
 
 #### name
 

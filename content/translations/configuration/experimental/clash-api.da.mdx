@@ -4,7 +4,15 @@ title: Clash API
 
 <Callout type="info" title="Ændringer i sing-box 1.15.0">
 
+- ➕ [external_ui_update_interval](#external_ui_update_interval)
 - ⚠️ [external_ui_download_detour](#external_ui_download_detour)
+
+</Callout>
+
+<Callout type="info" title="Ændringer i sing-box 1.14.0">
+
+- ➕ [external_ui_http_client](#external_ui_http_client)
+- ⏳ [external_ui_download_detour](#external_ui_download_detour)
 
 </Callout>
 
@@ -35,7 +43,8 @@ title: Clash API
   "external_controller": "127.0.0.1:9090",
   "external_ui": "",
   "external_ui_download_url": "",
-  "external_ui_download_detour": "", // eller {}
+  "external_ui_http_client": "", // eller {}
+  "external_ui_update_interval": "",
   "secret": "",
   "default_mode": "",
   "access_control_allow_origin": [],
@@ -43,6 +52,7 @@ title: Clash API
 
   // Forældet
 
+  "external_ui_download_detour": "", // eller {}
   "store_mode": false,
   "store_selected": false,
   "store_fakeip": false,
@@ -70,9 +80,10 @@ title: Clash API
 
 ```json
 {
-  "external_controller": "0.0.0.0:9090",
-  "external_ui": "dashboard"
-  // "external_ui_download_detour": "direct"
+  "external_controller": "127.0.0.1:9090",
+  "external_ui": "dashboard",
+  "external_ui_http_client": "my-http-client",
+  "secret": "replace-with-a-long-secret"
 }
 ```
 
@@ -82,6 +93,14 @@ title: Clash API
 <Callout type="info">
 
 Du kan udelade JSON-array-klammerne `[]`, når indholdet kun består af ét element.
+
+</Callout>
+
+<Callout type="info" title="Observerbarheds-API">
+
+Når [eksperimentel observerbarhed](/configuration/experimental/observability/) er aktiveret, er dens dedikerede
+`/observability/v1` HTTP-API monteret på denne controller og beskyttet af
+den samme `secret`.
 
 </Callout>
 
@@ -102,7 +121,34 @@ URL til ZIP-download for den eksterne brugergrænseflade; bruges, hvis den angiv
 
 `https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip` bruges, hvis feltet er tomt.
 
+#### external_ui_http_client
+
+<Callout type="info" title="Siden sing-box 1.14.0" />
+
+HTTP-klient til download af ekstern brugergrænseflade.
+
+Se [HTTP-klientfelter](/configuration/shared/http-client/) for detaljer.
+
+Hvis den er tom, bruges standard-HTTP-klienten: den klient, der er valgt af
+[`route.default_http_client`](/configuration/route/#default_http_client), eller den første `http_clients`-post på øverste niveau, hvis intet standardtag er angivet.
+
+Når download af ekstern brugergrænseflade er aktiveret, valideres klientkonfigurationen ved opstart, selv hvis UI-filerne allerede findes.
+Dette felt kan ikke kombineres med `external_ui_download_detour`.
+
+<Callout type="error" title="Implicit standard forældet i sing-box 1.14.0">
+
+Hvis hverken en klient eller den ældre download-detour er konfigureret, falder downloads tilbage til den implicitte HTTP-klient, der bruger standard-udgående.
+Dette fallback er forældet i sing-box 1.14.0 og fjernes i sing-box 1.16.0. Definer `http_clients` eller konfigurer dette felt eksplicit.
+
+</Callout>
+
 #### external_ui_download_detour
+
+<Callout type="error" title="Forældet i sing-box 1.14.0">
+
+`external_ui_download_detour` er forældet i sing-box 1.14.0 og fjernes i sing-box 1.16.0; brug `external_ui_http_client` i stedet.
+
+</Callout>
 
 <Callout type="info" title="Ændringer i sing-box 1.15.0">
 
@@ -112,7 +158,15 @@ URL til ZIP-download for den eksterne brugergrænseflade; bruges, hvis den angiv
 
 Tagget for den outbound, der bruges til at downloade den eksterne brugergrænseflade.
 
-Standard-outbound bruges, hvis feltet er tomt.
+#### external_ui_update_interval
+
+<Callout type="info" title="Siden sing-box 1.15.0" />
+
+Opdateringsinterval for den eksterne brugergrænseflade. Deaktiveret som standard (udelad dette felt, eller sæt det til `0` / `0s` for at deaktivere automatiske opdateringer).
+
+Minimumsintervallet er én time.
+
+Når `cache_file.enabled` er aktiveret, medfører ændring af `external_ui_download_url`, at den eksterne brugergrænseflade downloades igen.
 
 #### secret
 

@@ -53,6 +53,8 @@ Voorbeeld:
 
 Vooraf gedefinieerde hosts.
 
+Elk item koppelt een domeinnaam aan één of meer IP-adressen, of aan een andere domeinnaam (alias).
+
 Voorbeeld:
 
 ```json
@@ -62,7 +64,8 @@ Voorbeeld:
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

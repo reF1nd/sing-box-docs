@@ -74,7 +74,7 @@ Tikslinio išeinančiojo ryšio žymė.
 
 <Callout type="info">
 
-Palaikoma tik Linux sistemoje su įjungtu `auto_redirect`.
+Linux TUN palaiko branduolio apėjimą, kai įjungtas `auto_redirect`. [eBPF įeinantis srautas](/configuration/inbound/ebpf/) Linux ir Android sistemose taip pat gali pritaikyti ribotą statinių apėjimo taisyklių rinkinį prieš perėmimą.
 
 </Callout>
 
@@ -89,9 +89,7 @@ Palaikoma tik Linux sistemoje su įjungtu `auto_redirect`.
 
 `bypass` apeina sing-box branduolio lygmeniu automatiškai nukreipiamiems ryšiams išankstinio atitikimo metu.
 
-Ne automatiškai nukreipiamiems ir jau užmegztiems ryšiams,
-jei nurodytas `outbound`, veikimas sutampa su `route`;
-kitu atveju taisyklė praleidžiama.
+Kai ryšys pasiekia įprastą maršrutizavimą naudotojo erdvėje, jei nurodytas `outbound`, elgsena yra tokia pati kaip `route`; kitu atveju taisyklė bus praleista.
 
 #### outbound
 
@@ -103,8 +101,7 @@ kitu atveju taisyklė praleidžiama.
 
 Tikslinio išeinančiojo ryšio žymė.
 
-Jei nenurodyta, taisyklė atitinka tik [išankstiniame atitikime](/configuration/shared/pre-match/)
-iš automatinio nukreipimo, o kituose kontekstuose praleidžiama.
+Jei nenurodyta, taisyklė taikoma tik [išankstinio atitikimo](/configuration/shared/pre-match/) metu iš automatinio nukreipimo arba kai [eBPF įeinantis srautas](/configuration/inbound/ebpf/) gali ją įdiegti branduolyje, o kituose kontekstuose bus praleista.
 
 #### route-options laukai [#route-options-fields-1]
 
@@ -137,7 +134,7 @@ Ne tun ir jau užmegzti ryšiai tiesiog uždaromi.
 TCP ir UDP ryšiams:
 
 - `default`: Atsakyti TCP RST į TCP ryšius ir ICMP port unreachable į UDP paketus.
-- `drop`: Atmesti (numesti) paketus.
+- `drop`: Atmesti (numesti) paketus. Kai sukompiliuoja [eBPF įeinančio srauto](/configuration/inbound/ebpf/#static-pre-match) TC duomenų plokštuma, aiškios `drop` taisyklės tyliai atmeta atitinkančius paskirties prievadus branduolyje nesiųsdamos TCP RST ar ICMP klaidų.
 
 ICMP echo užklausoms:
 

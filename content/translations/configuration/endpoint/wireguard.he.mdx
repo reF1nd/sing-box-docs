@@ -5,7 +5,7 @@ title: WireGuard
 <Callout type="info" title="שינויים ב-sing-box 1.15.0">
 
 - ➕ [peers.tag](#peerstag)
-- ⏳ [peers.allowed_ips](#peersallowed_ips)
+- ➕ [peers.allowed_ips](#peersallowed_ips) (נשמר ב-fork של reF1nd עם תמיכה מעורבת בתגי עמיתים)
 - ➕ [on_demand](#on_demand)
 - ➕ [אפשרויות tag](#tag-options)
 
@@ -26,24 +26,24 @@ title: WireGuard
   "type": "wireguard",
   "tag": "wg-ep",
   
+  // "tcp_congestion_control": "bbr",
   "system": false,
   "name": "",
+  "gso": false,
   "mtu": 1408,
   "address": [],
   "private_key": "",
   "listen_port": 10000,
   "peers": [
     {
-      "tag": "",
+      "tag": "peer-a",
       "address": "127.0.0.1",
       "port": 10001,
       "public_key": "",
       "pre_shared_key": "",
+      "allowed_ips": ["10.1.0.0/16"],
       "persistent_keepalive_interval": 0,
-      "reserved": [0, 0, 0],
-
-      // הוצא משימוש
-      "allowed_ips": []
+      "reserved": [0, 0, 0]
     }
   ],
 
@@ -51,6 +51,7 @@ title: WireGuard
 
   "workers": 0,
   "on_demand": false,
+  "inner_domain_resolver": "", // או {}
  
   ... // שדות חיוג
 }
@@ -64,15 +65,45 @@ title: WireGuard
 
 ### שדות [#fields]
 
+#### tcp_congestion_control
+
+בוחר את בקר הגודש עבור השולח המקומי במחסנית ה-Go TCP הפנימית של נקודת קצה זו.
+
+ערכים זמינים: `reno`, `cubic`, `bbr`. השמטת השדה משתמשת בברירת המחדל, BBR (בפורק זה). ערכים ריקים ו-`none` אינם נתמכים.
+
+משפיע רק על חיבורי TCP המסתיימים או נפתחים על ידי מחסנית ה-Go TCP הפנימית של נקודת קצה זו. אינו משפיע על ה-TCP של הקרנל, על TCP המועבר בשכבה 3 (L3), על UDP או על QUIC פנימי. צדדים שונים יכולים לבחור אלגוריתמים שונים. הגדרה זו משפיעה רק על נתונים הנשלחים על ידי נקודת קצה זו: העלאות על גבי חיבורי TCP שהיא פותחת דרך המנהרה, וכאשר עמיתים מנתבים תעבורה דרך נקודת קצה זו, נתוני ה-TCP שהמחסנית הפנימית שלה שולחת בחזרה לעמיתים אלו.
+
+מותר גם עם `system: false` וגם עם `system: true`, אך חל רק על חיבורים המטופלים על ידי מחסנית ה-Go TCP הפנימית. הפעלת ממשק המערכת אינה גורמת להגדרה זו להשפיע על ה-TCP של הקרנל.
+
+החלפת אלגוריתמים אינה מבטיחה קצב העברה גבוה יותר; מומלץ לבדוק בנתיב הרשת בפועל.
+
 #### system
 
 שימוש בממשק מערכת.
 
 דורש הרשאות מוגברות ואינו יכול להתנגש עם ממשקי מערכת קיימים.
 
+עבור רשת L3 מרובת עמיתים שבה עמיתים פונים ישירות לשירותים הקשורים לכתובות ממשק ה-WireGuard של נקודת קצה זו (תוך שמירה על כתובת ה-IP האמיתית של המנהרה של כל עמית), הגדירו `peers[].allowed_ips` מפורשים עבור עמיתים אלו כך שמנות נכנסות תואמות יועברו ישירות לממשק המערכת במקום להיות מנותבות מחדש למחסנית עמיתים במרחב המשתמש.
+
 #### name
 
 שם ממשק מותאם אישית עבור ממשק המערכת.
+
+#### gso
+
+<Callout type="info">
+
+נתמך רק ב-Linux.
+
+</Callout>
+
+מנסה להפעיל פריקת פילוח גנרית (generic segmentation offload) עבור ממשק המערכת.
+
+מופעל כברירת מחדל כאשר `system` הוא `true`. הגדירו `false` כדי להשבית.
+
+לאפשרות זו אין השפעה כאשר `system` הוא `false`.
+
+אפשרות זו שולטת בממשק המערכת. עבור שקע ה-UDP המשמש לגישה לעמיתים, ראו `udp_gso` ב-[שדות חיוג](/configuration/shared/dial/#udp_gso).
 
 #### mtu
 
@@ -109,9 +140,9 @@ echo "private key" | wg pubkey
 
 <Callout type="info" title="החל מ-sing-box 1.15.0" />
 
-ה-tag של העמית.
+תג העמית, המשמש את [אפשרויות התג](#tag-options) (`peer`) כדי לבחור עמית במפורש בהפניות יוצאות.
 
-מתנגש עם `allowed_ips`.
+חייב להיות לא ריק כאשר הוא מופיע וייחודי בתוך נקודת הקצה. ניתן להגדרה יחד עם [peers.allowed_ips](#peersallowed_ips). במצב ניתוב מפורש (כאשר עמית כלשהו מציין `allowed_ips`), עמיתים המשמיטים `allowed_ips` חייבים להגדיר `tag` לא ריק.
 
 #### peers.address
 
@@ -133,14 +164,17 @@ echo "private key" | wg pubkey
 
 #### peers.allowed_ips
 
-<Callout type="error" title="הוצא משימוש ב-sing-box 1.15.0">
+<Callout type="info" title="נשמר ב-fork של reF1nd">
 
-‏`allowed_ips` הוצא משימוש ויוסר ב-sing-box 1.17.0;
-ראו [הגירה](/migration/#migrate-wireguard-allowed-ips).
+בניגוד ל-sing-box 1.15.0 המקורי (שמוציא משימוש את `allowed_ips` להסרה בגרסה 1.17.0), ה-fork של reF1nd משמר לצמיתות את `peers[].allowed_ips` ללא אזהרת הוצאה משימוש ותומך בשילובו עם [peers.tag](#peerstag) בתוך אותה נקודת קצה. ראו [כתובות IP מותרות ובחירת עמית ב-WireGuard](/migration/#migrate-wireguard-allowed-ips).
 
 </Callout>
 
-כתובות ה-IP המותרות של WireGuard.
+רשימת קידומות IP המנותבות אל עמית זה ומתקבלות ממנו (CryptoKey Routing, התאמת הקידומת הארוכה ביותר).
+
+- **כל העמיתים משמיטים `allowed_ips`** (מצב תואם upstream): העמית הראשון מקבל אוטומטית את `0.0.0.0/0` ו-`::/0`, והעמיתים הבאים משתמשים במחסניות עמיתים עצמאיות במרחב המשתמש.
+- **עמית כלשהו מציין `allowed_ips` לא ריק** (מצב ניתוב מפורש / מעורב): העמית הראשון אינו מקבל עוד נתיבי ברירת מחדל מרומזים. עמיתים עם `allowed_ips` משתתפים בטבלת הניתוב הראשית של המנהרה (כולל מסירה לממשק `system: true` והתאמת `preferred_by`); עמיתים המשמיטים `allowed_ips` חייבים להגדיר `tag` לא ריק ומשמשים כעמיתי יוצא הנבחרים לפי תג בלבד.
+- עמית יכול לציין גם `allowed_ips` וגם `tag`. מערכים ריקים מפורשים (`allowed_ips: []`) או `null` נדחים.
 
 #### peers.persistent_keepalive_interval
 
@@ -163,6 +197,18 @@ echo "private key" | wg pubkey
 <Callout type="info" title="החל מ-sing-box 1.15.0" />
 
 אפשור ניתוק נקודת הקצה בעת הצורך.
+
+#### inner_domain_resolver
+
+מגדיר את מפענח ה-DNS המשמש לפענוח שמות דומיין של יעדים עבור חיבורים העוברים דרך מנהרת WireGuard.
+
+הוא משמש גם לפענוח יעדי דומיין שטרם פוענחו כאשר נקודת קצה זו נבחרת להעברה בשכבה 3 (L3).
+
+אפשרות זו משתמשת באותו פורמט כמו [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+כאשר אינה מוגדרת, חלים כללי ניתוב ה-DNS הקיימים וה-DNS המוגדר כברירת מחדל.
+
+אפשרות זו אינה משפיעה על פענוח כתובות עמיתי WireGuard, הממשיך להשתמש ב-`domain_resolver` משדות החיוג.
 
 ### שדות UDP NAT [#udp-nat-fields]
 
@@ -188,4 +234,44 @@ echo "private key" | wg pubkey
 
 ה-tag של העמית לשימוש.
 
-כברירת מחדל נעשה שימוש בעמית הראשון.
+כאשר כל העמיתים משמיטים `allowed_ips`, השמטת `peer` מנתבת כברירת מחדל דרך העמית הראשון. כאשר מוגדרים `allowed_ips` מפורשים, הפניות יוצאות רגילות מנותבות דרך טבלת `allowed_ips` המפורשת של נקודת הקצה, בעוד שציון `peer` מנתב יעדים לא מקומיים באופן דינמי לפי כתובת ה-IP המפוענחת של היעד (תעבורה המופנית לכתובות המנהרה הפעילות של נקודת קצה זו עצמה עדיין מטופלת מקומית תחילה):
+
+- יעדים בבעלות העמית שנבחר בטבלת `allowed_ips` לפי הקידומת הארוכה ביותר של נקודת הקצה משתמשים בהתקן המנהרה הראשי (כולל `system: true`).
+- יעדים מרוחקים אחרים (שאינם מותאמים או נמצאים בבעלות עמית אחר) משתמשים במחסנית מרחב המשתמש העצמאית של אותו עמית.
+- עבור עמיתים המגדירים גם `allowed_ips` וגם `tag`, מחסנית מרחב המשתמש העצמאית שלהם מוגבלת ל**יוצא בלבד** (נוצרת באופן עצל לפי דרישה; חיבורים נכנסים לא מבוקשים מכתובות IP מקור שמחוץ ל-`allowed_ips` נזרקים). עמיתים המשמיטים `allowed_ips` משמרים את ההתנהגות הדו-כיוונית המקורית של מחסנית העמית.
+- שיוכי UDP לא מחוברים מנתבים כל דאטאגרם מרוחק לפי יעד בין השקעים הראשיים ושקעי העמית (יציאות המקור עשויות להשתנות בין מחסניות או משפחות IP); כתיבה לכתובות המנהרה המקומיות של נקודת קצה זו עצמה על גבי שיוך UDP מרוחק קיים נדחית.
+
+### יצירת תצורת Cloudflare WARP WireGuard
+
+באפשרותכם לרשום מכשיר Cloudflare WARP ולהדפיס מקטע JSON מוכן לשימוש של נקודת קצה `wireguard` באמצעות ה-CLI (המגדיר במפורש `mtu: 1280`, יציאת עמית ברירת מחדל `2408`, משמיט את `allowed_ips` כדי להשתמש במצב ניתוב ברירת מחדל, ומפענח את בתי `reserved` מתוך `client_id` כאשר הוא מסופק):
+
+```bash
+sing-box generate warp-wireguard --accept-tos
+```
+
+עבור נקודת קצה חיצונית של IPv6 (`-6`/`--ipv6`), רישיון WARP+ (`--license <key>`), או Cloudflare Zero Trust (`--jwt <token>`, סותר הדדית עם `--license`):
+
+```bash
+sing-box generate warp-wireguard -6 --accept-tos
+sing-box generate warp-wireguard --license <warp-plus-license> --accept-tos
+sing-box generate warp-wireguard --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+כברירת מחדל, הרישום הוא חסר מצב (stateless). העבירו `--account-file <path>` (הרשאות `0600` ב-Unix ו-DACL מוגן לבעלים בלבד ב-Windows) כדי לשמור אישורי גישה לצורך רענון תצורה עתידי, קישור רישיון, רוטציית מפתח/החלפת מנהרה (`--re-enroll`), או ביטול רישום המכשיר בענן (`--delete`):
+
+```bash
+# רישום ושמירת אישורי גישה
+sing-box generate warp-wireguard --account-file warp.json --accept-tos
+
+# שימוש חוזר בחשבון השמור להחלפת משפחת נקודת הקצה החיצונית, קישור WARP+ או שינוי שם
+sing-box generate warp-wireguard --account-file warp.json -6
+sing-box generate warp-wireguard --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# רוטציית מפתח WireGuard (או המרת קובץ חשבון MASQUE קיים ל-WireGuard)
+sing-box generate warp-wireguard --account-file warp.json --re-enroll
+
+# ביטול רישום המכשיר ב-Cloudflare ומחיקת קובץ החשבון המקומי
+sing-box generate warp-wireguard --account-file warp.json --delete
+```
+
+הפלט ב-`stdout` מכיל את המפתח הפרטי של נקודת הקצה ו-`--account-file` מכיל בנוסף את אסימון ה-bearer לניהול של Cloudflare — שמרו את שניהם בסודיות. כאשר Cloudflare מקצה רק כתובות מקומיות של IPv4 או רק של IPv6, חיוג למשפחת הכתובות שלא הוקצתה במחסנית מרחב המשתמש ידווח על כתובת מקומית חסרה.

@@ -22,10 +22,13 @@ title: NetBird
   "relay_dialer": {},
   "wireguard_dialer": {},
   "listen_port": 0,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
   "name": "",
   "mtu": 1280,
   "on_demand": false,
+  "inner_domain_resolver": "", // 或 {}
 
   ... // UDP NAT Fields
   ... // Dial Fields
@@ -91,6 +94,8 @@ WireGuard 預先共用金鑰。
 
 用於與其他對等端直接連線的[撥號欄位](/configuration/shared/dial/)。
 
+`wireguard_dialer.udp_gso` 控制直接對等點（peer）socket（以及 `wireguard_dialer.detour` UDP socket）的 UDP GSO，獨立於頂層 Dial 欄位。
+
 #### listen_port
 
 要監聽的 UDP 連接埠。
@@ -99,11 +104,39 @@ WireGuard 預先共用金鑰。
 
 與 `wireguard_dialer.detour` 衝突。
 
+#### tcp_congestion_control
+
+為此端點內部 Go TCP 堆疊中的本機傳送端選取壅塞控制演算法（包含衍生的 `exit_node` 出站）。
+
+可用值：`reno`、`cubic`、`bbr`。省略此欄位將使用預設值 BBR（在此分支版本中）。不支援空值與 `none`。
+
+僅影響由此端點內部 Go TCP 堆疊終止或發起的 TCP 連線。不會影響核心 TCP、於 L3 轉發的 TCP、UDP 或內部 QUIC。對等點（peer）可選取不同的演算法。
+
+無論 `system: false` 或 `system: true` 皆可使用，但僅適用於由內部 Go TCP 堆疊處理的連線。啟用系統介面不會讓此設定影響核心 TCP。
+
 #### system
 
 使用系統介面。
 
 需要特權，且不能與現有的系統介面衝突。
+
+目標為端點自身活動本機通道位址的流量會於本機處理（透過迴路/主機流程），而非經由通道傳回，且在離線或暫停時會撤銷擁有權。NetBird DNS 轉發器的 TCP/UDP 位址與連接埠繼續經由 NetBird 裝置堆疊處理，不會被一般本機自我存取劫持。遠端未連線的 UDP 關聯無法寫回一般本機通道位址（NetBird DNS 轉發器除外），且直接本機自我存取不會保留閒置的遠端活動租約。
+
+#### gso
+
+<Callout type="info">
+
+僅支援 Linux。
+
+</Callout>
+
+嘗試為系統介面啟用 generic segmentation offload。
+
+當 `system` 為 `true` 時預設啟用。設為 `false` 以停用。
+
+當 `system` 為 `false` 時，此選項無效。
+
+此選項控制系統介面。關於用於連線至對等點（peer）的 UDP socket，請參閱 `wireguard_dialer.udp_gso`（[Dial 欄位](/configuration/shared/dial/#udp_gso)）。
 
 #### name
 
@@ -121,6 +154,20 @@ WireGuard 預先共用金鑰。
 
 允許端點在必要時中斷連線。
 
+活動中的出站連線（包含衍生的 `exit_node` 標籤選項出站）、參照此端點的 [NetBird DNS 伺服器](/configuration/dns/server/netbird/) 正在處理的查詢，以及活動中的封包流量皆會延遲暫停直到閒置；裝置暫停不會強制喚醒。
+
+#### inner_domain_resolver
+
+設定用於解析通過 NetBird 通道之連線目標網域名稱的 DNS 解析器。
+
+當為 L3 轉發解析未解析的網域目標時，NetBird 的原生流程查閱（native flow lookup）亦會使用此解析器（較早不含 `route_only` 的 `resolve` 動作仍然優先）。
+
+此選項使用與 [domain_resolver](/configuration/shared/dial/#domain_resolver) 相同的格式。
+
+未設定時，將套用現有的 DNS 路由規則與預設 DNS。
+
+此選項不會影響管理/控制平面位址解析（其繼續使用撥號欄位中的 `domain_resolver`），亦不會影響來自對等點（peer）的 DNS 要求。
+
 ### UDP NAT 欄位
 
 詳情請參閱 [UDP NAT 欄位](/configuration/shared/udp-nat/)。
@@ -129,7 +176,7 @@ WireGuard 預先共用金鑰。
 
 <Callout type="info">
 
-NetBird 端點中的撥號欄位只控制其如何連線至控制平面。
+NetBird 端點中的撥號欄位（Dial Fields）控制其連線至控制平面的方式，而其頂層的 `domain_resolver` 也會由 `relay_dialer` 與 `wireguard_dialer` 繼承，除非這些巢狀撥號器自行指定了 `domain_resolver`。直接對等 UDP 連線（包含 `udp_gso`）透過 [wireguard_dialer](#wireguard_dialer) 設定，而中繼連線則透過 [relay_dialer](#relay_dialer) 設定。受支援的底層 Socket 會自動參與 eBPF 自我繞過。
 
 </Callout>
 

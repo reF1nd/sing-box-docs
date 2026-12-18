@@ -4,7 +4,15 @@ title: Clash API
 
 <Callout type="info" title="sing-box 1.15.0 இல் மாற்றங்கள்">
 
+- ➕ [external_ui_update_interval](#external_ui_update_interval)
 - ⚠️ [external_ui_download_detour](#external_ui_download_detour)
+
+</Callout>
+
+<Callout type="info" title="sing-box 1.14.0 இல் மாற்றங்கள்">
+
+- ➕ [external_ui_http_client](#external_ui_http_client)
+- ⏳ [external_ui_download_detour](#external_ui_download_detour)
 
 </Callout>
 
@@ -35,7 +43,8 @@ title: Clash API
   "external_controller": "127.0.0.1:9090",
   "external_ui": "",
   "external_ui_download_url": "",
-  "external_ui_download_detour": "", // அல்லது {}
+  "external_ui_http_client": "", // அல்லது {}
+  "external_ui_update_interval": "",
   "secret": "",
   "default_mode": "",
   "access_control_allow_origin": [],
@@ -43,6 +52,7 @@ title: Clash API
 
   // வழக்கொழிந்தது
 
+  "external_ui_download_detour": "", // அல்லது {}
   "store_mode": false,
   "store_selected": false,
   "store_fakeip": false,
@@ -70,9 +80,10 @@ title: Clash API
 
 ```json
 {
-  "external_controller": "0.0.0.0:9090",
-  "external_ui": "dashboard"
-  // "external_ui_download_detour": "direct"
+  "external_controller": "127.0.0.1:9090",
+  "external_ui": "dashboard",
+  "external_ui_http_client": "my-http-client",
+  "secret": "replace-with-a-long-secret"
 }
 ```
 
@@ -82,6 +93,14 @@ title: Clash API
 <Callout type="info">
 
 உள்ளடக்கம் ஒரே ஒரு உருப்படியாக இருக்கும்போது JSON அணி [] குறிச்சொல்லைத் தவிர்க்கலாம்
+
+</Callout>
+
+<Callout type="info" title="கண்காணிப்புத் திறன் API">
+
+[சோதனைக் கண்காணிப்புத் திறன்](/configuration/experimental/observability/) இயக்கப்படும்போது, அதன் பிரத்யேக
+`/observability/v1` HTTP API இந்தக் கட்டுப்படுத்தியில் (controller) ஏற்றப்பட்டு,
+அதே `secret` ஆல் பாதுகாக்கப்படுகிறது.
 
 </Callout>
 
@@ -101,7 +120,34 @@ RESTful வலை API கேட்கும் முகவரி. காலி�
 
 காலியாக இருந்தால் `https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip` பயன்படுத்தப்படும்.
 
+#### external_ui_http_client
+
+<Callout type="info" title="sing-box 1.14.0 முதல்" />
+
+வெளிப்புற UI ஐப் பதிவிறக்குவதற்கான HTTP கிளையன்ட்.
+
+விவரங்களுக்கு [HTTP கிளையன்ட் புலங்கள்](/configuration/shared/http-client/) பகுதியைப் பார்க்கவும்.
+
+காலியாக இருந்தால், இயல்புநிலை HTTP கிளையன்ட் பயன்படுத்தப்படும்: அதாவது
+[`route.default_http_client`](/configuration/route/#default_http_client) ஆல் தேர்ந்தெடுக்கப்பட்ட கிளையன்ட், அல்லது இயல்புநிலை டேக் குறிப்பிடப்படாவிட்டால் முதல் மேல்நிலை `http_clients` பதிவு.
+
+வெளிப்புற UI பதிவிறக்கம் இயக்கப்படும்போது, UI கோப்புகள் ஏற்கனவே இருந்தாலும் கூட தொடக்கத்தில் கிளையன்ட் கட்டமைப்பு சரிபார்க்கப்படும்.
+இந்தப் புலத்தை `external_ui_download_detour` உடன் இணைத்துப் பயன்படுத்த முடியாது.
+
+<Callout type="error" title="sing-box 1.14.0 இல் மறைமுக இயல்புநிலை வழக்கொழிந்தது">
+
+கிளையன்ட்டும் பழைய பதிவிறக்க detour உம் கட்டமைக்கப்படாவிட்டால், இயல்புநிலை வெளிச்செல்லும் இணைப்பைப் பயன்படுத்தும் மறைமுக HTTP கிளையன்ட்டிற்குப் பதிவிறக்கங்கள் ஃபால்பேக் ஆகும்.
+இந்த ஃபால்பேக் sing-box 1.14.0 இல் வழக்கொழிந்தது மற்றும் sing-box 1.16.0 இல் நீக்கப்படும். `http_clients` ஐ வரையறுக்கவும் அல்லது இந்தப் புலத்தை வெளிப்படையாகக் கட்டமைக்கவும்.
+
+</Callout>
+
 #### external_ui_download_detour
+
+<Callout type="error" title="sing-box 1.14.0 இல் வழக்கொழிந்தது">
+
+`external_ui_download_detour` ஆனது sing-box 1.14.0 இல் வழக்கொழிந்தது மற்றும் sing-box 1.16.0 இல் நீக்கப்படும்; அதற்குப் பதிலாக `external_ui_http_client` ஐப் பயன்படுத்தவும்.
+
+</Callout>
 
 <Callout type="info" title="sing-box 1.15.0 இல் மாற்றங்கள்">
 
@@ -111,7 +157,15 @@ RESTful வலை API கேட்கும் முகவரி. காலி�
 
 வெளிப்புற UI ஐப் பதிவிறக்குவதற்கான வெளிச்செல்லும் குறிச்சொல்.
 
-காலியாக இருந்தால் இயல்புநிலை வெளிச்செல்லும் இணைப்பு பயன்படுத்தப்படும்.
+#### external_ui_update_interval
+
+<Callout type="info" title="sing-box 1.15.0 முதல்" />
+
+வெளிப்புற UI க்கான புதுப்பிப்பு இடைவெளி. இயல்புநிலையில் முடக்கப்பட்டுள்ளது (தானியங்கிப் புதுப்பிப்புகளை முடக்க இந்தப் புலத்தைத் தவிர்க்கவும் அல்லது `0` / `0s` என அமைக்கவும்).
+
+குறைந்தபட்ச இடைவெளி ஒரு மணி நேரம்.
+
+`cache_file.enabled` இயக்கப்பட்டிருக்கும்போது, `external_ui_download_url` ஐ மாற்றுவது வெளிப்புற UI ஐ மீண்டும் பதிவிறக்கச் செய்யும்.
 
 #### secret
 

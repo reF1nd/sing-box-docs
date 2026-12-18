@@ -31,13 +31,15 @@ title: NetBird
 
 Das Tag des [NetBird-Endpunkts](/configuration/endpoint/netbird/).
 
+Laufende Anfragen dieses DNS-Servers halten ein `on_demand`-Aktivitäts-Lease auf dem referenzierten Endpunkt, wecken ihn bei Bedarf auf (sofern das Gerät nicht pausiert ist) und verzögern die Aussetzung, bis aktive Anfragen abgeschlossen sind.
+
 #### accept_default_resolvers
 
 Verwendet Nameserver ohne Match-Domains für andere Anfragen.
 
 #### accept_search_domain
 
-Probiert beim Auflösen eines einteiligen Namens die Suchdomänen der Reihe nach aus.
+Probiert bei der Auflösung eines Single-Label-Namens der Reihe nach jede Suchdomain gemäß der aktiven, von NetBird angekündigten Suchdomain-Kette aus.
 
 ### Beispiel [#example]
 

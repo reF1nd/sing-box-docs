@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ title: URLTest
 
 </Callout>
 
-**Zorunlu**
-
 Sınanacak giden bağlantı etiketlerinin listesi.
+
+#### providers
+
+Test edilecek [Sağlayıcı](/configuration/provider/) etiketlerinin listesi.
+
+#### exclude
+
+`providers` düğümlerini filtrelemek için hariç tutma düzenli ifadesi.
+
+#### include
+
+`providers` düğümlerini filtrelemek için dahil etme düzenli ifadesi.
 
 #### url
 
@@ -57,6 +78,26 @@ Milisaniye cinsinden sınama toleransı. Boş bırakılırsa `50` kullanılır.
 #### idle_timeout
 
 Boşta kalma zaman aşımı. Boş bırakılırsa `30m` kullanılır.
+
+#### use_all_providers
+
+Test için tüm sağlayıcıların kullanılıp kullanılmayacağı. Boş bırakılırsa `false` kullanılır.
+
+#### fallback
+
+Geri dönüş seçimi yapılandırması.
+
+Etkinleştirildiğinde, en düşük gecikmeye sahip giden yerine yapılandırma sırasındaki ilk kullanılabilir giden seçilir.
+
+##### fallback.enabled
+
+Geri dönüş seçimini etkinleştirin.
+
+##### fallback.max_delay
+
+Kabul edilebilir maksimum gecikme (süre, örneğin `"1s"` veya `"500ms"`).
+
+Gecikmesi bu değeri aşan bir giden atlanır. Kullanılabilir tüm gidenler bu değeri aşarsa, atlanan gidenler arasından en düşük gecikmeye sahip olanı seçilir.
 
 #### interrupt_exist_connections
 

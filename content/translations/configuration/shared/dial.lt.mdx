@@ -22,6 +22,7 @@ title: Dial laukai
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ➕ [tcp_keep_alive](#tcp_keep_alive)
 - ➕ [tcp_keep_alive_interval](#tcp_keep_alive_interval)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 - ➕ [bind_address_no_port](#bind_address_no_port)
 
 </Callout>
@@ -61,6 +62,8 @@ title: Dial laukai
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
 
   "domain_resolver": "", // arba {}
@@ -93,7 +96,7 @@ Kai turinys yra tik vienas elementas, JSON masyvo [] žymės galima nenurodyti
 
 Aukštesnio lygio (upstream) išeinančiojo ryšio žymė.
 
-Įjungus, visi kiti laukai bus ignoruojami.
+Jei įjungta, kiti lizdo rinkimo laukai nepaisomi. `udp_gso` vis tiek taikomas šio išeinančio srauto pačiam quic-go transportui, Tailscale ir NetBird `wireguard_dialer` UDP aplinkkeliams bei Tailcat UDP lizdams.
 
 #### bind_interface
 
@@ -203,6 +206,22 @@ Numatytoji reikšmė – `5m`.
 TCP keep-alive intervalas.
 
 Numatytoji reikšmė – `75s`.
+
+#### tcp_keep_alive_count
+
+TCP keep-alive zondavimo bandymų skaičius.
+
+Naudoja numatytąją sistemos reikšmę, jei nenustatyta arba nustatyta į `0`.
+
+#### udp_gso
+
+Leidžia bendrąjį segmentavimo iškrovimą (GSO) UDP siuntimams į nuotolinius adresus šiame išeinančiame sraute, įskaitant quic-go pagrįstus QUIC transportus, WireGuard galinius taškus, Tailscale ir NetBird `wireguard_dialer` lizdus bei Tailcat UDP lizdus.
+
+Praleidus šį lauką arba nustačius `true`, išlieka automatinis aptikimas. Nustačius `false`, siuntimo segmentavimas išjungiamas, išsaugant įprastus paketinius UDP siuntimus ir gavimus. Tai nevaldo gavimo pusės GRO ar TUN `gso` parinkties. Protokolai, naudojantys kitus tinklo variklius, šia parinktimi nevaldomi.
+
+`SING_BOX_DISABLE_GSO=true`, nuskaitomas proceso paleidimo metu, globaliai išjungia GSO sing UDP, quic-go, WireGuard, Tailscale ir NetBird. `QUIC_GO_DISABLE_GSO=true` toliau išjungia GSO tik quic-go. `udp_gso: true` negali apeiti šių draudimų ar platformos apribojimų.
+
+Naudojant `detour`, aukštesnio lygio išeinantis srautas, kuris sukuria faktinį UDP lizdą, valdo jo GSO politiką. Ši parinktis vis tiek gali išjungti dabartinio išeinančio srauto paties quic-go transportą arba Tailscale/NetBird `wireguard_dialer` UDP aplinkkelį. Tailscale ir NetBird galiniams taškams tiesioginį lygiaverčių mazgų UDP GSO valdo tik `wireguard_dialer.udp_gso` (ne aukščiausio lygio Dial Fields); Tailcat visada sukuria savo UDP lizdus tiesiogiai, todėl jo aukščiausio lygio `udp_gso` galioja nepriklausomai nuo `detour`.
 
 #### udp_fragment
 

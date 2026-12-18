@@ -21,7 +21,14 @@ title: Selector
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "default": "proxy-c",
+  "use_all_providers": false,
   "interrupt_exist_connections": false
 }
 ```
@@ -42,9 +49,23 @@ title: Selector
 
 </Callout>
 
-**必填**
-
 供選擇的出站標籤列表。
+
+#### providers
+
+要選取的[訂閱提供者](/configuration/provider/)標籤清單。
+
+#### use_all_providers
+
+包含來自所有訂閱提供者的出站。預設為 `false`。
+
+#### exclude
+
+用於過濾 `providers` 節點的排除正則表達式。排除表達式的優先權高於包含表達式。
+
+#### include
+
+用於過濾 `providers` 節點的包含正則表達式。
 
 #### default
 
@@ -54,7 +75,11 @@ title: Selector
 
 </Callout>
 
-預設的出站標籤。若為空，則使用第一個出站。
+啟動時要選取的出站。對於訂閱提供者成員，請使用其完整標籤，例如 `provider-a/node-1`。該訂閱提供者必須屬於此群組，且該成員必須通過 `include` 與 `exclude` 過濾條件。
+
+透過 API 選取或從[快取檔案](/configuration/experimental/cache-file/)還原的成員在可用時優先使用。否則選擇器會使用 `default`，若 `default` 為空則使用第一個成員。若所有訂閱提供者載入後仍找不到已設定的訂閱提供者成員，選擇器會記錄警告並套用相同的回退機制。沒有可用成員的群組會使用 `Compatible`。
+
+啟動後，訂閱提供者更新會保留仍然可用的目前選擇。若之前顯式選取的成員重新出現，該選擇會再次生效。
 
 #### interrupt_exist_connections
 

@@ -16,6 +16,7 @@ title: DNS sobre HTTP3 (DoH3)
         "server_port": 443,
         
         "path": "",
+        "method": "",
         "headers": {},
         
         "tls": {},
@@ -55,6 +56,14 @@ A porta do servidor DNS.
 O caminho do servidor DNS.
 
 `/dns-query` é usado por padrão.
+
+#### method
+
+O método HTTP do servidor DNS.
+
+Apenas `GET` e `POST` são compatíveis.
+
+`POST` será usado por padrão.
 
 #### headers
 

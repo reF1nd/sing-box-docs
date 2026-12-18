@@ -5,7 +5,7 @@ title: WireGuard
 <Callout type="info" title="Ændringer i sing-box 1.15.0">
 
 - ➕ [peers.tag](#peerstag)
-- ⏳ [peers.allowed_ips](#peersallowed_ips)
+- ➕ [peers.allowed_ips](#peersallowed_ips) (bevares i reF1nd-forken med understøttelse af blandede peer-tags)
 - ➕ [on_demand](#on_demand)
 - ➕ [Tag-indstillinger](#tag-options)
 
@@ -26,24 +26,24 @@ title: WireGuard
   "type": "wireguard",
   "tag": "wg-ep",
   
+  // "tcp_congestion_control": "bbr",
   "system": false,
   "name": "",
+  "gso": false,
   "mtu": 1408,
   "address": [],
   "private_key": "",
   "listen_port": 10000,
   "peers": [
     {
-      "tag": "",
+      "tag": "peer-a",
       "address": "127.0.0.1",
       "port": 10001,
       "public_key": "",
       "pre_shared_key": "",
+      "allowed_ips": ["10.1.0.0/16"],
       "persistent_keepalive_interval": 0,
-      "reserved": [0, 0, 0],
-
-      // Forældet
-      "allowed_ips": []
+      "reserved": [0, 0, 0]
     }
   ],
 
@@ -51,6 +51,7 @@ title: WireGuard
 
   "workers": 0,
   "on_demand": false,
+  "inner_domain_resolver": "", // eller {}
  
   ... // Dial-felter
 }
@@ -64,15 +65,45 @@ Du kan udelade JSON-array-klammerne `[]`, når indholdet kun består af ét elem
 
 ### Felter [#fields]
 
+#### tcp_congestion_control
+
+Vælger overbelastningskontrol for den lokale afsender i dette slutpunkts interne Go TCP-stak.
+
+Tilgængelige værdier: `reno`, `cubic`, `bbr`. Hvis feltet udelades, bruges standardværdien BBR (i denne fork). Tomme værdier og `none` understøttes ikke.
+
+Påvirker kun TCP-forbindelser, der termineres eller initieres af dette slutpunkts interne Go TCP-stak. Det påvirker ikke kerne-TCP, TCP videresendt på L3, UDP eller indre QUIC. Peers kan vælge forskellige algoritmer. Indstillingen påvirker kun data, der sendes af dette slutpunkt: uploads over TCP-forbindelser, som det initierer gennem tunnelen, og – når peers router trafik gennem dette slutpunkt – TCP-data, som dets interne stak sender tilbage til disse peers.
+
+Tilladt med både `system: false` og `system: true`, men gælder kun for forbindelser, der håndteres af den interne Go TCP-stak. Aktivering af systemgrænsefladen får ikke denne indstilling til at påvirke kerne-TCP.
+
+Ændring af algoritme garanterer ikke højere gennemstrømning; test på den faktiske netværkssti.
+
 #### system
 
 Brug systemgrænseflade.
 
 Kræver forhøjede rettigheder og må ikke være i konflikt med eksisterende systemgrænseflader.
 
+Til L3-netværk med flere peers, hvor peers direkte når tjenester, der er bundet til dette slutpunkts WireGuard-grænsefladeadresser (og bevarer hver peers reelle tunnelkilde-IP), skal du konfigurere eksplicitte `peers[].allowed_ips` for disse peers, så matchede indgående pakker leveres direkte til systemgrænsefladen i stedet for at blive omdirigeret til en userspace-peer-stak.
+
 #### name
 
 Tilpasset grænsefladenavn til systemgrænseflade.
+
+#### gso
+
+<Callout type="info">
+
+Understøttes kun på Linux.
+
+</Callout>
+
+Forsøg at aktivere generisk segmenteringsaflastning (generic segmentation offload) for systemgrænsefladen.
+
+Aktiveret som standard, når `system` er `true`. Sæt til `false` for at deaktivere.
+
+Denne indstilling har ingen effekt, når `system` er `false`.
+
+Dette styrer systemgrænsefladen. For den UDP-socket, der bruges til at nå peers, se `udp_gso` i [Dial-felter](/configuration/shared/dial/#udp_gso).
 
 #### mtu
 
@@ -109,9 +140,9 @@ Liste over WireGuard-peers.
 
 <Callout type="info" title="Siden sing-box 1.15.0" />
 
-Peerens tag.
+Peerens tag, som bruges af [Tag-indstillinger](#tag-options) (`peer`) til eksplicit at vælge en peer i udgående referencer.
 
-Konflikt med `allowed_ips`.
+Skal være ikke-tomt, når det angives, og unikt inden for slutpunktet. Kan konfigureres sammen med [peers.allowed_ips](#peersallowed_ips). I eksplicit routingtilstand (når en peer angiver `allowed_ips`) skal peers, der udelader `allowed_ips`, konfigurere et ikke-tomt `tag`.
 
 #### peers.address
 
@@ -133,14 +164,17 @@ Foruddelt nøgle for WireGuard-peer.
 
 #### peers.allowed_ips
 
-<Callout type="error" title="Forældet i sing-box 1.15.0">
+<Callout type="info" title="Bevares i reF1nd-forken">
 
-`allowed_ips` er forældet og fjernes i sing-box 1.17.0,
-se [Migrering](/migration/#migrate-wireguard-allowed-ips).
+I modsætning til upstream sing-box 1.15.0 (som markerer `allowed_ips` som forældet med henblik på fjernelse i 1.17.0) bevarer reF1nd-forken permanent `peers[].allowed_ips` uden forældelsesadvarsel og understøtter at blande det med [peers.tag](#peerstag) inden for det samme slutpunkt. Se [WireGuard tilladte IP'er og peervalg](/migration/#migrate-wireguard-allowed-ips).
 
 </Callout>
 
-Tilladte IP-adresser for WireGuard.
+Liste over IP-præfikser, der routes til og accepteres fra denne peer (CryptoKey Routing, længste præfiksmatch).
+
+- **Alle peers udelader `allowed_ips`** (upstream-kompatibel tilstand): Den første peer modtager automatisk `0.0.0.0/0` og `::/0`, og efterfølgende peers bruger uafhængige userspace-peer-stakke.
+- **Mindst én peer angiver ikke-tomme `allowed_ips`** (eksplicit / blandet routingtilstand): Den første peer modtager ikke længere implicitte standardruter. Peers med `allowed_ips` deltager i den primære tunnelroutingtabel (herunder levering til `system: true`-grænsefladen og `preferred_by`-matchning); peers, der udelader `allowed_ips`, skal angive et ikke-tomt `tag` og fungerer som rene tag-valgte udgående peers.
+- En peer kan angive både `allowed_ips` og `tag`. Eksplicitte tomme arrays (`allowed_ips: []`) eller `null` afvises.
 
 #### peers.persistent_keepalive_interval
 
@@ -163,6 +197,18 @@ Antallet af CPU-kerner bruges som standard.
 <Callout type="info" title="Siden sing-box 1.15.0" />
 
 Tillad, at slutpunktet afbrydes efter behov.
+
+#### inner_domain_resolver
+
+Angiv den DNS-resolver, der bruges til at opslå destinationsdomænenavne for forbindelser, der passerer gennem WireGuard-tunnelen.
+
+Den bruges også til at opslå ikke-opslåede domænedestinationer, når dette slutpunkt vælges til L3-videresendelse.
+
+Denne indstilling bruger samme format som [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Når den ikke er angivet, gælder de eksisterende DNS-routingregler og standard-DNS.
+
+Denne indstilling påvirker ikke opslag af WireGuard-peeradressen, som fortsat bruger `domain_resolver` fra dial-felterne.
 
 ### UDP NAT-felter [#udp-nat-fields]
 
@@ -188,4 +234,44 @@ Se [Tag-indstillinger](/configuration/shared/tag-options/) for anvendelse.
 
 Tagget for den peer, der skal bruges.
 
-Den første peer bruges som standard.
+Når alle peers udelader `allowed_ips`, router udeladelse af `peer` som standard gennem den første peer. Når eksplicitte `allowed_ips` er konfigureret, router almindelige udgående referencer via slutpunktets eksplicitte `allowed_ips`-tabel, mens angivelse af `peer` router ikke-lokale destinationer dynamisk pr. opslået destinations-IP (trafik rettet mod dette slutpunkts egne aktive tunneladresser håndteres stadig lokalt først):
+
+- Destinationer, der ejes af den valgte peer i slutpunktets `allowed_ips`-tabel med længste præfiksmatch, bruger den primære tunnelenhed (herunder `system: true`).
+- Andre eksterne destinationer (umatchede eller ejet af en anden peer) bruger den pågældende peers uafhængige userspace-stak.
+- For peers, der konfigurerer både `allowed_ips` og `tag`, er deres uafhængige userspace-stak begrænset til **kun udgående** (oprettes først efter behov (lazy); uopfordrede indgående forbindelser fra kilde-IP'er uden for `allowed_ips` kasseres). Peers, der udelader `allowed_ips`, bevarer upstreams tovejs peer-stak-adfærd.
+- Ikke-forbundne UDP-associationer router hvert eksterne datagram pr. destination på tværs af primære sockets og peer-sockets (kildeporte kan variere mellem stakke eller IP-familier); skrivning til dette slutpunkts egne lokale tunneladresser over en etableret ekstern UDP-association afvises.
+
+### Generering af en Cloudflare WARP WireGuard-konfiguration
+
+Du kan registrere en Cloudflare WARP-enhed og udskrive et brugsklart `wireguard`-slutpunkt som JSON-uddrag via CLI (som eksplicit sætter `mtu: 1280`, standard peer-port `2408`, udelader `allowed_ips` for at bruge standard routingtilstand og afkoder `reserved`-byte fra `client_id`, når det angives):
+
+```bash
+sing-box generate warp-wireguard --accept-tos
+```
+
+Til ydre IPv6-slutpunkt (`-6`/`--ipv6`), WARP+-licens (`--license <key>`) eller Cloudflare Zero Trust (`--jwt <token>`, gensidigt udelukkende med `--license`):
+
+```bash
+sing-box generate warp-wireguard -6 --accept-tos
+sing-box generate warp-wireguard --license <warp-plus-license> --accept-tos
+sing-box generate warp-wireguard --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Registrering er som standard tilstandsløs. Angiv `--account-file <path>` (`0600`-rettigheder på Unix og en beskyttet DACL kun for ejeren på Windows) for at gemme legitimationsoplysninger til senere konfigurationsopdatering, licenstilknytning, nøglerotation/tunnelskift (`--re-enroll`) eller afmelding af enheden i skyen (`--delete`):
+
+```bash
+# Registrer og gem legitimationsoplysninger
+sing-box generate warp-wireguard --account-file warp.json --accept-tos
+
+# Genbrug gemt konto til at skifte ydre slutpunktsfamilie, knytte WARP+ eller omdøbe
+sing-box generate warp-wireguard --account-file warp.json -6
+sing-box generate warp-wireguard --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Roter WireGuard-nøgle (eller skift en eksisterende MASQUE-kontofil til WireGuard)
+sing-box generate warp-wireguard --account-file warp.json --re-enroll
+
+# Afmeld enheden på Cloudflare og slet den lokale kontofil
+sing-box generate warp-wireguard --account-file warp.json --delete
+```
+
+`stdout` indeholder slutpunktets private nøgle, og `--account-file` indeholder derudover Cloudflares bearer-token til administration – hold begge fortrolige. Når Cloudflare kun tildeler lokale IPv4- eller kun IPv6-adresser, vil opkald til den ikke-tildelte adressefamilie på userspace-stakken rapportere en manglende lokal adresse.

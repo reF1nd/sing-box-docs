@@ -20,6 +20,8 @@ A saída `direct` envia os pedidos diretamente.
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Campos de marcação
 }
@@ -47,6 +49,21 @@ Os campos de substituição de destino estão obsoletos no sing-box 1.11.0 e ser
 
 Substitui a porta de destino da ligação.
 
+#### direct_domain_strategy
+
+Valores disponíveis: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (ou vazio / `as_is` para manter os endereços tal como estão).
+
+Controla a ordenação ou filtragem da família de endereços IP ao marcar através desta saída `direct`. Se os endereços de destino ainda não estiverem resolvidos, os destinos de domínio são resolvidos primeiro através de `domain_resolver` (ou do DNS predefinido); `prefer_ipv4` / `prefer_ipv6` reordenam os endereços de forma estável por família, enquanto `ipv4_only` / `ipv6_only` filtram os endereços e falham se nenhum corresponder.
+
+#### proxy_protocol
+
+Escreve [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) no cabeçalho da ligação.
+
+O valor do protocolo pode ser `1` ou `2`.
+
 ### Campos de marcação
+
+O campo `domain_resolver` também é utilizado para resolver destinos de domínio não resolvidos
+quando Direct é selecionado para reencaminhamento ICMP L3.
 
 Consulte [Campos de marcação](/configuration/shared/dial/) para obter mais detalhes.

@@ -2,9 +2,9 @@
 title: WireGuard
 ---
 
-<Callout type="error" title="sing-box 1.11.0 میں فرسودہ">
+<Callout type="error" title="sing-box 1.13.0 میں ہٹا دیا گیا">
 
-WireGuard آؤٹ باؤنڈ فرسودہ ہو چکا ہے اور sing-box 1.13.0 میں ہٹا دیا جائے گا، [منتقلی](/migration/#migrate-wireguard-outbound-to-endpoint) دیکھیں۔
+WireGuard آؤٹ باؤنڈ sing-box 1.11.0 میں فرسودہ ہوا تھا اور sing-box 1.13.0 میں ہٹا دیا گیا۔ اس کے بجائے [WireGuard اینڈ پوائنٹ](/configuration/endpoint/wireguard/) استعمال کریں (جہاں `gso` جیسے اختیارات کی حمایت کی جاتی ہے)، اور [منتقلی](/migration/#migrate-wireguard-outbound-to-endpoint) دیکھیں۔
 
 </Callout>
 
@@ -90,7 +90,7 @@ WireGuard آؤٹ باؤنڈ فرسودہ ہو چکا ہے اور sing-box 1.13.0
 
 <Callout type="error" title="sing-box 1.11.0 میں فرسودہ">
 
-دستیاب ہونے پر GSO خودکار طور پر فعال ہو جائے گا۔
+دستیاب ہونے پر GSO خودکار طور پر فعال ہو جاتا ہے۔ WireGuard آؤٹ باؤنڈ sing-box 1.13.0 میں ہٹا دیا گیا تھا؛ اس کے بجائے [WireGuard اینڈ پوائنٹ](/configuration/endpoint/wireguard/) پر `gso` ترتیب دیں۔
 
 </Callout>
 

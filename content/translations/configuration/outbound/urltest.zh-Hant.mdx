@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ title: URLTest
 
 </Callout>
 
-**必填**
-
 用於測試的出站標籤清單。
+
+#### providers
+
+要測試的 [訂閱提供者](/configuration/provider/) 標籤清單。
+
+#### exclude
+
+用於篩選 `providers` 節點的排除正規表示式。
+
+#### include
+
+用於篩選 `providers` 節點的包含正規表示式。
 
 #### url
 
@@ -57,6 +78,26 @@ title: URLTest
 #### idle_timeout
 
 閒置逾時。若為空，則使用 `30m`。
+
+#### use_all_providers
+
+是否使用所有訂閱提供者進行測試。若留空則使用 `false`。
+
+#### fallback
+
+回退選取設定。
+
+啟用後，會依設定順序選取第一個可用的出站，而非選取延遲最低的出站。
+
+##### fallback.enabled
+
+啟用回退選取。
+
+##### fallback.max_delay
+
+可接受的最大延遲（持續時間格式，例如 `"1s"` 或 `"500ms"`）。
+
+延遲超過此值的出站會被略過。若所有可用出站皆超過此值，則會選取被略過出站中延遲最低的一個。
 
 #### interrupt_exist_connections
 

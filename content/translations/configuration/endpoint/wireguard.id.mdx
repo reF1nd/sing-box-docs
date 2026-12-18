@@ -5,7 +5,7 @@ title: WireGuard
 <Callout type="info" title="Perubahan di sing-box 1.15.0">
 
 - ➕ [peers.tag](#peerstag)
-- ⏳ [peers.allowed_ips](#peersallowed_ips)
+- ➕ [peers.allowed_ips](#peersallowed_ips) (dipertahankan di fork reF1nd dengan dukungan campuran tag peer)
 - ➕ [on_demand](#on_demand)
 - ➕ [Opsi Tag](#tag-options)
 
@@ -26,24 +26,24 @@ title: WireGuard
   "type": "wireguard",
   "tag": "wg-ep",
   
+  // "tcp_congestion_control": "bbr",
   "system": false,
   "name": "",
+  "gso": false,
   "mtu": 1408,
   "address": [],
   "private_key": "",
   "listen_port": 10000,
   "peers": [
     {
-      "tag": "",
+      "tag": "peer-a",
       "address": "127.0.0.1",
       "port": 10001,
       "public_key": "",
       "pre_shared_key": "",
+      "allowed_ips": ["10.1.0.0/16"],
       "persistent_keepalive_interval": 0,
-      "reserved": [0, 0, 0],
-
-      // Usang
-      "allowed_ips": []
+      "reserved": [0, 0, 0]
     }
   ],
 
@@ -51,6 +51,7 @@ title: WireGuard
 
   "workers": 0,
   "on_demand": false,
+  "inner_domain_resolver": "", // atau {}
  
   ... // Field Dial
 }
@@ -64,15 +65,45 @@ Anda dapat mengabaikan tanda JSON Array `[]` apabila isinya hanya satu item.
 
 ### Field [#fields]
 
+#### tcp_congestion_control
+
+Memilih pengendali kongesti untuk pengirim lokal di stack TCP Go internal endpoint ini.
+
+Nilai yang tersedia: `reno`, `cubic`, `bbr`. Mengabaikan bidang ini menggunakan nilai default, BBR (di fork ini). Nilai kosong dan `none` tidak didukung.
+
+Hanya memengaruhi koneksi TCP yang diterminasi atau diinisiasi oleh stack TCP Go internal endpoint ini. Tidak memengaruhi TCP kernel, TCP yang diteruskan pada L3, UDP, atau QUIC bagian dalam. Peer dapat memilih algoritma yang berbeda. Pengaturan ini hanya memengaruhi data yang dikirim oleh endpoint ini: unggahan melalui koneksi TCP yang diinisiasinya lewat tunnel dan, saat peer merutekan lalu lintas melalui endpoint ini, data TCP yang dikirim kembali oleh stack internalnya ke peer tersebut.
+
+Diizinkan baik dengan `system: false` maupun `system: true`, tetapi hanya berlaku untuk koneksi yang ditangani oleh stack TCP Go internal. Mengaktifkan antarmuka sistem tidak membuat pengaturan ini memengaruhi TCP kernel.
+
+Mengubah algoritma tidak menjamin throughput yang lebih tinggi; uji pada jalur jaringan yang sebenarnya.
+
 #### system
 
 Menggunakan antarmuka sistem.
 
 Memerlukan hak akses dan tidak boleh bertentangan dengan antarmuka sistem yang ada.
 
+Untuk jaringan L3 multi-peer di mana peer langsung menjangkau layanan yang terikat pada alamat antarmuka WireGuard endpoint ini (mempertahankan IP sumber tunnel asli dari setiap peer), konfigurasikan `peers[].allowed_ips` eksplisit untuk peer tersebut sehingga paket masuk yang cocok dikirim langsung ke antarmuka sistem alih-alih dialihkan ke stack peer userspace.
+
 #### name
 
 Nama antarmuka kustom untuk antarmuka sistem.
+
+#### gso
+
+<Callout type="info">
+
+Hanya didukung di Linux.
+
+</Callout>
+
+Mencoba mengaktifkan generic segmentation offload untuk antarmuka sistem.
+
+Diaktifkan secara default saat `system` bernilai `true`. Atur ke `false` untuk menonaktifkan.
+
+Opsi ini tidak berpengaruh saat `system` bernilai `false`.
+
+Opsi ini mengontrol antarmuka sistem. Untuk socket UDP yang digunakan untuk menjangkau peer, lihat `udp_gso` di [Field Dial](/configuration/shared/dial/#udp_gso).
 
 #### mtu
 
@@ -109,9 +140,9 @@ Daftar peer WireGuard.
 
 <Callout type="info" title="Sejak sing-box 1.15.0" />
 
-Tag peer.
+Tag dari peer, digunakan oleh [Opsi Tag](#tag-options) (`peer`) untuk memilih peer secara eksplisit dalam referensi keluar.
 
-Bertentangan dengan `allowed_ips`.
+Harus tidak kosong jika ada dan unik di dalam endpoint. Dapat dikonfigurasi bersama dengan [peers.allowed_ips](#peersallowed_ips). Dalam mode perutean eksplisit (saat ada peer yang menentukan `allowed_ips`), peer yang tidak menyertakan `allowed_ips` harus mengonfigurasi `tag` yang tidak kosong.
 
 #### peers.address
 
@@ -133,14 +164,17 @@ Kunci pra-berbagi peer WireGuard.
 
 #### peers.allowed_ips
 
-<Callout type="error" title="Tidak lagi digunakan di sing-box 1.15.0">
+<Callout type="info" title="Dipertahankan di fork reF1nd">
 
-`allowed_ips` sudah tidak lagi digunakan dan akan dihapus di sing-box 1.17.0,
-lihat [Migrasi](/migration/#migrate-wireguard-allowed-ips).
+Berbeda dengan upstream sing-box 1.15.0 (yang menghentikan penggunaan `allowed_ips` untuk dihapus di 1.17.0), fork reF1nd secara permanen mempertahankan `peers[].allowed_ips` tanpa peringatan deprecation dan mendukung pencampurannya dengan [peers.tag](#peerstag) dalam endpoint yang sama. Lihat [IP yang diizinkan dan pemilihan peer WireGuard](/migration/#migrate-wireguard-allowed-ips).
 
 </Callout>
 
-IP yang diizinkan untuk WireGuard.
+Daftar prefiks IP yang dirutekan ke dan diterima dari peer ini (CryptoKey Routing, kecocokan prefiks terpanjang).
+
+- **Semua peer tidak menyertakan `allowed_ips`** (mode kompatibel upstream): peer pertama secara otomatis menerima `0.0.0.0/0` dan `::/0`, dan peer berikutnya menggunakan stack peer userspace independen.
+- **Ada peer yang menentukan `allowed_ips` tidak kosong** (mode perutean eksplisit / campuran): peer pertama tidak lagi menerima rute default implisit. Peer dengan `allowed_ips` berpartisipasi dalam tabel perutean tunnel utama (termasuk pengiriman antarmuka `system: true` dan pencocokan `preferred_by`); peer yang tidak menyertakan `allowed_ips` harus mengatur `tag` yang tidak kosong dan bertindak sebagai peer keluar murni berbasis tag.
+- Sebuah peer dapat menentukan `allowed_ips` dan `tag` sekaligus. Array kosong eksplisit (`allowed_ips: []`) atau `null` ditolak.
 
 #### peers.persistent_keepalive_interval
 
@@ -163,6 +197,18 @@ Jumlah CPU digunakan secara default.
 <Callout type="info" title="Sejak sing-box 1.15.0" />
 
 Mengizinkan endpoint diputus koneksinya saat diperlukan.
+
+#### inner_domain_resolver
+
+Atur resolver DNS yang digunakan untuk meresolusi nama domain tujuan dari koneksi yang melewati tunnel WireGuard.
+
+Opsi ini juga digunakan untuk meresolusi tujuan domain yang belum diresolusi saat endpoint ini dipilih untuk penerusan L3.
+
+Opsi ini menggunakan format yang sama dengan [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Jika tidak diatur, aturan perutean DNS yang ada dan DNS default akan berlaku.
+
+Opsi ini tidak memengaruhi resolusi alamat peer WireGuard, yang tetap menggunakan `domain_resolver` dari Field Dial.
 
 ### Field UDP NAT [#udp-nat-fields]
 
@@ -188,4 +234,44 @@ Lihat [Opsi Tag](/configuration/shared/tag-options/) untuk penggunaannya.
 
 Tag peer yang akan digunakan.
 
-Peer pertama digunakan secara default.
+Saat semua peer tidak menyertakan `allowed_ips`, tidak menyertakan `peer` akan merutekan melalui peer pertama secara default. Saat `allowed_ips` eksplisit dikonfigurasi, referensi keluar biasa melakukan perutean melalui tabel `allowed_ips` eksplisit milik endpoint, sedangkan menentukan `peer` merutekan tujuan non-lokal secara dinamis per IP tujuan yang diresolusi (lalu lintas yang menargetkan alamat tunnel aktif milik endpoint ini sendiri tetap ditangani secara lokal terlebih dahulu):
+
+- Tujuan yang dimiliki oleh peer yang dipilih dalam tabel `allowed_ips` prefiks terpanjang milik endpoint menggunakan perangkat tunnel utama (termasuk `system: true`).
+- Tujuan jarak jauh lainnya (tidak cocok atau dimiliki oleh peer lain) menggunakan stack userspace independen dari peer tersebut.
+- Untuk peer yang mengonfigurasi `allowed_ips` dan `tag`, stack userspace independennya dibatasi **khusus keluar** (dibuat secara malas sesuai kebutuhan; koneksi masuk yang tidak diminta dari IP sumber di luar `allowed_ips` dijatuhkan). Peer yang tidak menyertakan `allowed_ips` mempertahankan perilaku stack peer dua arah dari upstream.
+- Asosiasi UDP yang tidak terhubung merutekan setiap datagram jarak jauh per tujuan di antara socket utama dan peer (port sumber dapat berbeda antar stack atau keluarga IP); menulis ke alamat tunnel lokal milik endpoint ini sendiri melalui asosiasi UDP jarak jauh yang sudah terbentuk akan ditolak.
+
+### Membuat konfigurasi Cloudflare WARP WireGuard
+
+Anda dapat mendaftarkan perangkat Cloudflare WARP dan mencetak cuplikan JSON endpoint `wireguard` siap pakai melalui CLI (mengatur `mtu: 1280` secara eksplisit, port peer default `2408`, tidak menyertakan `allowed_ips` untuk menggunakan mode perutean default, dan mendekode byte `reserved` dari `client_id` jika tersedia):
+
+```bash
+sing-box generate warp-wireguard --accept-tos
+```
+
+Untuk endpoint luar IPv6 (`-6`/`--ipv6`), lisensi WARP+ (`--license <key>`), atau Cloudflare Zero Trust (`--jwt <token>`, saling eksklusif dengan `--license`):
+
+```bash
+sing-box generate warp-wireguard -6 --accept-tos
+sing-box generate warp-wireguard --license <warp-plus-license> --accept-tos
+sing-box generate warp-wireguard --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Secara default, pendaftaran bersifat stateless. Berikan `--account-file <path>` (izin `0600` di Unix dan DACL terproteksi khusus pemilik di Windows) untuk menyimpan kredensial guna penyegaran konfigurasi nanti, pengikatan lisensi, rotasi kunci/pengalihan tunnel (`--re-enroll`), atau pembatalan pendaftaran perangkat cloud (`--delete`):
+
+```bash
+# Daftarkan dan simpan kredensial
+sing-box generate warp-wireguard --account-file warp.json --accept-tos
+
+# Gunakan kembali akun tersimpan untuk beralih keluarga endpoint luar, mengikat WARP+, atau mengganti nama
+sing-box generate warp-wireguard --account-file warp.json -6
+sing-box generate warp-wireguard --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Putar kunci WireGuard (atau ubah file akun MASQUE yang ada ke WireGuard)
+sing-box generate warp-wireguard --account-file warp.json --re-enroll
+
+# Batalkan pendaftaran perangkat di Cloudflare dan hapus file akun lokal
+sing-box generate warp-wireguard --account-file warp.json --delete
+```
+
+`stdout` berisi kunci privat endpoint dan `--account-file` juga berisi token bearer manajemen Cloudflare—jaga kerahasiaan keduanya. Saat Cloudflare hanya menetapkan alamat lokal IPv4 atau hanya IPv6, melakukan dial ke keluarga alamat yang tidak ditetapkan pada stack userspace akan melaporkan alamat lokal yang hilang.

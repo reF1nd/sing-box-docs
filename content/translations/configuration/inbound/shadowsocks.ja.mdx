@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ title: Shadowsocks
 #### multiplex
 
 詳細は[マルチプレクス](/configuration/shared/multiplex/#インバウンド)を参照してください。
+
+#### obfs_mode
+
+TCP接続向けのSimple-obfs難読化モードです。ネイティブUDPパケットは難読化されません。
+
+`http` `tls` のいずれか、または無効にする場合は空にします。
+
+#### obfs_host
+
+設定の互換性のために受け入れられますが、このフィールドはインバウンドに対して効果がありません。
+
+偽装ホスト名はクライアント側で設定されます。サーバーはHTTP HostやTLS SNIを検証しません。

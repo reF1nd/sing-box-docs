@@ -4,6 +4,7 @@ title: Tun
 
 <Callout type="info" title="تغییرات در sing-box 1.15.0">
 
+- ➕ [auto_redirect_disable_mark_mode](#auto_redirect_disable_mark_mode)
 - ➕ [multi_queue](#multi_queue)
 - ⏳ [stack](#stack)
 
@@ -114,6 +115,7 @@ title: Tun
   "iproute2_table_index": 2022,
   "iproute2_rule_index": 9000,
   "auto_redirect": true,
+  "auto_redirect_disable_mark_mode": false,
   "auto_redirect_input_mark": "0x2023",
   "auto_redirect_output_mark": "0x2024",
   "auto_redirect_reset_mark": "0x2025",
@@ -395,6 +397,20 @@ GSO هیچ مزیتی برای سناریوهای پراکسی شفاف ندار
 روی روترها بدون هیچ پیکربندی اضافه‌ای کار می‌کند.
 
 با `route.default_mark` و `[dialOptions].routing_mark` تداخل دارد.
+
+#### auto_redirect_disable_mark_mode
+
+<Callout type="info" title="از sing-box 1.15.0" />
+
+<Callout type="info">
+
+فقط در Linux با فعال بودن `auto_route` و `auto_redirect` پشتیبانی می‌شود.
+
+</Callout>
+
+مسیریابی مبتنی بر نشانگر اتصال (connection mark) را برای `auto_redirect` غیرفعال می‌کند.
+
+با `route_address_set` و `route_exclude_address_set` تداخل دارد.
 
 #### auto_redirect_input_mark
 

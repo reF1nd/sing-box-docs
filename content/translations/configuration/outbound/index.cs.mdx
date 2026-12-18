@@ -42,6 +42,7 @@ title: Odchozí spojení
 | `selector`     | [Selector](/configuration/outbound/selector/)         |
 | `urltest`      | [URLTest](/configuration/outbound/urltest/)           |
 | `naive`        | [NaiveProxy](/configuration/outbound/naive/)          |
+| `loadbalance`  | [LoadBalance](/configuration/outbound/loadbalance/)   |
 
 #### tag
 
@@ -51,4 +52,4 @@ Tag odchozího spojení.
 
 #### Odchozí spojení podporující spojení IP [#outbounds-that-support-ip-connection]
 
-* `WireGuard`
+* `WireGuard` (zastaralé v sing-box 1.11.0 a odstraněné v sing-box 1.13.0; použijte místo něj [Koncový bod WireGuard](/configuration/endpoint/wireguard/))

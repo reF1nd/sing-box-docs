@@ -49,6 +49,8 @@ arba
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+Windows sistemoje `make` ir `make install` automatiškai paruošia atitinkamą `wintun.dll` šalia `sing-box.exe`. Jei tiesiogiai vykdote `go build` ir įjungiate Windows TUN, patalpinkite tikslinės architektūros (`amd64`, `arm64` arba `386`) `wintun.dll` į tą patį katalogą kaip `sing-box.exe` (pavyzdžiui, per `go run ./cmd/internal/stage_wintun <arch> <output_dir>`).
+
 ## Kompiliavimo žymės [#build-tags]
 
 | Kompiliavimo žymė                  | Įjungta pagal numatytuosius | Aprašymas                                                                                                                                                                                                                                                                                                                    |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api`                   | ✅     | Kompiliuoti su Clash API palaikymu; žr. [Clash API](/configuration/experimental/clash-api/).                                                                                                                                                                                                                                 |
 | `with_v2ray_api`                   | ❌    | Kompiliuoti su V2Ray API palaikymu; žr. [V2Ray API](/configuration/experimental/v2ray-api/).                                                                                                                                                                                                                                 |
 | `with_gvisor`                      | ❌    | Kompiliuoti su gVisor palaikymu, reikalingu nebenaudotiniems `gvisor` / `mixed` [Tun stekams](/configuration/inbound/tun/#stack).                                                                                                                                                                                            |
+| `with_ebpf`                        | ❌     | Sukuria grynosios Go vykdymo aplinkos eksperimentinį eBPF įeinantį serverį Linux arba Android sistemoms. Žr. [eBPF įeinantis](/configuration/inbound/ebpf/). |
 | `with_tailscale`                   | ✅     | Kompiliuoti su Tailscale palaikymu; žr. [Tailscale galinis taškas](/configuration/endpoint/tailscale/), [Tailscale DNS serveris](/configuration/dns/server/tailscale/), [Tailscale sertifikatų teikėjas](/configuration/shared/certificate-provider/tailscale/), [Tailcat įeinantysis ryšys](/configuration/inbound/tailcat/), [Tailcat išeinantysis ryšys](/configuration/outbound/tailcat/) ir [DERP paslauga](/configuration/service/derp/). |
 | `with_netbird`                     | ✅     | Kompiliuoti su NetBird palaikymu; žr. [NetBird galinis taškas](/configuration/endpoint/netbird/) ir [NetBird DNS serveris](/configuration/dns/server/netbird/).                                                                                                                                                              |
 | `with_naive_outbound`              | ✅     | Kompiliuoti su NaiveProxy išeinančiojo ryšio palaikymu; žr. [NaiveProxy išeinantysis ryšys](/configuration/outbound/naive/).                                                                                                                                                                                                 |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0`             | ✅     | Nurodo, kad kompiliavime naudojama sąsajos rengyklės vėliavėlė `-checklinkname=0`. Privaloma kartu su `badlinkname`.                                                                                                                                                                                                         |
 
 Nerekomenduojama keisti numatytojo kompiliavimo žymių sąrašo, nebent tiksliai žinote, ką pridedate.
+
+### eBPF
+
+`with_ebpf` kūrimo žyma įjungia eBPF įeinantį serverį Linux ir Android sistemose.
+Įterptuosius objektus teikia sing-ebpf; įprastiems dariniams nereikia cgo,
+Android NDK, clang ar libbpf.
+SFL Linux darbalaukio pakavimo dariniai automatiškai prideda `with_ebpf` per `cmd/internal/build_boxdd`.
+
+Pirminiai šaltiniai (native), objektų generavimas ir ABI priežiūra priklauso
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md).
+Diegimo reikalavimus žr. [Branduolio reikalavimai](/manual/misc/ebpf-kernel-requirements/).
 
 ## Sąsajos rengyklės vėliavėlės [#linker-flags]
 
@@ -91,7 +105,7 @@ Numatytieji kompiliavimo žymių sąrašai ir sąsajos rengyklės vėliavėlės 
 | Failas | Aprašymas |
 |--------|-----------|
 | `release/DEFAULT_BUILD_TAGS` | Numatytasis Linux (įprastoms architektūroms), Darwin ir Android sistemoms. |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Numatytasis Windows sistemai (įtraukia `with_purego`). |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Numatyta Windows `amd64` ir `arm64` architektūroms (įtraukia `with_purego`). Įprasti Windows `386` ir pasenę Windows 7 rinkiniai neįtraukia `with_naive_outbound`/`with_purego` ir naudoja `release/DEFAULT_BUILD_TAGS_OTHERS` (Windows 7 papildomai atsisako `with_usbip`). |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | Numatytasis kitoms platformoms (be `with_naive_outbound`). |
 | `release/LDFLAGS` | Privalomos sąsajos rengyklės vėliavėlės (žr. aukščiau). |
 

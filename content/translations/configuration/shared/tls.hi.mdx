@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ TLS चालू करें।
 समर्थित फ़ील्ड :
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ TLS चालू करें।
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 असमर्थित फ़ील्ड :
@@ -277,9 +282,21 @@ ClientHello में सर्वर नाम न भेजें।
 
 #### server_name
 
-जब तक insecure न दिया जाए, लौटाए गए सर्टिफ़िकेट पर होस्टनेम सत्यापित करने के लिए इस्तेमाल होता है।
+जब तक `certificate_server_name` या `insecure` न दिया गया हो, तब तक प्राप्त प्रमाणपत्रों पर होस्टनाम को सत्यापित करने के लिए उपयोग किया जाता है।
 
 जब तक यह IP एड्रेस न हो, वर्चुअल होस्टिंग के समर्थन के लिए इसे क्लाइंट के हैंडशेक में भी शामिल किया जाता है।
+
+#### certificate_server_name
+
+<Callout type="info" title="sing-box 1.14.0 से" />
+
+**केवल क्लाइंट**
+
+प्राप्त प्रमाणपत्रों पर होस्टनाम को सत्यापित करने के लिए उपयोग किए जाने वाले सर्वर नाम को ओवरराइड करता है।
+
+`server_name` के विपरीत, यह विकल्प ClientHello (SNI) में शामिल सर्वर नाम को प्रभावित नहीं करता।
+
+यदि खाली हो, तो प्रमाणपत्र होस्टनाम सत्यापन के लिए `server_name` का उपयोग किया जाता है।
 
 #### insecure
 
@@ -364,6 +381,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # रिमोट सर्वर से मिले सर्टिफ़िकेट के लिए
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**केवल क्लाइंट**
+
+संपूर्ण DER-एन्कोडेड प्रमाणपत्र का एकल SHA-256 फ़िंगरप्रिंट, हेक्साडेसिमल फ़ॉर्मेट में।
+बड़े अक्षर, छोटे अक्षर, कोलन विभाजक और आसपास के व्हाइटस्पेस स्वीकार किए जाते हैं।
+
+मिलान करने वाला लीफ़ प्रमाणपत्र अपने होस्टनाम, वैधता अवधि या सिस्टम ट्रस्ट चेन की जाँच के बिना स्वीकार किया जाता है।
+चेन में मिलान करने वाले CA प्रमाणपत्र का उपयोग ट्रस्ट एंकर के रूप में किया जाता है; इसके बाद लीफ़ की चेन, होस्टनाम, वैधता अवधि और सर्वर-ऑथ उपयोग को सत्यापित किया जाता है।
+पिन किया गया CA इंजन द्वारा प्राप्त चेन में दिखाई देना चाहिए; सिस्टम इंजन ऑपरेटिंग सिस्टम द्वारा निर्मित चेन प्रदान कर सकते हैं।
+
+`certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` और सक्षम `reality` के साथ परस्पर अपवर्जी है; इन्हें एक साथ कॉन्फ़िगर करना एक त्रुटि है।
+इसे `insecure: true` के साथ संयोजित किया जा सकता है, जो पिन सत्यापन को बायपास नहीं करता।
+Go TLS, uTLS, Apple/Windows TLS और Apple HTTP इंजन द्वारा समर्थित।
+Go TLS और uTLS `disable_sni` की भी अनुमति देते हैं; CA पिन अब भी लक्ष्य होस्टनाम को सत्यापित करते हैं।
+
+इसके साथ फ़िंगरप्रिंट जेनरेट करें:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

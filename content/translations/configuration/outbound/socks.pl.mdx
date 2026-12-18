@@ -17,7 +17,8 @@ Połączenie wychodzące `socks` to klient socks4/socks4a/socks5.
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // lub {}
 
   ... // Pola wybierania
 }
@@ -64,6 +65,20 @@ Domyślnie włączone są oba.
 Ustawienia protokołu UDP over TCP.
 
 Szczegóły w sekcji [UDP przez TCP](/configuration/shared/udp-over-tcp/).
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+Działa wyłącznie wtedy, gdy `version` ma wartość `4`. Protokół SOCKS4 nie obsługuje przesyłania nazw domen, dlatego domena musi zostać rozwiązana lokalnie przed nawiązaniem połączenia.
+
+</Callout>
+
+Ustawia resolver domen używany do rozwiązywania nazw domen połączeń przekazywanych przez SOCKS4.
+
+Ta opcja używa tego samego formatu co [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Gdy nie jest ustawiona, używany jest domyślny DNS.
 
 ### Pola wybierania [#dial-fields]
 

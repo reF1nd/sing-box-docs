@@ -4,7 +4,15 @@ title: Clash API
 
 <Callout type="info" title="sing-box 1.15.0での変更">
 
+- ➕ [external_ui_update_interval](#external_ui_update_interval)
 - ⚠️ [external_ui_download_detour](#external_ui_download_detour)
+
+</Callout>
+
+<Callout type="info" title="sing-box 1.14.0での変更">
+
+- ➕ [external_ui_http_client](#external_ui_http_client)
+- ⏳ [external_ui_download_detour](#external_ui_download_detour)
 
 </Callout>
 
@@ -35,7 +43,8 @@ title: Clash API
   "external_controller": "127.0.0.1:9090",
   "external_ui": "",
   "external_ui_download_url": "",
-  "external_ui_download_detour": "", // または {}
+  "external_ui_http_client": "", // または {}
+  "external_ui_update_interval": "",
   "secret": "",
   "default_mode": "",
   "access_control_allow_origin": [],
@@ -43,6 +52,7 @@ title: Clash API
 
   // 非推奨
 
+  "external_ui_download_detour": "", // または {}
   "store_mode": false,
   "store_selected": false,
   "store_fakeip": false,
@@ -70,9 +80,10 @@ title: Clash API
 
 ```json
 {
-  "external_controller": "0.0.0.0:9090",
-  "external_ui": "dashboard"
-  // "external_ui_download_detour": "direct"
+  "external_controller": "127.0.0.1:9090",
+  "external_ui": "dashboard",
+  "external_ui_http_client": "my-http-client",
+  "secret": "replace-with-a-long-secret"
 }
 ```
 
@@ -82,6 +93,14 @@ title: Clash API
 <Callout type="info">
 
 内容が1項目のみの場合は、JSON配列の[]を省略できます。
+
+</Callout>
+
+<Callout type="info" title="オブザーバビリティAPI">
+
+[実験的なオブザーバビリティ](/configuration/experimental/observability/) が有効な場合、その専用の
+`/observability/v1` HTTP APIがこのコントローラーにマウントされ、
+同じ `secret` で保護されます。
 
 </Callout>
 
@@ -102,7 +121,34 @@ sing-box はこれを `http://{{external-controller}}/ui` で提供します。
 
 空の場合は `https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip` が使用されます。
 
+#### external_ui_http_client
+
+<Callout type="info" title="sing-box 1.14.0以降" />
+
+外部UIをダウンロードするためのHTTPクライアントです。
+
+詳細は [HTTPクライアントフィールド](/configuration/shared/http-client/) を参照してください。
+
+空の場合、デフォルトのHTTPクライアントが使用されます。これは
+[`route.default_http_client`](/configuration/route/#default_http_client) で選択されたクライアント、またはデフォルトタグが指定されていない場合はトップレベルの `http_clients` の最初のエントリです。
+
+外部UIのダウンロードが有効な場合、UIファイルがすでに存在していても、クライアント設定は起動時に検証されます。
+このフィールドは `external_ui_download_detour` と組み合わせて使用できません。
+
+<Callout type="error" title="暗黙のデフォルトはsing-box 1.14.0で非推奨">
+
+クライアントと従来のダウンロードdetourのどちらも設定されていない場合、ダウンロードはデフォルトのアウトバウンドを使用する暗黙のHTTPクライアントにフォールバックします。
+このフォールバックはsing-box 1.14.0で非推奨となり、sing-box 1.16.0で削除されます。`http_clients` を定義するか、このフィールドを明示的に設定してください。
+
+</Callout>
+
 #### external_ui_download_detour
+
+<Callout type="error" title="sing-box 1.14.0で非推奨">
+
+`external_ui_download_detour` はsing-box 1.14.0で非推奨となり、sing-box 1.16.0で削除されます。代わりに `external_ui_http_client` を使用してください。
+
+</Callout>
 
 <Callout type="info" title="sing-box 1.15.0での変更">
 
@@ -112,7 +158,15 @@ sing-box はこれを `http://{{external-controller}}/ui` で提供します。
 
 外部 UI のダウンロードに使用するアウトバウンドのタグ。
 
-空の場合はデフォルトのアウトバウンドが使用されます。
+#### external_ui_update_interval
+
+<Callout type="info" title="sing-box 1.15.0以降" />
+
+外部UIの更新間隔です。デフォルトでは無効です（このフィールドを省略するか、`0` / `0s` に設定すると自動更新が無効になります）。
+
+最小間隔は1時間です。
+
+`cache_file.enabled` が有効な場合、`external_ui_download_url` を変更すると外部UIが再ダウンロードされます。
 
 #### secret
 

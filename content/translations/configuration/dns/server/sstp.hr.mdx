@@ -33,6 +33,8 @@ Oznaka [SSTP klijentske krajnje točke](/configuration/endpoint/sstp-client/).
 
 DNS upiti šalju se kroz krajnju točku DNS poslužiteljima koje oglašava SSTP poslužitelj.
 
+Kada referencirana krajnja točka koristi `on_demand`, aktivni DNS upiti bude krajnju točku, a više `sstp` DNS poslužitelja koji referenciraju istu krajnju točku neovisno održava aktivnost dok su upiti u tijeku.
+
 #### accept_default_resolvers
 
 Koristi DNS poslužitelje VPN-a za upite izvan oglašenih domena pretraživanja.

@@ -12,6 +12,10 @@ Android (melalui fitur Kendali Jarak Jauh), atau
 
 Server juga menerima permintaan [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md).
 
+Klien `sing-box api` bawaan dapat mengkueri layanan ini. Untuk diagnostik runtime eBPF, gunakan `sing-box api ebpf`; tambahkan `--deep` untuk inspeksi sesuai permintaan atas program dan map yang dimiliki. Lihat [pemecahan masalah eBPF](/manual/misc/ebpf-troubleshooting/).
+
+Saat [observabilitas eksperimental](/configuration/experimental/observability/) diaktifkan, API HTTP `/observability/v1` khusus juga dipasang pada listener ini dan menggunakan konfigurasi `secret` serta TLS yang sama.
+
 ### Struktur [#structure]
 
 ```json

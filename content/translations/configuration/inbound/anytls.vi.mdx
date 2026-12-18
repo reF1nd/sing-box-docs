@@ -18,7 +18,17 @@ title: AnyTLS
     }
   ],
   "padding_scheme": [],
-  "tls": {}
+  "tls": {},
+  "fallback": {
+    "server": "127.0.0.1",
+    "server_port": 8080
+  },
+  "fallback_for_alpn": {
+    "http/1.1": {
+      "server": "127.0.0.1",
+      "server_port": 8081
+    }
+  }
 }
 ```
 
@@ -57,3 +67,23 @@ Lược đồ đệm mặc định:
 #### tls
 
 Cấu hình TLS, xem [TLS](/configuration/shared/tls/#inbound).
+
+#### fallback
+
+<Callout type="error">
+
+Không có bằng chứng nào cho thấy GFW phát hiện và chặn máy chủ AnyTLS dựa trên phản hồi HTTP, và việc mở cổng http/s tiêu chuẩn trên máy chủ là một dấu hiệu nhận diện lớn hơn nhiều.
+
+</Callout>
+
+Cấu hình máy chủ dự phòng. Bị tắt nếu `fallback` và `fallback_for_alpn` đều trống.
+
+#### fallback_for_alpn
+
+Cấu hình máy chủ dự phòng cho ALPN được chỉ định.
+
+Nếu không trống, các yêu cầu dự phòng TLS có ALPN không nằm trong bảng này sẽ bị từ chối.
+
+Yêu cầu TLS. Nếu không thương lượng được ALPN nào, `fallback` sẽ được sử dụng; kết nối sẽ bị
+từ chối khi không cấu hình máy chủ dự phòng mặc định. Dữ liệu yêu cầu ban đầu được
+chuyển tiếp tới máy chủ dự phòng đã chọn.

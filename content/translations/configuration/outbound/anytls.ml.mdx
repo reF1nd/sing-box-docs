@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // ഡയൽ ഫീൽഡുകൾ
@@ -58,6 +59,12 @@ AnyTLS പാസ്‌വേഡ്.
 
 [AnyTLS ക്ലയന്റ് മെറ്റാഡാറ്റ](/manual/misc/anytls-client-metadata/) കാണുക.
 
+ഒഴിവാക്കുമ്പോൾ, അനുയോജ്യതയ്ക്കായി `sing-anytls/0.0.13 sing-box/<version>` അയയ്ക്കുന്നു. ഇത് പഴയൊരു ഐഡന്റിറ്റിയാണ്, മാറ്റിയെഴുതിയ ലൈബ്രറിയുടെ പതിപ്പല്ല. വ്യക്തമായി നൽകുന്ന ശൂന്യ സ്ട്രിംഗ് ക്ലയന്റ് ഐഡന്റിഫിക്കേഷൻ ഇല്ലാതെ ശൂന്യമായ `client=` ക്രമീകരണം അയയ്ക്കുന്നു.
+
+#### disable_reuse
+
+TLS കണക്ഷൻ പുനരുപയോഗം പ്രവർത്തനരഹിതമാക്കുക. സ്വതവേ: false.
+
 #### tls
 
 **ആവശ്യമാണ്**
@@ -67,3 +74,5 @@ TLS കോൺഫിഗറേഷൻ, [TLS](/configuration/shared/tls/#outbound) �
 ### ഡയൽ ഫീൽഡുകൾ [#dial-fields]
 
 വിശദാംശങ്ങൾക്ക് [ഡയൽ ഫീൽഡുകൾ](/configuration/shared/dial/) കാണുക.
+
+`tcp_fast_open` പിന്തുണയ്ക്കുന്നു.

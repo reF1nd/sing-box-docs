@@ -74,7 +74,7 @@ Se feltene for `route-options` nedenfor.
 
 <Callout type="info">
 
-Støttes bare på Linux med `auto_redirect` aktivert.
+Linux TUN støtter kjerneomgåelse når `auto_redirect` er aktivert. [eBPF inbound](/configuration/inbound/ebpf/) på Linux og Android kan også bruke et begrenset sett med statiske omgåelsesregler før avskjæring.
 
 </Callout>
 
@@ -89,9 +89,7 @@ Støttes bare på Linux med `auto_redirect` aktivert.
 
 `bypass` omgår sing-box på kjernenivå for `auto_redirect`-tilkoblinger ved forhåndsmatching.
 
-For tilkoblinger uten `auto_redirect` og allerede etablerte tilkoblinger
-er oppførselen den samme som for `route` hvis `outbound` er angitt;
-ellers hoppes regelen over.
+Når en tilkobling når vanlig ruting i brukerrommet, hvis `outbound` er angitt, er oppførselen den samme som `route`; ellers blir regelen hoppet over.
 
 #### outbound
 
@@ -103,8 +101,7 @@ ellers hoppes regelen over.
 
 Tagg for mål-outbound.
 
-Hvis dette ikke er angitt, matcher regelen bare ved [forhåndsmatching](/configuration/shared/pre-match/)
-fra `auto_redirect` og hoppes over i andre sammenhenger.
+Hvis ikke angitt, gjelder regelen kun under [forhåndsmatching](/configuration/shared/pre-match/) fra automatisk omdirigering eller når [eBPF inbound](/configuration/inbound/ebpf/) kan installere den i kjernen, og den blir hoppet over i andre sammenhenger.
 
 #### Felt for route-options [#route-options-fields-1]
 
@@ -137,7 +134,7 @@ For ikke-tun-tilkoblinger og allerede etablerte tilkoblinger lukkes tilkoblingen
 For TCP- og UDP-tilkoblinger:
 
 - `default`: Svar med TCP RST for TCP-tilkoblinger og ICMP port unreachable for UDP-pakker.
-- `drop`: Forkast pakker.
+- `drop`: Forkast pakker. Når den kompileres av [eBPF inbound](/configuration/inbound/ebpf/#static-pre-match)-TC-dataplanet, forkaster eksplisitte `drop`-regler matchende målporter stille i kjernen uten å sende TCP RST eller ICMP-feil.
 
 For ICMP-ekkoforespørsler:
 

@@ -12,6 +12,7 @@ title: HTTP
   ... // Polia počúvania
   
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "admin",
@@ -42,6 +43,18 @@ Dostupné hodnoty: `1`, `2`, `3`.
 Predvolene sa používajú `1` a `2`.
 
 Pre `3` je vyžadované TLS.
+
+#### h3_congestion_control
+
+Vyberie lokálny algoritmus riadenia preťaženia odosielateľa pre pripojenia HTTP/3. Vzťahuje sa iba na HTTP/3.
+
+Dostupné hodnoty: `new_reno`, `cubic`, `bbr`. Proxy servery HTTP pri spustení odmietnu `none`.
+
+Vynechanie poľa predvolene nastaví BBR na klientovi aj na serveri (v tomto forku). BBR používa profil Standard; parametre profilu a šírky pásma nie sú sprístupnené. Nastavenie ovplyvňuje iba lokálne odosielanie, takže oba uzly môžu zvoliť odlišné algoritmy.
+
+Ak je toto pole nakonfigurované, `version` musí obsahovať `3`. Predvolený zoznam verzií neobsahuje `3`; povoľte ho explicitne. Zostavenia bez podpory QUIC toto nastavenie odmietnu.
+
+Toto pole nemení správanie prepnutia na nižšiu verziu. Prepnutie klienta zostáva riadené poľom `disable_version_fallback`; po prepnutí na HTTP/1 alebo HTTP/2 toto nastavenie nemá žiadny účinok.
 
 #### tls
 

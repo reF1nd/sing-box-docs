@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // ili {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // ili {}
 
   ... // Polja za povezivanje
 }
@@ -204,6 +207,10 @@ Zanemaruje DERP regije koje pruža koordinacijski poslužitelj.
 
 [Polja za povezivanje](/configuration/shared/dial/) koja se koriste za izravne veze s drugim čvorovima.
 
+`wireguard_dialer.udp_gso` kontrolira UDP GSO za utičnice izravnih ravnopravnih čvorova (i `wireguard_dialer.detour` UDP utičnice), neovisno o vršnim poljima za povezivanje.
+
+`wireguard_dialer.detour` u sukobu je s `listen_port` i `relay_server_port`.
+
 #### listen_port
 
 <Callout type="info" title="Od verzije sing-box 1.14.0" />
@@ -220,6 +227,18 @@ Port na kojem se osluškuju dolazne relejne veze s drugih čvorova Tailscale.
 
 Statične krajnje točke koje se oglašavaju za relejni poslužitelj.
 
+#### tcp_congestion_control
+
+Odabire kontroler zagušenja za lokalnog pošiljatelja u internom Go TCP stogu ove krajnje točke.
+
+Dostupne vrijednosti: `reno`, `cubic`, `bbr`. Izostavljanjem polja koristi se zadana vrijednost, BBR (u ovom forku). Prazne vrijednosti i `none` nisu podržani.
+
+Utječe samo na TCP veze koje završava ili pokreće interni Go TCP stog ove krajnje točke. Ne utječe na TCP jezgre, TCP proslijeđen na razini L3, UDP ni unutarnji QUIC. Ravnopravni čvorovi mogu odabrati različite algoritme. Postavka utječe samo na podatke koje šalje ova krajnja točka; primjerice, kada ova krajnja točka služi kao izlazni čvor ili usmjerivač podmreže, kontrolira TCP podatke koje njezin interni stog šalje natrag ravnopravnim čvorovima u tailnetu.
+
+Dopušteno i uz `system_interface: false` i uz `system_interface: true`, ali se primjenjuje samo na veze kojima upravlja interni Go TCP stog. Omogućivanje sučelja sustava ne uzrokuje da ova postavka utječe na TCP jezgre.
+
+Promjena algoritma ne jamči veću propusnost; testirajte na stvarnoj mrežnoj putanji.
+
 #### system_interface
 
 Stvara sistemsko TUN sučelje za Tailscale.
@@ -227,6 +246,22 @@ Stvara sistemsko TUN sučelje za Tailscale.
 #### system_interface_name
 
 Prilagođeni naziv TUN sučelja. Zadano se koristi `tailscale` (ili `utun` na sustavu macOS).
+
+#### system_interface_gso
+
+<Callout type="info">
+
+Podržano samo na Linuxu.
+
+</Callout>
+
+Pokušava omogućiti generičko rasterećenje segmentacije (GSO) za sučelje sustava.
+
+Omogućeno po zadanom kada je polje `system_interface` postavljeno na `true`. Postavite na `false` za onemogućivanje.
+
+Ova opcija nema učinka kada je polje `system_interface` postavljeno na `false`.
+
+Ovo kontrolira sučelje sustava. Za UDP utičnice koje se koriste za dosezanje ravnopravnih čvorova pogledajte `wireguard_dialer.udp_gso` ([Polja za povezivanje](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ Zadano se koristi `Taildrop`.
 
 Dopušta prekid veze krajnje točke kada je potrebno.
 
+Aktivne odlazne veze (uključujući izvedene odlazne konfiguracije putem opcije oznake `exit_node`), upiti u tijeku s [Tailscale DNS poslužitelja](/configuration/dns/server/tailscale/) koji referencira ovu krajnju točku i zahtjevi u tijeku s [Tailscale pružatelja certifikata](/configuration/shared/certificate-provider/tailscale/) održavaju aktivnost na zahtjev i odgađaju obustavu do stanja mirovanja. `ssh_server` i `taildrop_directory` ne drže trajne zakupe u stanju mirovanja.
+
+#### inner_domain_resolver
+
+Postavlja DNS razrješivač koji se koristi za razrješavanje odredišnih naziva domena veza koje prolaze kroz Tailscale tunel.
+
+Također se koristi za razrješavanje nerazriješenih domenskih odredišta kada je ova krajnja točka odabrana za L3 prosljeđivanje.
+
+Ova opcija koristi isti format kao [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kada nije postavljeno, primjenjuju se postojeća pravila DNS usmjeravanja i zadani DNS.
+
+Ova opcija ne utječe na razrješavanje adrese upravljačke ravnine, za što se i dalje koristi `domain_resolver` iz polja za povezivanje.
+
 ### Polja za povezivanje [#dial-fields]
 
 <Callout type="info">
 
-Polja za povezivanje u krajnjim točkama Tailscale nadziru samo način povezivanja s upravljačkom ravninom i nemaju veze sa stvarnim vezama.
+Polja za povezivanje u krajnjim točkama Tailscale kontroliraju samo način povezivanja na upravljačku ravninu i nemaju veze sa stvarnim vezama. Izravne UDP veze prema ravnopravnim čvorovima (uključujući `udp_gso`) konfiguriraju se putem [wireguard_dialer](#wireguard_dialer).
 
 </Callout>
 

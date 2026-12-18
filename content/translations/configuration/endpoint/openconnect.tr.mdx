@@ -20,7 +20,10 @@ title: OpenConnect İstemcisi
   "type": "openconnect",
   "tag": "oc-client",
 
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // veya {}
   "name": "",
 
   ... // UDP NAT alanları
@@ -130,11 +133,49 @@ title: OpenConnect İstemcisi
 
 ### Alanlar [#fields]
 
+#### tcp_congestion_control
+
+Bu uç noktanın dahili Go TCP yığınındaki yerel gönderici için tıkanıklık denetleyicisini seçer.
+
+Kullanılabilir değerler: `reno`, `cubic`, `bbr`. Alanın boş bırakılması varsayılan olarak BBR değerini kullanır (bu fork'ta). Boş değerler ve `none` desteklenmez.
+
+Yalnızca bu uç noktanın dahili Go TCP yığını tarafından sonlandırılan veya başlatılan TCP bağlantılarını etkiler. Çekirdek TCP, L3 düzeyinde iletilen TCP, UDP veya iç QUIC üzerinde etkili değildir. Bu ayar yalnızca bu uç nokta tarafından gönderilen verileri (örneğin tünel üzerinden başlattığı TCP bağlantılarındaki yüklemeleri) etkiler. Tünel üzerinden alınan verilerin hızı uzak TCP göndericisi tarafından düzenlenir.
+
+Hem `system: false` hem de `system: true` ile kullanılabilir, ancak yalnızca dahili Go TCP yığını tarafından işlenen bağlantılara uygulanır. Sistem arayüzünü etkinleştirmek bu ayarın çekirdek TCP üzerinde etkili olmasını sağlamaz.
+
+Algoritma değiştirmek daha yüksek aktarım hızını garanti etmez; gerçek ağ yolunda test edin.
+
 #### system
 
 Sistem arayüzünü kullanır.
 
 Ayrıcalık gerektirir ve mevcut sistem arayüzleriyle çakışmamalıdır.
+
+#### gso
+
+<Callout type="info">
+
+Yalnızca Linux’ta desteklenir.
+
+</Callout>
+
+Sistem arayüzü için genel segmentasyon boşaltmayı (generic segmentation offload) etkinleştirmeyi dener.
+
+`system` değeri `true` olduğunda varsayılan olarak etkindir. Devre dışı bırakmak için `false` olarak ayarlayın.
+
+`system` değeri `false` olduğunda bu seçeneğin bir etkisi yoktur.
+
+#### inner_domain_resolver
+
+Bu uç nokta giden olarak seçildiğinde hedef alan adları için kullanılan DNS çözümleyicisini ayarlar. TCP ve UDP için geçerlidir.
+
+Bu uç nokta L3 iletimi için seçildiğinde henüz çözümlenmemiş alan adı hedeflerini çözümlemek için de kullanılır.
+
+Bu seçenek [domain_resolver](/configuration/shared/dial/#domain_resolver) ile aynı biçimi kullanır.
+
+Ayarlanmadığında mevcut DNS yönlendirme kuralları ve varsayılan DNS uygulanır. IP hedefleri alan adı çözümlemesi gerektirmez.
+
+Bu seçenek VPN sunucu adresi çözümlemesini etkilemez; bu çözümleme Dial Alanları içindeki `domain_resolver` alanını kullanmaya devam eder.
 
 #### name
 
@@ -635,6 +676,8 @@ Otomatik değer sağlamak yerine eşleşen kimlik doğrulama alanını etkileşi
 <Callout type="info" title="sing-box 1.15.0 sürümünden itibaren" />
 
 Gerektiğinde uç nokta bağlantısının kesilmesine izin verir.
+
+Etkin giden bağlantılar ve bu uç noktaya başvuran bir [OpenConnect DNS sunucusundan](/configuration/dns/server/openconnect/) gelen devam eden sorgular, isteğe bağlı (on-demand) etkinliği korur ve askıya almayı boşta kalana kadar erteler; boşta tutma (keep-idle) ilkesi güncellemeleri de bağlı DNS aktarımının çözümleyicilerine yayılır.
 
 ### UDP NAT alanları [#udp-nat-fields]
 

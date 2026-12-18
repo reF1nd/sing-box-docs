@@ -5,7 +5,7 @@ title: WireGuard
 <Callout type="info" title="Promjene u verziji sing-box 1.15.0">
 
 - ➕ [peers.tag](#peerstag)
-- ⏳ [peers.allowed_ips](#peersallowed_ips)
+- ➕ [peers.allowed_ips](#peersallowed_ips) (zadržano u reF1nd forku uz mješovitu podršku za oznake ravnopravnih čvorova)
 - ➕ [on_demand](#on_demand)
 - ➕ [Opcije oznake](#tag-options)
 
@@ -26,24 +26,24 @@ title: WireGuard
   "type": "wireguard",
   "tag": "wg-ep",
   
+  // "tcp_congestion_control": "bbr",
   "system": false,
   "name": "",
+  "gso": false,
   "mtu": 1408,
   "address": [],
   "private_key": "",
   "listen_port": 10000,
   "peers": [
     {
-      "tag": "",
+      "tag": "peer-a",
       "address": "127.0.0.1",
       "port": 10001,
       "public_key": "",
       "pre_shared_key": "",
+      "allowed_ips": ["10.1.0.0/16"],
       "persistent_keepalive_interval": 0,
-      "reserved": [0, 0, 0],
-
-      // Zastarjelo
-      "allowed_ips": []
+      "reserved": [0, 0, 0]
     }
   ],
 
@@ -51,6 +51,7 @@ title: WireGuard
 
   "workers": 0,
   "on_demand": false,
+  "inner_domain_resolver": "", // ili {}
  
   ... // Polja za povezivanje
 }
@@ -64,15 +65,45 @@ Možete izostaviti oznaku JSON polja `[]` kada sadržaj ima samo jednu stavku.
 
 ### Polja [#fields]
 
+#### tcp_congestion_control
+
+Odabire kontroler zagušenja za lokalnog pošiljatelja u internom Go TCP stogu ove krajnje točke.
+
+Dostupne vrijednosti: `reno`, `cubic`, `bbr`. Izostavljanjem polja koristi se zadana vrijednost, BBR (u ovom forku). Prazne vrijednosti i `none` nisu podržani.
+
+Utječe samo na TCP veze koje završava ili pokreće interni Go TCP stog ove krajnje točke. Ne utječe na TCP jezgre, TCP proslijeđen na razini L3, UDP ni unutarnji QUIC. Ravnopravni čvorovi mogu odabrati različite algoritme. Postavka utječe samo na podatke koje šalje ova krajnja točka: otpremu podataka preko TCP veza koje pokreće kroz tunel te, kada ravnopravni čvorovi usmjeravaju promet kroz ovu krajnju točku, TCP podatke koje njezin interni stog šalje natrag tim čvorovima.
+
+Dopušteno i uz `system: false` i uz `system: true`, ali se primjenjuje samo na veze kojima upravlja interni Go TCP stog. Omogućivanje sučelja sustava ne uzrokuje da ova postavka utječe na TCP jezgre.
+
+Promjena algoritma ne jamči veću propusnost; testirajte na stvarnoj mrežnoj putanji.
+
 #### system
 
 Koristi sustavsko sučelje.
 
 Zahtijeva privilegije i ne smije biti u sukobu s postojećim sistemskim sučeljima.
 
+Za L3 umrežavanje s više ravnopravnih čvorova gdje čvorovi izravno pristupaju uslugama vezanima na adrese WireGuard sučelja ove krajnje točke (zadržavajući stvarnu izvorišnu IP adresu tunela svakog čvora), konfigurirajte izričito polje `peers[].allowed_ips` za te čvorove kako bi se podudarni dolazni paketi isporučivali izravno sučelju sustava umjesto da se preusmjeravaju u stog ravnopravnog čvora u korisničkom prostoru.
+
 #### name
 
 Prilagođeni naziv sustavskog sučelja.
+
+#### gso
+
+<Callout type="info">
+
+Podržano samo na Linuxu.
+
+</Callout>
+
+Pokušava omogućiti generičko rasterećenje segmentacije (GSO) za sučelje sustava.
+
+Omogućeno po zadanom kada je polje `system` postavljeno na `true`. Postavite na `false` za onemogućivanje.
+
+Ova opcija nema učinka kada je polje `system` postavljeno na `false`.
+
+Ovo kontrolira sučelje sustava. Za UDP utičnicu koja se koristi za dosezanje ravnopravnih čvorova pogledajte `udp_gso` u odjeljku [Polja za povezivanje](/configuration/shared/dial/#udp_gso).
 
 #### mtu
 
@@ -109,9 +140,9 @@ Popis WireGuard parnjaka.
 
 <Callout type="info" title="Od verzije sing-box 1.15.0" />
 
-Oznaka parnjaka.
+Oznaka ravnopravnog čvora, koju koriste [Opcije oznake](#tag-options) (`peer`) za izričit odabir ravnopravnog čvora u odlaznim referencama.
 
-U sukobu s `allowed_ips`.
+Mora biti neprazna kada je prisutna i jedinstvena unutar krajnje točke. Može se konfigurirati zajedno s poljem [peers.allowed_ips](#peersallowed_ips). U izričitom načinu usmjeravanja (kada bilo koji ravnopravni čvor navodi `allowed_ips`), ravnopravni čvorovi koji izostavljaju `allowed_ips` moraju konfigurirati neprazan `tag`.
 
 #### peers.address
 
@@ -133,14 +164,17 @@ Unaprijed podijeljeni ključ WireGuard parnjaka.
 
 #### peers.allowed_ips
 
-<Callout type="error" title="Zastarjelo u verziji sing-box 1.15.0">
+<Callout type="info" title="Zadržano u reF1nd forku">
 
-`allowed_ips` je zastarjelo i bit će uklonjeno u verziji sing-box 1.17.0;
-pogledajte [Migracija](/migration/#migrate-wireguard-allowed-ips).
+Za razliku od uzvodnog sing-boxa 1.15.0 (u kojem je `allowed_ips` zastario i predviđen za uklanjanje u 1.17.0), reF1nd fork trajno zadržava `peers[].allowed_ips` bez upozorenja o zastarijevanju te podržava miješanje s poljem [peers.tag](#peerstag) unutar iste krajnje točke. Pogledajte [Dopuštene IP adrese i odabir ravnopravnih čvorova za WireGuard](/migration/#migrate-wireguard-allowed-ips).
 
 </Callout>
 
-Dopuštene IP adrese za WireGuard.
+Popis IP prefiksa koji se usmjeravaju prema ovom ravnopravnom čvoru i prihvaćaju od njega (CryptoKey Routing, podudaranje po najduljem prefiksu).
+
+- **Svi ravnopravni čvorovi izostavljaju `allowed_ips`** (način kompatibilan s uzvodnom verzijom): prvi ravnopravni čvor automatski prima `0.0.0.0/0` i `::/0`, a sljedeći ravnopravni čvorovi koriste neovisne stogove u korisničkom prostoru.
+- **Bilo koji ravnopravni čvor navodi neprazan `allowed_ips`** (izričiti / mješoviti način usmjeravanja): prvi ravnopravni čvor više ne prima implicitne zadane rute. Ravnopravni čvorovi s poljem `allowed_ips` sudjeluju u primarnoj tablici usmjeravanja tunela (uključujući isporuku na sučelje pri `system: true` i podudaranje za `preferred_by`); ravnopravni čvorovi koji izostavljaju `allowed_ips` moraju postaviti neprazan `tag` i služe isključivo kao odlazni ravnopravni čvorovi odabrani oznakom.
+- Ravnopravni čvor može navesti i `allowed_ips` i `tag`. Izričita prazna polja (`allowed_ips: []`) ili `null` se odbijaju.
 
 #### peers.persistent_keepalive_interval
 
@@ -163,6 +197,18 @@ Zadano se koristi broj CPU jezgri.
 <Callout type="info" title="Od verzije sing-box 1.15.0" />
 
 Dopušta prekid veze krajnje točke kada je potrebno.
+
+#### inner_domain_resolver
+
+Postavlja DNS razrješivač koji se koristi za razrješavanje odredišnih naziva domena veza koje prolaze kroz WireGuard tunel.
+
+Također se koristi za razrješavanje nerazriješenih domenskih odredišta kada je ova krajnja točka odabrana za L3 prosljeđivanje.
+
+Ova opcija koristi isti format kao [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kada nije postavljeno, primjenjuju se postojeća pravila DNS usmjeravanja i zadani DNS.
+
+Ova opcija ne utječe na razrješavanje adresa ravnopravnih WireGuard čvorova, za što se i dalje koristi `domain_resolver` iz polja za povezivanje.
 
 ### Polja za UDP NAT [#udp-nat-fields]
 
@@ -188,4 +234,44 @@ Način korištenja potražite u [Opcije oznake](/configuration/shared/tag-option
 
 Oznaka parnjaka koji će se koristiti.
 
-Zadano se koristi prvi parnjak.
+Kada svi ravnopravni čvorovi izostavljaju `allowed_ips`, izostavljanje polja `peer` po zadanom usmjerava promet kroz prvi ravnopravni čvor. Kada je konfigurirano izričito polje `allowed_ips`, obične odlazne reference usmjeravaju se putem izričite tablice `allowed_ips` krajnje točke, dok navođenje polja `peer` dinamički usmjerava nelokalna odredišta prema razriješenoj odredišnoj IP adresi (promet usmjeren na vlastite aktivne adrese tunela ove krajnje točke i dalje se najprije obrađuje lokalno):
+
+- Odredišta u vlasništvu odabranog ravnopravnog čvora u tablici `allowed_ips` najduljeg prefiksa krajnje točke koriste primarni tunelski uređaj (uključujući `system: true`).
+- Ostala udaljena odredišta (nepodudarna ili u vlasništvu drugog ravnopravnog čvora) koriste neovisni stog u korisničkom prostoru tog ravnopravnog čvora.
+- Za ravnopravne čvorove koji konfiguriraju i `allowed_ips` i `tag`, njihov neovisni stog u korisničkom prostoru ograničen je **samo na odlazni promet** (stvara se lijeno na zahtjev; neželjene dolazne veze s izvorišnih IP adresa izvan `allowed_ips` odbacuju se). Ravnopravni čvorovi koji izostavljaju `allowed_ips` zadržavaju uzvodno dvosmjerno ponašanje stoga ravnopravnog čvora.
+- Nepovezana UDP pridruživanja usmjeravaju svaki udaljeni datagram po odredištu između primarne utičnice i utičnica ravnopravnih čvorova (izvorišni priključci mogu se razlikovati ovisno o stogu ili IP obitelji); slanje na vlastite lokalne adrese tunela ove krajnje točke preko uspostavljenog udaljenog UDP pridruživanja odbija se.
+
+### Generiranje konfiguracije Cloudflare WARP WireGuard
+
+Putem CLI-ja možete registrirati Cloudflare WARP uređaj i ispisati JSON isječak krajnje točke `wireguard` spreman za upotrebu (izričito postavlja `mtu: 1280`, zadani priključak ravnopravnog čvora `2408`, izostavlja `allowed_ips` za korištenje zadanog načina usmjeravanja te dekodira bajtove `reserved` iz `client_id` kada su navedeni):
+
+```bash
+sing-box generate warp-wireguard --accept-tos
+```
+
+Za vanjsku IPv6 krajnju točku (`-6`/`--ipv6`), licencu WARP+ (`--license <key>`) ili Cloudflare Zero Trust (`--jwt <token>`, međusobno isključivo s `--license`):
+
+```bash
+sing-box generate warp-wireguard -6 --accept-tos
+sing-box generate warp-wireguard --license <warp-plus-license> --accept-tos
+sing-box generate warp-wireguard --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Po zadanom je registracija bez pohrane stanja. Proslijedite `--account-file <path>` (dozvole `0600` na sustavu Unix i zaštićeni DACL samo za vlasnika na sustavu Windows) za trajno spremanje vjerodajnica radi kasnijeg osvježavanja konfiguracije, povezivanja licence, rotacije ključa/prebacivanja tunela (`--re-enroll`) ili odjave uređaja u oblaku (`--delete`):
+
+```bash
+# Registracija i spremanje vjerodajnica
+sing-box generate warp-wireguard --account-file warp.json --accept-tos
+
+# Ponovna upotreba spremljenog računa za promjenu obitelji vanjske krajnje točke, povezivanje WARP+ ili preimenovanje
+sing-box generate warp-wireguard --account-file warp.json -6
+sing-box generate warp-wireguard --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Rotacija WireGuard ključa (ili prebacivanje postojeće datoteke MASQUE računa na WireGuard)
+sing-box generate warp-wireguard --account-file warp.json --re-enroll
+
+# Odjava uređaja s Cloudflarea i brisanje lokalne datoteke računa
+sing-box generate warp-wireguard --account-file warp.json --delete
+```
+
+`stdout` sadrži privatni ključ krajnje točke, a `--account-file` dodatno sadrži upravljački bearer token Cloudflarea — oba čuvajte u tajnosti. Kada Cloudflare dodijeli samo IPv4 ili samo IPv6 lokalne adrese, povezivanje na nedodijeljenu obitelj adresa na stogu u korisničkom prostoru prijavit će nedostatak lokalne adrese.

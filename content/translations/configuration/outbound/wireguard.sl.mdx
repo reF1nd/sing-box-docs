@@ -2,9 +2,9 @@
 title: WireGuard
 ---
 
-<Callout type="error" title="Opuščeno v različici sing-box 1.11.0">
+<Callout type="error" title="Odstranjeno v različici sing-box 1.13.0">
 
-Odhodna povezava WireGuard je opuščena in bo odstranjena v različici sing-box 1.13.0; glejte [Selitev](/migration/#migrate-wireguard-outbound-to-endpoint).
+Odhodni vnos WireGuard je bil opuščen v različici sing-box 1.11.0 in odstranjen v različici sing-box 1.13.0. Namesto tega uporabite [končno točko WireGuard](/configuration/endpoint/wireguard/) (kjer so podprte možnosti, kot je `gso`), in preverite [Selitev](/migration/#migrate-wireguard-outbound-to-endpoint).
 
 </Callout>
 
@@ -90,7 +90,7 @@ Ime sistemskega vmesnika po meri.
 
 <Callout type="error" title="Opuščeno v različici sing-box 1.11.0">
 
-GSO je samodejno omogočen, kadar je na voljo.
+GSO se samodejno omogoči, kadar je na voljo. Odhodni vnos WireGuard je bil odstranjen v različici sing-box 1.13.0; namesto tega konfigurirajte `gso` v [končni točki WireGuard](/configuration/endpoint/wireguard/).
 
 </Callout>
 

@@ -58,6 +58,7 @@ title: రూట్
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // లేదా {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ Linux, Windows మరియు macOS లో మాత్రమే మద్ద�
 
 `process_name`, `process_path` లేదా `process_path_regex` నియమాలు ఉన్నప్పుడు ప్రాసెస్ మార్గం శోధన స్వయంచాలకంగా ప్రారంభించబడుతుంది.
 
+Android CLI లో, సాకెట్ UID లు ముందుగా అప్లికేషన్ ప్యాకేజీలను గుర్తిస్తాయి. లాగింగ్ మరియు ప్యాకేజీ/యూజర్ నియమాలు
+గుర్తించబడిన అప్లికేషన్‌ల కోసం procfs ఫైల్-డిస్క్రిప్టర్ స్కాన్‌ను బలవంతం చేయకుండా ఈ గుర్తింపును ఉపయోగిస్తాయి;
+ఎగ్జిక్యూటబుల్ మార్గాలు లేకపోవచ్చు. `process_name`, `process_path`, లేదా `process_path_regex` ఉపయోగించే నియమాలు
+సరిపోలికకు అవసరమైనప్పుడు ఇప్పటికీ పూర్తి మార్గాలను రిజాల్వ్ చేస్తాయి. ప్యాకేజీ మ్యాపింగ్ లేని స్థానిక (native) ప్రక్రియలు
+వీలైనంత మెరుగైన మార్గ సమాచారం కోసం స్వల్పకాలిక స్నాప్‌షాట్‌లను ఉపయోగిస్తాయి.
+
 #### find_neighbor
 
 <Callout type="info" title="sing-box 1.14.0 నుండి" />
@@ -187,7 +194,7 @@ Linux మరియు macOS లో మాత్రమే మద్దతు ఉ�
 
 <Callout type="info" title="sing-box 1.14.0 నుండి" />
 
-రిమోట్ రూల్ సెట్‌లు ఉపయోగించే డిఫాల్ట్ [HTTP క్లయెంట్](/configuration/shared/http-client/) ట్యాగ్.
+రిసోర్స్ డౌన్‌లోడ్‌ల కోసం ఉపయోగించే డిఫాల్ట్ [HTTP క్లయెంట్](/configuration/shared/http-client/) ట్యాగ్.
 
 ఖాళీగా ఉండి `http_clients` నిర్వచించబడితే, మొదటి HTTP క్లయెంట్ ఉపయోగించబడుతుంది.
 
@@ -196,6 +203,17 @@ Linux మరియు macOS లో మాత్రమే మద్దతు ఉ�
 వివరాల కోసం [డయల్ ఫీల్డ్‌లు](/configuration/shared/dial/#domain_resolver) చూడండి.
 
 `outbound.domain_resolver` ద్వారా ఓవర్‌రైడ్ చేయవచ్చు.
+
+#### default_domain_match_strategy
+
+ఒక నియమం [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy) సెట్ చేయనప్పుడు, డొమైన్ రూట్ నియమాల (మరియు సోర్స్ రూల్-సెట్‌ల) ద్వారా సరిపోల్చబడే హోస్ట్‌పేరును ఎంచుకోవడానికి డిఫాల్ట్ వ్యూహం.
+
+అందుబాటులో ఉన్న విలువలు:
+
+- `as_is` / `prefer_sniffhost` (డిఫాల్ట్): స్నిఫ్ చేసిన హోస్ట్‌పేరుకు ప్రాధాన్యత ఇవ్వండి, అది లేకపోతే అసలైన గమ్యస్థాన డొమైన్‌కు ఫాల్‌బ్యాక్ అవ్వండి.
+- `prefer_fqdn`: అసలైన గమ్యస్థాన డొమైన్‌కు ప్రాధాన్యత ఇవ్వండి, అది లేకపోతే స్నిఫ్ చేసిన హోస్ట్‌పేరుకు ఫాల్‌బ్యాక్ అవ్వండి.
+
+`fqdn_only` మరియు `sniffhost_only` వ్యక్తిగత నియమాలపై మాత్రమే అనుమతించబడతాయి మరియు `default_domain_match_strategy` గా ఉపయోగించలేరు.
 
 #### default_network_strategy
 

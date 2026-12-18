@@ -20,7 +20,10 @@ title: OpenConnect-kliens
   "type": "openconnect",
   "tag": "oc-client",
 
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // vagy {}
   "name": "",
 
   ... // UDP NAT-mezők
@@ -130,11 +133,49 @@ A JSON-tömb [] jelölése elhagyható, ha a tartalom csak egyetlen elemből ál
 
 ### Mezők [#fields]
 
+#### tcp_congestion_control
+
+Kiválasztja a helyi küldő torlódásvezérlő algoritmusát ennek a végpontnak a belső Go TCP-vermében.
+
+Elérhető értékek: `reno`, `cubic`, `bbr`. A mező elhagyása az alapértelmezett BBR értéket használja (ebben a forkban). Az üres értékek és a `none` nem támogatottak.
+
+Csak az ennek a végpontnak a belső Go TCP-verme által lezárt vagy kezdeményezett TCP-kapcsolatokat érinti. Nem érinti a kernel TCP-t, az L3-szinten továbbított TCP-t, az UDP-t és a belső QUIC-ot. A beállítás csak az e végpont által küldött adatokat érinti, például az alagúton keresztül általa kezdeményezett TCP-kapcsolatok feltöltési adatait. Az alagúton keresztül fogadott adatok ütemezését a távoli TCP-küldő végzi.
+
+Mind `system: false`, mind `system: true` esetén engedélyezett, de kizárólag a belső Go TCP-verem által kezelt kapcsolatokra vonatkozik. A rendszerinterfész engedélyezésével ez a beállítás továbbra sem érinti a kernel TCP-t.
+
+Az algoritmus módosítása nem garantál nagyobb átviteli sebességet; tesztelje a tényleges hálózati útvonalon.
+
 #### system
 
 Rendszerinterfész használata.
 
 Rendszergazdai jogosultságot igényel, és nem ütközhet meglévő rendszerinterfészekkel.
+
+#### gso
+
+<Callout type="info">
+
+Csak Linux rendszeren támogatott.
+
+</Callout>
+
+Megpróbálja engedélyezni az általános szegmentálási tehermentesítést (generic segmentation offload) a rendszerinterfészen.
+
+Alapértelmezés szerint engedélyezett, ha a `system` értéke `true`. Állítsa `false` értékre a letiltáshoz.
+
+Ez az opció nincs hatással, ha a `system` értéke `false`.
+
+#### inner_domain_resolver
+
+Beállítja a cél domainneveinek feloldásához használt DNS-feloldót, amikor ez a végpont kimenőként van kiválasztva. TCP-re és UDP-re egyaránt vonatkozik.
+
+Akkor is ezt használja a feloldatlan domain típusú célok feloldására, amikor ezt a végpontot L3-továbbításra választják ki.
+
+Ez az opció a [domain_resolver](/configuration/shared/dial/#domain_resolver) mezővel azonos formátumot használ.
+
+Ha nincs megadva, a meglévő DNS-útválasztási szabályok és az alapértelmezett DNS érvényesülnek. Az IP-célok nem igényelnek domainfeloldást.
+
+Ez az opció nem érinti a VPN-szerver címének feloldását, amely továbbra is a Dial-mezők `domain_resolver` beállítását használja.
 
 #### name
 
@@ -635,6 +676,8 @@ Az egyező hitelesítési mező interaktív bekérése automatikus érték megad
 <Callout type="info" title="A sing-box 1.15.0 verziója óta" />
 
 Lehetővé teszi a végpont bontását, amikor szükséges.
+
+Az aktív kimenő kapcsolatok és az erre a végpontra hivatkozó [OpenConnect DNS-szerver](/configuration/dns/server/openconnect/) folyamatban lévő lekérdezései fenntartják az igény szerinti (on-demand) aktivitást, és elhalasztják a felfüggesztést, amíg a végpont tétlenné nem válik; a tétlenségi (keep-idle) szabályzat frissítései a csatolt DNS-átvitel feloldóihoz is továbbítódnak.
 
 ### UDP NAT-mezők [#udp-nat-fields]
 

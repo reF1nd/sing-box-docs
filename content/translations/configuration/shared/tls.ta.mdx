@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ TLS ஐ இயக்கு.
 ஆதரிக்கப்படும் புலங்கள்:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ TLS ஐ இயக்கு.
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 ஆதரிக்கப்படாத புலங்கள்:
@@ -277,9 +282,21 @@ ClientHello இல் சர்வர் பெயரை அனுப்ப வ�
 
 #### server_name
 
-insecure வழங்கப்படாதவரை, திருப்பி அனுப்பப்பட்ட சான்றிதழ்களில் ஹோஸ்ட்பெயரைச் சரிபார்க்கப் பயன்படுத்தப்படும்.
+`certificate_server_name` அல்லது `insecure` வழங்கப்படாதவரை, திருப்பி அனுப்பப்பட்ட சான்றிதழ்களில் உள்ள ஹோஸ்ட்பெயரைச் சரிபார்க்கப் பயன்படுத்தப்படுகிறது.
 
 IP முகவரியாக இல்லாதவரை மெய்நிகர் ஹோஸ்டிங்கை ஆதரிக்க இது கிளையன்ட்டின் கைகுலுக்கலிலும் சேர்க்கப்படும்.
+
+#### certificate_server_name
+
+<Callout type="info" title="sing-box 1.14.0 முதல்" />
+
+**கிளையன்ட் மட்டும்**
+
+திருப்பி அனுப்பப்பட்ட சான்றிதழ்களில் உள்ள ஹோஸ்ட்பெயரைச் சரிபார்க்கப் பயன்படுத்தப்படும் சேவையகப் பெயரை மாற்றியமைக்கிறது.
+
+`server_name` போலன்றி, இந்த விருப்பம் ClientHello (SNI) இல் சேர்க்கப்பட்டுள்ள சேவையகப் பெயரைப் பாதிக்காது.
+
+காலியாக இருந்தால், சான்றிதழ் ஹோஸ்ட்பெயர் சரிபார்ப்பிற்கு `server_name` பயன்படுத்தப்படும்.
 
 #### insecure
 
@@ -361,6 +378,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # தொலைநிலைச் சேவையகத்திலிருந்து பெறப்பட்ட சான்றிதழுக்கு
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**கிளையன்ட் மட்டும்**
+
+முழு DER-குறியிடப்பட்ட சான்றிதழின் ஒற்றை SHA-256 கைரேகை (பதினாறும வடிவத்தில் / hexadecimal).
+பேரெழுத்து, சிற்றெழுத்து, முக்காற்புள்ளி பிரிப்பான்கள் மற்றும் சுற்றியுள்ள இடைவெளிகள் ஏற்கப்படுகின்றன.
+
+பொருந்தும் இலை (leaf) சான்றிதழ் அதன் ஹோஸ்ட்பெயர், செல்லுபடியாகும் காலம் அல்லது கணினி நம்பிக்கைச் சங்கிலியைச் சரிபார்க்காமலேயே ஏற்கப்படுகிறது.
+சங்கிலியில் பொருந்தும் CA சான்றிதழ் நம்பிக்கை நங்கூரமாகப் (trust anchor) பயன்படுத்தப்படுகிறது; அதன் பின்னர் இலையின் சங்கிலி, ஹோஸ்ட்பெயர், செல்லுபடியாகும் காலம் மற்றும் சேவையக-அங்கீகாரப் பயன்பாடு ஆகியவை சரிபார்க்கப்படுகின்றன.
+பின் செய்யப்பட்ட CA ஆனது என்ஜின் பெறும் சங்கிலியில் இடம்பெற வேண்டும்; கணினி என்ஜின்கள் இயக்க முறைமையால் உருவாக்கப்பட்ட சங்கிலியை வழங்கலாம்.
+
+`certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` மற்றும் இயக்கப்பட்ட `reality` ஆகியவற்றுடன் ஒன்றையொன்று விலக்குகிறது; அவற்றை ஒன்றாகக் கட்டமைப்பது பிழையாகும்.
+`insecure: true` உடன் இணைத்துப் பயன்படுத்தலாம், ஆனால் அது பின் சரிபார்ப்பைத் தவிர்க்காது.
+Go TLS, uTLS, Apple/Windows TLS மற்றும் Apple HTTP என்ஜினால் ஆதரிக்கப்படுகிறது.
+Go TLS மற்றும் uTLS ஆனது `disable_sni` ஐயும் அனுமதிக்கிறது; CA பின்கள் இன்னும் இலக்கு ஹோஸ்ட்பெயரைச் சரிபார்க்கும்.
+
+கைரேகையை இதன் மூலம் உருவாக்கவும்:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

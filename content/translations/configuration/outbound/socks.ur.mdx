@@ -17,7 +17,8 @@ title: SOCKS
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // یا {}
 
   ... // ڈائل فیلڈز
 }
@@ -64,6 +65,20 @@ SOCKS5 پاس ورڈ۔
 UDP over TCP پروٹوکول سیٹنگز۔
 
 تفصیلات کے لیے [UDP Over TCP](/configuration/shared/udp-over-tcp/) دیکھیں۔
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+صرف اس وقت مؤثر ہوتا ہے جب `version` کی قدر `4` ہو۔ SOCKS4 ڈومین نام کی ترسیل کی حمایت نہیں کرتا، اس لیے کنکشن سے پہلے ڈومین کو مقامی طور پر حل کرنا ضروری ہے۔
+
+</Callout>
+
+SOCKS4 کے ذریعے فارورڈ کیے جانے والے کنکشنز کے ڈومین ناموں کو حل کرنے کے لیے ڈومین ریزالور سیٹ کریں۔
+
+یہ اختیار [domain_resolver](/configuration/shared/dial/#domain_resolver) جیسا ہی فارمیٹ استعمال کرتا ہے۔
+
+سیٹ نہ ہونے پر، پہلے سے طے شدہ DNS استعمال کیا جاتا ہے۔
 
 ### ڈائل فیلڈز [#dial-fields]
 

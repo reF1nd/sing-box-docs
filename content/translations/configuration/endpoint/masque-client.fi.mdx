@@ -21,14 +21,24 @@ title: MASQUE-asiakas
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
   "http2_connect_mode": "extended",
   "disable_capsule_context_id": false,
   "tls": {},
   "address": [],
+  // "address_mode": "static",
   "advertise_routes": [],
+  "warp": {
+    "enabled": false,
+    "private_key": "",
+    "peer_public_key": ""
+  },
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // tai {}
   "name": "",
   "mtu": 1280,
   "on_demand": false,
@@ -97,6 +107,24 @@ Kun arvo on `2`, [QUIC-kentät](#quic-fields) korvataan [HTTP2-kentillä](#http2
 
 Poista käytöstä automaattinen paluu alempaan HTTP-versioon.
 
+Kun versiopalautus (fallback) on käytössä, HTTP/3 laskee yhden virran avaamisen aikarajan (deadline) tunnelin avausyritystä kohden (rajoitettuna sekä arvoon `TCPConnectTimeout` että puoleen mahdollisesta kutsujan jäljellä olevasta aikarajasta). Tämän avausyrityksen sisäiset sallitut uudelleenyritykset jakavat saman aikarajan sen sijaan, että koko ulompi aikakatkaisu nollattaisiin; tämä aikabudjetti koskee vain HTTP/3-tunnelivirran avaamista, ei muodostetun istunnon elinkaarta eikä vastauksen lukemista. Jos HTTP/3 ei ole käytettävissä (mukaan lukien tilanne, jossa QUIC-polku ei pysty välittämään 1280 tavun vähimmäislinkki-MTU:ta) tai muodostettu istunto epäonnistuu virheeseen, jonka mukaan HTTP/3 ei ole käytettävissä, muulloin kuin tarkoituksellisen sammutuksen tai verkkomuutoksen yhteydessä, seuraava yhteysyritys palaa alempaan HTTP-versioon.
+
+#### h3_congestion_control
+
+Valitsee paikallisen lähettäjän ruuhkanhallinta-algoritmin HTTP/3-yhteyksille. Koskee vain HTTP/3-yhteyksiä.
+
+Käytettävissä olevat arvot: `new_reno`, `cubic`, `bbr`, `none`.
+
+Kentän pois jättäminen käyttää oletuksena BBR-algoritmia sekä asiakkaalla että palvelimella (tässä haarassa). BBR käyttää Standard-profiilia; profiili- ja kaistanleveysparametreja ei ole asetettu saataville. Asetus vaikuttaa vain paikalliseen lähetykseen, joten kaksi vertaisosapuolta voivat valita eri algoritmit.
+
+Kun kenttä on määritetty, `version`-arvon on oltava `3` tai se on jätettävä pois; `0` vastaa oletusversiota `3`. Käännökset ilman QUIC-tukea hylkäävät tämän asetuksen.
+
+Tämä kenttä ei muuta versiopalautusta. Asiakkaan versiopalautusta ohjaa edelleen `disable_version_fallback`; asetuksella ei ole vaikutusta HTTP/1- tai HTTP/2-versioon palaamisen jälkeen.
+
+`none` ohittaa ulomman ruuhkaikkunan ja tahdistuksen (pacing) vain IP-liikennettä kuljettavilta QUIC DATAGRAM -paketeilta. Ohjausvirroilla, kättelyllä ja luotettavilla kapseleilla säilyy normaali ruuhkanhallinta. Capsule-varatapa (fallback) pysyy käytettävissä, kun DATAGRAM ei ole tuettu. Vapautetuilla paketeilla säilyvät kuittaus- ja häviöseuranta (ACK/loss), polun MTU-raja ja resurssirajoitukset, ja ne käyttävät Not-ECT-merkintää.
+
+Varmista ennen `none`-arvon käyttöä, että tunneloidulla liikenteellä on asianmukainen ruuhkanhallinta tai että ympäristö tarjoaa sopivan liikenteenhallinnan. Pelkkä UDP tai KCP ei yksinään osoita tätä. Pienempää viivettä ei taata. Määritä asetus molemmille osapuolille, jos haluat vapauttaa molemmat lähetyssuunnat.
+
 #### connection_rotation_interval
 
 Katso HTTP/2- ja HTTP/3-yhteyksien kierrätyksestä kohdasta [HTTP-asiakas](/configuration/shared/http-client/#connection_rotation_interval).
@@ -122,7 +150,37 @@ Pakollinen HTTP/3:lle.
 
 Luettelo liitännälle määritettävistä IP-etuliitteistä.
 
-Jos kenttä on tyhjä, ne pyydetään palvelimelta.
+Jos kenttä on tyhjä, asiakas pyytää osoitteet palvelimelta tavallisella jokerimerkkisellä `ADDRESS_REQUEST`-neuvottelulla (saaden dynaamisia tai palvelimen varaamia isäntäosoitteita), käynnistää paikallisen tunnelilaitteen osoitteiden määrittämisen jälkeen ja päivittää tunnelin asetukset dynaamisesti osoitemääritysten muuttuessa.
+Kun osoitteet on määritetty `static`-tilassa (oletus, kun `address_mode` jätetään pois) tai Cloudflare WARP -tilassa (`warp.enabled` on `true`), paikallinen tunnelilaite alustetaan ja käynnistetään näillä osoitteilla päätepisteen käynnistyksen yhteydessä (jolloin paikalliset saapuvat kuuntelijat voivat sitoutua näihin osoitteisiin ennen tunnelin muodostumista, kun `system` on `true`).
+Kun `address_mode` on `request`, laitteen käynnistystä lykätään, kunnes ensimmäinen osoiteneuvottelu on vahvistanut voimassa olevat osoitteet. Automaattisesti luodut rajapintojen nimet pysyvät varattuina tunnelin uudelleenmääritysten ja laitteen uudelleenrakennusten yli.
+
+Määritettyjen osoitteiden käyttötapaa tavallisissa yhteyksissä ohjaa [address_mode](#address_mode) (oletuksena `static`, kun kenttä jätetään pois, vastaten alkuperäisen projektin toimintaa).
+Cloudflare WARP -tilassa (`warp.enabled` on `true`) `address` on aina puhtaasti staattinen: kun WARP-tunneli on muodostettu, asiakas käyttää näitä osoitteita tunneliliikenteeseen, ohittaa `ADDRESS_REQUEST`-neuvottelun ja jättää palvelimen osoitekapselit huomiotta.
+
+#### address_mode
+
+Valitsee, miten määritettyjä [address](#address)-merkintöjä käsitellään tavallisissa (ei-WARP) yhteyksissä. Edellyttää, että `address` ei ole tyhjä, eikä sitä voi asettaa, kun `warp.enabled` on `true`.
+
+Käytettävissä olevat arvot:
+
+- `static` (oletus, kun kenttä jätetään pois): tiukka kiinteän osoitteen tila, joka vastaa virallisen sing-boxin toimintaa. Käyttää määritettyjä etuliitteitä suoraan jokaisessa yhteydessä, ohittaa `ADDRESS_REQUEST`-neuvottelun, jättää palvelimen `ADDRESS_ASSIGN`-kapselit huomiotta, hyväksyy näihin etuliitteisiin ja [advertise_routes](#advertise_routes)-reitteihin osoitetut paketit, sallii useita etuliitteitä IP-perhettä kohden sekä esikäynnistää paikallisen tunnelilaitteen päätepisteen käynnistyksen yhteydessä, jotta paikalliset saapuvat kuuntelijat voivat sitoutua näihin osoitteisiin ennen tunnelin muodostumista. Käytä `static`-tilaa (yhdessä vastaavan palvelimen varauksen tai staattisen palvelinmäärityksen kanssa), kun asiakas ei koskaan saa hyväksyä vaihtoehtoista osoitetta.
+- `request`: RFC 9484 -standardin mukainen ensisijaisen osoitteen neuvottelu varamekanismilla (enintään yksi IPv4- ja yksi IPv6-etuliite, ei IPv4-kartoitettua IPv6-osoitetta). Vain `address`-kentässä esiintyviä IP-perheitä pyydetään ja ne otetaan käyttöön paikallisesti (määrittämättömien perheiden osoitteet, reitit ja paketit suodatetaan pois). Paikallista tunnelilaitetta ei käynnistetä ennen kuin ensimmäinen neuvottelu on vahvistanut vähintään yhden voimassa olevan osoitteen. Jos palvelin vahvistaa pyydetyn isäntä-IP:n, asiakas säilyttää määrittämänsä rajapinnan etuliitepituuden (esimerkiksi `10.80.1.8/24`); jos palvelin jakaa vaihtoehtoisen IP:n tai verkkoetuliitteen (esimerkiksi kun pyydetty IP on varattu, tilillä on eri palvelinvaraus tai vastapuolena on virallinen palvelin, joka jättää eksplisiittiset pyynnöt huomiotta), asiakas kirjaa varoituksen ja ottaa tiukasti käyttöön palvelimen jakaman osoitteen ja etuliitepituuden. Jos pyydetty osoiteperhe hylätään nimenomaisesti ilman käyttökelpoista varaosoitetta, asiakas yrittää kyseistä perhettä kerran uudelleen jokerimerkkisellä `ADDRESS_REQUEST`-pyynnöllä (`0.0.0.0/32` tai `::/128`). Kaksoispinomääritykset (dual-stack) siirtyvät valmiiksi varoituksen kera, jos vähintään yksi määritetyistä perheistä saa kelvollisen osoitteen; neuvottelun aikakatkaisun sattuessa asiakas palaa mihin tahansa jo vastaanotettuun kelvolliseen palvelimen jakamaan osoitteeseen ja katkaisee yhteyden uudelleenyritystä varten vain, jos yhtään ei ole saatavilla. Yhteyden ollessa käynnissä myöhemmät `ADDRESS_ASSIGN`-päivitykset ottavat osoitemuutokset käyttöön dynaamisesti tai keskeyttävät valmiustilan kaikkien osoitteiden peruuntuessa ilman, että istuntoa puretaan.
+
+Esimerkkejä:
+
+```json
+{
+  "address": ["10.80.1.8/24"],
+  "address_mode": "static"
+}
+```
+
+```json
+{
+  "address": ["10.80.1.8/24", "fd80::8/64"],
+  "address_mode": "request"
+}
+```
 
 #### advertise_routes
 
@@ -132,11 +190,119 @@ Palvelin reitittää hyväksyttyjen etuliitteiden liikenteen tähän päätepist
 
 sing-box-palvelimet hyväksyvät vain etuliitteet, jotka [users.allowed_routes](/configuration/endpoint/masque-server/#usersallowed_routes) sallii.
 
+Tilassa `address_mode: "request"` reitit ilmoitetaan ensimmäisen osoiteneuvottelun onnistuttua ja suodatetaan kulloinkin aktiivisiin IP-perheisiin (päivitetään tai perutaan automaattisesti, jos aktiiviset perheet muuttuvat tai kaikki osoitteet perutaan).
+Cloudflare WARP -tilassa `advertise_routes` hylätään, kun `version` on nimenomaisesti `2`. Kun `version` jätetään pois tai asetetaan arvoon `0` tai `3`, reitit ilmoitetaan HTTP/3-istunnoissa ja ohitetaan varoituksen kera, jos istunto palaa WARP HTTP/2 -versioon (tai käynnistyy siinä ilman QUIC-tukea).
+
+#### warp
+
+Cloudflare WARP MASQUE -yhteensopivuustila (`cf-connect-ip` HTTP/3:n tai HTTP/2:n päällä).
+
+Kun `warp.enabled` on `true`:
+
+- `address` ja `warp.private_key` ovat pakollisia. `warp.peer_public_key` on pakollinen, ellei `tls.insecure` ole `true` tai ellei `tls.certificate_public_key_sha256`- tai `tls.certificate_sha256`-asetusta ole määritetty.
+- Vain `version`-arvot `0` (jätetty pois, oletuksena `3`), `3` ja `2` ovat tuettuja; WARP ei koskaan palaa HTTP/1:een eikä tavalliseen RFC 9484 HTTP/2:een.
+- Kun `version` on jätetty pois, `0` tai `3` ja `disable_version_fallback` on `false` (oletus), jos HTTP/3 ei ole käytettävissä, yhteys palaa saman päätepisteen WARP HTTP/2:een (`server`/`server_port` on tuettava sekä QUIC/UDP- että WARP HTTP/2/TCP -liikennettä, kuten Cloudflaren `.2:443`-kaksoisprotokollapäätepisteet). Aktiiviset HTTP/2-istunnot pysyvät auki ja kokeilevat HTTP/3:a uudelleen seuraavan uudelleenyhdistämisen yhteydessä viiveajan (backoff) päätyttyä tai verkon vaihtuessa. Aseta `disable_version_fallback` arvoon `true` lukitaksesi yhteyden vain HTTP/3:een; nimenomainen `version: 2` lukitsee yhteyden vain WARP HTTP/2:een.
+- Käännöksissä ilman QUIC-tukea (`!with_quic`) `version`-kentän jättäminen pois (tai arvo `0`) käyttää automaattisesti WARP HTTP/2:ta `disable_version_fallback`-asetuksesta riippumatta, kun taas nimenomainen `version: 3` epäonnistuu QUIC-tuen puuttumisesta ilmoittavaan virheeseen.
+- TLS otetaan käyttöön automaattisesti oletus-SNI-arvolla `consumer-masque.cloudflareclient.com` (korvattavissa `tls.server_name`-asetuksella, esimerkiksi `zt-masque.cloudflareclient.com` Zero Trustille). Oletusarvoinen HTTP-auktoriteetti on `cloudflareaccess.com` (`cloudflareaccess.com:443` HTTP/2:lle) ja oletusarvoinen HTTP/3-polku on `/`.
+- Asetuksia `username`, `password`, `protocol`, `http2_connect_mode`, `disable_capsule_context_id`, `address_mode`, järjestelmän TLS-moottoreita (`apple` / `windows`), `tls.reality`, `tls.utls`-asetusta (kun `version` on jätetty pois, `0` tai `3`) sekä `advertise_routes`-asetusta nimenomaisen `version: 2` kanssa ei tueta.
+
+#### warp.enabled
+
+Ota Cloudflare WARP MASQUE -yhteensopivuustila käyttöön.
+
+#### warp.private_key
+
+Rekisteröity ECDSA P-256 -asiakkaan yksityinen avain (base64-koodattu SEC1/PKCS#8 DER tai PEM).
+
+Lyhytikäinen itseallekirjoitettu asiakasvarmenne luodaan tarvittaessa ja uusitaan automaattisesti ennen vanhenemista. On ristiriidassa staattisten `tls.client_certificate`- / `tls.client_key`-asetusten kanssa.
+
+#### warp.peer_public_key
+
+Cloudflare WARP -päätepisteen julkinen avain varmenteen julkisen avaimen kiinnittämiseen (PEM `PUBLIC KEY` tai base64-koodattu PKIX SPKI DER). On ristiriidassa mukautetun `tls.certificate`-asetuksen tai muiden varmenteen kiinnitysasetusten kanssa.
+
+#### WARP MASQUE -määrityksen luominen
+
+Voit rekisteröidä laitteen ja tulostaa käyttövalmiin `masque-client`-päätepisteen JSON-katkelman komentoriviltä:
+
+```bash
+sing-box generate warp-masque --accept-tos
+```
+
+HTTP/2:lle (`--version 2`), ulommalle IPv6-päätepisteelle (`--ipv6`), WARP+-lisenssille (`--license <key>`) tai Cloudflare Zero Trustille (`--jwt <token>`, toisensa poissulkeva `--license`-valitsimen kanssa):
+
+```bash
+sing-box generate warp-masque --version 2 --accept-tos
+sing-box generate warp-masque --license <warp-plus-license> --accept-tos
+sing-box generate warp-masque --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Oletuksena rekisteröinti on tilaton. Anna `--account-file <path>` (tallennetaan käyttöoikeuksilla `0600` Unixissa ja vain omistajalle suojatulla DACL:llä Windowsissa) tallentaaksesi `device_id`-tunnisteen, hallinta-`token`-arvon ja asiakkaan yksityisen avaimen, jotta voit käyttää laitetta uudelleen myöhemmin luomatta uutta rekisteröintiä:
+
+```bash
+# Rekisteröi ja tallenna tunnistetiedot
+sing-box generate warp-masque --account-file warp.json --accept-tos
+
+# Käytä tallennettua tiliä vaihtaaksesi HTTP/2:een, IPv6:een, liittääksesi/vaihtaaksesi WARP+-lisenssin tai nimetäksesi laitteen uudelleen
+sing-box generate warp-masque --account-file warp.json --version 2
+sing-box generate warp-masque --account-file warp.json --ipv6
+sing-box generate warp-masque --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Vaihda laiteavain (tai muunna olemassa oleva WireGuard-tilitiedosto MASQUE:ksi)
+sing-box generate warp-masque --account-file warp.json --re-enroll
+
+# Poista laitteen rekisteröinti Cloudflaresta ja poista paikallinen tilitiedosto
+sing-box generate warp-masque --account-file warp.json --delete
+```
+
+`stdout` tulostaa päätepisteen määrityksen, joka sisältää asiakkaan yksityisen avaimen; valinnainen `--account-file` tallentaa lisäksi Cloudflaren hallinta-bearer-tunnuksen — pidä molemmat luottamuksellisina. Jos uusi rekisteröinti epäonnistuu MASQUE-käyttöönoton aikana alkuperäisen laitteen luomisen jälkeen, tallennettu tilitiedosto säilyttää kelvollisen alustavan WireGuard-tarkistuspisteen, ja prosessi voidaan viimeistellä komennolla `sing-box generate warp-masque --account-file <path> --re-enroll`.
+
+Luodut `--version 3` -määritykset kirjoittavat nimenomaisesti `"version": 3` ja rekisteröintirajapinnan HTTP/3-päätepisteen (yleensä `.1`). Ota saman päätepisteen HTTP/3 → HTTP/2 -palautus käyttöön asettamalla `server` ja `server_port` osoittamaan päätepisteeseen, joka tukee sekä QUIC/UDP- että WARP HTTP/2/TCP -liikennettä (esimerkiksi `162.159.198.2` / `443` Consumer-palvelulle tai `162.159.197.2` / `443` Zero Trustille, tulostetaan `stderr`-virtaan); jotta myös käännökset ilman QUIC-tukea voivat käyttää WARP HTTP/2:ta, jätä `version` pois tai aseta se arvoon `0`.
+
+#### tcp_congestion_control
+
+Valitsee ruuhkanhallinta-algoritmin paikalliselle lähettäjälle tämän päätepisteen sisäisessä Go TCP -pinossa.
+
+Käytettävissä olevat arvot: `reno`, `cubic`, `bbr`. Kentän pois jättäminen käyttää oletusarvoa BBR (tässä haarassa). Tyhjiä arvoja ja arvoa `none` ei tueta.
+
+Vaikuttaa vain tämän päätepisteen sisäisen Go TCP -pinon päättämiin tai käynnistämiin TCP-yhteyksiin. Se ei vaikuta ytimen TCP-liikenteeseen, L3-tasolla välitettyyn TCP-liikenteeseen, UDP-liikenteeseen eikä sisempään QUIC-liikenteeseen. Vastapuolet voivat valita eri algoritmit; määritä tämä kenttä esimerkiksi palvelimella hallitaksesi sen sisäisen pinon asiakkaalle lähettämää TCP-latausdataa.
+
+Sallittu sekä arvolla `system: false` että `system: true`, mutta vaikuttaa vain sisäisen Go TCP -pinon käsittelemiin yhteyksiin. Järjestelmärajapinnan käyttöönotto ei ulota tätä asetusta ytimen TCP-liikenteeseen.
+
+Koskee HTTP/1-, HTTP/2- ja HTTP/3-yhteyksiä, myös versiopalautuksen (fallback) jälkeen. Ei vaadi QUIC-tuella varustettua käännöstä. Tämä kenttä on riippumaton `h3_congestion_control`-kentästä, joka ohjaa ulomman HTTP/3-yhteyden ruuhkanhallintaa, ja sitä voidaan käyttää yhdessä sen `none`-arvon kanssa.
+
+Algoritmin vaihtaminen ei takaa suurempaa siirtonopeutta; testaa varsinaisella verkkoreitillä.
+
 #### system
 
 Käytä järjestelmän liitäntää.
 
 Vaatii käyttöoikeudet, eikä se saa olla ristiriidassa olemassa olevien järjestelmäliitäntöjen kanssa.
+
+#### gso
+
+<Callout type="info">
+
+Tuettu vain Linuxissa.
+
+</Callout>
+
+Yrittää ottaa käyttöön yleisen segmentoinnin purun (GSO, generic segmentation offload) järjestelmärajapinnalle.
+
+Oletuksena käytössä, kun `system` on `true`. Aseta arvoksi `false` poistaaksesi sen käytöstä.
+
+Tällä asetuksella ei ole vaikutusta, kun `system` on `false`.
+
+#### inner_domain_resolver
+
+Määrittää DNS-nimenselvittäjän, jota käytetään kohdeverkkotunnusten selvittämiseen, kun tämä päätepiste valitaan lähteväksi. Koskee TCP- ja UDP-liikennettä.
+
+Sitä käytetään myös selvittämättömien verkkotunnuskohteiden selvittämiseen, kun tämä päätepiste valitaan L3-edelleenlähetykseen.
+
+Tämä asetus käyttää samaa muotoa kuin [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Jos asetusta ei ole määritetty, sovelletaan olemassa olevia DNS-reitityssääntöjä ja oletus-DNS:ää. IP-kohteet eivät vaadi verkkotunnuksen selvittämistä.
+
+Tämä asetus ei vaikuta MASQUE-palvelimen osoitteen selvittämiseen, jossa käytetään edelleen Dial-kenttien `domain_resolver`-asetusta.
 
 #### name
 
@@ -173,3 +339,11 @@ Katso lisätietoja kohdasta [UDP NAT -kentät](/configuration/shared/udp-nat/).
 ### Dial-kentät [#dial-fields]
 
 Katso lisätietoja kohdasta [Dial-kentät](/configuration/shared/dial/).
+
+## Reititys (`preferred_by`)
+
+Kun reitityssäännön [`preferred_by`](/configuration/route/rule/#preferred_by)-kenttä viittaa päätepisteeseen:
+
+- Täsmää palvelimen ilmoittamiin reitteihin vain, kun asiakas on määritetty ja valmis (ei täsmää ennen yhteyden muodostamista tai keskeytettynä).
+- Noudattaa ilmoitettujen reittialueiden TCP-, UDP- ja ICMP-protokollarajoituksia (ICMP-ohjausliikenne täsmää protokollarajoitettuihin reitteihin; pyynnöt, joiden verkko on tuntematon tai määrittämätön, täsmäävät vain jokerimerkkiprotokollan reitteihin).
+- Ei täsmää verkkotunnuksiin.

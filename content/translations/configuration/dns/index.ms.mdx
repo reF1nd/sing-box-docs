@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // atau {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // Tidak lagi disarankan
@@ -93,11 +97,35 @@ Bercanggah dengan `optimistic`.
 
 Jadikan cache setiap pelayan DNS bebas untuk tujuan khas. Jika didayakan, prestasi akan sedikit menurun.
 
+#### round_robin_cache
+
+Putar susunan alamat respons yang disimpan dalam cache secara round robin.
+
 #### cache_capacity
 
 Kapasiti cache LRU.
 
 Nilai kurang daripada 1024 akan diabaikan.
+
+#### min_cache_ttl
+
+TTL minimum cache DNS dalam saat.
+
+Nilai TTL di bawah nilai ini akan ditingkatkan sebelum respons disimpan dalam cache dan dikembalikan.
+
+`0` melumpuhkan had TTL minimum.
+
+#### max_cache_ttl
+
+TTL maksimum cache DNS dalam saat.
+
+Nilai TTL melebihi nilai ini akan dikurangkan sebelum respons disimpan dalam cache dan dikembalikan.
+
+`0` melumpuhkan had TTL maksimum. Jika kedua-dua pilihan tidak ditetapkan, TTL yang diperoleh daripada respons DNS akan dikekalkan.
+
+Jika `min_cache_ttl` lebih besar daripada `max_cache_ttl` yang bukan sifar, `min_cache_ttl` digunakan sebagai kedua-dua had tersebut.
+
+Tindakan `rewrite_ttl` peringkat peraturan digunakan selepas had ini dan mempunyai keutamaan lebih tinggi daripadanya.
 
 #### optimistic
 
@@ -143,6 +171,14 @@ Menyimpan pemetaan songsang alamat IP selepas menjawab pertanyaan DNS untuk meny
 
 Oleh kerana proses ini bergantung pada tindakan menyelesaikan nama domain oleh aplikasi sebelum membuat permintaan, ia boleh
 menimbulkan masalah dalam persekitaran seperti macOS, di mana DNS diproksi dan dicache oleh sistem.
+
+#### allow_resolver_discovery
+
+Benarkan kuiri penemuan penyelesai mengikut peraturan DNS dan pemilihan pelayan biasa.
+
+Dilumpuhkan secara lalai. Apabila dilumpuhkan, kuiri SVCB yang namanya bermula dengan `_dns.` (tidak peka huruf besar/kecil), seperti `_dns.resolver.arpa.`, akan menerima respons berjaya kosong (`NOERROR`) sebelum peraturan DNS atau pelayan hulu dirujuk.
+
+Tetapkan kepada `true` untuk membuang penolakan terbina dalam ini. Peraturan DNS masih boleh menolak kuiri tersebut. Jenis dan nama kuiri lain tidak terjejas.
 
 #### client_subnet
 

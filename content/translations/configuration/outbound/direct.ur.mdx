@@ -20,6 +20,8 @@ title: ڈائریکٹ
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // ڈائل فیلڈز
 }
@@ -47,6 +49,20 @@ title: ڈائریکٹ
 
 کنکشن کی منزل کا پورٹ اوور رائیڈ کریں۔
 
+#### direct_domain_strategy
+
+دستیاب اقدار: `prefer_ipv4`، `prefer_ipv6`، `ipv4_only`، `ipv6_only` (یا پتوں کو جوں کا توں رکھنے کے لیے خالی / `as_is`)۔
+
+اس `direct` آؤٹ باؤنڈ کے ذریعے ڈائل کرتے وقت IP ایڈریس فیملی کی ترتیب یا فلٹرنگ کنٹرول کرتا ہے۔ اگر منزل کے پتے ابھی حل نہ ہوئے ہوں، تو ڈومین منزلیں پہلے `domain_resolver` (یا پہلے سے طے شدہ DNS) کے ذریعے حل کی جاتی ہیں؛ `prefer_ipv4` / `prefer_ipv6` پتوں کو فیملی کے لحاظ سے مستحکم انداز میں دوبارہ ترتیب دیتے ہیں، جبکہ `ipv4_only` / `ipv6_only` پتوں کو فلٹر کرتے ہیں اور کوئی میل نہ ملنے پر ناکام ہو جاتے ہیں۔
+
+#### proxy_protocol
+
+کنکشن ہیڈر میں [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) لکھیں۔
+
+پروٹوکول کی قدر `1` یا `2` ہو سکتی ہے۔
+
 ### ڈائل فیلڈز [#dial-fields]
+
+جب Direct کو L3 ICMP فارورڈنگ کے لیے منتخب کیا جائے تو غیر حل شدہ ڈومین منزلوں کو حل کرنے کے لیے `domain_resolver` فیلڈ بھی استعمال ہوتا ہے۔
 
 تفصیلات کے لیے [ڈائل فیلڈز](/configuration/shared/dial/) دیکھیں۔

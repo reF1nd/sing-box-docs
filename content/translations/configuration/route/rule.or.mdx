@@ -100,6 +100,7 @@ title: ରୁଟ୍ ନିୟମ
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: ରୁଟ୍ ନିୟମ
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: ରୁଟ୍ ନିୟମ
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ title: ରୁଟ୍ ନିୟମ
 #### domain_regex
 
 ରେଗୁଲାର୍ ଏକ୍ସପ୍ରେସନ୍ ବ୍ୟବହାର କରି ଡୋମେନ୍ ମ୍ୟାଚ୍ କରନ୍ତୁ।
+
+#### domain_match_strategy
+
+ଏହି ନିୟମରେ ଡୋମେନ୍ ସର୍ତ୍ତଗୁଡ଼ିକ (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex`, ଏବଂ `preferred_by` ଡୋମେନ୍ ମେଳ) ଦ୍ୱାରା କେଉଁ ହୋଷ୍ଟନାମ ମେଳ ହେବ ତାହା ଚୟନ କରେ। ଲଜିକାଲ୍ ନିୟମଗୁଡ଼ିକ ସେମାନଙ୍କର ରଣନୀତିକୁ ସେହି ଉପ-ନିୟମଗୁଡ଼ିକୁ ଦିଏ ଯେଉଁମାନେ କୌଣସି ରଣନୀତି ନିର୍ଦ୍ଦିଷ୍ଟ କରିନାହାଁନ୍ତି।
+
+ଉପଲବ୍ଧ ମୂଲ୍ୟଗୁଡ଼ିକ:
+
+- `as_is` (ଡିଫଲ୍ଟ): [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (କିମ୍ବା ପ୍ୟାରେଣ୍ଟ ଲଜିକାଲ୍ ନିୟମର ରଣନୀତି) କୁ ଉତ୍ତରାଧିକାର ସୂତ୍ରରେ ଗ୍ରହଣ କରେ।
+- `prefer_sniffhost`: ସ୍ନିଫ୍ ହୋଇଥିବା ହୋଷ୍ଟନାମକୁ ପ୍ରାଥମିକତା ଦିଏ, ଏବଂ ନ ଥିଲେ ମୂଳ ଗନ୍ତବ୍ୟ ଡୋମେନ୍ କୁ ଫଲବ୍ୟାକ୍ କରେ।
+- `prefer_fqdn`: ମୂଳ ଗନ୍ତବ୍ୟ ଡୋମେନ୍ କୁ ପ୍ରାଥମିକତା ଦିଏ, ଏବଂ ନ ଥିଲେ ସ୍ନିଫ୍ ହୋଇଥିବା ହୋଷ୍ଟନାମକୁ ଫଲବ୍ୟାକ୍ କରେ।
+- `fqdn_only`: କେବଳ ମୂଳ ଗନ୍ତବ୍ୟ ଡୋମେନ୍ ସହିତ ମେଳ କରେ।
+- `sniffhost_only`: କେବଳ ସ୍ନିଫ୍ ହୋଇଥିବା ହୋଷ୍ଟନାମ ସହିତ ମେଳ କରେ।
 
 #### geosite
 
@@ -433,7 +449,7 @@ Clash ମୋଡ୍ ମ୍ୟାଚ୍ କରନ୍ତୁ।
 
 <Callout type="info">
 
-କେବଳ Android ଓ Apple ପ୍ଲାଟଫର୍ମର ଗ୍ରାଫିକାଲ୍ କ୍ଲାଏଣ୍ଟରେ ସମର୍ଥିତ।
+କେବଳ Android ଏବଂ Apple ପ୍ଲାଟଫର୍ମର ଗ୍ରାଫିକାଲ୍ କ୍ଲାଏଣ୍ଟଗୁଡ଼ିକରେ ଏବଂ Android କୋର୍ ରେ ସମର୍ଥିତ।
 
 </Callout>
 

@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-欄位)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ TLS 版本值：
 支援的欄位：
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ TLS 版本值：
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 不支援的欄位：
@@ -277,9 +282,21 @@ TLS 版本值：
 
 #### server_name
 
-除非已設定 insecure，否則用於驗證所傳回證書上的主機名稱。
+除非指定了 `certificate_server_name` 或 `insecure`，否則用於驗證所傳回憑證上的主機名稱。
 
 除非是 IP 地址，否則也會包含在用戶端的握手中，以支援虛擬主機。
+
+#### certificate_server_name
+
+<Callout type="info" title="自 sing-box 1.14.0 起" />
+
+**僅用戶端**
+
+覆寫用於驗證所傳回憑證上主機名稱的伺服器名稱。
+
+與 `server_name` 不同，此選項不會影響 ClientHello 中包含的伺服器名稱（SNI）。
+
+若留空，將使用 `server_name` 進行憑證主機名稱驗證。
 
 #### insecure
 
@@ -361,6 +378,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # 遠端伺服器的證書
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**僅用戶端**
+
+整個 DER 編碼憑證的單一 SHA-256 指紋，採用十六進位格式。
+接受大寫、小寫、冒號分隔符號與前後空白。
+
+符合的葉憑證會直接接受，不會檢查其主機名稱、有效期或系統信任鏈。
+憑證鏈中符合的 CA 憑證會作為信任錨，並隨後驗證葉憑證的憑證鏈、主機名稱、有效期與伺服器驗證用途。
+所固定的 CA 必須出現在引擎所取得的憑證鏈中；系統引擎可能會提供由作業系統建構的憑證鏈。
+
+與 `certificate_sha256`、`certificate_public_key_sha256`、`certificate`、`certificate_path` 及啟用的 `reality` 互斥；同時設定會導致錯誤。
+可與 `insecure: true` 並用，但這不會繞過固定（pin）驗證。
+支援 Go TLS、uTLS、Apple/Windows TLS 及 Apple HTTP 引擎。
+Go TLS 與 uTLS 亦允許 `disable_sni`；CA 固定仍會驗證目標主機名稱。
+
+使用以下命令產生指紋：
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

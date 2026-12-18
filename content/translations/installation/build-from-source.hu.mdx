@@ -49,6 +49,8 @@ vagy
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+Windows rendszeren a `make` és a `make install` automatikusan elhelyezi a megfelelő `wintun.dll` fájlt a `sing-box.exe` mellé. Ha közvetlenül futtatja a `go build` parancsot és engedélyezi a Windows TUN használatát, helyezze el a célarchitektúrának (`amd64`, `arm64` vagy `386`) megfelelő `wintun.dll` fájlt ugyanabba a könyvtárba, ahol a `sing-box.exe` található (például a `go run ./cmd/internal/stage_wintun <arch> <output_dir>` paranccsal).
+
 ## Fordítási címkék [#build-tags]
 
 | Fordítási címke                     | Alapértelmezésben engedélyezve | Leírás                                                                                                                                                                                                                                                                                                                    |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api`                    | ✅     | Fordítás Clash API támogatással; lásd: [Clash API](/configuration/experimental/clash-api/).                                                                                                                                                                                                                               |
 | `with_v2ray_api`                    | ❌    | Fordítás V2Ray API támogatással; lásd: [V2Ray API](/configuration/experimental/v2ray-api/).                                                                                                                                                                                                                               |
 | `with_gvisor`                       | ❌    | Fordítás gVisor támogatással, amelyet az elavult `gvisor` / `mixed` [Tun vermek](/configuration/inbound/tun/#stack) igényelnek.                                                                                                                                                                                           |
+| `with_ebpf`                        | ❌     | Tisztán Go futásidejű környezet építése a kísérleti eBPF-bejövőhöz Linuxon vagy Androidon. Lásd: [eBPF-bejövő](/configuration/inbound/ebpf/). |
 | `with_tailscale`                    | ✅     | Fordítás Tailscale támogatással; lásd: [Tailscale-végpont](/configuration/endpoint/tailscale/), [Tailscale DNS-kiszolgáló](/configuration/dns/server/tailscale/), [Tailscale tanúsítványszolgáltató](/configuration/shared/certificate-provider/tailscale/), [Tailcat bejövő kapcsolat](/configuration/inbound/tailcat/), [Tailcat kimenő kapcsolat](/configuration/outbound/tailcat/) és [DERP szolgáltatás](/configuration/service/derp/). |
 | `with_netbird`                      | ✅     | Fordítás NetBird támogatással; lásd: [NetBird-végpont](/configuration/endpoint/netbird/) és [NetBird DNS-kiszolgáló](/configuration/dns/server/netbird/).                                                                                                                                                                 |
 | `with_naive_outbound`               | ✅     | Fordítás a kimenő NaiveProxy-kapcsolatok támogatásával; lásd: [NaiveProxy kimenő kapcsolat](/configuration/outbound/naive/).                                                                                                                                                                                                                   |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0`              | ✅     | Jelzi, hogy a fordítás a `-checklinkname=0` linker jelzőt használja. A `badlinkname` címkével együtt szükséges.                                                                                                                                                                                                           |
 
 Nem ajánlott megváltoztatni az alapértelmezett fordítási címkelistát, hacsak nem tudja pontosan, mit ad hozzá.
+
+### eBPF
+
+A `with_ebpf` fordítási címke engedélyezi az eBPF-bejövőt Linuxon és Androidon.
+A beágyazott objektumokat a sing-ebpf biztosítja; a normál buildekhez nincs szükség cgo-ra,
+Android NDK-ra, clangra vagy libbpf-re.
+Az SFL asztali Linux csomagolási buildek automatikusan hozzáfűzik a `with_ebpf` címkét a `cmd/internal/build_boxdd` segítségével.
+
+A natív forráskódok, az objektumgenerálás és az ABI-karbantartás a
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md) tárolóhoz tartozik.
+A telepítési követelményekért lásd: [Kernelkövetelmények](/manual/misc/ebpf-kernel-requirements/).
 
 ## Linker jelzők [#linker-flags]
 
@@ -91,7 +105,7 @@ Az alapértelmezett fordítási címkelisták és linker jelzők fájlokként el
 | Fájl | Leírás |
 |------|--------|
 | `release/DEFAULT_BUILD_TAGS` | Alapértelmezés Linuxra (gyakori architektúrák), Darwinra és Androidra. |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Alapértelmezés Windowsra (tartalmazza a `with_purego` címkét). |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Alapértelmezett Windows `amd64` és `arm64` rendszerekhez (tartalmazza a `with_purego` címkét). A normál Windows `386` és a régi Windows 7 buildek nem tartalmazzák a `with_naive_outbound`/`with_purego` címkéket, és a `release/DEFAULT_BUILD_TAGS_OTHERS` értéket használják (Windows 7 esetén a `with_usbip` is kimarad). |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | Alapértelmezés más platformokra (`with_naive_outbound` nélkül). |
 | `release/LDFLAGS` | Kötelező linker jelzők (lásd fent). |
 

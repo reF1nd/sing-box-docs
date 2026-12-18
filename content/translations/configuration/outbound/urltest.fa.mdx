@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ title: URLTest
 
 </Callout>
 
-**الزامی**
-
 فهرست tagهای خروجی برای آزمایش.
+
+#### providers
+
+فهرست تگ‌های [ارائه‌دهنده](/configuration/provider/) برای آزمایش.
+
+#### exclude
+
+عبارت منظم (regex) حذف برای فیلتر کردن گره‌های `providers`.
+
+#### include
+
+عبارت منظم (regex) گنجاندن برای فیلتر کردن گره‌های `providers`.
 
 #### url
 
@@ -57,6 +78,26 @@ URL آزمایش. اگر خالی باشد، از `https://www.gstatic.com/gener
 #### idle_timeout
 
 مهلت بیکاری. اگر خالی باشد، از `30m` استفاده می‌شود.
+
+#### use_all_providers
+
+آیا از همه ارائه‌دهندگان برای آزمایش استفاده شود یا خیر. اگر خالی باشد از `false` استفاده می‌شود.
+
+#### fallback
+
+پیکربندی انتخاب بازگشتی (fallback).
+
+هنگامی که فعال باشد، به‌جای انتخاب خروجی با کمترین تأخیر، اولین خروجی در دسترس به ترتیب پیکربندی انتخاب می‌شود.
+
+##### fallback.enabled
+
+انتخاب بازگشتی را فعال می‌کند.
+
+##### fallback.max_delay
+
+حداکثر تأخیر قابل قبول (مدت‌زمان، مانند `"1s"` یا `"500ms"`).
+
+خروجی‌ای که تأخیر آن از این مقدار بیشتر باشد نادیده گرفته می‌شود. اگر همه خروجی‌های در دسترس از این مقدار بیشتر باشند، خروجی نادیده‌گرفته‌شده با کمترین تأخیر انتخاب می‌شود.
 
 #### interrupt_exist_connections
 

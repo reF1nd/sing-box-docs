@@ -58,6 +58,7 @@ title: Maršrutizavimas
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // arba {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ Palaikoma tik Linux, Windows ir macOS sistemose.
 
 Proceso kelio paieška įjungiama automatiškai, kai yra `process_name`, `process_path` arba `process_path_regex` taisyklių.
 
+Android CLI režime lizdų UID pirmiausia identifikuoja programų paketus. Žurnalai ir paketų/naudotojų taisyklės
+naudoja šią tapatybę nepriversdami atlikti procfs failų deskriptorių nuskaitymo identifikuotoms programoms;
+vykdomųjų failų kelių gali nebūti. Taisyklės, naudojančios `process_name`, `process_path` arba `process_path_regex`,
+vis tiek prireikus nustato pilnus kelius atitikimui. Sisteminiai (native) procesai be paketo susiejimo
+naudoja trumpalaikes momentines kopijas geriausių pastangų (best-effort) kelio informacijai gauti.
+
 #### find_neighbor
 
 <Callout type="info" title="Nuo sing-box 1.14.0" />
@@ -187,7 +194,7 @@ Jei tuščia, aptinkama automatiškai iš įprastų DHCP serverių (dnsmasq, odh
 
 <Callout type="info" title="Nuo sing-box 1.14.0" />
 
-Numatytojo [HTTP kliento](/configuration/shared/http-client/), kurį naudoja nuotoliniai taisyklių rinkiniai, žymė.
+Numatytojo [HTTP kliento](/configuration/shared/http-client/), naudojamo ištekliams atsisiųsti, žyma.
 
 Jei tuščia ir apibrėžtas `http_clients`, naudojamas pirmasis HTTP klientas.
 
@@ -196,6 +203,17 @@ Jei tuščia ir apibrėžtas `http_clients`, naudojamas pirmasis HTTP klientas.
 Išsamiau žr. [Dial laukai](/configuration/shared/dial/#domain_resolver).
 
 Gali būti perrašytas per `outbound.domain_resolver`.
+
+#### default_domain_match_strategy
+
+Numatytoji strategija, parenkanti prieglobos vardą, kurį atitinka domenų maršrutizavimo taisyklės (ir šaltinio formato taisyklių rinkiniai), kai taisyklėje nenustatytas [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy).
+
+Galimos reikšmės:
+
+- `as_is` / `prefer_sniffhost` (numatytoji): teikia pirmenybę aptiktam (sniffed) prieglobos vardui, o jo nesant naudoja pradinį paskirties domeną.
+- `prefer_fqdn`: teikia pirmenybę pradiniam paskirties domenui, o jo nesant naudoja aptiktą (sniffed) prieglobos vardą.
+
+`fqdn_only` ir `sniffhost_only` leidžiamos tik atskirose taisyklėse ir negali būti naudojamos kaip `default_domain_match_strategy`.
 
 #### default_network_strategy
 

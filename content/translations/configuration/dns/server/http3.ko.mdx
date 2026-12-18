@@ -16,6 +16,7 @@ title: DNS over HTTP3 (DoH3)
         "server_port": 443,
         
         "path": "",
+        "method": "",
         "headers": {},
         
         "tls": {},
@@ -55,6 +56,14 @@ DNS 서버의 포트입니다.
 DNS 서버의 경로입니다.
 
 기본적으로 `/dns-query`가 사용됩니다.
+
+#### method
+
+DNS 서버의 HTTP 메서드입니다.
+
+`GET`과 `POST`만 지원됩니다.
+
+기본적으로 `POST`가 사용됩니다.
 
 #### headers
 

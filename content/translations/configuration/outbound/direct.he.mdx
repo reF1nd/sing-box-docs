@@ -20,6 +20,8 @@ title: Direct
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // שדות חיוג
 }
@@ -47,6 +49,21 @@ title: Direct
 
 עקיפת פורט היעד של החיבור.
 
+#### direct_domain_strategy
+
+ערכים זמינים: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (או ריק / `as_is` כדי לשמור על הכתובות כפי שהן).
+
+שולט בסידור או בסינון של משפחת כתובות IP בעת חיוג דרך יוצא `direct` זה. אם כתובות היעד טרם פוענחו, יעדי דומיין מפוענחים תחילה באמצעות `domain_resolver` (או ה-DNS המוגדר כברירת מחדל); `prefer_ipv4` / `prefer_ipv6` מסדרים מחדש את הכתובות באופן יציב לפי משפחה, בעוד ש-`ipv4_only` / `ipv6_only` מסננים כתובות ונכשלים אם אין התאמה.
+
+#### proxy_protocol
+
+כתיבת [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) בכותרת החיבור.
+
+ערך הפרוטוקול יכול להיות `1` או `2`.
+
 ### שדות חיוג [#dial-fields]
+
+השדה `domain_resolver` משמש גם לפענוח יעדי דומיין שטרם פוענחו
+כאשר Direct נבחר להעברת ICMP בשכבה 3 (L3).
 
 לפרטים ראו [שדות חיוג](/configuration/shared/dial/).

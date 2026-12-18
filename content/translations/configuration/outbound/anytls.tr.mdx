@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // Dial alanları
@@ -58,6 +59,12 @@ Denetimde en azından ilk `n` boşta oturum açık tutulur. Varsayılan değer: 
 
 [AnyTLS istemci üst verileri](/manual/misc/anytls-client-metadata/) bölümüne bakın.
 
+Belirtilmediğinde uyumluluk için `sing-anytls/0.0.13 sing-box/<version>` gönderir. Bu, yeniden yazılan kitaplığın sürümü değil eski bir kimliktir. Açık bir boş dize, istemci kimliği olmadan boş bir `client=` ayarı gönderir.
+
+#### disable_reuse
+
+TLS bağlantı yeniden kullanımını devre dışı bırakır. Varsayılan: false.
+
 #### tls
 
 **Zorunlu**
@@ -67,3 +74,5 @@ TLS yapılandırması; [TLS](/configuration/shared/tls/#outbound) bölümüne ba
 ### Dial alanları [#dial-fields]
 
 Ayrıntılar için [Dial alanları](/configuration/shared/dial/) bölümüne bakın.
+
+`tcp_fast_open` desteklenir.

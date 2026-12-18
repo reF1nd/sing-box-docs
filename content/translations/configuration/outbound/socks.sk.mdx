@@ -17,7 +17,8 @@ Odchádzajúce spojenie `socks` je klient socks4/socks4a/socks5.
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // alebo {}
 
   ... // Polia vytáčania
 }
@@ -64,6 +65,20 @@ Predvolene sú zapnuté obe.
 Nastavenia protokolu UDP over TCP.
 
 Podrobnosti sú uvedené v časti [UDP cez TCP](/configuration/shared/udp-over-tcp/).
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+Účinné iba vtedy, keď je `version` nastavené na `4`. SOCKS4 nepodporuje prenos názvov domén, preto sa doména musí pred pripojením preložiť lokálne.
+
+</Callout>
+
+Nastaví resolver domén používaný na preklad názvov domén pripojení preposielaných cez SOCKS4.
+
+Táto možnosť používa rovnaký formát ako [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Ak nie je nastavená, použije sa predvolené DNS.
 
 ### Polia vytáčania [#dial-fields]
 

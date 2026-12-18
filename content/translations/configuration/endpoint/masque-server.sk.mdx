@@ -16,6 +16,7 @@ Koncový bod `masque-server` je server na proxovanie IP cez HTTP ([RFC 9484](htt
   ... // Polia počúvania
 
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "",
@@ -28,7 +29,10 @@ Koncový bod `masque-server` je server na proxovanie IP cez HTTP ([RFC 9484](htt
   "path": "",
   "address": [],
   "advertise_routes": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // alebo {}
   "name": "",
   "mtu": 1280,
 
@@ -59,6 +63,22 @@ Predvolene sa používajú všetky verzie.
 
 Pre `3` je vyžadované TLS.
 
+#### h3_congestion_control
+
+Vyberie lokálny algoritmus riadenia preťaženia odosielateľa pre pripojenia HTTP/3. Vzťahuje sa iba na HTTP/3.
+
+Dostupné hodnoty: `new_reno`, `cubic`, `bbr`, `none`.
+
+Vynechanie poľa predvolene nastaví BBR na klientovi aj na serveri (v tomto forku). BBR používa profil Standard; parametre profilu a šírky pásma nie sú sprístupnené. Nastavenie ovplyvňuje iba lokálne odosielanie, takže oba uzly môžu zvoliť odlišné algoritmy.
+
+Ak je toto pole nakonfigurované, `version` musí obsahovať `3`. Predvolený zoznam verzií obsahuje `3`. Zostavenia bez podpory QUIC toto nastavenie odmietnu.
+
+Toto pole nemení správanie prepnutia na nižšiu verziu. Prepnutie klienta zostáva riadené poľom `disable_version_fallback`; po prepnutí na HTTP/1 alebo HTTP/2 toto nastavenie nemá žiadny účinok.
+
+`none` obchádza vonkajšie okno preťaženia a riadenie tempa (pacing) iba pre pakety QUIC DATAGRAM prenášajúce prevádzku IP. Riadiace prúdy, nadviazanie spojenia (handshake) a spoľahlivé kapsuly si zachovávajú bežné riadenie preťaženia. Ak DATAGRAM nie je podporovaný, zostáva k dispozícii náhradný prenos cez kapsuly (Capsule). Vyňaté pakety si zachovávajú sledovanie ACK a straty paketov, limity MTU cesty a zdrojov a používajú Not-ECT.
+
+Pred použitím hodnoty `none` sa uistite, že tunelovaná prevádzka má primerané riadenie preťaženia alebo že nasadenie zabezpečuje vhodné riadenie prevádzky. Samotný protokol UDP alebo KCP to nezaručuje. Nižšia latencia nie je zaručená. Na vyňatie oboch smerov odosielania nakonfigurujte oba náprotivky.
+
 #### users
 
 Používatelia HTTP overovaní pomocou hlavičky `Authorization`.
@@ -69,6 +89,62 @@ Ak je prázdne, overenie sa nevyžaduje.
 
 Zoznam IP prefixov v rámci [address](#address) vyhradených pre používateľa.
 
+`users[].address` používa jednotnú schému prefixov CIDR `VPNServerUser` (prijíma jeden reťazec CIDR alebo zoznam prefixov CIDR). Na rezerváciu pevnej adresy hostiteľa použite `/32` (IPv4) alebo `/128` (IPv6), alebo väčší maskovaný prefix CIDR (napríklad `/28`) na rezerváciu vyhradeného fondu adries pre konkrétneho používateľa. Vynechaním `address` alebo nastavením na `[]` sa použije zdieľaný dynamický fond.
+
+- Nastavenie `users[].address` vyžaduje neprázdne `username`. Viaceré položky zdieľajúce rovnaké `username` nemôžu definovať konfliktné zoznamy `address`.
+- Každý prefix musí byť platný maskovaný sieťový prefix (s vynulovanými bitmi hostiteľa) obsiahnutý v nakonfigurovanom fonde `address` najvyššej úrovne rovnakej rodiny IP a musí obsahovať aspoň jednu prideliteľnú adresu (okrem vlastnej adresy servera, sieťovej adresy a broadcast adresy IPv4).
+- Rezervované fondy adries používateľov sa medzi používateľmi nesmú prekrývať.
+- Rezervované prefixy používateľov sú vylúčené zo zdieľaného dynamického alokátora a iné relácie si ich nemôžu nárokovať ani ich používať ako zdrojové adresy (ani prostredníctvom `advertise_routes`), a to ani vtedy, keď je používateľ, ktorému patria, offline.
+- Keď má používateľ rezervovaný fond pre danú rodinu IP, relácie tohto používateľa prideľujú adresy výlučne z jeho fondu; ak nie je k dispozícii žiadna adresa v žiadnej nakonfigurovanej rodine (napríklad rezervácia `/32` alebo `/128` je už obsadená aktívnou reláciou), nová relácia sa odmietne s chybou `503 Service Unavailable`. V konfiguráciách dual-stack rezervácia prefixov len pre jednu rodinu IP zachováva zdieľané dynamické prideľovanie pre druhú rodinu.
+- Keď klient odošle explicitnú požiadavku RFC 9484 `ADDRESS_REQUEST` pre IP adresu hostiteľa (`/32` alebo `/128`), server prepne reláciu na túto IP adresu, ak je prideliteľná v zodpovedajúcom fonde, povolená pre daného používateľa (v rámci vlastného fondu používateľa, ak je pre danú rodinu nakonfigurovaný, alebo inak mimo rezervovaných fondov všetkých ostatných používateľov) a momentálne nie je obsadená inou reláciou; v opačnom prípade server požiadavku odmietne podľa RFC 9484 a zachová existujúce pridelenia. V prípade dynamických alebo anonymných relácií sa IP adresa vyžiadaná klientom po zatvorení relácie vráti späť do fondu namiesto trvalej rezervácie.
+- Aktívne pridelené adresy zostávajú viazané na reláciu, ktorá ich vlastní, a uvoľní ich iba táto relácia pri zmene adresy alebo odpojení.
+
+Príklad úryvku polí (pre spustiteľnú konfiguráciu pridajte polia počúvania a TLS):
+
+```json
+{
+  "type": "masque-server",
+  "address": [
+    "10.80.1.1/24",
+    "fd00::1/64"
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "password": "<password>",
+      "address": [
+        "10.80.1.8/32",
+        "fd00::8/128"
+      ]
+    },
+    {
+      "username": "bob",
+      "password": "<password>",
+      "address": [
+        "10.80.1.16/28"
+      ]
+    },
+    {
+      "username": "other",
+      "password": "<password>"
+    }
+  ]
+}
+```
+
+<Callout type="warn" title="Migrácia zo starších samostatných IP adries">
+
+Samostatné reťazce IP adries v `users[].address` sa už neakceptujú; preveďte pevné rezervácie hostiteľa na prefixy CIDR `/32` alebo `/128`:
+
+| Staršia hodnota | Nová hodnota CIDR |
+|---|---|
+| `"10.80.1.8"` | `"10.80.1.8/32"` |
+| `"fd00::8"` | `"fd00::8/128"` |
+| `["10.80.1.8", "fd00::8"]` | `["10.80.1.8/32", "fd00::8/128"]` |
+| Viacadresný používateľský fond | Platný, maskovaný prefix CIDR (napríklad `"10.80.1.16/28"`) |
+
+</Callout>
+
 #### users.allowed_routes
 
 Zoznam IP prefixov, ktoré môže používateľ oznamovať serveru.
@@ -76,6 +152,8 @@ Zoznam IP prefixov, ktoré môže používateľ oznamovať serveru.
 Oznamované trasy sú obmedzené na tieto prefixy s výnimkou tunelovej siete.
 
 Predvolene sa neprijímajú žiadne oznamované trasy.
+
+Nastavenie `users[].allowed_routes` vyžaduje neprázdne `username` a viaceré položky zdieľajúce rovnaké `username` nemôžu definovať konfliktné neprázdne zoznamy `allowed_routes`. Každá položka musí byť maskovaný sieťový prefix, ktorý nie je celý obsiahnutý vo fonde `address` servera, a povolené trasy sa medzi rôznymi používateľmi nesmú prekrývať. Nadsieťové (supernet) prefixy obsahujúce tunelovú sieť sa prijímajú, pričom tunelová sieť sa odčíta z efektívnej povolenej množiny; trasy skutočne prijaté pre reláciu tvoria prienik trás oznámených klientom a efektívnej povolenej množiny používateľa.
 
 #### tls
 
@@ -105,11 +183,51 @@ Prevádzka od klientov k iným cieľom je odmietnutá.
 
 Predvolene sú oznamované všetky adresy.
 
+#### tcp_congestion_control
+
+Vyberie algoritmus riadenia preťaženia pre lokálneho odosielateľa v internom Go TCP zásobníku tohto koncového bodu.
+
+Dostupné hodnoty: `reno`, `cubic`, `bbr`. Vynechanie poľa použije predvolenú hodnotu BBR (v tomto forku). Prázdne hodnoty a `none` nie sú podporované.
+
+Ovplyvňuje iba pripojenia TCP ukončené alebo iniciované interným Go TCP zásobníkom tohto koncového bodu. Neovplyvňuje TCP jadra, TCP preposielaný na vrstve L3, UDP ani vnútorný QUIC. Náprotivky môžu zvoliť rôzne algoritmy; napríklad na riadenie sťahovaných dát TCP, ktoré jeho interný zásobník odosiela klientovi, nakonfigurujte toto pole na serveri.
+
+Povolené pre `system: false` aj `system: true`, no vzťahuje sa iba na pripojenia spracúvané interným Go TCP zásobníkom. Zapnutie systémového rozhrania nespôsobí, že by toto nastavenie ovplyvňovalo TCP jadra.
+
+Vzťahuje sa na HTTP/1, HTTP/2 a HTTP/3, a to aj po prepnutí na nižšiu verziu. Nevyžaduje zostavenie s podporou QUIC. Toto pole je nezávislé od `h3_congestion_control`, ktoré ovláda vonkajšie riadenie preťaženia HTTP/3, a možno ho kombinovať s jeho hodnotou `none`.
+
+Zmena algoritmu nezaručuje vyššiu priepustnosť; otestujte to na skutočnej sieťovej trase.
+
 #### system
 
 Použije systémové rozhranie.
 
 Vyžaduje oprávnenia a nesmie kolidovať s existujúcimi systémovými rozhraniami.
+
+#### gso
+
+<Callout type="info">
+
+Podporované iba v Linuxe.
+
+</Callout>
+
+Pokúsi sa zapnúť generické odľahčenie segmentácie (generic segmentation offload) pre systémové rozhranie.
+
+Predvolene zapnuté, keď je `system` nastavené na `true`. Nastavením na `false` sa vypne.
+
+Táto možnosť nemá žiadny účinok, keď je `system` nastavené na `false`.
+
+#### inner_domain_resolver
+
+Nastaví DNS resolver používaný pre cieľové názvy domén, keď je tento koncový bod vybraný ako odchádzajúce pripojenie. Vzťahuje sa na TCP a UDP.
+
+Používa sa tiež na preklad nepreložených doménových cieľov, keď je tento koncový bod vybraný na preposielanie na vrstve L3.
+
+Táto možnosť používa rovnaký formát ako [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Ak nie je nastavená, použijú sa existujúce pravidlá smerovania DNS a predvolené DNS. Cieľové IP adresy nevyžadujú preklad domén.
+
+Tento resolver prekladá aj názvy domén v parametri `target` cesty požiadavky CONNECT-IP. Preložené adresy naďalej podliehajú `advertise_routes`.
 
 #### name
 
@@ -138,3 +256,12 @@ Podrobnosti pozrite v [Poliach QUIC](/configuration/shared/quic/).
 ### Polia UDP NAT [#udp-nat-fields]
 
 Podrobnosti pozrite v [Poliach UDP NAT](/configuration/shared/udp-nat/).
+
+## Smerovanie (`preferred_by`)
+
+Keď naň odkazuje pravidlo smerovania [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Aktívne iba po spustení serverového koncového bodu.
+- Zhoduje sa s IP adresami aktuálne pridelenými online reláciám klientov a s aktívnymi trasami oznámenými pripojenými klientmi (rešpektujúc filtre protokolov TCP, UDP a ICMP; požiadavky s neznámou alebo nešpecifikovanou sieťou sa zhodujú iba s trasami so zástupným protokolom).
+- Nezhoduje sa s vlastnými tunelovými adresami servera ani s offline rezervovanými prefixami `users[].address` a po zatvorení klientskej relácie zhody okamžite odstráni.
+- Nezhoduje sa s názvami domén.

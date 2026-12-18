@@ -33,6 +33,8 @@ Tagget for [SSTP-klientendpointet](/configuration/endpoint/sstp-client/).
 
 DNS-forespørgsler sendes gennem slutpunktet til de DNS-servere, som SSTP-serveren annoncerer.
 
+Når det refererede slutpunkt bruger `on_demand`, vækker aktive DNS-forespørgsler slutpunktet, og flere `sstp`-DNS-servere, der refererer til det samme slutpunkt, holder uafhængigt aktiviteten i gang, mens forespørgsler er undervejs.
+
 #### accept_default_resolvers
 
 Brug VPN’ens DNS-servere til forespørgsler uden for de annoncerede søgedomæner.

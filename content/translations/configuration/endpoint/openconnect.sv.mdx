@@ -20,7 +20,10 @@ title: OpenConnect-klient
   "type": "openconnect",
   "tag": "oc-client",
 
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // eller {}
   "name": "",
 
   ... // UDP NAT-fält
@@ -130,11 +133,49 @@ Du kan utelämna JSON-arrayklamrarna `[]` när innehållet bara består av ett e
 
 ### Fält [#fields]
 
+#### tcp_congestion_control
+
+Väljer trängselkontroll för den lokala sändaren i denna slutpunkts interna Go TCP-stack.
+
+Tillgängliga värden: `reno`, `cubic`, `bbr`. Om fältet utelämnas används standardvärdet BBR (i denna fork). Tomma värden och `none` stöds inte.
+
+Påverkar endast TCP-anslutningar som termineras eller initieras av denna slutpunkts interna Go TCP-stack. Det påverkar inte kärnans TCP, TCP som vidarebefordras på L3, UDP eller inre QUIC. Inställningen påverkar endast data som skickas av denna slutpunkt, till exempel uppladdningar över TCP-anslutningar som den initierar genom tunneln. Data som tas emot genom tunneln taktregleras av den fjärranslutna TCP-sändaren.
+
+Tillåtet med både `system: false` och `system: true`, men gäller endast anslutningar som hanteras av den interna Go TCP-stacken. Att aktivera systemgränssnittet gör inte att denna inställning påverkar kärnans TCP.
+
+Att byta algoritm garanterar inte högre genomströmning; testa på den faktiska nätverksvägen.
+
 #### system
 
 Använd ett systemgränssnitt.
 
 Kräver behörighet och får inte krocka med befintliga systemgränssnitt.
+
+#### gso
+
+<Callout type="info">
+
+Stöds endast på Linux.
+
+</Callout>
+
+Försök att aktivera generell segmenteringsavlastning (GSO) för systemgränssnittet.
+
+Aktiverat som standard när `system` är `true`. Ange `false` för att inaktivera.
+
+Detta alternativ har ingen effekt när `system` är `false`.
+
+#### inner_domain_resolver
+
+Ange vilken DNS-resolver som används för måldomännamn när denna slutpunkt väljs som utgående. Gäller TCP och UDP.
+
+Den används också för att lösa oupplösta domänmål när denna slutpunkt väljs för L3-vidarebefordran.
+
+Detta alternativ använder samma format som [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+När det inte är angivet gäller befintliga DNS-routningsregler och standard-DNS. IP-mål kräver ingen domännamnsupplösning.
+
+Detta alternativ påverkar inte upplösningen av VPN-serveradressen, som fortsätter att använda `domain_resolver` från dial-fälten.
 
 #### name
 
@@ -635,6 +676,8 @@ I konflikt med `form_entries.value`.
 <Callout type="info" title="Sedan sing-box 1.15.0" />
 
 Tillåt att slutpunkten kopplas från vid behov.
+
+Aktiva utgående anslutningar och pågående förfrågningar från en [OpenConnect DNS-server](/configuration/dns/server/openconnect/) som refererar till denna slutpunkt upprätthåller on-demand-aktiviteten och skjuter upp viloläget tills slutpunkten är inaktiv; uppdateringar av keep-idle-policyn vidarebefordras även till den kopplade DNS-transportens resolvrar.
 
 ### UDP NAT-fält [#udp-nat-fields]
 

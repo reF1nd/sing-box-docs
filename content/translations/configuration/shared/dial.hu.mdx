@@ -22,6 +22,7 @@ title: Dial-mezők
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ➕ [tcp_keep_alive](#tcp_keep_alive)
 - ➕ [tcp_keep_alive_interval](#tcp_keep_alive_interval)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 - ➕ [bind_address_no_port](#bind_address_no_port)
 
 </Callout>
@@ -61,6 +62,8 @@ title: Dial-mezők
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
 
   "domain_resolver": "", // vagy {}
@@ -93,7 +96,7 @@ A [címkebeállítások](/configuration/shared/tag-options/) támogatottak.
 
 A felsőbb (upstream) outbound címkéje.
 
-Ha engedélyezve van, minden egyéb mező figyelmen kívül marad.
+Ha engedélyezve van, a többi socket-tárcsázási mező (dial field) figyelmen kívül marad. Az `udp_gso` továbbra is vonatkozik az adott outbound saját quic-go átvitelére, a Tailscale és NetBird `wireguard_dialer` UDP-kitérőire (detours), valamint a Tailcat UDP-socketjeire.
 
 #### bind_interface
 
@@ -203,6 +206,22 @@ Alapértelmezés szerint `5m`.
 TCP keep-alive időköz.
 
 Alapértelmezés szerint `75s`.
+
+#### tcp_keep_alive_count
+
+TCP keep-alive próbák száma.
+
+Ha nincs megadva vagy `0` értékre van állítva, a rendszer alapértelmezését használja.
+
+#### udp_gso
+
+Engedélyezi a Generic Segmentation Offload funkciót a távoli célpontok felé irányuló UDP-küldésekhez ezen az outboundon, beleértve a quic-go alapú QUIC-átviteleket, a WireGuard-végpontokat, a Tailscale és NetBird `wireguard_dialer` socketeket, valamint a Tailcat UDP-socketeket.
+
+A mező elhagyása vagy `true` értékre állítása megtartja az automatikus felismerést. A `false` érték letiltja a küldési szegmentálást, miközben megőrzi a szokásos kötegelt (batch) UDP-küldést és -fogadást. Ez nem szabályozza a fogadási oldali GRO-t vagy a TUN `gso` opcióját. A más hálózati motorokat használó protokollokat ez az opció nem szabályozza.
+
+A folyamat indulásakor beolvasott `SING_BOX_DISABLE_GSO=true` globálisan letiltja a GSO-t a sing UDP, quic-go, WireGuard, Tailscale és NetBird esetében. A `QUIC_GO_DISABLE_GSO=true` továbbra is csak a quic-go-ban tiltja le a GSO-t. Az `udp_gso: true` nem képes felülbírálni ezeket a tiltásokat vagy a platformkorlátokat.
+
+A `detour` használatakor a tényleges UDP-socketet létrehozó felsőbb (upstream) outbound szabályozza annak GSO-házirendjét. Ez az opció továbbra is letilthatja az aktuális outbound saját quic-go átvitelét vagy a Tailscale/NetBird `wireguard_dialer` UDP-kitérőjét. Tailscale és NetBird végpontok esetén a közvetlen peer UDP GSO-t kizárólag a `wireguard_dialer.udp_gso` szabályozza (nem a legfelső szintű Dial Fields); a Tailcat mindig közvetlenül hozza létre UDP-socketjeit, így a legfelső szintű `udp_gso` beállítása a `detour` értékétől függetlenül érvényesül.
 
 #### udp_fragment
 

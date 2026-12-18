@@ -34,7 +34,10 @@ Titik akhir `sstp-client` ialah klien [SSTP](https://learn.microsoft.com/en-us/o
     "client_key_path": ""
   },
   "mppe": false,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // atau {}
   "name": "",
   "mtu": 1500,
   "on_demand": false,
@@ -101,6 +104,15 @@ Kaedah pengesahan PPP mengikut urutan keutamaan.
 
 Konfigurasi TLS untuk EAP-TLS dan PEAP.
 
+Apabila `eap_tls` ditinggalkan, jabat tangan TLS dalaman mewarisi tetapan pengesahan sijil yang berkaitan daripada konfigurasi `tls` luaran (termasuk `disable_sni`, `certificate_server_name`, `insecure`, `certificate`, `certificate_path`, `certificate_sha256`, `certificate_public_key_sha256`, dan `certificate_pin_sha256`). Apabila `eap_tls` ditetapkan secara eksplisit, ia sebaliknya menggunakan konfigurasi TLS dalaman yang bebas.
+
+| Konfigurasi | Tingkah laku TLS dalaman yang berkesan |
+|---|---|
+| `eap_tls` ditinggalkan | Mewarisi tetapan pengesahan sijil yang berkaitan daripada `tls` luaran |
+| `tls.certificate_server_name` luaran ditetapkan, `eap_tls` ditinggalkan | Diwarisi oleh TLS dalaman |
+| `tls.certificate_pin_sha256` luaran ditetapkan, `eap_tls` ditinggalkan | Diwarisi oleh TLS dalaman |
+| `eap_tls` dikonfigurasikan secara eksplisit | Menggunakan tetapan `eap_tls` yang bebas tanpa mewarisi `tls` luaran |
+
 #### eap_tls.server_name
 
 Nama pelayan untuk mengesahkan sijil pelayan TLS dalaman.
@@ -143,11 +155,51 @@ Laluan ke kunci peribadi klien, dalam format PEM.
 
 Minta Microsoft Point-to-Point Encryption (MPPE) semasa rundingan PPP.
 
+#### tcp_congestion_control
+
+Memilih pengawal kesesakan bagi penghantar setempat dalam tindanan TCP Go dalaman titik akhir ini.
+
+Nilai tersedia: `reno`, `cubic`, `bbr`. Mengabaikan medan ini akan menggunakan lalai, iaitu BBR (dalam fork ini). Nilai kosong dan `none` tidak disokong.
+
+Hanya menjejaskan sambungan TCP yang ditamatkan atau dimulakan oleh tindanan TCP Go dalaman titik akhir ini. Ia tidak menjejaskan TCP kernel, TCP yang dimajukan pada L3, UDP, atau QUIC dalaman. Rakan setara boleh memilih algoritma yang berbeza; contohnya, konfigurasikan medan ini pada pelayan untuk mengawal data muat turun TCP yang dihantar oleh tindanan dalamannya kepada klien.
+
+Dibenarkan sama ada dengan `system: false` atau `system: true`, tetapi hanya terpakai pada sambungan yang dikendalikan oleh tindanan TCP Go dalaman. Mendayakan antara muka sistem tidak menyebabkan tetapan ini menjejaskan TCP kernel.
+
+Menukar algoritma tidak menjamin daya pemprosesan yang lebih tinggi; uji pada laluan rangkaian sebenar.
+
 #### system
 
 Gunakan antara muka sistem.
 
 Memerlukan keistimewaan dan tidak boleh bercanggah dengan antara muka sistem sedia ada.
+
+Trafik yang menyasarkan alamat terowong setempat aktif milik titik akhir sendiri dikendalikan secara setempat (melalui aliran gelung balik/hos) dan tidak dihantar semula melalui terowong, serta gelung dail sendiri terus ditolak.
+
+#### gso
+
+<Callout type="info">
+
+Hanya disokong pada Linux.
+
+</Callout>
+
+Cuba dayakan pemunggahan segmentasi generik untuk antara muka sistem.
+
+Didayakan secara lalai apabila `system` bernilai `true`. Tetapkan kepada `false` untuk melumpuhkannya.
+
+Pilihan ini tidak memberi kesan apabila `system` bernilai `false`.
+
+#### inner_domain_resolver
+
+Tetapkan penyelesai DNS yang digunakan untuk nama domain destinasi apabila titik akhir ini dipilih sebagai keluar. Terpakai pada TCP dan UDP.
+
+Ia juga digunakan untuk menyelesaikan destinasi domain yang belum diselesaikan apabila titik akhir ini dipilih untuk pemajuan L3.
+
+Pilihan ini menggunakan format yang sama seperti [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Apabila tidak ditetapkan, peraturan penghalaan DNS sedia ada dan DNS lalai akan digunakan. Destinasi IP tidak memerlukan penyelesaian domain.
+
+Pilihan ini tidak menjejaskan penyelesaian alamat pelayan SSTP, yang terus menggunakan `domain_resolver` daripada medan dail.
 
 #### name
 
@@ -165,6 +217,11 @@ MTU terowong.
 
 Benarkan titik akhir diputuskan sambungannya apabila perlu.
 
+- Pendailan keluar permulaan sejuk (dan trafik bukan setempat yang dihalakan) secara automatik membangunkan dan mewujudkan terowong SSTP sebelum mendail; kuar keupayaan destinasi kosong tidak membangunkan titik akhir yang digantung.
+- Sambungan TCP dan UDP yang aktif melalui titik akhir ini mengekalkan status aktif atas permintaan dan menangguhkan penggantungan sehingga ditutup dan titik akhir menjadi melahu.
+- Berbilang [pelayan DNS SSTP](/configuration/dns/server/sstp/) yang merujuk titik akhir yang sama akan mengekalkan status aktif secara bebas selagi kuiri DNS sedang berjalan, dan perubahan dasar kekal melahu disebarkan ke semua pengangkutan DNS yang dilampirkan.
+- Akses sendiri yang menyasarkan alamat terowong setempat aktif milik titik akhir sendiri dikendalikan secara setempat tanpa memastikan terowong jauh kekal terjaga.
+
 ### Medan UDP NAT [#udp-nat-fields]
 
 Lihat [Medan UDP NAT](/configuration/shared/udp-nat/) untuk butiran.
@@ -172,3 +229,15 @@ Lihat [Medan UDP NAT](/configuration/shared/udp-nat/) untuk butiran.
 ### Medan Dail [#dial-fields]
 
 Lihat [Medan Dail](/configuration/shared/dial/) untuk butiran.
+
+## Penghalaan (`preferred_by`)
+
+Apabila dirujuk oleh peraturan penghalaan [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Memadankan haluan terowong yang dirundingkan, alamat rakan setara, alamat pelayan DNS yang diiklankan, dan domain carian yang diiklankan setelah dikonfigurasikan.
+- Mengecualikan secara eksplisit alamat IP pelayan VPN lapisan asas yang diselesaikan bagi mengelakkan gelung penghalaan.
+- Mengosongkan semua padanan apabila terowong ditutup.
+
+## Sokongan Pembekal
+
+Apabila dimuatkan daripada [Pembekal](/configuration/provider/), `sstp-client` menyokong [`override_dialer`](/configuration/provider/override_dialer/) dan [`override_endpoint.on_demand`](/configuration/provider/override_endpoint/).

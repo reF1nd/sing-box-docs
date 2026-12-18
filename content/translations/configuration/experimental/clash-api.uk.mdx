@@ -4,7 +4,15 @@ title: Clash API
 
 <Callout type="info" title="Зміни в sing-box 1.15.0">
 
+- ➕ [external_ui_update_interval](#external_ui_update_interval)
 - ⚠️ [external_ui_download_detour](#external_ui_download_detour)
+
+</Callout>
+
+<Callout type="info" title="Зміни в sing-box 1.14.0">
+
+- ➕ [external_ui_http_client](#external_ui_http_client)
+- ⏳ [external_ui_download_detour](#external_ui_download_detour)
 
 </Callout>
 
@@ -35,7 +43,8 @@ title: Clash API
   "external_controller": "127.0.0.1:9090",
   "external_ui": "",
   "external_ui_download_url": "",
-  "external_ui_download_detour": "", // або {}
+  "external_ui_http_client": "", // або {}
+  "external_ui_update_interval": "",
   "secret": "",
   "default_mode": "",
   "access_control_allow_origin": [],
@@ -43,6 +52,7 @@ title: Clash API
 
   // Застаріло
 
+  "external_ui_download_detour": "", // або {}
   "store_mode": false,
   "store_selected": false,
   "store_fakeip": false,
@@ -70,9 +80,10 @@ title: Clash API
 
 ```json
 {
-  "external_controller": "0.0.0.0:9090",
-  "external_ui": "dashboard"
-  // "external_ui_download_detour": "direct"
+  "external_controller": "127.0.0.1:9090",
+  "external_ui": "dashboard",
+  "external_ui_http_client": "my-http-client",
+  "secret": "replace-with-a-long-secret"
 }
 ```
 
@@ -82,6 +93,14 @@ title: Clash API
 <Callout type="info">
 
 Якщо вміст складається лише з одного елемента, JSON-масив [] можна не вказувати
+
+</Callout>
+
+<Callout type="info" title="API спостережуваності">
+
+Коли увімкнено [експериментальну спостережуваність](/configuration/experimental/observability/), її виділений
+HTTP API `/observability/v1` монтується на цьому контролері та захищається
+тим самим `secret`.
 
 </Callout>
 
@@ -103,7 +122,34 @@ URL для завантаження ZIP-архіву зовнішнього ін
 
 Якщо не задано, використовується `https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip`.
 
+#### external_ui_http_client
+
+<Callout type="info" title="Починаючи з sing-box 1.14.0" />
+
+HTTP-клієнт для завантаження зовнішнього UI.
+
+Детальніше див. у розділі [Поля HTTP-клієнта](/configuration/shared/http-client/).
+
+Якщо порожнє, використовується типовий HTTP-клієнт: клієнт, вибраний параметром
+[`route.default_http_client`](/configuration/route/#default_http_client), або перший запис `http_clients` верхнього рівня, якщо типовий тег не вказано.
+
+Коли завантаження зовнішнього UI увімкнено, конфігурація клієнта перевіряється під час запуску, навіть якщо файли UI вже існують.
+Це поле не можна поєднувати з `external_ui_download_detour`.
+
+<Callout type="error" title="Неявне типове значення застаріло в sing-box 1.14.0">
+
+Якщо не налаштовано ні клієнта, ні застарілого `detour` для завантаження, завантаження переходять на неявний HTTP-клієнт із використанням типового вихідного маршруту.
+Цей резервний варіант застарів у sing-box 1.14.0 і буде видалений у sing-box 1.16.0. Визначте `http_clients` або явно налаштуйте це поле.
+
+</Callout>
+
 #### external_ui_download_detour
+
+<Callout type="error" title="Застаріло в sing-box 1.14.0">
+
+`external_ui_download_detour` застарів у sing-box 1.14.0 і буде видалений у sing-box 1.16.0; натомість використовуйте `external_ui_http_client`.
+
+</Callout>
 
 <Callout type="info" title="Зміни в sing-box 1.15.0">
 
@@ -113,7 +159,15 @@ URL для завантаження ZIP-архіву зовнішнього ін
 
 Тег вихідного для завантаження зовнішнього інтерфейсу.
 
-Якщо не задано, використовується стандартне вихідне.
+#### external_ui_update_interval
+
+<Callout type="info" title="Починаючи з sing-box 1.15.0" />
+
+Інтервал оновлення зовнішнього UI. Типово вимкнено (не вказуйте це поле або встановіть `0` / `0s`, щоб вимкнути автоматичне оновлення).
+
+Мінімальний інтервал — одна година.
+
+Коли увімкнено `cache_file.enabled`, зміна `external_ui_download_url` призводить до повторного завантаження зовнішнього UI.
 
 #### secret
 

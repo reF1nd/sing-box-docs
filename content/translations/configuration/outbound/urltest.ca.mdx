@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ Les [opcions d’etiqueta](/configuration/shared/tag-options/) són compatibles.
 
 </Callout>
 
-**Obligatori**
-
 Llista d’etiquetes de sortida que cal provar.
+
+#### providers
+
+Llista d’etiquetes de [Proveïdor](/configuration/provider/) per provar.
+
+#### exclude
+
+Expressió regular d’exclusió per filtrar els nodes de `providers`.
+
+#### include
+
+Expressió regular d’inclusió per filtrar els nodes de `providers`.
 
 #### url
 
@@ -57,6 +78,26 @@ La tolerància de la prova en mil·lisegons. Si és buit, s’utilitza `50`.
 #### idle_timeout
 
 El temps d’espera d’inactivitat. Si és buit, s’utilitza `30m`.
+
+#### use_all_providers
+
+Indica si s’han d’utilitzar tots els proveïdors per fer les proves. S’utilitzarà `false` si està buit.
+
+#### fallback
+
+Configuració de selecció alternativa.
+
+Quan està activada, se selecciona la primera sortida disponible seguint l’ordre de configuració en lloc de seleccionar la sortida amb la latència més baixa.
+
+##### fallback.enabled
+
+Activa la selecció alternativa.
+
+##### fallback.max_delay
+
+Latència màxima acceptable (durada, com ara `"1s"` o `"500ms"`).
+
+Una sortida la latència de la qual superi aquest valor s’omet. Si totes les sortides disponibles superen aquest valor, se selecciona la sortida omesa amb la latència més baixa.
 
 #### interrupt_exist_connections
 

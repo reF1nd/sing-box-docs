@@ -16,7 +16,9 @@ title: Eksperimen
   "experimental": {
     "cache_file": {},
     "clash_api": {},
-    "v2ray_api": {}
+    "observability": {},
+    "v2ray_api": {},
+    "urltest_unified_delay": false
   }
 }
 ```
@@ -27,4 +29,9 @@ title: Eksperimen
 |--------------|-----------------------------------------------------|
 | `cache_file` | [Fail Cache](/configuration/experimental/cache-file/) |
 | `clash_api`  | [Clash API](/configuration/experimental/clash-api/)   |
+| `observability` | [Kebolehcerapan](/configuration/experimental/observability/) |
 | `v2ray_api`  | [V2Ray API](/configuration/experimental/v2ray-api/)   |
+
+#### urltest_unified_delay
+
+Apabila didayakan, ujian URL menghantar permintaan HTTP kedua melalui sambungan sedia ada yang sama dan melaporkan kependamannya tanpa menyertakan masa persediaan jabat tangan TCP/TLS.

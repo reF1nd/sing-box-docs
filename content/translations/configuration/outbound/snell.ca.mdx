@@ -35,11 +35,12 @@ title: Snell
   "server": "127.0.0.1",
   "server_port": 1080,
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "userkey": "",
   "reuse": false,
   "network": "tcp",
   "mode": "",
+  "quic_proxy_mode": false,
 
   ... // Camps de connexió
 }
@@ -63,18 +64,17 @@ El port del servidor.
 
 **Obligatori**
 
-La versió del protocol Snell, una de `4` `6`.
+La versió del protocol Snell, una d’entre `1` `2` `3` `4` `5` `6`.
 
-La versió `4` admet l’ofuscació HTTP (`obfs_mode` / `obfs_host`); la versió `6`
-la substitueix per la conformació del trànsit (`mode`) i requereix una `psk` de 12 a 255
-bytes.
+| Versió | TCP | UDP |
+|---------|-----|-----|
+| 1, 2 | Sí | No |
+| 3 | Sí | UDP over TCP |
+| 4 | Sí | UDP over TCP |
+| 5 | Sí | QUIC Proxy per a QUIC; UDP over TCP en cas contrari |
+| 6 | Sí | UDP over TCP; compatibilitat opcional amb QUIC Proxy |
 
-<Callout type="info">
-
-Com que intencionadament no admetem el mode de servidor intermediari QUIC de Snell v5, el protocol de xarxa v5
-és en la pràctica idèntic al v4; per tant, no es proporciona cap servidor v4 ni client v5 separat.
-
-</Callout>
+Les versions 4 i 5 utilitzen el mateix protocol de transmissió TCP. La versió 5 només afegeix QUIC Proxy Mode.
 
 #### psk
 
@@ -82,13 +82,17 @@ Com que intencionadament no admetem el mode de servidor intermediari QUIC de Sne
 
 La clau precompartida.
 
+La versió 6 requereix una PSK d’entre 12 i 255 bytes.
+
 #### userkey
 
 La clau d’usuari, utilitzada per autenticar-se en un servidor multiusuari.
 
 #### reuse
 
-Activa la reutilització de connexions (l’ordre `CONNECT` de Snell v2).
+Activa la reutilització de connexions.
+
+Només és compatible amb la versió `4` o superior del protocol Snell.
 
 #### network
 
@@ -96,19 +100,24 @@ Xarxa activada.
 
 Una de `tcp` `udp`.
 
-Per defecte s’activen totes dues.
+TCP està activat per defecte per a v1/v2. TCP i UDP estan activats per defecte per a
+v3-v6. UDP no es pot activar per a v1/v2.
 
 #### obfs_mode
 
-**Només versió 4**
+**Només versions 1-5**
 
-Mode d’ofuscació HTTP, un de `none` `http`.
+Mode simple-obfs. v1-v3 admeten `http` i `tls`; v4/v5 admeten `http`.
 
 Per defecte s’utilitza `none`.
 
+El simple-obfs TLS està limitat intencionadament a la compatibilitat heretada amb v1-v3 i no
+és compatible amb v4/v5. Utilitza un detour [ShadowTLS](/configuration/outbound/shadowtls/)
+quan calgui camuflatge TLS.
+
 #### obfs_host
 
-**Només versió 4**
+**Només versions 1-5**
 
 La capçalera HTTP `Host` que s’envia quan `obfs_mode` és `http`.
 
@@ -121,6 +130,18 @@ Per defecte s’utilitza `bing.com`.
 Mode de conformació del trànsit, un de `default` `unshaped` `unsafe-raw`.
 
 Per defecte s’utilitza `default`.
+
+#### quic_proxy_mode
+
+**Només versió 6**
+
+Activa el mode heretat Snell v5 QUIC Proxy Mode per al trànsit QUIC mantenint la resta
+del trànsit UDP a la ruta UDP-over-TCP de Snell v6.
+
+Desactivat per defecte. És una opció de compatibilitat per als clients Surge que utilitzen
+QUIC Proxy Mode amb un node Snell v6, tot i que el protocol Snell v6 estàndard
+no admet aquest mode. El servidor ha de proporcionar el servei d’escolta UDP
+corresponent al port Snell.
 
 ### Camps de connexió [#dial-fields]
 

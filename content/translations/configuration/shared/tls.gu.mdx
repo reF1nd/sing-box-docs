@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ TLS સક્ષમ કરો.
 સમર્થિત ફીલ્ડ :
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ TLS સક્ષમ કરો.
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 અસમર્થિત ફીલ્ડ :
@@ -277,9 +282,21 @@ ClientHelloમાં સર્વર નામ મોકલશો નહીં.
 
 #### server_name
 
-જો insecure આપવામાં ન આવે તો પરત આવેલાં પ્રમાણપત્રો પર હોસ્ટનેમ ચકાસવા માટે વપરાય છે.
+જ્યાં સુધી `certificate_server_name` અથવા `insecure` આપવામાં ન આવે ત્યાં સુધી પરત કરાયેલા પ્રમાણપત્રો પર હોસ્ટનેમ ચકાસવા માટે વપરાય છે.
 
 જો તે IP ઍડ્રેસ ન હોય તો વર્ચ્યુઅલ હોસ્ટિંગને સપોર્ટ કરવા માટે ક્લાયન્ટના હૅન્ડશેકમાં પણ તેનો સમાવેશ થાય છે.
+
+#### certificate_server_name
+
+<Callout type="info" title="sing-box 1.14.0 થી" />
+
+**ફક્ત ક્લાયન્ટ**
+
+પરત કરાયેલા પ્રમાણપત્રો પર હોસ્ટનેમ ચકાસવા માટે વપરાતા સર્વર નામને ઓવરરાઇડ કરે છે.
+
+`server_name` થી વિપરીત, આ વિકલ્પ ClientHello (SNI) માં સમાવિષ્ટ સર્વર નામને અસર કરતો નથી.
+
+જો ખાલી હોય, તો પ્રમાણપત્ર હોસ્ટનેમ ચકાસણી માટે `server_name` નો ઉપયોગ થાય છે.
 
 #### insecure
 
@@ -364,6 +381,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # રિમોટ સર્વર પરથી મળેલા પ્રમાણપત્ર માટે
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**ફક્ત ક્લાયન્ટ**
+
+સમગ્ર DER-એન્કોડેડ પ્રમાણપત્રનો એક SHA-256 ફિંગરપ્રિન્ટ, હેક્સાડેસિમલ ફોર્મેટમાં.
+અપરકેસ, લોઅરકેસ, કોલન વિભાજકો અને આજુબાજુની ખાલી જગ્યા સ્વીકારવામાં આવે છે.
+
+મેળ ખાતા લીફ પ્રમાણપત્રને તેના હોસ્ટનેમ, માન્યતા અવધિ અથવા સિસ્ટમ ટ્રસ્ટ ચેઇન તપાસ્યા વિના સ્વીકારવામાં આવે છે.
+ચેઇનમાં મેળ ખાતા CA પ્રમાણપત્રનો ઉપયોગ ટ્રસ્ટ એન્કર તરીકે થાય છે; ત્યારબાદ લીફની ચેઇન, હોસ્ટનેમ, માન્યતા અવધિ અને સર્વર-ઓથ ઉપયોગની ચકાસણી કરવામાં આવે છે.
+પિન કરેલ CA એન્જિન દ્વારા મેળવેલી ચેઇનમાં દેખાવું આવશ્યક છે; સિસ્ટમ એન્જિન્સ ઓપરેટિંગ સિસ્ટમ દ્વારા બનાવેલી ચેઇન પ્રદાન કરી શકે છે.
+
+`certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` અને સક્ષમ `reality` સાથે એકસાથે ન વાપરી શકાય તેવું; તેમને એકસાથે ગોઠવવું એ ભૂલ છે.
+તેને `insecure: true` સાથે સંયોજિત કરી શકાય છે, જે પિન ચકાસણીને બાયપાસ કરતું નથી.
+Go TLS, uTLS, Apple/Windows TLS અને Apple HTTP એન્જિન દ્વારા સમર્થિત.
+Go TLS અને uTLS એ `disable_sni` ની પણ મંજૂરી આપે છે; CA પિન્સ હજુ પણ લક્ષ્ય હોસ્ટનેમની ચકાસણી કરે છે.
+
+આની સાથે ફિંગરપ્રિન્ટ જનરેટ કરો:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

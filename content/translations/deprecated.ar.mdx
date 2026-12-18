@@ -37,10 +37,12 @@ title: قائمة الميزات المُهمَلة
 
 #### خيار `allowed_ips` لأقران WireGuard [#wireguard-allowed_ips-peer-option]
 
-الخيار `allowed_ips` في أقران نقطة نهاية WireGuard مُهمَل،
-راجع [الترحيل](/migration/#migrate-wireguard-allowed-ips).
+<Callout type="info" title="مُحتفَظ به في تفريعة reF1nd">
 
-ستتم إزالة الحقل القديم في sing-box 1.17.0.
+أهمل المشروع الأصلي sing-box 1.15.0 الخيار `peers[].allowed_ips` في نقاط نهاية WireGuard تمهيدًا لإزالته في 1.17.0.
+تحتفظ تفريعة reF1nd بالخيار `peers[].allowed_ips` بصورة دائمة (دون تحذير إهمال) وتسمح بمزجه مع `peers[].tag`؛ راجع [عناوين IP المسموح بها في WireGuard واختيار القرين](/migration/#migrate-wireguard-allowed-ips).
+
+</Callout>
 
 ## 1.14.10
 

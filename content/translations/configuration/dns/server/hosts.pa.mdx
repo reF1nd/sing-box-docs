@@ -53,6 +53,8 @@ Windows 'ਤੇ ਡਿਫ਼ੌਲਟ ਤੌਰ 'ਤੇ `C:\Windows\System32\Dri
 
 ਪਹਿਲਾਂ ਤੋਂ ਪਰਿਭਾਸ਼ਿਤ hosts।
 
+ਹਰ ਐਂਟਰੀ ਇੱਕ ਡੋਮੇਨ ਨਾਮ ਨੂੰ ਜਾਂ ਤਾਂ ਇੱਕ ਜਾਂ ਵੱਧ IP ਪਤਿਆਂ, ਜਾਂ ਕਿਸੇ ਹੋਰ ਡੋਮੇਨ ਨਾਮ (ਐਲੀਅਸ) ਨਾਲ ਮੈਪ ਕਰਦੀ ਹੈ।
+
 ਉਦਾਹਰਨ:
 
 ```json
@@ -62,7 +64,8 @@ Windows 'ਤੇ ਡਿਫ਼ੌਲਟ ਤੌਰ 'ਤੇ `C:\Windows\System32\Dri
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

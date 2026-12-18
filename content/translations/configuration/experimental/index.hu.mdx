@@ -16,7 +16,9 @@ title: Kísérleti
   "experimental": {
     "cache_file": {},
     "clash_api": {},
-    "v2ray_api": {}
+    "observability": {},
+    "v2ray_api": {},
+    "urltest_unified_delay": false
   }
 }
 ```
@@ -27,4 +29,9 @@ title: Kísérleti
 |--------------|------------------------------|
 | `cache_file` | [Gyorsítótárfájl](/configuration/experimental/cache-file/) |
 | `clash_api`  | [Clash API](/configuration/experimental/clash-api/)   |
+| `observability` | [Megfigyelhetőség](/configuration/experimental/observability/) |
 | `v2ray_api`  | [V2Ray API](/configuration/experimental/v2ray-api/)   |
+
+#### urltest_unified_delay
+
+Engedélyezéskor az URL-tesztek egy második HTTP-kérést küldenek ugyanazon a már felépített kapcsolaton keresztül, és ennek késleltetését jelentik a TCP/TLS-kézfogás felépítési idejének beleszámítása helyett.

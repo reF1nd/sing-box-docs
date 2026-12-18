@@ -12,6 +12,7 @@ title: HTTP
   ... // Listen-felter
   
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "admin",
@@ -42,6 +43,18 @@ Tilgængelige værdier: `1`, `2`, `3`.
 `1` og `2` bruges som standard.
 
 TLS er påkrævet for `3`.
+
+#### h3_congestion_control
+
+Vælger overbelastningskontrol for den lokale afsender på HTTP/3-forbindelser. Gælder kun for HTTP/3.
+
+Tilgængelige værdier: `new_reno`, `cubic`, `bbr`. HTTP-proxyer afviser `none` ved opstart.
+
+Hvis feltet udelades, bruges BBR som standard på både klient og server (i denne fork). BBR bruger profilen Standard; profil- og båndbreddeparametre eksponeres ikke. Indstillingen påvirker kun lokal afsendelse, så de to peers kan vælge forskellige algoritmer.
+
+Når feltet er konfigureret, skal `version` inkludere `3`. Standardversionslisten inkluderer ikke `3`; aktiver den eksplicit. Builds uden QUIC-understøttelse afviser denne indstilling.
+
+Dette felt ændrer ikke versionsfallback. Klientens fallback styres fortsat af `disable_version_fallback`; indstillingen har ingen effekt efter fallback til HTTP/1 eller HTTP/2.
 
 #### tls
 

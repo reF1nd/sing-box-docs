@@ -46,7 +46,10 @@ Slutpunktet `ikev2-client` er en IKEv2/IPsec-klient ([RFC 7296](https://datatrac
   "dpd_interval": "2m",
   "ike_lifetime": "4h",
   "child_lifetime": "2h",
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // eller {}
   "name": "",
   "mtu": 0,
   "on_demand": false,
@@ -254,11 +257,49 @@ Maksimal levetid for en Child SA.
 
 `2h` bruges som standard.
 
+#### tcp_congestion_control
+
+Vælger overbelastningskontrol for den lokale afsender i dette slutpunkts interne Go TCP-stak.
+
+Tilgængelige værdier: `reno`, `cubic`, `bbr`. Hvis feltet udelades, bruges standardværdien BBR (i denne fork). Tomme værdier og `none` understøttes ikke.
+
+Påvirker kun TCP-forbindelser, der termineres eller initieres af dette slutpunkts interne Go TCP-stak. Det påvirker ikke kerne-TCP, TCP videresendt på L3, UDP eller indre QUIC. Peers kan vælge forskellige algoritmer; konfigurer f.eks. dette felt på serveren for at styre TCP-downloaddata, der sendes af dens interne stak til klienten.
+
+Tilladt med både `system: false` og `system: true`, men gælder kun for forbindelser, der håndteres af den interne Go TCP-stak. Aktivering af systemgrænsefladen får ikke denne indstilling til at påvirke kerne-TCP.
+
+Ændring af algoritme garanterer ikke højere gennemstrømning; test på den faktiske netværkssti.
+
 #### system
 
 Brug systemgrænsefladen.
 
 Kræver rettigheder og må ikke være i konflikt med eksisterende systemgrænseflader.
+
+#### gso
+
+<Callout type="info">
+
+Understøttes kun på Linux.
+
+</Callout>
+
+Forsøg at aktivere generisk segmenteringsaflastning (generic segmentation offload) for systemgrænsefladen.
+
+Aktiveret som standard, når `system` er `true`. Sæt til `false` for at deaktivere.
+
+Denne indstilling har ingen effekt, når `system` er `false`.
+
+#### inner_domain_resolver
+
+Angiv den DNS-resolver, der bruges til destinationsdomænenavne, når dette slutpunkt vælges som udgående. Gælder for TCP og UDP.
+
+Den bruges også til at opslå ikke-opslåede domænedestinationer, når dette slutpunkt vælges til L3-videresendelse.
+
+Denne indstilling bruger samme format som [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Når den ikke er angivet, gælder de eksisterende DNS-routingregler og standard-DNS. IP-destinationer kræver ikke domæneopslag.
+
+Denne indstilling påvirker ikke opslag af VPN-serveradressen, som fortsat bruger `domain_resolver` fra dial-felterne.
 
 #### name
 

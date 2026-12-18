@@ -46,7 +46,10 @@ Le point de terminaison `ikev2-client` est un client IKEv2/IPsec ([RFC 7296](htt
   "dpd_interval": "2m",
   "ike_lifetime": "4h",
   "child_lifetime": "2h",
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // ou {}
   "name": "",
   "mtu": 0,
   "on_demand": false,
@@ -254,11 +257,49 @@ Durée de vie maximale d’une Child SA.
 
 `2h` est utilisé par défaut.
 
+#### tcp_congestion_control
+
+Sélectionne l’algorithme de contrôle de congestion pour l’émetteur local dans la pile TCP Go interne de ce point de terminaison.
+
+Valeurs disponibles : `reno`, `cubic`, `bbr`. Omettre le champ utilise la valeur par défaut, BBR (dans cet embranchement). Les valeurs vides et `none` ne sont pas prises en charge.
+
+Ne s’applique qu’aux connexions TCP terminées ou initiées par la pile TCP Go interne de ce point de terminaison. Cela n’a aucune incidence sur le TCP du noyau, le TCP transféré à la couche 3 (L3), l’UDP ou le QUIC interne. Les pairs peuvent choisir des algorithmes différents; par exemple, configurez ce champ sur le serveur pour contrôler les données TCP de téléchargement envoyées au client par sa pile interne.
+
+Autorisé avec `system: false` ou `system: true`, mais s’applique uniquement aux connexions traitées par la pile TCP Go interne. L’activation de l’interface système ne fait pas en sorte que ce paramètre s’applique au TCP du noyau.
+
+Changer d’algorithme ne garantit pas un débit supérieur; testez sur le chemin réseau réel.
+
 #### system
 
 Utilise une interface système.
 
 Nécessite des privilèges et ne doit pas entrer en conflit avec des interfaces système existantes.
+
+#### gso
+
+<Callout type="info">
+
+Pris en charge uniquement sur Linux.
+
+</Callout>
+
+Tente d’activer le délestage de segmentation générique (GSO) pour l’interface système.
+
+Activé par défaut lorsque `system` vaut `true`. Définir à `false` pour désactiver.
+
+Cette option n’a aucun effet lorsque `system` vaut `false`.
+
+#### inner_domain_resolver
+
+Définit le résolveur DNS utilisé pour les noms de domaine de destination lorsque ce point de terminaison est sélectionné comme sortant. S’applique à TCP et à UDP.
+
+Il est également utilisé pour résoudre les destinations de domaine non résolues lorsque ce point de terminaison est sélectionné pour le transfert de couche 3 (L3).
+
+Cette option utilise le même format que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Lorsqu’elle n’est pas définie, les règles de routage DNS existantes et le DNS par défaut s’appliquent. Les destinations IP ne nécessitent pas de résolution de domaine.
+
+Cette option n’a aucune incidence sur la résolution de l’adresse du serveur VPN, qui continue d’utiliser `domain_resolver` des champs de connexion.
 
 #### name
 

@@ -29,7 +29,7 @@ Trifft eine Regel auf eine Aktion zu, die mehr Verbindungsdaten benötigt als ve
 
 #### reject
 
-Ablehnen mit TCP RST / ICMP unreachable.
+Ablehnen mit TCP RST / ICMP unreachable. Statische TC-`drop`-Regeln, die vom [eBPF-Inbound](/configuration/inbound/ebpf/#static-pre-match) kompiliert wurden, verwerfen Pakete stillschweigend, ohne TCP-RST- oder ICMP-Fehler zu erzeugen.
 
 Details findest du unter [reject](/configuration/route/rule_action/#reject).
 
@@ -50,11 +50,10 @@ Unterstützte Ziele:
 - ICMP-Verbindungen: Outbounds Direct und Bridge sowie Endpunkte.
 - TCP- und UDP-Verbindungen: Bridge-Outbounds sowie Endpunkte.
 
-L3-Weiterleitung gilt auch, wenn keine Regel zutrifft und das Standard-Outbound ein unterstütztes
-Ziel ist; bei Outbound-Gruppen wird das aktuell ausgewählte Outbound verwendet.
+L3-Weiterleitung gilt auch dann, wenn keine Regel übereinstimmt und das Standard-Ausgehend ein unterstütztes
+Ziel ist; bei Ausgehend-Gruppen wird das derzeit ausgewählte Ausgehend verwendet.
 
-FakeIP-Ziele erfordern eine beim Vorabgleich ausgeführte `resolve`-Aktion,
-andernfalls werden Verbindungen abgelehnt.
+Für unaufgelöste Domain-Ziele, die aus FakeIP wiederhergestellt oder durch Protokoll-Sniffing überschrieben wurden, wird der Domain-Resolver des ausgewählten Outbounds verwendet: WireGuard, Tailscale, OpenConnect, OpenVPN, MASQUE, IKEv2 und SSTP nutzen `inner_domain_resolver`, NetBird nutzt seinen nativen Flow-Lookup auf Basis von `inner_domain_resolver`, während Direct und Bridge `domain_resolver` verwenden. Eine frühere `resolve`-Aktion ohne `route_only` hat Vorrang und kann dieses Verhalten überschreiben. Datenverkehr, der an die eigene aktive lokale Tunneladresse eines Endpunkts gerichtet ist, wird lokal verarbeitet, anstatt zurück in die L3-Weiterleitung geschleift zu werden (mit Ausnahme des DNS-Forwarders von NetBird, der weiterhin durch den NetBird-Geräte-Stack läuft).
 
 Details findest du unter [route](/configuration/route/rule_action/#route).
 
@@ -74,14 +73,13 @@ Details findest du unter [sniff](/configuration/route/rule_action/#sniff).
 
 <Callout type="info">
 
-Nur unter Linux mit aktiviertem `auto_redirect` unterstützt.
+Linux TUN unterstützt Kernel-Bypass bei aktiviertem `auto_redirect`. Der [eBPF-Inbound](/configuration/inbound/ebpf/) unter Linux und Android kann ebenfalls einen begrenzten Satz statischer Bypass-Regeln vor dem Abfangen anwenden (in diesem Fork beim Start kompiliert und bei Regel- oder Regelset-Aktualisierungen dynamisch neu kompiliert).
 
 </Callout>
 
 Umgeht sing-box und verbindet direkt auf Kernelebene.
 
-Ist `outbound` nicht angegeben, trifft die Regel nur beim Vorabgleich von Auto-Redirect zu
-und wird in anderen Kontexten übersprungen.
+Ohne `outbound` gilt eine Regel nur während des Auto-Redirect-Pre-Match oder wenn der eBPF-Inbound sie im Kernel installieren kann.
 
 In allen anderen Kontexten verhält sich bypass mit `outbound` wie die Aktion `route`.
 

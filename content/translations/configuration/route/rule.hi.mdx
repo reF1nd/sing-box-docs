@@ -100,6 +100,7 @@ title: रूट नियम
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: रूट नियम
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: रूट नियम
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ title: रूट नियम
 #### domain_regex
 
 रेगुलर एक्सप्रेशन से डोमेन मैच करें।
+
+#### domain_match_strategy
+
+चुनता है कि इस नियम में डोमेन स्थितियों (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` और `preferred_by` डोमेन मिलान) द्वारा किस होस्टनाम का मिलान किया जाए। लॉजिकल नियम अपनी रणनीति उन चाइल्ड नियमों को पास करते हैं जो अपनी रणनीति निर्दिष्ट नहीं करते हैं।
+
+उपलब्ध मान:
+
+- `as_is` (डिफ़ॉल्ट): [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (या पैरेंट लॉजिकल नियम की रणनीति) विरासत में प्राप्त करें।
+- `prefer_sniffhost`: स्निफ़ किए गए होस्टनाम को प्राथमिकता दें, और न मिलने पर मूल गंतव्य डोमेन पर फ़ॉलबैक करें।
+- `prefer_fqdn`: मूल गंतव्य डोमेन को प्राथमिकता दें, और न मिलने पर स्निफ़ किए गए होस्टनाम पर फ़ॉलबैक करें।
+- `fqdn_only`: केवल मूल गंतव्य डोमेन का मिलान करें।
+- `sniffhost_only`: केवल स्निफ़ किए गए होस्टनाम का मिलान करें।
 
 #### geosite
 
@@ -433,7 +449,7 @@ Clash मोड से मैच करें।
 
 <Callout type="info">
 
-केवल Android और Apple प्लैटफ़ॉर्म के ग्राफ़िकल क्लाइंट में समर्थित।
+केवल Android और Apple प्लेटफ़ॉर्म के ग्राफ़िकल क्लाइंट और Android कोर में समर्थित।
 
 </Callout>
 

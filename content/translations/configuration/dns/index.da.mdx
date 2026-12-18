@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // eller {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // Forældet
@@ -93,11 +97,35 @@ Er i konflikt med `optimistic`.
 
 Gør hver DNS-servers cache uafhængig til særlige formål. Hvis det er aktiveret, forringes ydeevnen en smule.
 
+#### round_robin_cache
+
+Roter rækkefølgen af cachelagrede svaradresser efter round robin-princippet.
+
 #### cache_capacity
 
 LRU-cachens kapacitet.
 
 Værdier under 1024 ignoreres.
+
+#### min_cache_ttl
+
+Minimums-TTL for DNS-cachen i sekunder.
+
+TTL-værdier under denne værdi forhøjes, før et svar cachelagres og returneres.
+
+`0` deaktiverer grænsen for minimums-TTL.
+
+#### max_cache_ttl
+
+Maksimums-TTL for DNS-cachen i sekunder.
+
+TTL-værdier over denne værdi reduceres, før et svar cachelagres og returneres.
+
+`0` deaktiverer grænsen for maksimums-TTL. Hvis begge indstillinger er udeladt, bevares den TTL, der er udledt fra DNS-svaret.
+
+Hvis `min_cache_ttl` er større end en `max_cache_ttl`, der ikke er nul, bruges `min_cache_ttl` som begge grænser.
+
+En `rewrite_ttl`-handling på regelniveau anvendes efter disse grænser og har forrang over dem.
 
 #### optimistic
 
@@ -143,6 +171,14 @@ Gemmer en omvendt tilknytning af IP-adresser efter besvarelse af en DNS-forespø
 
 Da dette forudsætter, at en app slår domænenavne op, før den sender en anmodning, kan det være
 problematisk i miljøer som macOS, hvor DNS sendes via proxy og caches af systemet.
+
+#### allow_resolver_discovery
+
+Tillad, at forespørgsler til resolver-opdagelse følger de normale DNS-regler og servervalg.
+
+Deaktiveret som standard. Når den er deaktiveret, modtager SVCB-forespørgsler, hvis navne starter med `_dns.` (ikke versalfølsomt), såsom `_dns.resolver.arpa.`, et tomt vellykket svar (`NOERROR`), før DNS-regler eller upstream-servere konsulteres.
+
+Sæt til `true` for at fjerne denne indbyggede afvisning. DNS-regler kan stadig afvise disse forespørgsler. Andre forespørgselstyper og navne påvirkes ikke.
 
 #### client_subnet
 

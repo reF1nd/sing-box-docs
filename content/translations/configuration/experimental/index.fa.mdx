@@ -16,7 +16,9 @@ title: آزمایشی
   "experimental": {
     "cache_file": {},
     "clash_api": {},
-    "v2ray_api": {}
+    "observability": {},
+    "v2ray_api": {},
+    "urltest_unified_delay": false
   }
 }
 ```
@@ -27,4 +29,9 @@ title: آزمایشی
 |--------------|----------------------------|
 | `cache_file` | [فایل کش](/configuration/experimental/cache-file/) |
 | `clash_api`  | [Clash API](/configuration/experimental/clash-api/)   |
+| `observability` | [مشاهده‌پذیری](/configuration/experimental/observability/) |
 | `v2ray_api`  | [V2Ray API](/configuration/experimental/v2ray-api/)   |
+
+#### urltest_unified_delay
+
+هنگامی که فعال باشد، آزمایش‌های URL یک درخواست HTTP دوم روی همان اتصال برقرارشده ارسال می‌کنند و به‌جای لحاظ کردن زمان برقراری دست‌دهی TCP/TLS، تأخیر آن درخواست را گزارش می‌دهند.

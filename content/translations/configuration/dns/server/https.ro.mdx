@@ -16,6 +16,7 @@ title: DNS over HTTPS (DoH)
         "server_port": 443,
         
         "path": "",
+        "method": "",
         "headers": {},
         
         "tls": {},
@@ -55,6 +56,14 @@ Implicit se folosește `443`.
 Calea serverului DNS.
 
 Implicit se folosește `/dns-query`.
+
+#### method
+
+Metoda HTTP a serverului DNS.
+
+Sunt acceptate doar `GET` și `POST`.
+
+Implicit se va folosi `POST`.
 
 #### headers
 

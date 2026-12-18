@@ -20,6 +20,8 @@ title: Тікелей
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Dial өрістері
 }
@@ -47,6 +49,20 @@ title: Тікелей
 
 Қосылымның мақсатты портын қайта анықтау.
 
+#### direct_domain_strategy
+
+Қолжетімді мәндер: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (немесе мекенжайларды өзгеріссіз қалдыру үшін бос / `as_is`).
+
+Осы `direct` шығысы арқылы қосылу кезінде IP мекенжай топтарының ретін немесе сүзілуін басқарады. Егер мақсатты мекенжайлар әлі анықталмаған болса, домендік мақсаттар алдымен `domain_resolver` (немесе әдепкі DNS) арқылы анықталады; `prefer_ipv4` / `prefer_ipv6` мекенжайларды топ бойынша тұрақты түрде қайта реттейді, ал `ipv4_only` / `ipv6_only` мекенжайларды сүзеді және ешқайсысы сәйкес келмесе қате береді.
+
+#### proxy_protocol
+
+Қосылым тақырыбына [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) жазу.
+
+Хаттама мәні `1` немесе `2` болуы мүмкін.
+
 ### Dial өрістері [#dial-fields]
+
+`domain_resolver` өрісі Direct L3 ICMP бағыттауы үшін таңдалған кезде анықталмаған домендік мақсаттарды шешу үшін де қолданылады.
 
 Толығырақ: [Dial өрістері](/configuration/shared/dial/).

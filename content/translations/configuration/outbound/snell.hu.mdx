@@ -35,11 +35,12 @@ title: Snell
   "server": "127.0.0.1",
   "server_port": 1080,
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "userkey": "",
   "reuse": false,
   "network": "tcp",
   "mode": "",
+  "quic_proxy_mode": false,
 
   ... // Dial-mezők
 }
@@ -63,15 +64,17 @@ A szerver portja.
 
 **Kötelező**
 
-A Snell protokoll verziója: `4` vagy `6`.
+A Snell-protokoll verziója, az `1`, `2`, `3`, `4`, `5` vagy `6` értékek egyike.
 
-A `4`-es verzió támogatja a HTTP obfuszkációt (`obfs_mode` / `obfs_host`); a `6`-os verzió ezt forgalomformázással (`mode`) váltja fel, és 12–255 bájtos `psk` kulcsot követel meg.
+| Verzió | TCP | UDP |
+|---------|-----|-----|
+| 1, 2 | Igen | Nem |
+| 3 | Igen | UDP over TCP |
+| 4 | Igen | UDP over TCP |
+| 5 | Igen | QUIC Proxy a QUIC-hoz; egyébként UDP over TCP |
+| 6 | Igen | UDP over TCP; opcionális QUIC Proxy kompatibilitás |
 
-<Callout type="info">
-
-Mivel szándékosan nem támogatjuk a Snell v5 QUIC proxymódját, a v5 hálózati protokoll gyakorlatilag megegyezik a v4-gyel, ezért nincs külön v4 szerver vagy v5 kliens.
-
-</Callout>
+A 4-es és az 5-ös verzió ugyanazt a TCP drótprotokollt használja. Az 5-ös verzió kizárólag a QUIC Proxy Mode módot adja hozzá.
 
 #### psk
 
@@ -79,13 +82,17 @@ Mivel szándékosan nem támogatjuk a Snell v5 QUIC proxymódját, a v5 hálóza
 
 Az előre megosztott kulcs (pre-shared key).
 
+A 6-os verzió 12–255 bájtos PSK-t igényel.
+
 #### userkey
 
 A felhasználói kulcs többfelhasználós szerverhez való hitelesítéshez.
 
 #### reuse
 
-Kapcsolat-újrafelhasználás engedélyezése (a Snell v2 `CONNECT` parancsa).
+Kapcsolat-újrafelhasználás engedélyezése.
+
+Csak a Snell-protokoll `4`-es vagy újabb verziója esetén támogatott.
 
 #### network
 
@@ -93,19 +100,24 @@ Engedélyezett hálózat.
 
 Értéke `tcp` vagy `udp`.
 
-Alapértelmezés szerint mindkettő engedélyezve van.
+A v1/v2 esetén alapértelmezés szerint a TCP engedélyezett. A v3–v6 esetén alapértelmezés
+szerint a TCP és az UDP is engedélyezett. A v1/v2 esetén az UDP nem engedélyezhető.
 
 #### obfs_mode
 
-**Csak 4-es verzió**
+**Csak 1–5-ös verzió**
 
-HTTP obfuszkációs mód: `none` vagy `http`.
+Simple-obfs mód. A v1–v3 támogatja a `http` és `tls` módokat; a v4/v5 a `http` módot támogatja.
 
 Alapértelmezés szerint `none`.
 
+A TLS simple-obfs szándékosan a régi v1–v3 kompatibilitásra korlátozódik, és v4/v5
+esetén nem támogatott. Ha TLS-álcázásra van szükség, használjon egy
+[ShadowTLS](/configuration/outbound/shadowtls/) detour-kimenőt.
+
 #### obfs_host
 
-**Csak 4-es verzió**
+**Csak 1–5-ös verzió**
 
 Az elküldött HTTP `Host` fejléc, amikor az `obfs_mode` értéke `http`.
 
@@ -118,6 +130,18 @@ Alapértelmezés szerint `bing.com`.
 Forgalomformázási mód: `default`, `unshaped` vagy `unsafe-raw`.
 
 Alapértelmezés szerint `default`.
+
+#### quic_proxy_mode
+
+**Csak 6-os verzió**
+
+Engedélyezi a régi Snell v5 QUIC Proxy Mode módot a QUIC-forgalomhoz, miközben a többi
+UDP-forgalmat a Snell v6 UDP-over-TCP útvonalán tartja.
+
+Alapértelmezés szerint le van tiltva. Ez egy kompatibilitási opció olyan Surge-kliensekhez,
+amelyek QUIC Proxy Mode módot használnak egy Snell v6 csomóponttal, noha a szabványos
+Snell v6 protokoll nem támogatja ezt a módot. A szervernek biztosítania kell a megfelelő
+UDP-figyelőt a Snell-porton.
 
 ### Dial-mezők [#dial-fields]
 

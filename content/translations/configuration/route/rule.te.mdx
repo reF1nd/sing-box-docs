@@ -100,6 +100,7 @@ title: రూట్ నియమం
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: రూట్ నియమం
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: రూట్ నియమం
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ title: రూట్ నియమం
 #### domain_regex
 
 రెగ్యులర్ ఎక్స్‌ప్రెషన్ ఉపయోగించి డొమైన్‌ను మ్యాచ్ చేయండి.
+
+#### domain_match_strategy
+
+ఈ నియమంలోని డొమైన్ షరతులు (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex`, మరియు `preferred_by` డొమైన్ మ్యాచింగ్) ఏ హోస్ట్‌పేరును సరిపోల్చుతాయో ఎంచుకుంటుంది. లాజికల్ నియమాలు తమ వ్యూహాన్ని వ్యూహం పేర్కొనని చైల్డ్ నియమాలకు పంపిస్తాయి.
+
+అందుబాటులో ఉన్న విలువలు:
+
+- `as_is` (డిఫాల్ట్): [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (లేదా పేరెంట్ లాజికల్ నియమం వ్యూహాన్ని) వారసత్వంగా పొందండి.
+- `prefer_sniffhost`: స్నిఫ్ చేసిన హోస్ట్‌పేరుకు ప్రాధాన్యత ఇవ్వండి, అది లేకపోతే అసలైన గమ్యస్థాన డొమైన్‌కు ఫాల్‌బ్యాక్ అవ్వండి.
+- `prefer_fqdn`: అసలైన గమ్యస్థాన డొమైన్‌కు ప్రాధాన్యత ఇవ్వండి, అది లేకపోతే స్నిఫ్ చేసిన హోస్ట్‌పేరుకు ఫాల్‌బ్యాక్ అవ్వండి.
+- `fqdn_only`: అసలైన గమ్యస్థాన డొమైన్‌ను మాత్రమే సరిపోల్చండి.
+- `sniffhost_only`: స్నిఫ్ చేసిన హోస్ట్‌పేరును మాత్రమే సరిపోల్చండి.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Clash మోడ్‌ను మ్యాచ్ చేయండి.
 
 <Callout type="info">
 
-Android మరియు Apple ప్లాట్‌ఫామ్‌ల గ్రాఫికల్ క్లయెంట్‌లలో మాత్రమే మద్దతు ఉంది.
+Android మరియు Apple ప్లాట్‌ఫారమ్‌లలోని గ్రాఫికల్ క్లయెంట్‌లలో మరియు Android కోర్‌లో మాత్రమే మద్దతు ఉంది.
 
 </Callout>
 

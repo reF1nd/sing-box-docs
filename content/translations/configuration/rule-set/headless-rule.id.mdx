@@ -24,6 +24,12 @@ title: Aturan Headless
 
 </Callout>
 
+### domain_match_strategy
+
+Aturan default dan logis berformat sumber mendukung `domain_match_strategy`. Aturan logis meneruskan strateginya ke turunan yang tidak menentukannya; jika tidak, default tingkat rute yang berlaku.
+
+Format rule-set biner saat ini tidak dapat menyimpan strategi eksplisit. Mengompilasi aturan semacam itu akan menghasilkan error; gunakan format sumber. Di iOS, aturan sumber ini tetap berada di memori alih-alih dikonversi ke penyimpanan mmap.
+
 ### Struktur [#structure]
 
 ```json
@@ -252,7 +258,7 @@ Mencocokkan nama paket Android menggunakan ekspresi reguler.
 
 <Callout type="info">
 
-Hanya didukung pada klien grafis di Android dan platform Apple.
+Hanya didukung di klien grafis pada platform Android dan Apple serta di inti Android.
 
 </Callout>
 

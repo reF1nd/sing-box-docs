@@ -126,16 +126,19 @@ sing-box 1.15.0부터 TLS 조각화 방식은 [`fragment`](/configuration/shared
 - HTTP/2의 경우 `stream_receive_window` 값을 `connection_receive_window`에 복사한 다음 `stream_receive_window`를 절반으로 줄이십시오.
 - QUIC의 경우 `quic_session_receive_window`의 이름을 `connection_receive_window`로 변경하십시오.
 
-### WireGuard 허용 IP 마이그레이션 [#migrate-wireguard-allowed-ips]
+### WireGuard 허용 IP 및 피어 선택 [#migrate-wireguard-allowed-ips]
 
-sing-box 1.15.0부터 WireGuard 피어는 `allowed_ips` 대신
-[peer](/configuration/endpoint/wireguard/#peer) 태그 옵션으로 선택됩니다.
+업스트림 sing-box 1.15.0에서 WireGuard 피어는
+[peer](/configuration/endpoint/wireguard/#peer) 태그 옵션으로 전환되고 `allowed_ips`가 사용 중단됩니다.
+reF1nd 포크에서는 **`peers[].allowed_ips`가 사용 중단 경고 없이 영구적으로 유지**되며 동일한 엔드포인트에서 `peers[].tag`와 함께 사용할 수 있습니다:
 
-피어에서 `allowed_ips`를 제거하십시오. 첫 번째 피어 이외의 피어를 사용하려면
-해당 피어에 `tag`를 설정하고 `peer` 태그 옵션을 지정하십시오.
+- 기존의 명시적 멀티 피어 `allowed_ips` 구성은 마이그레이션 없이 계속 작동합니다.
+- 모든 피어에서 `allowed_ips`를 생략하면 업스트림 sing-box 1.15.0 동작과 일치합니다(첫 번째 피어가 `0.0.0.0/0`과 `::/0`을 받고, 다른 피어는 `tag`를 통해 선택됨).
+- 멀티 피어 `system: true` L3 네트워킹(여러 피어가 각자의 실제 터널 소스 IP를 유지한 채 WireGuard 인터페이스 주소에 바인딩된 서비스에 도달하는 경우)에서는 해당 피어에 명시적인 `allowed_ips`를 유지하세요. 업스트림의 전체 생략 태그 모드로 마이그레이션하면 첫 번째가 아닌 피어가 시스템 인터페이스 대신 사용자 공간 피어 스택을 통해 라우팅됩니다.
+- `allowed_ips`가 있는 피어에 직접 `tag`를 추가하거나(해당 사용자 공간 피어 스택은 아웃바운드 전용), 동일한 엔드포인트에 `allowed_ips`를 생략한 순수 태그 전용 출구 피어를 추가할 수 있습니다.
 
-<Tabs items={["지원 중단", "마이그레이션 후"]}>
-<Tab value="지원 중단">
+<Tabs items={["명시적 경로", "업스트림 호환 선택", "혼합 라우팅"]}>
+<Tab value="명시적 경로">
 
 ```json
 {
@@ -143,14 +146,16 @@ sing-box 1.15.0부터 WireGuard 피어는 `allowed_ips` 대신
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -158,7 +163,7 @@ sing-box 1.15.0부터 WireGuard 피어는 `allowed_ips` 대신
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -167,7 +172,7 @@ sing-box 1.15.0부터 WireGuard 피어는 `allowed_ips` 대신
 ```
 
 </Tab>
-<Tab value="마이그레이션 후">
+<Tab value="업스트림 호환 선택">
 
 ```json
 {
@@ -197,6 +202,60 @@ sing-box 1.15.0부터 WireGuard 피어는 `allowed_ips` 대신
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="혼합 라우팅">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

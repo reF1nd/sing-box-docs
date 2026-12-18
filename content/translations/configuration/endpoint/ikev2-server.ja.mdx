@@ -48,7 +48,10 @@ title: IKEv2サーバ
   "advertise_routes": [],
   "dns": [],
   "split_dns_domains": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // または {}
   "name": "",
   "mtu": 0,
 
@@ -126,6 +129,12 @@ PEM形式のサーバ証明書チェーンのパス。
 オブジェクトの場合は、インラインの証明書プロバイダです。使用可能なタイプとフィールドについては[証明書プロバイダ](/configuration/shared/certificate-provider/)を参照してください。
 
 `certificate`、`certificate_path`、`key`、`key_path`とは同時に指定できません。
+
+証明書は、クライアントが要求したドメイン名ID（クライアントの `remote_id`）をサーバー名として要求されます。
+クライアントがIDを要求しない場合、またはドメイン名以外のIDを要求した場合、サーバー名は空になります。
+そのため、プロバイダーはサーバー名なしで証明書を提供できる必要があります（たとえば、ACMEプロバイダーの [default_server_name](/configuration/shared/certificate-provider/acme/#default_server_name)）。
+
+`ikev2-server` エンドポイントが動的な [プロバイダー](/configuration/provider/)（`remote` または `local`）から読み込まれる場合、インラインの `certificate_provider` オブジェクトはサポートされません。代わりに共有の `certificate_provider` タグを参照してください。
 
 #### pre_shared_key
 
@@ -240,11 +249,47 @@ Child SAの最大有効期間。
 
 `dns`が必要です。
 
+#### tcp_congestion_control
+
+このエンドポイントの内部Go TCPスタックにおける、ローカル送信側の輻輳制御アルゴリズムを選択します。
+
+指定可能な値: `reno`、`cubic`、`bbr`。このフィールドを省略すると、デフォルトの BBR が使用されます（このフォークの場合）。空の値および `none` はサポートされていません。
+
+このエンドポイントの内部Go TCPスタックによって終端または開始されるTCP接続にのみ影響します。カーネルTCP、L3で転送されるTCP、UDP、および内部QUICには影響しません。ピアごとに異なるアルゴリズムを選択できます。たとえば、サーバーの内部スタックからクライアントに送信されるTCPダウンロードデータを制御するには、サーバー側でこのフィールドを設定してください。
+
+`system: false` と `system: true` のいずれでも指定できますが、内部Go TCPスタックで処理される接続にのみ適用されます。システムインターフェースを有効にしても、この設定がカーネルTCPに影響することはありません。
+
+アルゴリズムを変更してもスループットが向上するとは限りません。実際のネットワーク経路でテストしてください。
+
 #### system
 
 システムインターフェイスを使用します。
 
 特権が必要で、既存のシステムインターフェイスと競合してはなりません。
+
+#### gso
+
+<Callout type="info">
+
+Linuxでのみサポートされます。
+
+</Callout>
+
+システムインターフェースのGeneric Segmentation Offload（GSO）の有効化を試みます。
+
+`system` が `true` の場合、デフォルトで有効です。無効にするには `false` に設定してください。
+
+`system` が `false` の場合、このオプションは効果がありません。
+
+#### inner_domain_resolver
+
+このエンドポイントがアウトバウンドとして選択されたときに、宛先ドメイン名の解決に使用するDNSリゾルバーを設定します。TCPとUDPに適用されます。
+
+このエンドポイントがL3転送用に選択された場合、未解決のドメイン宛先の解決にも使用されます。
+
+このオプションは [domain_resolver](/configuration/shared/dial/#domain_resolver) と同じ形式を使用します。
+
+未設定の場合、既存のDNSルーティングルールおよびデフォルトDNSが適用されます。IP宛先ではドメイン解決は必要ありません。
 
 #### name
 

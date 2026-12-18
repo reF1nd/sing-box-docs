@@ -16,7 +16,9 @@ title: 실험적 기능
   "experimental": {
     "cache_file": {},
     "clash_api": {},
-    "v2ray_api": {}
+    "observability": {},
+    "v2ray_api": {},
+    "urltest_unified_delay": false
   }
 }
 ```
@@ -27,4 +29,9 @@ title: 실험적 기능
 |--------------|----------------------------|
 | `cache_file` | [캐시 파일](/configuration/experimental/cache-file/) |
 | `clash_api`  | [Clash API](/configuration/experimental/clash-api/)   |
+| `observability` | [관측 가능성](/configuration/experimental/observability/) |
 | `v2ray_api`  | [V2Ray API](/configuration/experimental/v2ray-api/)   |
+
+#### urltest_unified_delay
+
+활성화하면 URL 테스트는 이미 수립된 동일한 연결을 통해 두 번째 HTTP 요청을 보내고 TCP/TLS 핸드셰이크 설정 시간 대신 해당 요청의 지연 시간을 보고합니다.

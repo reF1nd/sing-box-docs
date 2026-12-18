@@ -17,7 +17,8 @@ Odlazna veza `socks` jest klijent za socks4/socks4a/socks5.
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // ili {}
 
   ... // Polja za povezivanje
 }
@@ -64,6 +65,20 @@ Zadano su omogućene obje.
 Postavke protokola UDP preko TCP-a.
 
 Pojedinosti potražite u [UDP preko TCP-a](/configuration/shared/udp-over-tcp/).
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+Učinkovito samo kada je `version` postavljeno na `4`. SOCKS4 ne podržava prijenos naziva domena, pa se domena mora lokalno razriješiti prije povezivanja.
+
+</Callout>
+
+Postavlja razrješivač domena za razrješavanje naziva domena veza proslijeđenih putem SOCKS4.
+
+Ova opcija koristi isti format kao [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kada nije postavljeno, koristi se zadani DNS.
 
 ### Polja za povezivanje [#dial-fields]
 

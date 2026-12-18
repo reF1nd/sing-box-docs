@@ -36,7 +36,8 @@ ei voi reitittää.
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -77,3 +78,12 @@ Tuettu vain Linuxissa.
 Linuxin iproute2-sääntöjen aloitusindeksi.
 
 Oletuksena käytetään arvoa `100`.
+
+#### domain_resolver
+
+Määrittää nimenselvittäjän, jota käytetään selvittämättömien verkkotunnuskohteiden selvittämiseen,
+kun tämä lähtevä valitaan L3-edelleenlähetykseen.
+
+Tämä asetus käyttää samaa muotoa kuin [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kun asetusta ei ole määritetty, käytetään oletus-DNS:ää.

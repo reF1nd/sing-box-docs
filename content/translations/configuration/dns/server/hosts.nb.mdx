@@ -53,6 +53,8 @@ Eksempel:
 
 Forhåndsdefinerte verter.
 
+Hver oppføring knytter et domenenavn til enten én eller flere IP-adresser, eller til et annet domenenavn (alias).
+
 Eksempel:
 
 ```json
@@ -62,7 +64,8 @@ Eksempel:
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

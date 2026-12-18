@@ -126,16 +126,19 @@ i [`tls_fragment`](/configuration/route/rule_action/#tls_fragment).
 - Za HTTP/2 kopirajte vrijednost `stream_receive_window` u `connection_receive_window`, a zatim prepolovite `stream_receive_window`.
 - Za QUIC preimenujte `quic_session_receive_window` u `connection_receive_window`.
 
-### Migracija dopuštenih IP adresa za WireGuard [#migrate-wireguard-allowed-ips]
+### Dopuštene IP adrese i odabir ravnopravnih čvorova za WireGuard [#migrate-wireguard-allowed-ips]
 
-Od verzije sing-box 1.15.0 WireGuard parnjaci odabiru se
-opcijom oznake [peer](/configuration/endpoint/wireguard/#peer) umjesto s `allowed_ips`.
+U uzvodnom sing-boxu 1.15.0 ravnopravni WireGuard čvorovi prelaze na opciju oznake
+[peer](/configuration/endpoint/wireguard/#peer) i označavaju `allowed_ips` kao zastarjelo.
+U reF1nd forku, **`peers[].allowed_ips` je trajno zadržano bez upozorenja o zastarijevanju** i može se kombinirati s `peers[].tag` unutar iste krajnje točke:
 
-Uklonite `allowed_ips` iz parnjaka. Za korištenje parnjaka osim prvog,
-postavite im `tag` i navedite opciju oznake `peer`.
+- Postojeće izričite konfiguracije s više ravnopravnih čvorova i `allowed_ips` nastavljaju raditi bez migracije.
+- Izostavljanje polja `allowed_ips` na svim ravnopravnim čvorovima odgovara ponašanju uzvodnog sing-boxa 1.15.0 (prvi ravnopravni čvor dobiva `0.0.0.0/0` i `::/0`; ostali ravnopravni čvorovi odabiru se putem `tag`).
+- Za L3 umrežavanje s više ravnopravnih čvorova pri `system: true` (gdje više čvorova doseže usluge vezane na adresu WireGuard sučelja uz očuvanje stvarne izvorišne IP adrese tunela), zadržite izričito `allowed_ips` na tim čvorovima — migracija na uzvodni način s oznakama uz svuda izostavljeno `allowed_ips` usmjerava sve čvorove osim prvoga kroz stogove u korisničkom prostoru umjesto na sučelje sustava.
+- Možete dodati `tag` izravno na ravnopravne čvorove s `allowed_ips` (čiji je stog u korisničkom prostoru ograničen samo na odlazni promet) i/ili dodati čiste izlazne ravnopravne čvorove samo s oznakom `tag` koji izostavljaju `allowed_ips` unutar iste krajnje točke.
 
-<Tabs items={["Zastarjelo", "Migrirano"]}>
-<Tab value="Zastarjelo">
+<Tabs items={["Izričite rute", "Odabir kompatibilan s uzvodnom verzijom", "Mješovito usmjeravanje"]}>
+<Tab value="Izričite rute">
 
 ```json
 {
@@ -143,14 +146,16 @@ postavite im `tag` i navedite opciju oznake `peer`.
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -158,7 +163,7 @@ postavite im `tag` i navedite opciju oznake `peer`.
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -167,7 +172,7 @@ postavite im `tag` i navedite opciju oznake `peer`.
 ```
 
 </Tab>
-<Tab value="Migrirano">
+<Tab value="Odabir kompatibilan s uzvodnom verzijom">
 
 ```json
 {
@@ -197,6 +202,60 @@ postavite im `tag` i navedite opciju oznake `peer`.
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="Mješovito usmjeravanje">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

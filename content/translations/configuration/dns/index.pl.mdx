@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // lub {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // Przestarzałe
@@ -93,11 +97,35 @@ Opcja `independent_cache` jest przestarzała i zostanie usunięta w sing-box 1.1
 
 Sprawia, że pamięć podręczna każdego serwera DNS jest niezależna na potrzeby specjalnych zastosowań. Włączenie tej opcji nieznacznie obniża wydajność.
 
+#### round_robin_cache
+
+Powoduje rotowanie kolejności adresów w pamięci podręcznej odpowiedzi w sposób karuzelowy (round robin).
+
 #### cache_capacity
 
 Pojemność pamięci podręcznej LRU.
 
 Wartości mniejsze niż 1024 są ignorowane.
+
+#### min_cache_ttl
+
+Minimalny czas życia (TTL) pamięci podręcznej DNS w sekundach.
+
+Wartości TTL niższe od tej wartości są zwiększane przed zapisaniem odpowiedzi w pamięci podręcznej i jej zwróceniem.
+
+Wartość `0` wyłącza minimalny limit TTL.
+
+#### max_cache_ttl
+
+Maksymalny czas życia (TTL) pamięci podręcznej DNS w sekundach.
+
+Wartości TTL wyższe od tej wartości są zmniejszane przed zapisaniem odpowiedzi w pamięci podręcznej i jej zwróceniem.
+
+Wartość `0` wyłącza maksymalny limit TTL. Pozostawienie obu opcji nieustawionych zachowuje TTL pochodzący z odpowiedzi DNS.
+
+Jeśli wartość `min_cache_ttl` jest większa niż niezerowa wartość `max_cache_ttl`, wartość `min_cache_ttl` jest używana jako oba limity.
+
+Akcja `rewrite_ttl` na poziomie reguły jest stosowana po tych limitach i ma nad nimi pierwszeństwo.
 
 #### optimistic
 
@@ -143,6 +171,14 @@ Zapisuje odwrotne mapowanie adresów IP po udzieleniu odpowiedzi na zapytanie DN
 
 Ponieważ proces ten zależy od rozwiązania nazwy domeny przez aplikację przed wysłaniem żądania, może być
 problematyczny w środowiskach takich jak macOS, gdzie DNS jest przekazywany przez proxy i buforowany przez system.
+
+#### allow_resolver_discovery
+
+Zezwala zapytaniom wykrywania resolvera na przechodzenie przez standardowe reguły DNS i wybór serwera.
+
+Domyślnie wyłączone. Gdy opcja jest wyłączona, zapytania SVCB, których nazwy zaczynają się od `_dns.` (bez rozróżniania wielkości liter), takie jak `_dns.resolver.arpa.`, otrzymują pustą pomyślną odpowiedź (`NOERROR`) przed sprawdzeniem reguł DNS lub serwerów nadrzędnych.
+
+Ustaw na `true`, aby usunąć to wbudowane odrzucanie. Reguły DNS nadal mogą odrzucać takie zapytania. Inne typy zapytań i nazwy pozostają bez zmian.
 
 #### client_subnet
 

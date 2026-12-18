@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // یا {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // یا {}
 
   ... // فیلدهای Dial
 }
@@ -204,6 +207,10 @@ title: Tailscale
 
 [فیلدهای Dial](/configuration/shared/dial/) مورد استفاده برای اتصال‌های مستقیم به گره‌های دیگر.
 
+`wireguard_dialer.udp_gso` ویژگی UDP GSO را برای سوکت‌های مستقیم همتا (و سوکت‌های UDP مربوط به `wireguard_dialer.detour`)، مستقل از فیلدهای Dial سطح بالا کنترل می‌کند.
+
+`wireguard_dialer.detour` با `listen_port` و `relay_server_port` تداخل دارد.
+
 #### listen_port
 
 <Callout type="info" title="از sing-box 1.14.0" />
@@ -220,6 +227,18 @@ title: Tailscale
 
 نقطه‌های پایانی ایستا برای اعلان جهت سرور رله.
 
+#### tcp_congestion_control
+
+کنترل‌کننده ازدحام فرستنده محلی را در پشته TCP داخلی Go این نقطه پایانی انتخاب می‌کند.
+
+مقادیر موجود: `reno`، `cubic`، `bbr`. حذف این فیلد از مقدار پیش‌فرض یعنی BBR استفاده می‌کند (در این انشعاب). مقادیر خالی و `none` پشتیبانی نمی‌شوند.
+
+فقط بر اتصالات TCP که توسط پشته TCP داخلی Go این نقطه پایانی خاتمه می‌یابند یا آغاز می‌شوند تأثیر می‌گذارد. بر TCP هسته، TCP هدایت‌شده در L3، UDP یا QUIC داخلی تأثیری ندارد. همتاها می‌توانند الگوریتم‌های متفاوتی انتخاب کنند. این تنظیم فقط بر داده‌های ارسال‌شده توسط این نقطه پایانی تأثیر می‌گذارد؛ برای مثال، هنگامی که این نقطه پایانی به‌عنوان گره خروجی یا روتر زیرشبکه عمل می‌کند، داده‌های TCP را که پشته داخلی آن به همتاهای tailnet بازمی‌گرداند کنترل می‌کند.
+
+هم با `system_interface: false` و هم با `system_interface: true` مجاز است، اما فقط برای اتصالاتی که توسط پشته TCP داخلی Go مدیریت می‌شوند اعمال می‌شود. فعال کردن رابط سیستم باعث نمی‌شود این تنظیم بر TCP هسته تأثیر بگذارد.
+
+تغییر الگوریتم، توان عملیاتی بالاتر را تضمین نمی‌کند؛ آن را روی مسیر شبکه واقعی آزمایش کنید.
+
 #### system_interface
 
 ایجاد یک رابط TUN سیستمی برای Tailscale.
@@ -227,6 +246,22 @@ title: Tailscale
 #### system_interface_name
 
 نام سفارشی رابط TUN. به‌طور پیش‌فرض از `tailscale` (یا `utun` در macOS) استفاده می‌شود.
+
+#### system_interface_gso
+
+<Callout type="info">
+
+فقط در Linux پشتیبانی می‌شود.
+
+</Callout>
+
+تلاش می‌کند تخلیه بخش‌بندی عمومی (generic segmentation offload) را برای رابط سیستم فعال کند.
+
+هنگامی که `system_interface` برابر با `true` است، به‌صورت پیش‌فرض فعال است. برای غیرفعال کردن، مقدار آن را روی `false` تنظیم کنید.
+
+هنگامی که `system_interface` برابر با `false` است، این گزینه تأثیری ندارد.
+
+این گزینه رابط سیستم را کنترل می‌کند. برای سوکت‌های UDP استفاده‌شده جهت دسترسی به همتاها، `wireguard_dialer.udp_gso` را ببینید ([فیلدهای Dial](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ title: Tailscale
 
 اجازه می‌دهد نقطهٔ پایانی در صورت لزوم قطع شود.
 
+اتصالات خروجی فعال (شامل خروجی‌های مشتق‌شده از گزینه تگ `exit_node`)، پرس‌وجوهای در حال انجام از یک [سرور DNS از نوع Tailscale](/configuration/dns/server/tailscale/) که به این نقطه پایانی ارجاع می‌دهد، و درخواست‌های در حال انجام از یک [ارائه‌دهنده گواهی Tailscale](/configuration/shared/certificate-provider/tailscale/) فعالیت درخواستی (on-demand) را نگه می‌دارند و تعلیق را تا زمان بیکاری به تعویق می‌اندازند. `ssh_server` و `taildrop_directory` در حالت بیکاری اجاره (lease) دائمی نگه نمی‌دارند.
+
+#### inner_domain_resolver
+
+تحلیل‌گر DNS استفاده‌شده برای تحلیل نام‌های دامنه مقصد اتصالات عبوری از تونل Tailscale را تنظیم می‌کند.
+
+هنگامی که این نقطه پایانی برای هدایت L3 انتخاب می‌شود، برای تحلیل مقاصد دامنه تحلیل‌نشده نیز استفاده می‌شود.
+
+این گزینه از همان قالب [domain_resolver](/configuration/shared/dial/#domain_resolver) استفاده می‌کند.
+
+در صورت تنظیم نشدن، قوانین مسیریابی DNS موجود و DNS پیش‌فرض اعمال می‌شوند.
+
+این گزینه بر تحلیل آدرس صفحه کنترل (control plane) تأثیری ندارد و آدرس صفحه کنترل همچنان از `domain_resolver` موجود در فیلدهای Dial استفاده می‌کند.
+
 ### فیلدهای Dial [#dial-fields]
 
 <Callout type="info">
 
-فیلدهای Dial در نقطه‌های پایانی Tailscale فقط نحوهٔ اتصال به صفحهٔ کنترل (control plane) را کنترل می‌کنند و هیچ ارتباطی با اتصال‌های واقعی ندارند.
+فیلدهای Dial در نقاط پایانی Tailscale فقط نحوه اتصال آن به صفحه کنترل (control plane) را کنترل می‌کنند و ارتباطی با اتصالات واقعی ندارند. اتصالات مستقیم UDP همتا (شامل `udp_gso`) از طریق [wireguard_dialer](#wireguard_dialer) پیکربندی می‌شوند.
 
 </Callout>
 

@@ -2,9 +2,9 @@
 title: WireGuard
 ---
 
-<Callout type="error" title="Zastaralé v sing-box 1.11.0">
+<Callout type="error" title="Odstraněno v sing-box 1.13.0">
 
-Odchozí spojení WireGuard je zastaralé a bude odstraněno v sing-box 1.13.0, viz [Migrace](/migration/#migrate-wireguard-outbound-to-endpoint).
+Odchozí WireGuard bylo v sing-box 1.11.0 označeno jako zastaralé a v sing-box 1.13.0 bylo odstraněno. Použijte místo něj [Koncový bod WireGuard](/configuration/endpoint/wireguard/) (kde jsou podporovány volby jako `gso`) a podívejte se na [Migrace](/migration/#migrate-wireguard-outbound-to-endpoint).
 
 </Callout>
 
@@ -90,7 +90,7 @@ Vlastní název rozhraní pro systémové rozhraní.
 
 <Callout type="error" title="Zastaralé v sing-box 1.11.0">
 
-Pokud je GSO k dispozici, zapne se automaticky.
+GSO je automaticky povoleno, pokud je k dispozici. Odchozí WireGuard bylo v sing-box 1.13.0 odstraněno; nakonfigurujte místo něj `gso` v [Koncovém bodu WireGuard](/configuration/endpoint/wireguard/).
 
 </Callout>
 

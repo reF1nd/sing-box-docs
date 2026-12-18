@@ -18,8 +18,10 @@ title: HTTP
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // HTTP2フィールド / QUICフィールド
@@ -77,11 +79,33 @@ HTTPバージョン。
 
 下位のHTTPバージョンへの自動フォールバックを無効にします。
 
+#### h3_congestion_control
+
+HTTP/3接続におけるローカル送信側の輻輳制御アルゴリズムを選択します。HTTP/3にのみ適用されます。
+
+利用可能な値: `new_reno`、`cubic`、`bbr`。HTTPプロキシは起動時に `none` を拒否します。
+
+このフィールドを省略すると、クライアントとサーバーの双方でデフォルトの BBR が使用されます（このフォークの場合）。BBR は Standard プロファイルを使用し、プロファイルおよび帯域幅のパラメーターは公開されていません。この設定はローカルの送信にのみ影響するため、通信相手と異なるアルゴリズムを選択できます。
+
+このフィールドを設定する場合、`version` は明示的に `3` である必要があります。QUICサポートのないビルドではこの設定は拒否されます。
+
+このフィールドはバージョンフォールバックを変更しません。クライアントのフォールバックは引き続き `disable_version_fallback` で制御され、HTTP/1またはHTTP/2へのフォールバック後はこの設定は効果がありません。
+
 #### connection_rotation_interval
 
 <Callout type="info" title="sing-box 1.15.0以降" />
 
 HTTP/2およびHTTP/3の接続ローテーションについては、[HTTPクライアント](/configuration/shared/http-client/#connection_rotation_interval)を参照してください。
+
+#### udp_fast_open
+
+プロキシの応答を待たずに `connect-udp` 経由でUDPパケットを送信します。デフォルトでは無効です。
+
+リクエストが送信されるとトンネルは準備完了となり、応答はハンドシェイクタイムアウトの範囲内でバックグラウンドにて非同期に検証されます。拒否またはタイムアウトしたリクエスト（例: `407` や `405`）はストリームを閉じ、ダイヤルエラーではなく後続の読み取りまたは書き込み時に接続エラーとして報告されます。バージョンフォールバックは影響を受けません。
+
+HTTP/3では、QUICデータグラムが使用可能かどうかを把握するため、クライアントは引き続きサーバーのSETTINGSを待機します。まだ受け入れていないリクエストストリームのデータグラムをバッファリングしないサーバーでは、早期のQUICデータグラムが破棄される場合があります。
+
+`connect-udp` にのみ影響し、TCP `CONNECT` は常に応答を待機します。
 
 #### tls
 

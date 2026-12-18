@@ -22,6 +22,7 @@ title: ಡಯಲ್ ಕ್ಷೇತ್ರಗಳು
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ➕ [tcp_keep_alive](#tcp_keep_alive)
 - ➕ [tcp_keep_alive_interval](#tcp_keep_alive_interval)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 - ➕ [bind_address_no_port](#bind_address_no_port)
 
 </Callout>
@@ -61,6 +62,8 @@ title: ಡಯಲ್ ಕ್ಷೇತ್ರಗಳು
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
 
   "domain_resolver": "", // ಅಥವಾ {}
@@ -93,7 +96,7 @@ title: ಡಯಲ್ ಕ್ಷೇತ್ರಗಳು
 
 ಅಪ್‌ಸ್ಟ್ರೀಮ್ ಔಟ್‌ಬೌಂಡ್‌ನ ಟ್ಯಾಗ್.
 
-ಸಕ್ರಿಯಗೊಳಿಸಿದರೆ, ಇತರ ಎಲ್ಲಾ ಕ್ಷೇತ್ರಗಳನ್ನು ನಿರ್ಲಕ್ಷಿಸಲಾಗುತ್ತದೆ.
+ಸಕ್ರಿಯಗೊಳಿಸಿದರೆ, ಇತರ ಸಾಕೆಟ್ dial ಫೀಲ್ಡ್‌ಗಳನ್ನು ನಿರ್ಲಕ್ಷಿಸಲಾಗುತ್ತದೆ. `udp_gso` ಈಗಲೂ ಈ outbound ನ ಸ್ವಂತ quic-go ಟ್ರಾನ್ಸ್‌ಪೋರ್ಟ್, Tailscale ಮತ್ತು NetBird `wireguard_dialer` UDP detour ಗಳು ಹಾಗೂ Tailcat UDP ಸಾಕೆಟ್‌ಗಳಿಗೆ ಅನ್ವಯಿಸುತ್ತದೆ.
 
 #### bind_interface
 
@@ -202,6 +205,22 @@ TCP ಕೀಪ್ ಅಲೈವ್ ಆರಂಭಿಕ ಅವಧಿ.
 TCP ಕೀಪ್ ಅಲೈವ್ ಮಧ್ಯಂತರ.
 
 ಡೀಫಾಲ್ಟ್ ಆಗಿ `75s` ಬಳಸಲಾಗುತ್ತದೆ.
+
+#### tcp_keep_alive_count
+
+TCP ಕೀಪ್-ಅಲೈವ್ ಪ್ರೋಬ್ ಎಣಿಕೆ.
+
+ಹೊಂದಿಸದಿದ್ದರೆ ಅಥವಾ `0` ಗೆ ಹೊಂದಿಸಿದರೆ ಸಿಸ್ಟಮ್ ಪೂರ್ವನಿಯೋಜಿತವನ್ನು ಬಳಸುತ್ತದೆ.
+
+#### udp_gso
+
+quic-go ಆಧಾರಿತ QUIC ಟ್ರಾನ್ಸ್‌ಪೋರ್ಟ್‌ಗಳು, WireGuard ಎಂಡ್‌ಪಾಯಿಂಟ್‌ಗಳು, Tailscale ಮತ್ತು NetBird `wireguard_dialer` ಸಾಕೆಟ್‌ಗಳು ಹಾಗೂ Tailcat UDP ಸಾಕೆಟ್‌ಗಳು ಸೇರಿದಂತೆ ಈ outbound ನಲ್ಲಿ ದೂರಸ್ಥ ಹೋಸ್ಟ್‌ಗಳಿಗೆ UDP ಕಳುಹಿಸುವಿಕೆಗೆ Generic Segmentation Offload ಅನ್ನು ಅನುಮತಿಸುತ್ತದೆ.
+
+ಈ ಫೀಲ್ಡ್ ಅನ್ನು ಬಿಟ್ಟುಬಿಡುವುದು ಅಥವಾ `true` ಗೆ ಹೊಂದಿಸುವುದು ಸ್ವಯಂಚಾಲಿತ ಪತ್ತೆಹಚ್ಚುವಿಕೆಯನ್ನು ಉಳಿಸಿಕೊಳ್ಳುತ್ತದೆ. `false` ಗೆ ಹೊಂದಿಸುವುದರಿಂದ ಸಾಮಾನ್ಯ UDP ಬ್ಯಾಚ್ ಕಳುಹಿಸುವಿಕೆ ಮತ್ತು ಸ್ವೀಕಾರವನ್ನು ಉಳಿಸಿಕೊಂಡು ಕಳುಹಿಸುವಿಕೆಯ ಸೆಗ್ಮೆಂಟೇಶನ್ ಅನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗುತ್ತದೆ. ಇದು ಸ್ವೀಕಾರ-ಬದಿಯ GRO ಅಥವಾ TUN `gso` ಆಯ್ಕೆಯನ್ನು ನಿಯಂತ್ರಿಸುವುದಿಲ್ಲ. ಇತರ ನೆಟ್‌ವರ್ಕಿಂಗ್ ಎಂಜಿನ್‌ಗಳನ್ನು ಬಳಸುವ ಪ್ರೋಟೋಕಾಲ್‌ಗಳನ್ನು ಈ ಆಯ್ಕೆಯಿಂದ ನಿಯಂತ್ರಿಸಲಾಗುವುದಿಲ್ಲ.
+
+ಪ್ರಕ್ರಿಯೆಯ ಪ್ರಾರಂಭದಲ್ಲಿ ಓದಲಾಗುವ `SING_BOX_DISABLE_GSO=true`, sing UDP, quic-go, WireGuard, Tailscale ಮತ್ತು NetBird ಗಾಗಿ ಜಾಗತಿಕವಾಗಿ GSO ಅನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸುತ್ತದೆ. `QUIC_GO_DISABLE_GSO=true` ಕೇವಲ quic-go ನಲ್ಲಿ ಮಾತ್ರ GSO ಅನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸುವುದನ್ನು ಮುಂದುವರಿಸುತ್ತದೆ. `udp_gso: true` ಈ ನಿರ್ಬಂಧಗಳನ್ನು ಅಥವಾ ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ಮಿತಿಗಳನ್ನು ಮೀರಲು ಸಾಧ್ಯವಿಲ್ಲ.
+
+`detour` ನೊಂದಿಗೆ, ನಿಜವಾದ UDP ಸಾಕೆಟ್ ಅನ್ನು ರಚಿಸುವ ಅಪ್‌ಸ್ಟ್ರೀಮ್ outbound ಅದರ GSO ನೀತಿಯನ್ನು ನಿಯಂತ್ರಿಸುತ್ತದೆ. ಈ ಆಯ್ಕೆಯು ಪ್ರಸ್ತುತ outbound ನ ಸ್ವಂತ quic-go ಟ್ರಾನ್ಸ್‌ಪೋರ್ಟ್ ಅಥವಾ Tailscale/NetBird `wireguard_dialer` UDP detour ಅನ್ನು ಇನ್ನೂ ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಬಹುದು. Tailscale ಮತ್ತು NetBird ಎಂಡ್‌ಪಾಯಿಂಟ್‌ಗಳಿಗೆ, ನೇರ ಪೀರ್ UDP GSO ಅನ್ನು ಕೇವಲ `wireguard_dialer.udp_gso` ಮಾತ್ರ ನಿಯಂತ್ರಿಸುತ್ತದೆ (ಉನ್ನತ-ಮಟ್ಟದ Dial ಫೀಲ್ಡ್‌ಗಳಲ್ಲ); Tailcat ಯಾವಾಗಲೂ ತನ್ನ UDP ಸಾಕೆಟ್‌ಗಳನ್ನು ನೇರವಾಗಿ ರಚಿಸುತ್ತದೆ, ಆದ್ದರಿಂದ ಅದರ ಉನ್ನತ-ಮಟ್ಟದ `udp_gso` `detour` ಅನ್ನು ಲೆಕ್ಕಿಸದೆ ಅನ್ವಯಿಸುತ್ತದೆ.
 
 #### udp_fragment
 

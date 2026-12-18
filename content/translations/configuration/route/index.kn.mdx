@@ -58,6 +58,7 @@ title: ರೂಟ್
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // ಅಥವಾ {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ Linux, Windows ಮತ್ತು macOS ನಲ್ಲಿ ಮಾತ್ರ ಬೆಂ�
 
 `process_name`, `process_path` ಅಥವಾ `process_path_regex` ನಿಯಮಗಳು ಇದ್ದಾಗ ಪ್ರಕ್ರಿಯೆ ಮಾರ್ಗ ಹುಡುಕಾಟವು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಸಕ್ರಿಯಗೊಳ್ಳುತ್ತದೆ.
 
+Android CLI ನಲ್ಲಿ, ಸಾಕೆಟ್ UID ಗಳು ಮೊದಲು ಅಪ್ಲಿಕೇಶನ್ ಪ್ಯಾಕೇಜ್‌ಗಳನ್ನು ಗುರುತಿಸುತ್ತವೆ. ಲಾಗಿಂಗ್ ಮತ್ತು ಪ್ಯಾಕೇಜ್/ಬಳಕೆದಾರ ನಿಯಮಗಳು
+ಗುರುತಿಸಲಾದ ಅಪ್ಲಿಕೇಶನ್‌ಗಳಿಗಾಗಿ procfs ಫೈಲ್-ಡಿಸ್ಕ್ರಿಪ್ಟರ್ ಸ್ಕ್ಯಾನ್ ಅನ್ನು ಬಲವಂತವಾಗಿ ನಡೆಸದೆಯೇ ಈ ಗುರುತನ್ನು ಬಳಸುತ್ತವೆ;
+ಕಾರ್ಯಗತಗೊಳಿಸಬಹುದಾದ ಪಥಗಳು ಇಲ್ಲದಿರಬಹುದು. `process_name`, `process_path`, ಅಥವಾ `process_path_regex` ಬಳಸುವ ನಿಯಮಗಳು
+ಹೊಂದಾಣಿಕೆಗೆ ಅಗತ್ಯವಿದ್ದಾಗ ಇನ್ನೂ ಪೂರ್ಣ ಪಥಗಳನ್ನು ರಿಸಾಲ್ವ್ ಮಾಡುತ್ತವೆ. ಪ್ಯಾಕೇಜ್ ಮ್ಯಾಪಿಂಗ್ ಇಲ್ಲದ ಸ್ಥಳೀಯ ಪ್ರಕ್ರಿಯೆಗಳು
+ಉತ್ತಮ-ಪ್ರಯತ್ನದ ಪಥ ಮಾಹಿತಿಗಾಗಿ ಅಲ್ಪಾವಧಿಯ ಸ್ನ್ಯಾಪ್‌ಶಾಟ್‌ಗಳನ್ನು ಬಳಸುತ್ತವೆ.
+
 #### find_neighbor
 
 <Callout type="info" title="sing-box 1.14.0 ರಿಂದ" />
@@ -187,7 +194,7 @@ Linux ಮತ್ತು macOS ನಲ್ಲಿ ಮಾತ್ರ ಬೆಂಬಲಿ�
 
 <Callout type="info" title="sing-box 1.14.0 ರಿಂದ" />
 
-ರಿಮೋಟ್ ನಿಯಮ ಸೆಟ್‌ಗಳು ಬಳಸುವ ಡೀಫಾಲ್ಟ್ [HTTP ಕ್ಲೈಂಟ್](/configuration/shared/http-client/) ನ ಟ್ಯಾಗ್.
+ಸಂಪನ್ಮೂಲ ಡೌನ್‌ಲೋಡ್‌ಗಳಿಗೆ ಬಳಸುವ ಪೂರ್ವನಿಯೋಜಿತ [HTTP ಕ್ಲೈಂಟ್](/configuration/shared/http-client/) ನ ಟ್ಯಾಗ್.
 
 ಖಾಲಿಯಾಗಿದ್ದರೆ ಮತ್ತು `http_clients` ಅನ್ನು ವ್ಯಾಖ್ಯಾನಿಸಿದ್ದರೆ, ಮೊದಲ HTTP ಕ್ಲೈಂಟ್ ಅನ್ನು ಬಳಸಲಾಗುತ್ತದೆ.
 
@@ -196,6 +203,17 @@ Linux ಮತ್ತು macOS ನಲ್ಲಿ ಮಾತ್ರ ಬೆಂಬಲಿ�
 ವಿವರಗಳಿಗಾಗಿ [ಡಯಲ್ ಕ್ಷೇತ್ರಗಳು](/configuration/shared/dial/#domain_resolver) ನೋಡಿ.
 
 `outbound.domain_resolver` ಮೂಲಕ ಓವರ್‌ರೈಡ್ ಮಾಡಬಹುದು.
+
+#### default_domain_match_strategy
+
+ಒಂದು ನಿಯಮವು [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy) ಅನ್ನು ಹೊಂದಿಸದಿದ್ದಾಗ ಡೊಮೇನ್ ರೂಟ್ ನಿಯಮಗಳಿಂದ (ಮತ್ತು ಮೂಲ ರೂಲ್-ಸೆಟ್‌ಗಳಿಂದ) ಹೊಂದಾಣಿಕೆಯಾಗುವ ಹೋಸ್ಟ್‌ಹೆಸರನ್ನು ಆಯ್ಕೆಮಾಡುವ ಪೂರ್ವನಿಯೋಜಿತ ತಂತ್ರ.
+
+ಲಭ್ಯವಿರುವ ಮೌಲ್ಯಗಳು:
+
+- `as_is` / `prefer_sniffhost` (ಪೂರ್ವನಿಯೋಜಿತ): ಸ್ನಿಫ್ ಮಾಡಿದ ಹೋಸ್ಟ್‌ಹೆಸರಿಗೆ ಆದ್ಯತೆ ನೀಡುತ್ತದೆ, ಮೂಲ ಗಮ್ಯಸ್ಥಾನ ಡೊಮೇನ್‌ಗೆ ಫಾಲ್‌ಬ್ಯಾಕ್ ಆಗುತ್ತದೆ.
+- `prefer_fqdn`: ಮೂಲ ಗಮ್ಯಸ್ಥಾನ ಡೊಮೇನ್‌ಗೆ ಆದ್ಯತೆ ನೀಡುತ್ತದೆ, ಸ್ನಿಫ್ ಮಾಡಿದ ಹೋಸ್ಟ್‌ಹೆಸರಿಗೆ ಫಾಲ್‌ಬ್ಯಾಕ್ ಆಗುತ್ತದೆ.
+
+`fqdn_only` ಮತ್ತು `sniffhost_only` ಅನ್ನು ಪ್ರತ್ಯೇಕ ನಿಯಮಗಳಲ್ಲಿ ಮಾತ್ರ ಅನುಮತಿಸಲಾಗಿದೆ ಮತ್ತು ಅವುಗಳನ್ನು `default_domain_match_strategy` ಆಗಿ ಬಳಸಲು ಸಾಧ್ಯವಿಲ್ಲ.
 
 #### default_network_strategy
 

@@ -58,6 +58,7 @@ title: التوجيه
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // أو {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ title: التوجيه
 
 يُمكَّن البحث عن مسار العملية تلقائيًا عند وجود قواعد `process_name` أو `process_path` أو `process_path_regex`.
 
+في واجهة سطر الأوامر (CLI) على Android، تحدد معرّفات UID للمقابس حزم التطبيقات أولًا. وتستخدم
+السجلات وقواعد الحزم/المستخدمين هذه الهوية دون فرض فحص لواصفات الملفات في procfs للتطبيقات المُعرَّفة؛
+وقد تغيب مسارات الملفات التنفيذية. أما القواعد التي تستخدم `process_name` أو `process_path` أو `process_path_regex`
+فتواصل استرجاع المسارات الكاملة عند الحاجة للمطابقة. وتستخدم العمليات الأصلية التي لا تملك ربطًا بحزمة
+لقطات قصيرة الأمد للحصول على معلومات المسار قدر الإمكان.
+
 #### find_neighbor
 
 <Callout type="info" title="منذ sing-box 1.14.0" />
@@ -187,7 +194,7 @@ title: التوجيه
 
 <Callout type="info" title="منذ sing-box 1.14.0" />
 
-وسم [عميل HTTP](/configuration/shared/http-client/) الافتراضي الذي تستخدمه مجموعات القواعد البعيدة.
+وسم [عميل HTTP](/configuration/shared/http-client/) الافتراضي المستخدم لتنزيل الموارد.
 
 إذا كان فارغًا وكان `http_clients` معرّفًا، فسيُستخدم أول عميل HTTP.
 
@@ -196,6 +203,17 @@ title: التوجيه
 راجع [حقول الاتصال](/configuration/shared/dial/#domain_resolver) للتفاصيل.
 
 يمكن تجاوزه بواسطة `outbound.domain_resolver`.
+
+#### default_domain_match_strategy
+
+الاستراتيجية الافتراضية لاختيار اسم المضيف الذي تطابقه قواعد توجيه النطاقات (ومجموعات القواعد المصدرية) عندما لا تضبط القاعدة [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy).
+
+القيم المتاحة:
+
+- `as_is` / `prefer_sniffhost` (افتراضي): تفضيل اسم المضيف المُستكشَف (sniffed)، مع الرجوع إلى نطاق الوجهة الأصلي.
+- `prefer_fqdn`: تفضيل نطاق الوجهة الأصلي، مع الرجوع إلى اسم المضيف المُستكشَف.
+
+يُسمح بـ `fqdn_only` و`sniffhost_only` في القواعد الفردية فقط، ولا يمكن استخدامهما كقيمة لـ `default_domain_match_strategy`.
 
 #### default_network_strategy
 

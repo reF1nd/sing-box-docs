@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ A használandó TLS-motor.
 Támogatott mezők:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ Támogatott mezők:
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 Nem támogatott mezők:
@@ -277,9 +282,21 @@ Ne küldjön szervernevet a ClientHello üzenetben.
 
 #### server_name
 
-A visszaadott tanúsítványok állomásnevének ellenőrzésére szolgál, kivéve ha az `insecure` meg van adva.
+A visszaküldött tanúsítványokon szereplő gazdanév ellenőrzésére szolgál, kivéve ha a `certificate_server_name` vagy az `insecure` meg van adva.
 
 A kliens kézfogásában is szerepel a virtuális hosztolás támogatásához, kivéve ha IP-címről van szó.
+
+#### certificate_server_name
+
+<Callout type="info" title="A sing-box 1.14.0 verziója óta" />
+
+**Csak kliens**
+
+Felülírja a visszaküldött tanúsítványok gazdanevének ellenőrzéséhez használt szervernevet.
+
+A `server_name` mezővel ellentétben ez az opció nem érinti a ClientHello üzenetben szereplő szervernevet (SNI).
+
+Ha üres, a tanúsítvány gazdanevének ellenőrzéséhez a `server_name` kerül használatra.
 
 #### insecure
 
@@ -364,6 +381,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # Távoli kiszolgálóról származó tanúsítvány esetén
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**Csak kliens**
+
+A teljes DER-kódolású tanúsítvány egyetlen SHA-256 ujjlenyomata hexadecimális formátumban.
+A nagy- és kisbetűk, a kettőspont elválasztók, valamint a vezető és záró szóközök elfogadottak.
+
+Egyező végponti (leaf) tanúsítvány esetén a program a gazdanév, az érvényességi idő és a rendszerszintű megbízhatósági lánc ellenőrzése nélkül fogadja el azt.
+A láncban szereplő egyező CA-tanúsítvány megbízhatósági horgonyként (trust anchor) szolgál; ezt követően a rendszer ellenőrzi a végponti tanúsítvány láncát, gazdanevét, érvényességi idejét és szerverhitelesítési felhasználását.
+A rögzített CA-nak szerepelnie kell a motor által megszerzett láncban; a rendszerszintű motorok az operációs rendszer által felépített láncot is visszaadhatnak.
+
+Kölcsönösen kizárja a `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` mezőket és az engedélyezett `reality` beállítást; ezek együttes konfigurálása hibát eredményez.
+Kombinálható az `insecure: true` beállítással, amely nem kerüli meg a rögzítés (pin) ellenőrzését.
+Támogatja a Go TLS, az uTLS, az Apple/Windows TLS és az Apple HTTP motor.
+A Go TLS és az uTLS a `disable_sni` használatát is megengedi; a CA-rögzítések továbbra is ellenőrzik a célgazdanevet.
+
+Az ujjlenyomat generálása:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

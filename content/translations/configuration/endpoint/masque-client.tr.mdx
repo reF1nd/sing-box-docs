@@ -21,14 +21,24 @@ title: MASQUE istemcisi
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
   "http2_connect_mode": "extended",
   "disable_capsule_context_id": false,
   "tls": {},
   "address": [],
+  // "address_mode": "static",
   "advertise_routes": [],
+  "warp": {
+    "enabled": false,
+    "private_key": "",
+    "peer_public_key": ""
+  },
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // veya {}
   "name": "",
   "mtu": 1280,
   "on_demand": false,
@@ -97,6 +107,24 @@ Varsayılan olarak `3` kullanılır.
 
 Daha düşük HTTP sürümüne otomatik geri dönüşü devre dışı bırakır.
 
+Sürüm geri dönüşü etkinleştirildiğinde HTTP/3, her tünel açma girişimi için tek bir akış açma zaman sınırı hesaplar (`TCPConnectTimeout` ve varsa çağıranın kalan zaman sınırının yarısıyla sınırlıdır). Bu açma girişimi içindeki izin verilen dahili yeniden denemeler, tüm dış zaman aşımını sıfırlamak yerine bu zaman sınırını paylaşır; bu süre bütçesi yalnızca HTTP/3 tünel akışını açmak için geçerlidir, kurulu bir oturumun yaşam süresi veya yanıt okuma için geçerli değildir. HTTP/3 kullanılamıyorsa (QUIC yolunun 1280 baytlık minimum bağlantı MTU değerini taşıyamadığı durumlar dahil) veya kurulu bir oturum kasıtlı kapatmalar ve ağ değişiklikleri dışında bir HTTP/3 kullanılamama hatasıyla başarısız olursa, sonraki bağlantı girişimi daha düşük bir HTTP sürümüne geri döner.
+
+#### h3_congestion_control
+
+HTTP/3 bağlantıları için yerel gönderici tıkanıklık denetleyicisini seçer. Yalnızca HTTP/3 için geçerlidir.
+
+Kullanılabilir değerler: `new_reno`, `cubic`, `bbr`, `none`.
+
+Alanın belirtilmemesi hem istemcide hem de sunucuda varsayılan olarak BBR kullanır (bu fork'ta). BBR, Standard profilini kullanır; profil ve bant genişliği parametreleri dışa açılmaz. Bu ayar yalnızca yerel gönderimi etkiler, bu nedenle iki eş farklı algoritmalar seçebilir.
+
+Yapılandırıldığında `version` alanı `3` olmalı veya belirtilmemelidir; `0` değeri varsayılan sürüm `3` olarak çözümlenir. QUIC desteği olmayan derlemeler bu ayarı reddeder.
+
+Bu alan sürüm geri dönüşünü değiştirmez. İstemci geri dönüşü `disable_version_fallback` tarafından denetlenmeye devam eder; HTTP/1 veya HTTP/2 sürümüne geri dönüşten sonra bu ayarın etkisi yoktur.
+
+`none`, yalnızca IP trafiği taşıyan QUIC DATAGRAM paketleri için dış tıkanıklık penceresini ve hız düzenlemesini (pacing) atlar. Denetim akışları, el sıkışma ve güvenilir kapsüller (capsule) normal tıkanıklık denetimini korur. DATAGRAM desteklenmediğinde Capsule geri dönüşü kullanılabilir kalır. Muaf tutulan paketler ACK/kayıp takibini, yol MTU ve kaynak sınırlarını korur ve Not-ECT kullanır.
+
+`none` kullanmadan önce tünelden geçirilen trafiğin uygun tıkanıklık denetimine sahip olduğundan veya dağıtımın uygun trafik yönetimi sağladığından emin olun. Yalnızca UDP veya KCP olması bunun için yeterli değildir. Daha düşük gecikme garanti edilmez. Her iki gönderim yönünü de muaf tutmak için iki eşi de yapılandırın.
+
 #### connection_rotation_interval
 
 HTTP/2 ve HTTP/3 bağlantı rotasyonu için [HTTP İstemcisi](/configuration/shared/http-client/#connection_rotation_interval) bölümüne bakın.
@@ -122,7 +150,37 @@ HTTP/3 için zorunludur.
 
 Arayüze atanacak IP öneklerinin listesi.
 
-Boş bırakılırsa sunucudan istenir.
+Boş bırakıldığında istemci, standart joker karakterli `ADDRESS_REQUEST` müzakeresiyle sunucudan adres talep eder (dinamik veya sunucu tarafından ayrılmış ana makine adreslerini alır), adresler atandığında yerel tünel cihazını başlatır ve atamalar değiştiğinde tünel yapılandırmasını dinamik olarak günceller.
+`static` modunda (`address_mode` belirtilmediğinde varsayılan) veya Cloudflare WARP modunda (`warp.enabled` değeri `true` iken) yapılandırıldığında, yerel tünel cihazı uç nokta başlangıcı sırasında bu adreslerle ilklendirilir ve başlatılır (`system` değeri `true` olduğunda tünel bağlanmadan önce yerel gelenlerin bu adreslere bağlanmasına olanak tanır).
+`address_mode` değeri `request` olduğunda, cihazın başlatılması ilk adres müzakeresi geçerli adres(ler) üzerinde kesinleşene kadar ertelenir. Otomatik oluşturulan arayüz adları, tünel yeniden yapılandırması ve cihazın yeniden oluşturulması boyunca ayrılmış olarak kalır.
+
+Yapılandırılan adreslerin standart bağlantılarda nasıl kullanılacağı [address_mode](#address_mode) tarafından denetlenir (belirtilmediğinde üst akış davranışıyla eşleşecek şekilde varsayılan olarak `static` kullanılır).
+Cloudflare WARP modunda (`warp.enabled` değeri `true` iken) `address` her zaman tamamen statiktir: WARP tüneli kurulduğunda istemci tünel trafiği için bu adresleri kullanır, `ADDRESS_REQUEST` adımını atlar ve sunucu adres kapsüllerini yok sayar.
+
+#### address_mode
+
+Standart (WARP olmayan) bağlantılarda yapılandırılan [address](#address) girdilerinin nasıl işleneceğini seçer. `address` alanının boş olmamasını gerektirir ve `warp.enabled` değeri `true` olduğunda ayarlanamaz.
+
+Kullanılabilir değerler:
+
+- `static` (belirtilmediğinde varsayılan): resmi sing-box davranışıyla eşleşen katı sabit adres modu. Her bağlantıda doğrudan yapılandırılan önekleri kullanır, `ADDRESS_REQUEST` adımını atlar, sunucunun `ADDRESS_ASSIGN` mesajlarını yok sayar, [advertise_routes](#advertise_routes) dışında bu öneklere gönderilen paketleri de kabul eder, IP ailesi başına birden fazla öneke izin verir ve tünel bağlanmadan önce yerel gelenlerin bu adreslere bağlanabilmesi için uç nokta başlangıcı sırasında yerel tünel cihazını önceden başlatır. İstemcinin hiçbir koşulda alternatif bir adres kabul etmemesi gerektiğinde `static` modunu (uygun bir sunucu rezervasyonu veya statik sunucu kurulumuyla birlikte) kullanın.
+- `request`: geri dönüş destekli RFC 9484 tercih edilen adres müzakeresi (en fazla bir IPv4 ve bir IPv6 öneki; IPv4 eşlemeli IPv6 desteklenmez). Yalnızca `address` alanında bulunan IP aileleri talep edilir ve yerel olarak etkinleştirilir (yapılandırılmamış ailelere ait adresler, rotalar ve paketler filtrelenir). Yerel tünel cihazı, ilk müzakere en az bir geçerli adres üzerinde kesinleşene kadar başlatılmaz. Sunucu talep edilen ana makine IP adresini onaylarsa istemci yapılandırdığı arayüz önek uzunluğunu korur (örneğin `10.80.1.8/24`); sunucu alternatif bir IP veya ağ öneki atarsa (örneğin talep edilen IP doluysa, hesabın sunucuda farklı bir rezervasyonu varsa veya eş, açık istekleri yok sayan resmi bir sunucuysa), istemci bir uyarı kaydeder ve sunucu tarafından atanan adres ile önek uzunluğunu kesin olarak benimser. Talep edilen bir aile kullanılabilir bir geri dönüş ataması olmadan açıkça reddedilirse, istemci o aileyi bir kez joker karakterli `ADDRESS_REQUEST` (`0.0.0.0/32` veya `::/128`) ile yeniden dener. Çift yığınlı yapılandırmalar, yapılandırılan en az bir aile geçerli bir adres aldığında bir uyarıyla hazır hâle gelir; müzakere zaman aşımına uğrarsa istemci önceden aldığı geçerli herhangi bir sunucu atamasına geri döner ve yalnızca hiçbiri yoksa yeniden denemek üzere bağlantıyı keser. Bağlantı etkinleştikten sonra, sonraki `ADDRESS_ASSIGN` güncellemeleri oturumu koparmadan adres değişikliklerini dinamik olarak uygular veya tüm adreslerin geri çekilmesi durumunda hazır olma durumunu duraklatır.
+
+Örnekler:
+
+```json
+{
+  "address": ["10.80.1.8/24"],
+  "address_mode": "static"
+}
+```
+
+```json
+{
+  "address": ["10.80.1.8/24", "fd80::8/64"],
+  "address_mode": "request"
+}
+```
 
 #### advertise_routes
 
@@ -132,11 +190,119 @@ Sunucu, kabul edilen öneklere yönelik trafiği bu uç noktasına yönlendirir;
 
 sing-box sunucuları yalnızca [users.allowed_routes](/configuration/endpoint/masque-server/#usersallowed_routes) tarafından izin verilen önekleri kabul eder.
 
+`address_mode: "request"` modunda rotalar, ilk adres müzakeresi başarılı olduktan sonra duyurulur ve o anda etkin olan IP ailelerine göre filtrelenir (etkin aileler değişirse veya tüm adresler geri çekilirse otomatik olarak güncellenir ya da geri çekilir).
+Cloudflare WARP modunda, `version` açıkça `2` olarak ayarlandığında `advertise_routes` reddedilir. `version` belirtilmediğinde/`0` veya `3` olduğunda rotalar HTTP/3 oturumlarında duyurulur; oturum WARP HTTP/2 sürümüne geri dönerse (veya QUIC olmadan WARP HTTP/2 üzerinde başlarsa) bir uyarıyla atlanır.
+
+#### warp
+
+Cloudflare WARP MASQUE uyumluluk modu (HTTP/3 veya HTTP/2 üzerinden `cf-connect-ip`).
+
+`warp.enabled` değeri `true` olduğunda:
+
+- `address` ve `warp.private_key` zorunludur. `tls.insecure` değeri `true` olmadıkça veya `tls.certificate_public_key_sha256` / `tls.certificate_sha256` yapılandırılmadıkça `warp.peer_public_key` de zorunludur.
+- Yalnızca `version` `0` (belirtilmediğinde varsayılan olarak `3`), `3` ve `2` desteklenir; WARP hiçbir zaman HTTP/1 veya standart RFC 9484 HTTP/2 sürümüne geri dönmez.
+- `version` belirtilmediğinde/`0` veya `3` olduğunda ve `disable_version_fallback` değeri `false` (varsayılan) olduğunda, HTTP/3 kullanılamadığında aynı uç noktadaki WARP HTTP/2 sürümüne geri dönülür (`server`/`server_port` hem QUIC/UDP hem de WARP HTTP/2/TCP desteklemelidir; örneğin Cloudflare’in `.2:443` çift protokollü uç noktaları). Etkin HTTP/2 oturumları kurulu kalır ve geri çekilme (backoff) süresi dolduktan sonraki yeniden bağlantıda veya ağ değişikliğinde HTTP/3 yeniden yoklanır. Yalnızca HTTP/3’e kilitlemek için `disable_version_fallback` değerini `true` olarak ayarlayın; açık `version: 2` yalnızca WARP HTTP/2’ye kilitlenir.
+- QUIC desteği olmayan derlemelerde (`!with_quic`), `version` değerini belirtmemek (veya `0` olarak ayarlamak) `disable_version_fallback` değerinden bağımsız olarak otomatik biçimde WARP HTTP/2 kullanır; açık `version: 3` ise QUIC dahil edilmediği hatasıyla başarısız olur.
+- TLS, varsayılan `consumer-masque.cloudflareclient.com` SNI değeriyle otomatik olarak etkinleştirilir (`tls.server_name` ile geçersiz kılınabilir; örneğin Zero Trust için `zt-masque.cloudflareclient.com`). Varsayılan HTTP otoritesi `cloudflareaccess.com` (HTTP/2 için `cloudflareaccess.com:443`) ve varsayılan HTTP/3 yolu `/` şeklindedir.
+- `username`, `password`, `protocol`, `http2_connect_mode`, `disable_capsule_context_id`, `address_mode`, sistem TLS motorları (`apple` / `windows`), `tls.reality`, `version` belirtilmediğinde/`0` veya `3` iken `tls.utls` ve açık `version: 2` ile `advertise_routes` desteklenmez.
+
+#### warp.enabled
+
+Cloudflare WARP MASQUE uyumluluk modunu etkinleştirin.
+
+#### warp.private_key
+
+Kayıtlı ECDSA P-256 istemci özel anahtarı (base64 SEC1/PKCS#8 DER veya PEM).
+
+Gerektiğinde geçici, kendinden imzalı bir istemci sertifikası oluşturulur ve süresi dolmadan önce otomatik olarak döndürülür. Statik `tls.client_certificate` / `tls.client_key` ayarlarıyla çakışır.
+
+#### warp.peer_public_key
+
+Sertifika ortak anahtarı sabitleme için Cloudflare WARP uç noktası ortak anahtarı (PEM `PUBLIC KEY` veya base64 PKIX SPKI DER). Özel `tls.certificate` veya diğer sertifika sabitleme seçenekleriyle çakışır.
+
+#### WARP MASQUE yapılandırması oluşturma
+
+CLI üzerinden bir cihaz kaydedebilir ve kullanıma hazır bir `masque-client` uç nokta JSON parçacığı yazdırabilirsiniz:
+
+```bash
+sing-box generate warp-masque --accept-tos
+```
+
+HTTP/2 (`--version 2`), IPv6 dış uç noktası (`--ipv6`), WARP+ lisansı (`--license <key>`) veya Cloudflare Zero Trust (`--jwt <token>`, `--license` ile karşılıklı olarak dışlayıcıdır) için:
+
+```bash
+sing-box generate warp-masque --version 2 --accept-tos
+sing-box generate warp-masque --license <warp-plus-license> --accept-tos
+sing-box generate warp-masque --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Varsayılan olarak kayıt durumsuzdur. `device_id`, yönetim `token` değeri ve istemci özel anahtarını kalıcı olarak saklayıp yeni bir kayıt oluşturmadan cihazı daha sonra yeniden kullanabilmek için `--account-file <path>` parametresini iletin (Unix’te `0600` izinleriyle, Windows’ta yalnızca sahibine özel korumalı bir DACL ile kaydedilir):
+
+```bash
+# Kayıt ol ve kimlik bilgilerini sakla
+sing-box generate warp-masque --account-file warp.json --accept-tos
+
+# HTTP/2 veya IPv6’ya geçmek, WARP+ lisansı bağlamak/değiştirmek ya da yeniden adlandırmak için kayıtlı hesabı kullan
+sing-box generate warp-masque --account-file warp.json --version 2
+sing-box generate warp-masque --account-file warp.json --ipv6
+sing-box generate warp-masque --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Cihaz anahtarını döndür (veya mevcut bir WireGuard hesap dosyasını MASQUE moduna geçir)
+sing-box generate warp-masque --account-file warp.json --re-enroll
+
+# Cihazın kaydını Cloudflare üzerinden kaldır ve yerel hesap dosyasını sil
+sing-box generate warp-masque --account-file warp.json --delete
+```
+
+`stdout`, istemci özel anahtarını içeren uç nokta yapılandırmasını yazdırır; isteğe bağlı `--account-file` ayrıca Cloudflare yönetim taşıyıcı belirtecini (bearer token) de depolar—her ikisini de gizli tutun. İlk cihaz oluşturulduktan sonra MASQUE kaydı (enrollment) sırasında yeni bir kayıt başarısız olursa, kaydedilen hesap dosyası geçerli ilk WireGuard denetim noktasını korur ve `sing-box generate warp-masque --account-file <path> --re-enroll` komutuyla tamamlanabilir.
+
+Oluşturulan `--version 3` yapılandırmaları, `"version": 3` değerini ve kayıt API’sinin HTTP/3 uç noktasını (genellikle `.1`) açıkça yazar. Aynı uç noktada HTTP/3 → HTTP/2 geri dönüşünü etkinleştirmek için `server` ve `server_port` değerlerini hem QUIC/UDP hem de WARP HTTP/2/TCP destekleyen bir uç noktaya ayarlayın (örneğin Consumer için `162.159.198.2` / `443` veya Zero Trust için `162.159.197.2` / `443`; `stderr` çıktısında yazdırılır); QUIC desteği olmayan derlemelerin de WARP HTTP/2 üzerinde çalışmasına izin vermek için `version` alanını belirtmeyin veya `0` olarak ayarlayın.
+
+#### tcp_congestion_control
+
+Bu uç noktanın dahili Go TCP yığınındaki yerel gönderici için tıkanıklık denetleyicisini seçer.
+
+Kullanılabilir değerler: `reno`, `cubic`, `bbr`. Alanın boş bırakılması varsayılan olarak BBR değerini kullanır (bu fork'ta). Boş değerler ve `none` desteklenmez.
+
+Yalnızca bu uç noktanın dahili Go TCP yığını tarafından sonlandırılan veya başlatılan TCP bağlantılarını etkiler. Çekirdek TCP, L3 düzeyinde iletilen TCP, UDP veya iç QUIC üzerinde etkili değildir. Eşler farklı algoritmalar seçebilir; örneğin, sunucunun dahili yığını tarafından istemciye gönderilen TCP indirme verilerini denetlemek için bu alanı sunucuda yapılandırın.
+
+Hem `system: false` hem de `system: true` ile kullanılabilir, ancak yalnızca dahili Go TCP yığını tarafından işlenen bağlantılara uygulanır. Sistem arayüzünü etkinleştirmek bu ayarın çekirdek TCP üzerinde etkili olmasını sağlamaz.
+
+Sürüm geri dönüşü sonrası dahil olmak üzere HTTP/1, HTTP/2 ve HTTP/3 için geçerlidir. QUIC desteği içeren bir derleme gerektirmez. Bu alan, dış HTTP/3 tıkanıklığını denetleyen `h3_congestion_control` alanından bağımsızdır ve onun `none` değeriyle birlikte kullanılabilir.
+
+Algoritma değiştirmek daha yüksek aktarım hızını garanti etmez; gerçek ağ yolunda test edin.
+
 #### system
 
 Sistem arayüzünü kullanır.
 
 Ayrıcalık gerektirir ve mevcut sistem arayüzleriyle çakışmamalıdır.
+
+#### gso
+
+<Callout type="info">
+
+Yalnızca Linux’ta desteklenir.
+
+</Callout>
+
+Sistem arayüzü için genel segmentasyon boşaltmayı (generic segmentation offload) etkinleştirmeyi dener.
+
+`system` değeri `true` olduğunda varsayılan olarak etkindir. Devre dışı bırakmak için `false` olarak ayarlayın.
+
+`system` değeri `false` olduğunda bu seçeneğin bir etkisi yoktur.
+
+#### inner_domain_resolver
+
+Bu uç nokta giden olarak seçildiğinde hedef alan adları için kullanılan DNS çözümleyicisini ayarlar. TCP ve UDP için geçerlidir.
+
+Bu uç nokta L3 iletimi için seçildiğinde henüz çözümlenmemiş alan adı hedeflerini çözümlemek için de kullanılır.
+
+Bu seçenek [domain_resolver](/configuration/shared/dial/#domain_resolver) ile aynı biçimi kullanır.
+
+Ayarlanmadığında mevcut DNS yönlendirme kuralları ve varsayılan DNS uygulanır. IP hedefleri alan adı çözümlemesi gerektirmez.
+
+Bu seçenek MASQUE sunucu adresi çözümlemesini etkilemez; bu çözümleme Dial Alanları içindeki `domain_resolver` alanını kullanmaya devam eder.
 
 #### name
 
@@ -173,3 +339,11 @@ Ayrıntılar için [UDP NAT alanları](/configuration/shared/udp-nat/) bölümü
 ### Dial alanları [#dial-fields]
 
 Ayrıntılar için [Dial alanları](/configuration/shared/dial/) bölümüne bakın.
+
+## Yönlendirme (`preferred_by`)
+
+Bir [`preferred_by`](/configuration/route/rule/#preferred_by) yönlendirme kuralı tarafından başvurulduğunda:
+
+- Sunucu tarafından duyurulan rotaları yalnızca istemci yapılandırılmış ve hazır olduğunda eşleştirir (bağlantı kurulumundan önce veya askıdayken eşleşme döndürmez).
+- Duyurulan rota aralıklarındaki TCP, UDP ve ICMP protokol kısıtlamalarına uyar (ICMP denetim trafiği protokol kısıtlamalı rotalarla eşleşir; bilinmeyen veya belirtilmemiş ağa sahip istekler yalnızca joker protokol rotalarıyla eşleşir).
+- Alan adlarıyla eşleşmez.

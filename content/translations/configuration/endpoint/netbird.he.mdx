@@ -22,10 +22,13 @@ title: NetBird
   "relay_dialer": {},
   "wireguard_dialer": {},
   "listen_port": 0,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
   "name": "",
   "mtu": 1280,
   "on_demand": false,
+  "inner_domain_resolver": "", // או {}
 
   ... // שדות UDP NAT
   ... // שדות חיוג
@@ -91,6 +94,8 @@ title: NetBird
 
 [שדות חיוג](/configuration/shared/dial/) המשמשים לחיבורים ישירים לעמיתים אחרים.
 
+`wireguard_dialer.udp_gso` שולט ב-UDP GSO עבור sockets ישירים מול עמיתים (ו-sockets של UDP ב-`wireguard_dialer.detour`), ללא תלות ב-Dial Fields ברמה העליונה.
+
 #### listen_port
 
 פורט ה-UDP להאזנה.
@@ -99,11 +104,39 @@ title: NetBird
 
 מתנגש עם `wireguard_dialer.detour`.
 
+#### tcp_congestion_control
+
+בחירת בקר הגודש (congestion controller) עבור השולח המקומי במחסנית ה-TCP הפנימית של Go של נקודת קצה זו (כולל outbounds נגזרים של `exit_node`).
+
+ערכים זמינים: `reno`, `cubic`, `bbr`. השמטת השדה משתמשת בברירת המחדל, BBR (בפורק זה). ערכים ריקים ו-`none` אינם נתמכים.
+
+משפיע רק על חיבורי TCP המסתיימים או נפתחים על ידי מחסנית ה-TCP הפנימית של Go של נקודת קצה זו. אינו משפיע על TCP של הליבה, TCP המועבר ב-L3,‏ UDP או QUIC פנימי. עמיתים עשויים לבחור אלגוריתמים שונים.
+
+מותר גם עם `system: false` וגם עם `system: true`, אך חל רק על חיבורים המטופלים על ידי מחסנית ה-TCP הפנימית של Go. הפעלת ממשק המערכת אינה גורמת להגדרה זו להשפיע על TCP של הליבה.
+
 #### system
 
 שימוש בממשק מערכת.
 
 דורש הרשאות מוגברות ואינו יכול להתנגש עם ממשקי מערכת קיימים.
+
+תעבורה המכוונת לכתובת המנהרה המקומית הפעילה של נקודת הקצה עצמה מטופלת מקומית (דרך זרימת loopback/מארח) במקום להישלח חזרה דרך המנהרה, והבעלות נשללת במצב לא מקוון או מושעה. כתובות ופורטי TCP/UDP של מעביר ה-DNS של NetBird ממשיכים דרך מחסנית ההתקן של NetBird ואינם נחטפים על ידי גישה עצמית מקומית רגילה. שיוכי UDP מרוחקים שאינם מחוברים אינם יכולים לכתוב חזרה לכתובות מנהרה מקומיות רגילות (למעט מעביר ה-DNS של NetBird), וגישה עצמית מקומית ישירה אינה מחזיקה חכירות פעילות מרוחקות במצב סרק.
+
+#### gso
+
+<Callout type="info">
+
+נתמך ב-Linux בלבד.
+
+</Callout>
+
+נסה להפעיל פריקת פילוח גנרית (generic segmentation offload) עבור ממשק המערכת.
+
+מופעל כברירת מחדל כאשר `system` הוא `true`. הגדירו ל-`false` כדי להשבית.
+
+לאפשרות זו אין השפעה כאשר `system` הוא `false`.
+
+הגדרה זו שולטת בממשק המערכת. עבור ה-sockets של UDP המשמשים להגעה לעמיתים, ראו `wireguard_dialer.udp_gso` ([Dial Fields](/configuration/shared/dial/#udp_gso)).
 
 #### name
 
@@ -121,6 +154,20 @@ title: NetBird
 
 אפשור ניתוק נקודת הקצה בעת הצורך.
 
+חיבורים יוצאים פעילים (כולל outbounds נגזרים עם אפשרות תג `exit_node`), שאילתות פתוחות מתוך [שרת NetBird DNS](/configuration/dns/server/netbird/) המפנה לנקודת קצה זו, ותעבורת מנות פעילה דוחים את ההשעיה עד למצב סרק; השהיית ההתקן אינה כופה התעוררות.
+
+#### inner_domain_resolver
+
+הגדרת מפענח ה-DNS המשמש לפתרון שמות דומיין של יעד עבור חיבורים העוברים דרך מנהרת NetBird.
+
+הוא משמש גם את מנגנון איתור הזרימות הטבעי (native flow lookup) של NetBird בעת פתרון יעדי דומיין שטרם נפתרו עבור העברה בשכבה L3 (פעולת `resolve` מוקדמת יותר ללא `route_only` עדיין מקבלת עדיפות).
+
+אפשרות זו משתמשת באותו פורמט כמו [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+כאשר אינה מוגדרת, חלים כללי ניתוב ה-DNS הקיימים וה-DNS המוגדר כברירת מחדל.
+
+אפשרות זו אינה משפיעה על פתרון כתובות הניהול/מישור הבקרה (אשר ממשיך להשתמש ב-`domain_resolver` משדות החיוג) או על בקשות DNS המגיעות מעמיתים.
+
 ### שדות UDP NAT [#udp-nat-fields]
 
 לפרטים ראו [שדות UDP NAT](/configuration/shared/udp-nat/).
@@ -129,7 +176,7 @@ title: NetBird
 
 <Callout type="info">
 
-שדות חיוג בנקודות הקצה של NetBird שולטים רק באופן החיבור למישור הבקרה (control plane).
+שדות החיוג (Dial Fields) בנקודות קצה של NetBird שולטים באופן החיבור למישור הבקרה, וה-`domain_resolver` ברמה העליונה עובר בירושה גם אל `relay_dialer` ואל `wireguard_dialer`, אלא אם חייגנים מקוננים אלה מציינים `domain_resolver` משלהם. חיבורי UDP ישירים מול עמיתים (כולל `udp_gso`) מוגדרים דרך [wireguard_dialer](#wireguard_dialer), וחיבורי ממסר דרך [relay_dialer](#relay_dialer). שקעי תשתית (underlay) נתמכים משתתפים אוטומטית בעקיפה עצמית מבוססת eBPF.
 
 </Callout>
 

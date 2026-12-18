@@ -20,6 +20,8 @@ title: Direct
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Dial-felt
 }
@@ -47,6 +49,21 @@ Felt for overstyring av mål er avviklet i sing-box 1.11.0 og fjernes i sing-box
 
 Overstyr tilkoblingens målport.
 
+#### direct_domain_strategy
+
+Tilgjengelige verdier: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (eller tom / `as_is` for å beholde adresser som de er).
+
+Styrer rekkefølge eller filtrering av IP-adressefamilier ved oppringing gjennom denne `direct`-utgående. Hvis måladresser ikke er løst ennå, løses domenemål først via `domain_resolver` (eller standard DNS); `prefer_ipv4` / `prefer_ipv6` endrer rekkefølgen på adressene stabilt etter familie, mens `ipv4_only` / `ipv6_only` filtrerer adresser og feiler hvis ingen matcher.
+
+#### proxy_protocol
+
+Skriv [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) i tilkoblingshodet.
+
+Protokollverdien kan være `1` eller `2`.
+
 ### Dial-felt [#dial-fields]
+
+Feltet `domain_resolver` brukes også til å løse domenemål som ikke allerede er løst,
+når Direct velges for L3 ICMP-videresending.
 
 Se [Dial-felt](/configuration/shared/dial/) for detaljer.

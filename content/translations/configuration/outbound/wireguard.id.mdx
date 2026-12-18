@@ -2,9 +2,9 @@
 title: WireGuard
 ---
 
-<Callout type="error" title="Tidak lagi digunakan di sing-box 1.11.0">
+<Callout type="error" title="Dihapus di sing-box 1.13.0">
 
-Outbound WireGuard sudah tidak lagi digunakan dan akan dihapus di sing-box 1.13.0, lihat [Migrasi](/migration/#migrate-wireguard-outbound-to-endpoint).
+Keluar WireGuard tidak lagi digunakan di sing-box 1.11.0 dan dihapus di sing-box 1.13.0. Gunakan [Endpoint WireGuard](/configuration/endpoint/wireguard/) sebagai gantinya (tempat opsi seperti `gso` didukung), dan periksa [Migrasi](/migration/#migrate-wireguard-outbound-to-endpoint).
 
 </Callout>
 
@@ -90,7 +90,7 @@ Nama antarmuka kustom untuk antarmuka sistem.
 
 <Callout type="error" title="Tidak lagi digunakan di sing-box 1.11.0">
 
-GSO akan diaktifkan secara otomatis jika tersedia.
+GSO diaktifkan secara otomatis saat tersedia. Keluar WireGuard telah dihapus di sing-box 1.13.0; konfigurasikan `gso` pada [Endpoint WireGuard](/configuration/endpoint/wireguard/) sebagai gantinya.
 
 </Callout>
 

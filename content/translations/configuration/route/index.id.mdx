@@ -58,6 +58,7 @@ title: Rute
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // atau {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,8 @@ Mengaktifkan pencarian jalur proses untuk pencatatan log.
 
 Pencarian jalur proses diaktifkan secara otomatis ketika aturan `process_name`, `process_path`, atau `process_path_regex` ada.
 
+Di CLI Android, UID socket mengidentifikasi paket aplikasi terlebih dahulu. Pencatatan log dan aturan paket/pengguna menggunakan identitas ini tanpa memaksa pemindaian file-descriptor procfs untuk aplikasi yang sudah teridentifikasi; jalur executable mungkin tidak tersedia. Aturan yang menggunakan `process_name`, `process_path`, atau `process_path_regex` tetap meresolusi jalur lengkap saat diperlukan untuk pencocokan. Proses native tanpa pemetaan paket menggunakan snapshot berumur pendek untuk informasi jalur sebisa mungkin (best-effort).
+
 #### find_neighbor
 
 <Callout type="info" title="Sejak sing-box 1.14.0" />
@@ -187,7 +190,7 @@ Dideteksi secara otomatis dari server DHCP umum (dnsmasq, odhcpd, ISC dhcpd, Kea
 
 <Callout type="info" title="Sejak sing-box 1.14.0" />
 
-Tag [Klien HTTP](/configuration/shared/http-client/) default yang digunakan oleh set aturan jarak jauh.
+Tag [Klien HTTP](/configuration/shared/http-client/) default yang digunakan untuk mengunduh sumber daya.
 
 Jika kosong dan `http_clients` didefinisikan, klien HTTP pertama akan digunakan.
 
@@ -196,6 +199,17 @@ Jika kosong dan `http_clients` didefinisikan, klien HTTP pertama akan digunakan.
 Lihat [Field Dial](/configuration/shared/dial/#domain_resolver) untuk detailnya.
 
 Dapat ditimpa oleh `outbound.domain_resolver`.
+
+#### default_domain_match_strategy
+
+Strategi default untuk memilih hostname yang dicocokkan oleh aturan rute domain (dan rule-set sumber) saat suatu aturan tidak mengatur [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy).
+
+Nilai yang tersedia:
+
+- `as_is` / `prefer_sniffhost` (default): Utamakan hostname hasil sniffing, lalu fallback ke domain tujuan asli.
+- `prefer_fqdn`: Utamakan domain tujuan asli, lalu fallback ke hostname hasil sniffing.
+
+`fqdn_only` dan `sniffhost_only` hanya diizinkan pada masing-masing aturan dan tidak dapat digunakan sebagai `default_domain_match_strategy`.
 
 #### default_network_strategy
 

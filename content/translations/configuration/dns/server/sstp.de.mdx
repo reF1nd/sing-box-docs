@@ -33,6 +33,8 @@ Das Tag des [SSTP-Client-Endpunkts](/configuration/endpoint/sstp-client/).
 
 DNS-Anfragen werden über den Endpunkt an die vom SSTP-Server bekannt gegebenen DNS-Server gesendet.
 
+Wenn der referenzierte Endpunkt `on_demand` verwendet, wecken aktive DNS-Abfragen den Endpunkt auf, und mehrere `sstp`-DNS-Server, die auf denselben Endpunkt verweisen, halten den Endpunkt während laufender Abfragen unabhängig voneinander aktiv.
+
 #### accept_default_resolvers
 
 Verwendet die DNS-Server des VPN für Anfragen außerhalb der bekannt gegebenen Suchdomänen.

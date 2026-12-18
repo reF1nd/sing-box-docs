@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ title: URLTest
 
 </Callout>
 
-**Bắt buộc**
-
 Danh sách các tag outbound cần kiểm tra.
+
+#### providers
+
+Danh sách thẻ [Nhà cung cấp](/configuration/provider/) để kiểm tra.
+
+#### exclude
+
+Biểu thức chính quy loại trừ để lọc các nút `providers`.
+
+#### include
+
+Biểu thức chính quy bao gồm để lọc các nút `providers`.
 
 #### url
 
@@ -57,6 +78,26 @@ Dung sai kiểm tra tính bằng mili giây. Mặc định sử dụng `50` nế
 #### idle_timeout
 
 Thời gian chờ nhàn rỗi. Mặc định sử dụng `30m` nếu để trống.
+
+#### use_all_providers
+
+Có sử dụng tất cả nhà cung cấp để kiểm tra hay không. Nếu để trống sẽ sử dụng `false`.
+
+#### fallback
+
+Cấu hình chọn dự phòng.
+
+Khi được bật, đầu ra khả dụng đầu tiên sẽ được chọn theo thứ tự cấu hình thay vì chọn đầu ra có độ trễ thấp nhất.
+
+##### fallback.enabled
+
+Bật chọn dự phòng.
+
+##### fallback.max_delay
+
+Độ trễ tối đa chấp nhận được (thời lượng, chẳng hạn như `"1s"` hoặc `"500ms"`).
+
+Một đầu ra có độ trễ vượt quá giá trị này sẽ bị bỏ qua. Nếu mọi đầu ra khả dụng đều vượt quá giá trị này, đầu ra bị bỏ qua có độ trễ thấp nhất sẽ được chọn.
 
 #### interrupt_exist_connections
 

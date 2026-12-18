@@ -100,6 +100,7 @@ title: Règle de routage
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Règle de routage
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Règle de routage
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ Correspond au domaine par mot-clé.
 #### domain_regex
 
 Correspond au domaine par expression régulière.
+
+#### domain_match_strategy
+
+Sélectionne quel nom d'hôte est mis en correspondance par les conditions de domaine (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` et la correspondance de domaine `preferred_by`) dans cette règle. Les règles logiques transmettent leur stratégie aux règles enfants qui n'en spécifient pas.
+
+Valeurs disponibles :
+
+- `as_is` (par défaut) : hérite de [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (ou de la stratégie de la règle logique parente).
+- `prefer_sniffhost` : privilégie le nom d'hôte sniffé, avec repli sur le domaine de destination d'origine.
+- `prefer_fqdn` : privilégie le domaine de destination d'origine, avec repli sur le nom d'hôte sniffé.
+- `fqdn_only` : correspond uniquement au domaine de destination d'origine.
+- `sniffhost_only` : correspond uniquement au nom d'hôte sniffé.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Correspond au mode Clash.
 
 <Callout type="info">
 
-Pris en charge uniquement dans les clients graphiques sur Android et les plateformes Apple.
+Pris en charge uniquement dans les clients graphiques sur les plateformes Android et Apple ainsi que dans le cœur Android.
 
 </Callout>
 

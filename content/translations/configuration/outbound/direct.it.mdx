@@ -20,6 +20,8 @@ L’outbound `direct` invia le richieste direttamente.
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Campi di connessione
 }
@@ -47,6 +49,21 @@ I campi di sostituzione della destinazione sono deprecati in sing-box 1.11.0 e v
 
 Sostituisce la porta di destinazione della connessione.
 
+#### direct_domain_strategy
+
+Valori disponibili: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (oppure vuoto / `as_is` per mantenere gli indirizzi invariati).
+
+Controlla l'ordinamento o il filtro della famiglia di indirizzi IP durante la connessione attraverso questa uscita `direct`. Se gli indirizzi di destinazione non sono ancora risolti, le destinazioni di dominio vengono prima risolte tramite `domain_resolver` (o il DNS predefinito); `prefer_ipv4` / `prefer_ipv6` riordinano stabilmente gli indirizzi per famiglia, mentre `ipv4_only` / `ipv6_only` filtrano gli indirizzi e falliscono se nessuno corrisponde.
+
+#### proxy_protocol
+
+Scrive il [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) nell'intestazione della connessione.
+
+Il valore del protocollo può essere `1` o `2`.
+
 ### Campi di connessione [#dial-fields]
+
+Il campo `domain_resolver` viene utilizzato anche per risolvere le destinazioni di dominio non risolte
+quando Direct viene selezionato per l'inoltro ICMP a livello L3.
 
 Consulta [Campi di connessione](/configuration/shared/dial/) per i dettagli.

@@ -58,6 +58,7 @@ title: ניתוב
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // או {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ title: ניתוב
 
 חיפוש נתיב התהליך מופעל אוטומטית כאשר קיימים כללי `process_name`, ‏`process_path` או `process_path_regex`.
 
+ב-Android CLI, מזהי socket UID מזהים תחילה חבילות יישומים. רישום ביומן וכללי חבילה/משתמש
+משתמשים בזהות זו מבלי לאלץ סריקת מתארי קבצים ב-procfs עבור יישומים שזוהו;
+נתיבי קבצי הפעלה עשויים להיעדר. כללים המשתמשים ב-`process_name`, `process_path` או `process_path_regex`
+עדיין מפענחים נתיבים מלאים בעת הצורך לצורך התאמה. תהליכים מקוריים (native) ללא מיפוי חבילה
+משתמשים בתצלומי מצב קצרי טווח עבור מידע נתיב מיטבי (best-effort).
+
 #### find_neighbor
 
 <Callout type="info" title="החל מ-sing-box 1.14.0" />
@@ -187,7 +194,7 @@ title: ניתוב
 
 <Callout type="info" title="החל מ-sing-box 1.14.0" />
 
-ה-tag של [לקוח ה-HTTP](/configuration/shared/http-client/) המוגדר כברירת מחדל, שבו משתמשים rule-sets מרוחקים.
+התג של [לקוח ה-HTTP](/configuration/shared/http-client/) המוגדר כברירת מחדל המשמש להורדת משאבים.
 
 אם ריק ו-`http_clients` מוגדר, ייעשה שימוש בלקוח ה-HTTP הראשון.
 
@@ -196,6 +203,17 @@ title: ניתוב
 לפרטים ראו [שדות חיוג](/configuration/shared/dial/#domain_resolver).
 
 ניתן לדרוס באמצעות `outbound.domain_resolver`.
+
+#### default_domain_match_strategy
+
+אסטרטגיית ברירת מחדל לבחירת שם המארח המותאם על ידי כללי ניתוב דומיין (וערכות כללים בפורמט מקור) כאשר כלל אינו מגדיר את [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy).
+
+ערכים זמינים:
+
+- `as_is` / `prefer_sniffhost` (ברירת מחדל): העדפת שם המארח שזוהה (sniffed), עם נפילה בחזרה לדומיין היעד המקורי.
+- `prefer_fqdn`: העדפת דומיין היעד המקורי, עם נפילה בחזרה לשם המארח שזוהה.
+
+`fqdn_only` ו-`sniffhost_only` מותרים רק בכללים בודדים ואינם ניתנים לשימוש בתור `default_domain_match_strategy`.
 
 #### default_network_strategy
 

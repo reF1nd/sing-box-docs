@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ Standard er `false`. Aktiver dette når denne inbounden administreres av [SSM AP
 #### multiplex
 
 Se [Multiplex](/configuration/shared/multiplex/#inbound) for detaljer.
+
+#### obfs_mode
+
+Simple-obfs-obfuskeringsmodus for TCP-tilkoblinger. Opprinnelige UDP-pakker obfuskeres ikke.
+
+En av `http` `tls`, eller tom for å deaktivere.
+
+#### obfs_host
+
+Godtas for konfigurasjonskompatibilitet; dette feltet har ingen effekt på innkommende.
+
+Kamuflasjevertsnavnet settes av klienten. Serveren validerer ikke HTTP Host eller TLS SNI.

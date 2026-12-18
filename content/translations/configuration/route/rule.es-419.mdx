@@ -100,6 +100,7 @@ title: Regla de enrutamiento
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Regla de enrutamiento
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Regla de enrutamiento
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ Coincide con el dominio mediante una palabra clave.
 #### domain_regex
 
 Coincide con el dominio mediante una expresión regular.
+
+#### domain_match_strategy
+
+Selecciona con qué nombre de host coinciden las condiciones de dominio (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` y coincidencia de dominio `preferred_by`) en esta regla. Las reglas lógicas pasan su estrategia a las reglas secundarias que no especifican una.
+
+Valores disponibles:
+
+- `as_is` (predeterminado): hereda [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (o la estrategia de la regla lógica principal).
+- `prefer_sniffhost`: prefiere el nombre de host detectado y, en su defecto, recurre al dominio de destino original.
+- `prefer_fqdn`: prefiere el dominio de destino original y, en su defecto, recurre al nombre de host detectado.
+- `fqdn_only`: coincide únicamente con el dominio de destino original.
+- `sniffhost_only`: coincide únicamente con el nombre de host detectado.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Coincide con el modo de Clash.
 
 <Callout type="info">
 
-Solo compatible con los clientes gráficos de Android y de las plataformas de Apple.
+Solo compatible con clientes gráficos en plataformas Android y Apple, y en el núcleo de Android.
 
 </Callout>
 

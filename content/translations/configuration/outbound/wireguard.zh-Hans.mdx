@@ -2,9 +2,9 @@
 title: WireGuard
 ---
 
-<Callout type="error" title="已在 sing-box 1.11.0 废弃">
+<Callout type="error" title="已在 sing-box 1.13.0 移除">
 
-WireGuard 出站已被弃用，且将在 sing-box 1.13.0 中被移除，参阅 [迁移指南](/migration/#迁移-wireguard-出站到端点)。
+WireGuard 出站已在 sing-box 1.11.0 废弃并于 sing-box 1.13.0 移除。请改用 [WireGuard 端点](/configuration/endpoint/wireguard/)（支持 `gso` 等配置项），并参阅 [迁移指南](/migration/#迁移-wireguard-出站到端点)。
 
 </Callout>
 
@@ -90,7 +90,7 @@ WireGuard 出站已被弃用，且将在 sing-box 1.13.0 中被移除，参阅 [
 
 <Callout type="error" title="已在 sing-box 1.11.0 废弃">
 
-GSO 可用时会自动启用。
+GSO 可用时会自动启用。WireGuard 出站已于 sing-box 1.13.0 移除，请在 [WireGuard 端点](/configuration/endpoint/wireguard/) 中配置 `gso`。
 
 </Callout>
 

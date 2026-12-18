@@ -16,6 +16,7 @@ Endepunktet `masque-server` er en server for IP-proxy over HTTP ([RFC 9484](http
   ... // Listen-felt
 
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "",
@@ -28,7 +29,10 @@ Endepunktet `masque-server` er en server for IP-proxy over HTTP ([RFC 9484](http
   "path": "",
   "address": [],
   "advertise_routes": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // eller {}
   "name": "",
   "mtu": 1280,
 
@@ -59,6 +63,22 @@ Alle versjoner brukes som standard.
 
 TLS kreves for `3`.
 
+#### h3_congestion_control
+
+Velger overbelastningskontrollalgoritme for lokal sending på HTTP/3-tilkoblinger. Gjelder bare for HTTP/3.
+
+Tilgjengelige verdier: `new_reno`, `cubic`, `bbr`, `none`.
+
+Hvis feltet utelates, brukes BBR som standard på både klient og server (i denne forken). BBR bruker Standard-profilen; profil- og båndbreddeparametere er ikke eksponert. Innstillingen påvirker bare lokal sending, så de to nodene kan velge ulike algoritmer.
+
+Når feltet er konfigurert, må `version` inkludere `3`. Standard versjonsliste inkluderer `3`. Bygg uten QUIC-støtte avviser denne innstillingen.
+
+Dette feltet endrer ikke versjonstilbakefall. Klientens tilbakefall styres fortsatt av `disable_version_fallback`; innstillingen har ingen effekt etter tilbakefall til HTTP/1 eller HTTP/2.
+
+`none` omgår det ytre overbelastningsvinduet og pacing bare for QUIC DATAGRAM-pakker som bærer IP-trafikk. Kontrollstrømmer, håndtrykket og pålitelige kapsler beholder normal overbelastningskontroll. Kapseltilbakefall forblir tilgjengelig når DATAGRAM ikke støttes. Unntatte pakker beholder ACK-/tapssporing, bane-MTU og ressursgrenser, og bruker Not-ECT.
+
+Før du bruker `none`, må du sikre at tunnelert trafikk har egnet overbelastningskontroll, eller at utrullingen gir tilfredsstillende trafikkstyring. UDP eller KCP alene er ikke tilstrekkelig til å slå fast dette. Lavere forsinkelse er ikke garantert. Konfigurer begge motpartene for å unnta begge senderetninger.
+
 #### users
 
 HTTP-brukere, verifiseres med headeren `Authorization`.
@@ -69,6 +89,62 @@ Ingen autentisering kreves hvis feltet er tomt.
 
 Liste over IP-prefikser innenfor [address](#address) som er reservert for brukeren.
 
+`users[].address` bruker det enhetlige `VPNServerUser`-CIDR-prefiksskjemaet (godtar én enkelt CIDR-streng eller en liste med CIDR-prefikser). Bruk `/32` (IPv4) eller `/128` (IPv6) for å reservere en fast vertsadresse, eller et større maskert CIDR-prefiks (for eksempel `/28`) for å reservere en dedikert adressepool per bruker. Hvis `address` utelates eller settes til `[]`, brukes den delte dynamiske poolen.
+
+- Å sette `users[].address` krever et `username` som ikke er tomt. Flere oppføringer som deler samme `username`, kan ikke definere motstridende `address`-lister.
+- Hvert prefiks må være et gyldig maskert nettverksprefiks (med vertsbitene nullet ut) som ligger inne i en konfigurert `address`-pool på toppnivå for samme IP-familie, og må inneholde minst én tildelbar adresse (ekskludert serverens egen adresse, nettverksadressen og IPv4-kringkastingsadressen).
+- Reserverte brukeradressepooler kan ikke overlappe mellom brukere.
+- Reserverte brukerprefikser ekskluderes fra den delte dynamiske allokatoren og kan ikke tas i bruk eller brukes som kildeadresser av andre økter (inkludert via `advertise_routes`), selv mens brukeren som eier dem, er frakoblet.
+- Når en bruker har en reservert pool for en IP-familie, tildeler økter for denne brukeren utelukkende adresser fra brukerens pool; dersom ingen adresse er tilgjengelig på tvers av noen konfigurert familie (for eksempel hvis en `/32`- eller `/128`-reservasjon allerede er opptatt av en aktiv økt), avvises den nye økten med `503 Service Unavailable`. I konfigurasjoner med dobbel stakk beholdes delt dynamisk tildeling for den andre familien når prefikser bare reserveres for én IP-familie.
+- Når en klient sender en eksplisitt RFC 9484 `ADDRESS_REQUEST` for en verts-IP (`/32` eller `/128`), bytter serveren økten til denne IP-en dersom den kan tildeles innenfor den samsvarende poolen, er tillatt for brukeren (innenfor brukerens egen pool når den er konfigurert for den familien, eller utenfor alle andre brukeres reserverte pooler ellers), og ikke er opptatt av en annen økt for øyeblikket; ellers avviser serveren forespørselen i henhold til RFC 9484 og beholder eksisterende tildelinger. For dynamiske eller anonyme økter frigis en klientforespurt IP tilbake til poolen når økten lukkes, i stedet for å bli permanent reservert.
+- Aktive adressetildelinger forblir bundet til økten som eier dem, og frigis bare av denne økten ved adressebytte eller frakobling.
+
+Eksempel på feltutdrag (legg til Listen- og TLS-felt for en kjørbar konfigurasjon):
+
+```json
+{
+  "type": "masque-server",
+  "address": [
+    "10.80.1.1/24",
+    "fd00::1/64"
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "password": "<password>",
+      "address": [
+        "10.80.1.8/32",
+        "fd00::8/128"
+      ]
+    },
+    {
+      "username": "bob",
+      "password": "<password>",
+      "address": [
+        "10.80.1.16/28"
+      ]
+    },
+    {
+      "username": "other",
+      "password": "<password>"
+    }
+  ]
+}
+```
+
+<Callout type="warn" title="Migrering fra eldre rene IP-adresser">
+
+Rene IP-strenger i `users[].address` godtas ikke lenger; konverter faste vertsreservasjoner til `/32`- eller `/128`-CIDR-prefikser:
+
+| Gammel verdi | Ny CIDR-verdi |
+|---|---|
+| `"10.80.1.8"` | `"10.80.1.8/32"` |
+| `"fd00::8"` | `"fd00::8/128"` |
+| `["10.80.1.8", "fd00::8"]` | `["10.80.1.8/32", "fd00::8/128"]` |
+| Brukerpool med flere adresser | Gyldig, maskert CIDR-prefiks (for eksempel `"10.80.1.16/28"`) |
+
+</Callout>
+
 #### users.allowed_routes
 
 Liste over IP-prefikser brukeren har lov til å annonsere til serveren.
@@ -76,6 +152,8 @@ Liste over IP-prefikser brukeren har lov til å annonsere til serveren.
 Annonserte ruter begrenses til disse prefiksene, unntatt tunnelnettverket.
 
 Som standard godtas ingen annonserte ruter.
+
+Å sette `users[].allowed_routes` krever et `username` som ikke er tomt, og flere oppføringer som deler samme `username`, kan ikke definere motstridende ikke-tomme `allowed_routes`-lister. Hver oppføring må være et maskert nettverksprefiks som ikke ligger helt inne i en av serverens `address`-pooler, og tillatte ruter kan ikke overlappe mellom ulike brukere. Supernettprefikser som inneholder tunnelnettverket, godtas, med tunnelnettverket trukket fra det faktiske tillatte settet; rutene som faktisk godtas for en økt, er snittet av klientens annonserte ruter og brukerens faktiske tillatte sett.
 
 #### tls
 
@@ -105,11 +183,51 @@ Trafikk fra klienter til andre mål avvises.
 
 Alle adresser annonseres som standard.
 
+#### tcp_congestion_control
+
+Velger overbelastningskontrollalgoritme for den lokale avsenderen i dette endepunktets interne Go TCP-stakk.
+
+Tilgjengelige verdier: `reno`, `cubic`, `bbr`. Hvis feltet utelates, brukes standardverdien BBR (i denne forken). Tomme verdier og `none` støttes ikke.
+
+Påvirker bare TCP-tilkoblinger som termineres eller initieres av dette endepunktets interne Go TCP-stakk. Det påvirker ikke kjerne-TCP, TCP som videresendes på L3, UDP eller indre QUIC. Motparter kan velge ulike algoritmer; konfigurer for eksempel dette feltet på serveren for å styre TCP-nedlastingsdata som sendes av den interne stakken til klienten.
+
+Tillatt med både `system: false` og `system: true`, men gjelder bare for tilkoblinger som håndteres av den interne Go TCP-stakken. Aktivering av systemgrensesnittet gjør ikke at denne innstillingen påvirker kjerne-TCP.
+
+Gjelder for HTTP/1, HTTP/2 og HTTP/3, også etter versjonstilbakefall. Krever ikke et bygg med QUIC-støtte. Dette feltet er uavhengig av `h3_congestion_control`, som styrer ytre HTTP/3-overbelastning, og kan kombineres med verdien `none`.
+
+Å bytte algoritme garanterer ikke høyere gjennomstrømming; test på den faktiske nettverksbanen.
+
 #### system
 
 Bruk systemgrensesnittet.
 
 Krever rettigheter og kan ikke komme i konflikt med eksisterende systemgrensesnitt.
+
+#### gso
+
+<Callout type="info">
+
+Støttes bare på Linux.
+
+</Callout>
+
+Forsøk å aktivere generisk segmenteringsavlastning for systemgrensesnittet.
+
+Aktivert som standard når `system` er `true`. Sett til `false` for å deaktivere.
+
+Dette alternativet har ingen effekt når `system` er `false`.
+
+#### inner_domain_resolver
+
+Angi DNS-resolveren som brukes for måldomenenavn når dette endepunktet velges som utgående. Gjelder for TCP og UDP.
+
+Den brukes også til å løse domenemål som ikke allerede er løst, når dette endepunktet velges for L3-videresending.
+
+Dette alternativet bruker samme format som [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Når det ikke er satt, gjelder eksisterende DNS-rutingsregler og standard DNS. IP-mål krever ikke domeneoppslag.
+
+Denne resolveren løser også domenenavn i `target` i CONNECT-IP-forespørselsbanen. De løste adressene er fortsatt underlagt `advertise_routes`.
 
 #### name
 
@@ -138,3 +256,12 @@ Se [QUIC-felt](/configuration/shared/quic/) for mer informasjon.
 ### UDP NAT-felt [#udp-nat-fields]
 
 Se [UDP NAT-felt](/configuration/shared/udp-nat/) for mer informasjon.
+
+## Ruting (`preferred_by`)
+
+Når det refereres til av en [`preferred_by`](/configuration/route/rule/#preferred_by)-rutingsregel:
+
+- Aktivt bare etter at serverendepunktet har startet.
+- Matcher IP-adresser som for øyeblikket er tildelt tilkoblede klientøkter, og aktive ruter som annonseres av tilkoblede klienter (respekterer protokollfiltre for TCP, UDP og ICMP; forespørsler med ukjent eller uspesifisert nettverk matcher bare ruter med jokertegnprotokoll).
+- Matcher ikke serverens egne tunneladresser eller reserverte `users[].address`-prefikser for frakoblede brukere, og fjerner treff umiddelbart når klientøkten lukkes.
+- Matcher ikke domenenavn.

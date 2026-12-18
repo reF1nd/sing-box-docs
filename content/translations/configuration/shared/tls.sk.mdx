@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ Hodnoty:
 Podporované polia:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ Podporované polia:
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 Nepodporované polia:
@@ -277,9 +282,21 @@ Neodosiela názov servera v ClientHello.
 
 #### server_name
 
-Slúži na overenie názvu hostiteľa vo vrátených certifikátoch, ak nie je zadané insecure.
+Používa sa na overenie názvu hostiteľa vo vrátených certifikátoch, pokiaľ nie je zadané `certificate_server_name` alebo `insecure`.
 
 Je tiež súčasťou handshaku klienta na podporu virtuálneho hostingu, ak nejde o IP adresu.
+
+#### certificate_server_name
+
+<Callout type="info" title="Od sing-box 1.14.0" />
+
+**Iba klient**
+
+Prepíše názov servera používaný na overenie názvu hostiteľa vo vrátených certifikátoch.
+
+Na rozdiel od `server_name` táto možnosť neovplyvňuje názov servera uvedený v správe ClientHello (SNI).
+
+Ak je prázdna, na overenie názvu hostiteľa certifikátu sa použije `server_name`.
 
 #### insecure
 
@@ -364,6 +381,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # Pre certifikát zo vzdialeného servera
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**Iba klient**
+
+Jeden odtlačok SHA-256 celého certifikátu zakódovaného v DER v hexadecimálnom formáte.
+Akceptujú sa veľké aj malé písmená, oddeľovače dvojbodkou a okolité medzery.
+
+Zhodujúci sa koncový (leaf) certifikát sa prijme bez kontroly názvu hostiteľa, doby platnosti alebo systémového reťazca dôvery.
+Zhodujúci sa certifikát CA v reťazci sa použije ako kotva dôvery; následne sa overí reťazec koncového certifikátu, názov hostiteľa, doba platnosti a použitie na overovanie servera (server-auth).
+Pripnutý certifikát CA sa musí nachádzať v reťazci získanom enginom; systémové enginy môžu poskytnúť reťazec zostavený operačným systémom.
+
+Vzájomne sa vylučuje s `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` a zapnutým `reality`; ich spoločná konfigurácia je chybou.
+Dá sa kombinovať s `insecure: true`, čo neobíde overenie pripnutia (pin).
+Podporujú ho Go TLS, uTLS, Apple/Windows TLS a engine Apple HTTP.
+Go TLS a uTLS umožňujú aj `disable_sni`; pripnutia CA naďalej overujú cieľový názov hostiteľa.
+
+Odtlačok vygenerujte pomocou:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

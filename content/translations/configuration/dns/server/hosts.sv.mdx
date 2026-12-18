@@ -53,6 +53,8 @@ Exempel:
 
 Fördefinierade värdar.
 
+Varje post mappar ett domännamn till antingen en eller flera IP-adresser eller ett annat domännamn (alias).
+
 Exempel:
 
 ```json
@@ -62,7 +64,8 @@ Exempel:
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

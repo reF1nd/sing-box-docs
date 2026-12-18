@@ -17,7 +17,8 @@ title: SOCKS
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // または {}
 
   ... // ダイヤルフィールド
 }
@@ -64,6 +65,20 @@ SOCKS5のパスワード。
 UDP over TCPプロトコルの設定。
 
 詳細は[UDP Over TCP](/configuration/shared/udp-over-tcp/)を参照してください。
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+`version` が `4` の場合にのみ有効です。SOCKS4はドメイン名の送信をサポートしていないため、接続前にローカルでドメインを解決する必要があります。
+
+</Callout>
+
+SOCKS4経由で転送される接続のドメイン名を解決するためのドメインリゾルバーを設定します。
+
+このオプションは [domain_resolver](/configuration/shared/dial/#domain_resolver) と同じ形式を使用します。
+
+未設定の場合、デフォルトDNSが使用されます。
 
 ### ダイヤルフィールド
 

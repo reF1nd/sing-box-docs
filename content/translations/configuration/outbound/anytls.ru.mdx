@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // Поля подключения
@@ -58,6 +59,12 @@ title: AnyTLS
 
 См. раздел [Метаданные клиента AnyTLS](/manual/misc/anytls-client-metadata/).
 
+Если не указано, для совместимости отправляется `sing-anytls/0.0.13 sing-box/<version>`. Это устаревший идентификатор, а не версия переписанной библиотеки. Явно заданная пустая строка отправляет пустой параметр `client=` без идентификации клиента.
+
+#### disable_reuse
+
+Отключить повторное использование соединений TLS. По умолчанию: false.
+
 #### tls
 
 **Обязательно**
@@ -67,3 +74,5 @@ title: AnyTLS
 ### Поля подключения
 
 Подробнее см. в разделе [Поля подключения](/configuration/shared/dial/).
+
+Поддерживается `tcp_fast_open`.

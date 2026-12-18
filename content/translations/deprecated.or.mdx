@@ -36,10 +36,12 @@ TUN `stack` ବିକଳ୍ପଟି ଅପ୍ରଚଳିତ ଏବଂ sing-box
 
 #### WireGuard `allowed_ips` ପିଅର୍ ବିକଳ୍ପ
 
-WireGuard ଏଣ୍ଡପଏଣ୍ଟ ପିଅର୍‌ଗୁଡ଼ିକରେ ଥିବା `allowed_ips` ବିକଳ୍ପ ଅପ୍ରଚଳିତ,
-[ମାଇଗ୍ରେସନ୍](/migration/#migrate-wireguard-allowed-ips) ଦେଖନ୍ତୁ।
+<Callout type="info" title="reF1nd ଫର୍କରେ ସଂରକ୍ଷିତ">
 
-ପୁରୁଣା ଫିଲ୍ଡ sing-box 1.17.0 ରେ ହଟାଯିବ।
+ଅପଷ୍ଟ୍ରିମ୍ sing-box 1.15.0 1.17.0 ରେ ଅପସାରଣ ପାଇଁ WireGuard ଏଣ୍ଡପଏଣ୍ଟଗୁଡ଼ିକରେ `peers[].allowed_ips` କୁ ଅପ୍ରଚଳିତ କରିଛି।
+reF1nd ଫର୍କ `peers[].allowed_ips` କୁ ସ୍ଥାୟୀ ଭାବରେ ସଂରକ୍ଷଣ କରେ (କୌଣସି ଅପ୍ରଚଳନ ଚେତାବନୀ ବିନା) ଏବଂ ଏହାକୁ `peers[].tag` ସହିତ ମିଶାଇ ବ୍ୟବହାର କରିବାକୁ ଅନୁମତି ଦିଏ; [WireGuard ଅନୁମୋଦିତ IP ଏବଂ ପିଅର୍ ଚୟନ](/migration/#migrate-wireguard-allowed-ips) ଦେଖନ୍ତୁ।
+
+</Callout>
 
 ## 1.14.10
 

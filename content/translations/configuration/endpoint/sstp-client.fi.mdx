@@ -34,7 +34,10 @@ title: SSTP-asiakas
     "client_key_path": ""
   },
   "mppe": false,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // tai {}
   "name": "",
   "mtu": 1500,
   "on_demand": false,
@@ -101,6 +104,15 @@ PPP-todennusmenetelmät ensisijaisuusjärjestyksessä.
 
 EAP-TLS:n ja PEAP:n TLS-asetukset.
 
+Kun `eap_tls` jätetään pois, sisempi TLS-kättely perii sovellettavat varmenteen vahvistusasetukset ulommasta `tls`-määrityksestä (mukaan lukien `disable_sni`, `certificate_server_name`, `insecure`, `certificate`, `certificate_path`, `certificate_sha256`, `certificate_public_key_sha256` ja `certificate_pin_sha256`). Kun `eap_tls` määritetään nimenomaisesti, sen sijaan käytetään erillistä sisempää TLS-määritystä.
+
+| Määritys | Sisemmän TLS:n todellinen toiminta |
+|---|---|
+| `eap_tls` jätetty pois | Perii sovellettavat varmenteen vahvistusasetukset ulommasta `tls`-määrityksestä |
+| Ulompi `tls.certificate_server_name` asetettu, `eap_tls` jätetty pois | Sisempi TLS perii asetuksen |
+| Ulompi `tls.certificate_pin_sha256` asetettu, `eap_tls` jätetty pois | Sisempi TLS perii asetuksen |
+| `eap_tls` määritetty nimenomaisesti | Käyttää erillisiä `eap_tls`-asetuksia perimättä ulompaa `tls`-määritystä |
+
 #### eap_tls.server_name
 
 Palvelimen nimi sisemmän TLS-palvelinvarmenteen tarkistamiseen.
@@ -143,11 +155,51 @@ Polku asiakkaan yksityiseen avaimeen PEM-muodossa.
 
 Pyydä PPP-neuvottelun aikana Microsoftin pisteestä pisteeseen -salausta (MPPE).
 
+#### tcp_congestion_control
+
+Valitsee ruuhkanhallinta-algoritmin paikalliselle lähettäjälle tämän päätepisteen sisäisessä Go TCP -pinossa.
+
+Käytettävissä olevat arvot: `reno`, `cubic`, `bbr`. Kentän pois jättäminen käyttää oletusarvoa BBR (tässä haarassa). Tyhjiä arvoja ja arvoa `none` ei tueta.
+
+Vaikuttaa vain tämän päätepisteen sisäisen Go TCP -pinon päättämiin tai käynnistämiin TCP-yhteyksiin. Se ei vaikuta ytimen TCP-liikenteeseen, L3-tasolla välitettyyn TCP-liikenteeseen, UDP-liikenteeseen eikä sisempään QUIC-liikenteeseen. Vastapuolet voivat valita eri algoritmit; määritä tämä kenttä esimerkiksi palvelimella hallitaksesi sen sisäisen pinon asiakkaalle lähettämää TCP-latausdataa.
+
+Sallittu sekä arvolla `system: false` että `system: true`, mutta vaikuttaa vain sisäisen Go TCP -pinon käsittelemiin yhteyksiin. Järjestelmärajapinnan käyttöönotto ei ulota tätä asetusta ytimen TCP-liikenteeseen.
+
+Algoritmin vaihtaminen ei takaa suurempaa siirtonopeutta; testaa varsinaisella verkkoreitillä.
+
 #### system
 
 Käytä järjestelmän liitäntää.
 
 Vaatii käyttöoikeudet, eikä se saa olla ristiriidassa olemassa olevien järjestelmäliitäntöjen kanssa.
+
+Päätepisteen omaan aktiiviseen paikalliseen tunneliosoitteeseen suuntautuva liikenne käsitellään paikallisesti (silmukkaliikenteen / isäntäkoneen reitin kautta) sen sijaan, että se lähetettäisiin takaisin tunneliin, ja suorat itseensä suuntautuvat yhteyssilmukat hylätään.
+
+#### gso
+
+<Callout type="info">
+
+Tuettu vain Linuxissa.
+
+</Callout>
+
+Yrittää ottaa käyttöön yleisen segmentoinnin purun (GSO, generic segmentation offload) järjestelmärajapinnalle.
+
+Oletuksena käytössä, kun `system` on `true`. Aseta arvoksi `false` poistaaksesi sen käytöstä.
+
+Tällä asetuksella ei ole vaikutusta, kun `system` on `false`.
+
+#### inner_domain_resolver
+
+Määrittää DNS-nimenselvittäjän, jota käytetään kohdeverkkotunnusten selvittämiseen, kun tämä päätepiste valitaan lähteväksi. Koskee TCP- ja UDP-liikennettä.
+
+Sitä käytetään myös selvittämättömien verkkotunnuskohteiden selvittämiseen, kun tämä päätepiste valitaan L3-edelleenlähetykseen.
+
+Tämä asetus käyttää samaa muotoa kuin [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Jos asetusta ei ole määritetty, sovelletaan olemassa olevia DNS-reitityssääntöjä ja oletus-DNS:ää. IP-kohteet eivät vaadi verkkotunnuksen selvittämistä.
+
+Tämä asetus ei vaikuta SSTP-palvelimen osoitteen selvittämiseen, jossa käytetään edelleen Dial-kenttien `domain_resolver`-asetusta.
 
 #### name
 
@@ -165,6 +217,11 @@ Oletuksena käytetään arvoa `1500`.
 
 Salli päätepisteen yhteyden katkaiseminen tarvittaessa.
 
+- Kylmäkäynnistyksen lähtevät yhteydenotot (sekä reititetty ei-paikallinen liikenne) herättävät ja muodostavat SSTP-tunnelin automaattisesti ennen yhteyden avaamista; tyhjän kohteen ominaisuustunnustelut eivät herätä keskeytettyä päätepistettä.
+- Aktiiviset päätepisteen kautta kulkevat TCP- ja UDP-yhteydet ylläpitävät tarvepohjaista (on-demand) aktiivisuutta ja lykkäävät keskeyttämistä, kunnes ne sulkeutuvat ja päätepisteestä tulee toimeton.
+- Useat samaan päätepisteeseen viittaavat [SSTP DNS -palvelimet](/configuration/dns/server/sstp/) ylläpitävät aktiivisuutta toisistaan riippumatta DNS-kyselyiden ollessa käynnissä, ja keep-idle-käytännön muutokset välittyvät kaikkiin liitettyihin DNS-siirtoteihin.
+- Päätepisteen omaan aktiiviseen paikalliseen tunneliosoitteeseen kohdistuva itsepääsy käsitellään paikallisesti pitämättä etätunnelia hereillä.
+
 ### UDP NAT -kentät [#udp-nat-fields]
 
 Katso lisätietoja kohdasta [UDP NAT -kentät](/configuration/shared/udp-nat/).
@@ -172,3 +229,15 @@ Katso lisätietoja kohdasta [UDP NAT -kentät](/configuration/shared/udp-nat/).
 ### Dial-kentät [#dial-fields]
 
 Katso lisätietoja kohdasta [Dial-kentät](/configuration/shared/dial/).
+
+## Reititys (`preferred_by`)
+
+Kun reitityssäännön [`preferred_by`](/configuration/route/rule/#preferred_by)-kenttä viittaa päätepisteeseen:
+
+- Täsmää neuvoteltuihin tunnelireitteihin, vastapuolen osoitteisiin, ilmoitettuihin DNS-palvelinosoitteisiin ja ilmoitettuihin hakuverkkotunnuksiin määrityksen valmistuttua.
+- Sulkee nimenomaisesti pois selvitetyn alla olevan VPN-palvelimen IP-osoitteen reitityssilmukoiden estämiseksi.
+- Poistaa kaikki täsmäykset tunnelin sulkeutuessa.
+
+## Palveluntarjoajatuki
+
+Kun `sstp-client` ladataan [palveluntarjoajasta](/configuration/provider/), se tukee asetuksia [`override_dialer`](/configuration/provider/override_dialer/) ja [`override_endpoint.on_demand`](/configuration/provider/override_endpoint/).

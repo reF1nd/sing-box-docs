@@ -12,6 +12,7 @@ title: HTTP
   ... // Pola nasłuchiwania
   
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "admin",
@@ -42,6 +43,18 @@ Dostępne wartości: `1`, `2`, `3`.
 Domyślnie używane są `1` i `2`.
 
 Dla wersji `3` wymagany jest TLS.
+
+#### h3_congestion_control
+
+Wybiera algorytm kontroli przeciążenia lokalnego nadawcy dla połączeń HTTP/3. Dotyczy wyłącznie HTTP/3.
+
+Dostępne wartości: `new_reno`, `cubic`, `bbr`. Serwery proxy HTTP odrzucają wartość `none` podczas uruchamiania.
+
+Pominięcie pola powoduje domyślne użycie BBR zarówno po stronie klienta, jak i serwera (w tym forku). BBR korzysta z profilu Standard; parametry profilu i przepustowości nie są udostępniane. Ustawienie dotyczy wyłącznie wysyłania lokalnego, więc obaj partnerzy mogą wybrać różne algorytmy.
+
+Gdy pole jest skonfigurowane, `version` musi zawierać `3`. Domyślna lista wersji nie zawiera `3`; włącz ją jawnie. Kompilacje bez obsługi QUIC odrzucają to ustawienie.
+
+To pole nie zmienia zachowania przejścia na niższą wersję. Przejście na niższą wersję po stronie klienta pozostaje kontrolowane przez `disable_version_fallback`; ustawienie nie ma wpływu po przejściu na HTTP/1 lub HTTP/2.
 
 #### tls
 

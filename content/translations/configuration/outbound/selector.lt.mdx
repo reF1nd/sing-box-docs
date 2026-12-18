@@ -21,7 +21,14 @@ title: Selector
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "default": "proxy-c",
+  "use_all_providers": false,
   "interrupt_exist_connections": false
 }
 ```
@@ -42,9 +49,23 @@ title: Selector
 
 </Callout>
 
-**Privaloma**
-
 Pasirenkamų išeinančiųjų ryšių žymių sąrašas.
+
+#### providers
+
+Pasirenkamų [Tiekėjų](/configuration/provider/) žymų sąrašas.
+
+#### use_all_providers
+
+Įtraukia išeinančius ryšius iš visų tiekėjų. Numatytoji reikšmė yra `false`.
+
+#### exclude
+
+Išskyrimo reguliarioji išraiška `providers` mazgams filtruoti. Išskyrimo išraiškos prioritetas yra aukštesnis nei įtraukimo išraiškos.
+
+#### include
+
+Įtraukimo reguliarioji išraiška `providers` mazgams filtruoti.
 
 #### default
 
@@ -54,7 +75,11 @@ Pasirenkamų išeinančiųjų ryšių žymių sąrašas.
 
 </Callout>
 
-Numatytoji išeinančiojo ryšio žymė. Jei tuščia, bus naudojamas pirmasis išeinantysis ryšys.
+Išeinantis ryšys, pasirenkamas paleidimo metu. Tiekėjo nariui naudokite pilną jo žymę, pavyzdžiui, `provider-a/node-1`. Tiekėjas privalo priklausyti grupei, o narys turi praeiti `include` ir `exclude` filtrus.
+
+Per API pasirinktas arba iš [talpyklos failo](/configuration/experimental/cache-file/) atkurtas narys turi pirmumą, kai yra pasiekiamas. Priešingu atveju parinkiklis naudoja `default` arba pirmąjį narį, jei `default` tuščias. Jei sukonfigūruoto tiekėjo nario vis dar trūksta įkėlus visus tiekėjus, parinkiklis užregistruoja įspėjimą ir pritaiko tą patį atsarginį variantą. Grupė be pasiekiamų narių naudoja `Compatible`.
+
+Po paleidimo tiekėjo atnaujinimas išlaiko dabartinį pasirinkimą, kol jis yra pasiekiamas. Aiškus pasirinkimas vėl įsigalioja, jei jo narys sugrįžta.
 
 #### interrupt_exist_connections
 

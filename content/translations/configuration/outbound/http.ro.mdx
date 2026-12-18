@@ -18,8 +18,10 @@ Ieșirea `http` este un client proxy HTTP CONNECT.
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // Câmpuri HTTP2 / Câmpuri QUIC
@@ -77,11 +79,33 @@ Când este `3`, [Câmpurile HTTP2](#http2-fields) sunt înlocuite cu [Câmpurile
 
 Dezactivează revenirea automată la o versiune HTTP inferioară.
 
+#### h3_congestion_control
+
+Selectează algoritmul de control al congestiei al emițătorului local pentru conexiunile HTTP/3. Se aplică doar pentru HTTP/3.
+
+Valori disponibile: `new_reno`, `cubic`, `bbr`. Proxy-urile HTTP resping `none` la pornire.
+
+Omiterea câmpului folosește implicit BBR atât pe client, cât și pe server (în acest fork). BBR utilizează profilul Standard; parametrii de profil și de lățime de bandă nu sunt expuși. Setarea afectează doar trimiterea locală, astfel încât cei doi parteneri pot selecta algoritmi diferiți.
+
+Când este configurat, `version` trebuie să fie explicit `3`. Compilările fără suport QUIC resping această setare.
+
+Acest câmp nu modifică revenirea la o versiune inferioară. Revenirea la o versiune inferioară pe client rămâne controlată de `disable_version_fallback`; setarea nu are niciun efect după revenirea la HTTP/1 sau HTTP/2.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="Începând cu sing-box 1.15.0" />
 
 Consultați [Client HTTP](/configuration/shared/http-client/#connection_rotation_interval) pentru rotația conexiunilor HTTP/2 și HTTP/3.
+
+#### udp_fast_open
+
+Trimite pachete UDP prin `connect-udp` fără a aștepta răspunsul proxy-ului. Dezactivat implicit.
+
+Tunelul este pregătit odată ce cererea este trimisă; răspunsul este verificat asincron în fundal în limita timeout-ului de handshake. O cerere respinsă sau expirată (de exemplu `407` sau `405`) închide fluxul și este raportată ca eroare de conexiune la citirile sau scrierile ulterioare, în loc de eroare de conectare. Revenirea la o versiune inferioară nu este afectată.
+
+Pentru HTTP/3, clientul așteaptă în continuare cadrul SETTINGS al serverului pentru a ști dacă pot fi utilizate datagramele QUIC. Datagramele QUIC timpurii pot fi eliminate de serverele care nu pun în buffer datagrame pentru fluxurile de cerere pe care nu le-au acceptat încă.
+
+Doar `connect-udp` este afectat; TCP `CONNECT` așteaptă întotdeauna răspunsul.
 
 #### tls
 

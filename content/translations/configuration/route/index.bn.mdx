@@ -58,6 +58,7 @@ title: রাউট
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // অথবা {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,8 @@ TUN-এর অধীনে রাউটিং লুপ এড়াতে ড�
 
 `process_name`, `process_path` বা `process_path_regex` রুল থাকলে প্রসেস পাথ অনুসন্ধান স্বয়ংক্রিয়ভাবে চালু হয়।
 
+Android CLI-তে, সকেট UID প্রথমে অ্যাপ্লিকেশন প্যাকেজগুলো শনাক্ত করে। লগিং এবং প্যাকেজ/ব্যবহারকারী রুলগুলো শনাক্ত করা অ্যাপ্লিকেশনের জন্য procfs ফাইল-ডেসক্রিপ্টর স্ক্যান বাধ্যতামূলক না করেই এই পরিচিতি ব্যবহার করে; এক্সিকিউটেবল পাথ অনুপস্থিত থাকতে পারে। `process_name`, `process_path` বা `process_path_regex` ব্যবহারকারী রুলগুলো মিলানোর প্রয়োজনে তখনও পূর্ণ পাথ রিজলভ করে। প্যাকেজ ম্যাপিংবিহীন নেটিভ প্রসেসগুলো সম্ভাব্য সর্বোচ্চ পাথ তথ্যের জন্য স্বল্পস্থায়ী স্ন্যাপশট ব্যবহার করে।
+
 #### find_neighbor
 
 <Callout type="info" title="sing-box 1.14.0 থেকে" />
@@ -187,7 +190,7 @@ TUN-এর অধীনে রাউটিং লুপ এড়াতে ড�
 
 <Callout type="info" title="sing-box 1.14.0 থেকে" />
 
-রিমোট রুল সেট কর্তৃক ব্যবহৃত ডিফল্ট [HTTP ক্লায়েন্ট](/configuration/shared/http-client/)-এর ট্যাগ।
+রিসোর্স ডাউনলোডের জন্য ব্যবহৃত ডিফল্ট [HTTP ক্লায়েন্ট](/configuration/shared/http-client/)-এর ট্যাগ।
 
 খালি থাকলে এবং `http_clients` নির্ধারিত থাকলে প্রথম HTTP ক্লায়েন্টটি ব্যবহৃত হয়।
 
@@ -196,6 +199,17 @@ TUN-এর অধীনে রাউটিং লুপ এড়াতে ড�
 বিস্তারিত জানতে [ডায়াল ফিল্ড](/configuration/shared/dial/#domain_resolver) দেখুন।
 
 `outbound.domain_resolver` দ্বারা ওভাররাইড করা যেতে পারে।
+
+#### default_domain_match_strategy
+
+যখন কোনো রুল [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy) সেট করে না, তখন ডোমেইন রাউট রুল (এবং সোর্স রুল-সেট) দ্বারা মিলানো হোস্টনেম নির্বাচনের ডিফল্ট কৌশল।
+
+উপলব্ধ মানসমূহ:
+
+- `as_is` / `prefer_sniffhost` (ডিফল্ট): স্নিফ করা হোস্টনেমকে অগ্রাধিকার দিন, তা না পেলে মূল গন্তব্য ডোমেইনে ফলব্যাক করুন।
+- `prefer_fqdn`: মূল গন্তব্য ডোমেইনকে অগ্রাধিকার দিন, তা না পেলে স্নিফ করা হোস্টনেমে ফলব্যাক করুন।
+
+`fqdn_only` এবং `sniffhost_only` শুধুমাত্র একক রুলগুলোতে অনুমোদিত এবং `default_domain_match_strategy` হিসেবে ব্যবহার করা যাবে না।
 
 #### default_network_strategy
 

@@ -5,7 +5,7 @@ title: WireGuard
 <Callout type="info" title="Canvis a sing-box 1.15.0">
 
 - ➕ [peers.tag](#peerstag)
-- ⏳ [peers.allowed_ips](#peersallowed_ips)
+- ➕ [peers.allowed_ips](#peersallowed_ips) (conservat a la bifurcació reF1nd amb compatibilitat per combinar-lo amb etiquetes de parell)
 - ➕ [on_demand](#on_demand)
 - ➕ [Opcions d’etiqueta](#tag-options)
 
@@ -26,24 +26,24 @@ title: WireGuard
   "type": "wireguard",
   "tag": "wg-ep",
   
+  // "tcp_congestion_control": "bbr",
   "system": false,
   "name": "",
+  "gso": false,
   "mtu": 1408,
   "address": [],
   "private_key": "",
   "listen_port": 10000,
   "peers": [
     {
-      "tag": "",
+      "tag": "peer-a",
       "address": "127.0.0.1",
       "port": 10001,
       "public_key": "",
       "pre_shared_key": "",
+      "allowed_ips": ["10.1.0.0/16"],
       "persistent_keepalive_interval": 0,
-      "reserved": [0, 0, 0],
-
-      // Obsolets
-      "allowed_ips": []
+      "reserved": [0, 0, 0]
     }
   ],
 
@@ -51,6 +51,7 @@ title: WireGuard
 
   "workers": 0,
   "on_demand": false,
+  "inner_domain_resolver": "", // o {}
  
   ... // Camps de connexió
 }
@@ -64,15 +65,45 @@ Pots ometre els claudàtors [] de la matriu JSON quan el contingut és un sol el
 
 ### Camps [#fields]
 
+#### tcp_congestion_control
+
+Selecciona el controlador de congestió per a l’emissor local de la pila TCP de Go interna d’aquest punt final.
+
+Valors disponibles: `reno`, `cubic`, `bbr`. Ometre el camp utilitza el valor predeterminat, BBR (en aquest fork). Els valors buits i `none` no són compatibles.
+
+Només afecta les connexions TCP terminades o iniciades per la pila TCP de Go interna d’aquest punt final. No afecta el TCP del nucli, el TCP reexpedit en L3, l’UDP ni el QUIC intern. Els parells poden seleccionar algorismes diferents. La configuració només afecta les dades enviades per aquest punt final: les pujades a través de connexions TCP que inicia pel túnel i, quan els parells encaminen trànsit a través d’aquest punt final, les dades TCP que la seva pila interna envia de tornada a aquests parells.
+
+Es permet tant amb `system: false` com amb `system: true`, però només s’aplica a les connexions gestionades per la pila TCP de Go interna. Activar la interfície del sistema no fa que aquesta configuració afecti el TCP del nucli.
+
+Canviar d’algorisme no garanteix un rendiment més alt; fes proves a la ruta de xarxa real.
+
 #### system
 
 Utilitza una interfície del sistema.
 
 Requereix privilegis i no pot entrar en conflicte amb les interfícies del sistema existents.
 
+Per a xarxes L3 amb múltiples parells on els parells accedeixen directament a serveis vinculats a les adreces de la interfície WireGuard d’aquest punt final (conservant la IP d’origen real del túnel de cada parell), configura `peers[].allowed_ips` explícits per a aquests parells perquè els paquets d’entrada coincidents es lliurin directament a la interfície del sistema en lloc de redirigir-se a una pila de parell en espai d’usuari.
+
 #### name
 
 Nom personalitzat de la interfície del sistema.
+
+#### gso
+
+<Callout type="info">
+
+Només és compatible amb Linux.
+
+</Callout>
+
+Intenta activar la descàrrega genèrica de segmentació per a la interfície del sistema.
+
+Activada per defecte quan `system` és `true`. Estableix el valor a `false` per desactivar-la.
+
+Aquesta opció no té efecte quan `system` és `false`.
+
+Aquesta opció controla la interfície del sistema. Per al sòcol UDP utilitzat per arribar als parells, consulta `udp_gso` a [Camps de connexió](/configuration/shared/dial/#udp_gso).
 
 #### mtu
 
@@ -109,9 +140,9 @@ Llista d’iguals de WireGuard.
 
 <Callout type="info" title="Des de sing-box 1.15.0" />
 
-L’etiqueta de l’igual.
+L’etiqueta del parell, utilitzada per les [Opcions d’etiqueta](#tag-options) (`peer`) per seleccionar explícitament un parell en les referències de sortida.
 
-Entra en conflicte amb `allowed_ips`.
+Ha de ser no buida quan estigui present i única dins del punt final. Es pot configurar juntament amb [peers.allowed_ips](#peersallowed_ips). En mode d’encaminament explícit (quan qualsevol parell especifica `allowed_ips`), els parells que ometin `allowed_ips` han de configurar un `tag` no buit.
 
 #### peers.address
 
@@ -133,14 +164,17 @@ Clau precompartida de l’igual de WireGuard.
 
 #### peers.allowed_ips
 
-<Callout type="error" title="Obsolet a sing-box 1.15.0">
+<Callout type="info" title="Conservat a la bifurcació reF1nd">
 
-`allowed_ips` és obsolet i s’eliminarà a sing-box 1.17.0;
-consulta [Migració](/migration/#migrate-wireguard-allowed-ips).
+A diferència de sing-box 1.15.0 upstream (que declara `allowed_ips` obsolet per eliminar-lo a la versió 1.17.0), la bifurcació reF1nd conserva permanentment `peers[].allowed_ips` sense cap avís d’obsolescència i permet combinar-lo amb [peers.tag](#peerstag) dins del mateix punt final. Consulta [IP permeses de WireGuard i selecció de parell](/migration/#migrate-wireguard-allowed-ips).
 
 </Callout>
 
-IP permeses de WireGuard.
+Llista de prefixos IP encaminats cap a aquest parell i acceptats procedents d’aquest (CryptoKey Routing, coincidència de prefix més llarg).
+
+- **Tots els parells ometen `allowed_ips`** (mode compatible amb upstream): el primer parell rep automàticament `0.0.0.0/0` i `::/0`, i els parells posteriors utilitzen piles de parell independents en espai d’usuari.
+- **Qualsevol parell especifica `allowed_ips` no buit** (mode d’encaminament explícit / mixt): el primer parell ja no rep rutes per defecte implícites. Els parells amb `allowed_ips` participen en la taula d’encaminament principal del túnel (incloent-hi el lliurament a la interfície `system: true` i la coincidència amb `preferred_by`); els parells que ometen `allowed_ips` han d’establir un `tag` no buit i actuen com a parells de sortida seleccionats únicament per etiqueta.
+- Un parell pot especificar tant `allowed_ips` com `tag`. Es rebutgen les matrius explícitament buides (`allowed_ips: []`) o `null`.
 
 #### peers.persistent_keepalive_interval
 
@@ -163,6 +197,18 @@ Per defecte s’utilitza el nombre de CPU.
 <Callout type="info" title="Des de sing-box 1.15.0" />
 
 Permet desconnectar el punt final quan calgui.
+
+#### inner_domain_resolver
+
+Estableix el resolutor DNS utilitzat per resoldre els noms de domini de destinació de les connexions que passen pel túnel WireGuard.
+
+També s’utilitza per resoldre destinacions de domini no resoltes quan aquest punt final se selecciona per a la reexpedició L3.
+
+Aquesta opció utilitza el mateix format que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Quan no està configurada, s’apliquen les regles d’encaminament DNS existents i el DNS per defecte.
+
+Aquesta opció no afecta la resolució de l’adreça del parell WireGuard, que continua utilitzant `domain_resolver` dels camps de connexió.
 
 ### Camps de NAT UDP [#udp-nat-fields]
 
@@ -188,4 +234,44 @@ Consulta [Opcions d’etiqueta](/configuration/shared/tag-options/) per a l’ú
 
 L’etiqueta de l’igual que cal utilitzar.
 
-Per defecte s’utilitza el primer igual.
+Quan tots els parells ometen `allowed_ips`, ometre `peer` encamina pel primer parell per defecte. Quan es configuren `allowed_ips` explícits, les referències de sortida simples encaminen a través de la taula explícita `allowed_ips` del punt final, mentre que especificar `peer` encamina dinàmicament les destinacions no locals segons la IP de destinació resolta (el trànsit dirigit a les pròpies adreces de túnel actives d’aquest punt final continua gestionant-se primer localment):
+
+- Les destinacions propietat del parell seleccionat a la taula `allowed_ips` de prefix més llarg del punt final utilitzen el dispositiu de túnel principal (incloent-hi `system: true`).
+- Les altres destinacions remotes (no coincidents o propietat d’un altre parell) utilitzen la pila independent en espai d’usuari d’aquell parell.
+- Per als parells que configuren tant `allowed_ips` com `tag`, la seva pila independent en espai d’usuari es restringeix a **només sortida** (creada de manera diferida sota demanda; les connexions d’entrada no sol·licitades des d’IP d’origen fora d’`allowed_ips` es descarten). Els parells que ometen `allowed_ips` conserven el comportament bidireccional upstream de la pila de parell.
+- Les associacions UDP no connectades encaminen cada datagrama remot per destinació entre el sòcol principal i el del parell (els ports d’origen poden diferir entre piles o famílies IP); es rebutja escriure a les pròpies adreces de túnel locals d’aquest punt final a través d’una associació UDP remota establerta.
+
+### Generació d’una configuració WireGuard de Cloudflare WARP
+
+Pots registrar un dispositiu Cloudflare WARP i mostrar un fragment JSON del punt final `wireguard` llest per utilitzar mitjançant la CLI (establint explícitament `mtu: 1280`, el port de parell per defecte `2408`, ometent `allowed_ips` per utilitzar el mode d’encaminament per defecte i descodificant els bytes `reserved` a partir de `client_id` quan es proporciona):
+
+```bash
+sing-box generate warp-wireguard --accept-tos
+```
+
+Per a un punt final extern IPv6 (`-6`/`--ipv6`), una llicència WARP+ (`--license <key>`) o Cloudflare Zero Trust (`--jwt <token>`, mútuament excloent amb `--license`):
+
+```bash
+sing-box generate warp-wireguard -6 --accept-tos
+sing-box generate warp-wireguard --license <warp-plus-license> --accept-tos
+sing-box generate warp-wireguard --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Per defecte, el registre no té estat. Passa `--account-file <path>` (permisos `0600` a Unix i una DACL protegida exclusiva del propietari a Windows) per conservar les credencials per a una actualització posterior de la configuració, vinculació de llicència, rotació de clau / canvi de túnel (`--re-enroll`) o anul·lació del registre del dispositiu al núvol (`--delete`):
+
+```bash
+# Registra i desa les credencials
+sing-box generate warp-wireguard --account-file warp.json --accept-tos
+
+# Reutilitza el compte desat per canviar la família del punt final extern, vincular WARP+ o reanomenar
+sing-box generate warp-wireguard --account-file warp.json -6
+sing-box generate warp-wireguard --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Rota la clau WireGuard (o canvia un fitxer de compte MASQUE existent a WireGuard)
+sing-box generate warp-wireguard --account-file warp.json --re-enroll
+
+# Anul·la el registre del dispositiu a Cloudflare i suprimeix el fitxer de compte local
+sing-box generate warp-wireguard --account-file warp.json --delete
+```
+
+`stdout` conté la clau privada del punt final i `--account-file` conté addicionalment el testimoni portador (bearer token) de gestió de Cloudflare: mantén tots dos confidencials. Quan Cloudflare assigna només adreces locals IPv4 o només IPv6, connectar-se a la família d’adreces no assignada des de la pila en espai d’usuari informarà d’una adreça local absent.

@@ -34,10 +34,12 @@ TUN `stack` ഓപ്ഷൻ ഒഴിവാക്കപ്പെട്ടിര�
 
 #### WireGuard `allowed_ips` പിയർ ഓപ്ഷൻ [#wireguard-allowed_ips-peer-option]
 
-WireGuard എൻഡ്‌പോയിന്റ് പിയറുകളിലെ `allowed_ips` ഓപ്ഷൻ ഒഴിവാക്കപ്പെട്ടിരിക്കുന്നു,
-[മൈഗ്രേഷൻ](/migration/#migrate-wireguard-allowed-ips) കാണുക.
+<Callout type="info" title="reF1nd ഫോർക്കിൽ നിലനിർത്തിയിരിക്കുന്നു">
 
-പഴയ ഫീൽഡ് sing-box 1.17.0-ൽ നീക്കം ചെയ്യപ്പെടും.
+അപ്‌സ്ട്രീം sing-box 1.15.0, 1.17.0-ൽ നീക്കം ചെയ്യുന്നതിനായി WireGuard എൻഡ്‌പോയിന്റുകളിലെ `peers[].allowed_ips` ഒഴിവാക്കിയിട്ടുണ്ട്.
+reF1nd ഫോർക്ക് മുന്നറിയിപ്പുകളൊന്നുമില്ലാതെ `peers[].allowed_ips` സ്ഥിരമായി നിലനിർത്തുകയും `peers[].tag` എന്നതുമായി കലർത്തി ഉപയോഗിക്കാൻ അനുവദിക്കുകയും ചെയ്യുന്നു; [WireGuard അനുവദനീയമായ IP-കളും പിയർ തിരഞ്ഞെടുപ്പും](/migration/#migrate-wireguard-allowed-ips) കാണുക.
+
+</Callout>
 
 ## 1.14.10
 

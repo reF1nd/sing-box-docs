@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // veya {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // Kullanımdan kaldırıldı
@@ -93,11 +97,35 @@ DNS önbelleğinin süre dolumunu devre dışı bırakır.
 
 Özel amaçlar için her DNS sunucusunun önbelleğini bağımsız hâle getirir. Etkinleştirilirse performansı biraz düşürür.
 
+#### round_robin_cache
+
+Önbelleğe alınan yanıt adreslerinin sırasını dönüşümlü (round robin) olarak değiştirir.
+
 #### cache_capacity
 
 LRU önbellek kapasitesi.
 
 1024’ten küçük değerler yok sayılır.
+
+#### min_cache_ttl
+
+Saniye cinsinden minimum DNS önbellek TTL değeri.
+
+Bu değerin altındaki TTL değerleri, yanıt önbelleğe alınmadan ve döndürülmeden önce yükseltilir.
+
+`0` değeri minimum TTL sınırını devre dışı bırakır.
+
+#### max_cache_ttl
+
+Saniye cinsinden maksimum DNS önbellek TTL değeri.
+
+Bu değerin üzerindeki TTL değerleri, yanıt önbelleğe alınmadan ve döndürülmeden önce düşürülür.
+
+`0` değeri maksimum TTL sınırını devre dışı bırakır. Her iki seçeneğin de ayarlanmaması, DNS yanıtından türetilen TTL değerini korur.
+
+`min_cache_ttl`, sıfır olmayan bir `max_cache_ttl` değerinden büyükse her iki sınır için de `min_cache_ttl` kullanılır.
+
+Kural düzeyindeki `rewrite_ttl` eylemi bu sınırlardan sonra uygulanır ve bunlara göre önceliklidir.
 
 #### optimistic
 
@@ -143,6 +171,14 @@ Yönlendirme sırasında alan adlarını sağlayabilmek için bir DNS sorgusuna 
 
 Bu süreç, uygulamanın istek yapmadan önce alan adını çözümlemesine dayandığından DNS’in sistem tarafından proxy’lendiği ve
 önbelleğe alındığı macOS gibi ortamlarda sorun çıkarabilir.
+
+#### allow_resolver_discovery
+
+Çözümleyici keşif sorgularının normal DNS kurallarını ve sunucu seçimini izlemesine izin verir.
+
+Varsayılan olarak devre dışıdır. Devre dışıyken, adları `_dns.` ile başlayan (büyük/küçük harf duyarsız) `_dns.resolver.arpa.` gibi SVCB sorguları, DNS kurallarına veya üst akış sunucularına başvurulmadan önce boş bir başarılı yanıt (`NOERROR`) alır.
+
+Bu yerleşik reddetmeyi kaldırmak için `true` olarak ayarlayın. DNS kuralları bu sorguları hâlâ reddedebilir. Diğer sorgu türleri ve adlar etkilenmez.
 
 #### client_subnet
 

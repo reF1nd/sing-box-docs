@@ -100,6 +100,7 @@ title: 路由規則
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: 路由規則
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: 路由規則
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ title: 路由規則
 #### domain_regex
 
 以正規表示式比對網域。
+
+#### domain_match_strategy
+
+選取此規則中的網域條件（`domain`、`domain_suffix`、`domain_keyword`、`domain_regex` 與 `preferred_by` 網域比對）要比對哪一個主機名稱。邏輯規則會將其策略傳遞給未指定策略的子規則。
+
+可用值：
+
+- `as_is`（預設）：繼承 [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy)（或父層邏輯規則的策略）。
+- `prefer_sniffhost`：優先使用嗅探到的主機名稱，其次回退至原始目標網域。
+- `prefer_fqdn`：優先使用原始目標網域，其次回退至嗅探到的主機名稱。
+- `fqdn_only`：僅比對原始目標網域。
+- `sniffhost_only`：僅比對嗅探到的主機名稱。
 
 #### geosite
 
@@ -433,7 +449,7 @@ GeoIP 已棄用，並將在 sing-box 1.12.0 中移除，請參閱[遷移指南](
 
 <Callout type="info">
 
-僅支援 Android 與 Apple 平台上的圖形用戶端。
+僅在 Android 與 Apple 平台的圖形用戶端及 Android 核心中支援。
 
 </Callout>
 

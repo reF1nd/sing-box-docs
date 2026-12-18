@@ -22,10 +22,13 @@ title: NetBird
   "relay_dialer": {},
   "wireguard_dialer": {},
   "listen_port": 0,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
   "name": "",
   "mtu": 1280,
   "on_demand": false,
+  "inner_domain_resolver": "", // 或 {}
 
   ... // UDP NAT Fields
   ... // Dial Fields
@@ -91,6 +94,8 @@ WireGuard 预共享密钥。
 
 用于与其他对端直接连接的 [拨号字段](/configuration/shared/dial/)。
 
+`wireguard_dialer.udp_gso` 独立控制直连对端 socket（以及 `wireguard_dialer.detour` 的 UDP socket）的 UDP GSO，不受顶层拨号字段控制。
+
 #### listen_port
 
 监听的 UDP 端口。
@@ -99,11 +104,39 @@ WireGuard 预共享密钥。
 
 与 `wireguard_dialer.detour` 冲突。
 
+#### tcp_congestion_control
+
+为此端点内部 Go TCP 栈（含派生 `exit_node` 出站）的本地发送侧选择拥塞控制算法。
+
+可选值：`reno`、`cubic`、`bbr`。省略该字段时在本分支默认使用 BBR。不支持空值和 `none`。
+
+仅影响由此端点内部 Go TCP 栈终止或发起的 TCP 连接，不影响内核 TCP、L3 直接转发的 TCP、UDP 或内层 QUIC。对端可以选择不同算法。
+
+无论 `system` 为 `false` 还是 `true` 均可配置，但仅对由内部 Go TCP 栈处理的连接生效；启用系统接口不会使此选项作用于内核 TCP。
+
 #### system
 
 使用系统接口。
 
 需要特权且不能与已有系统接口冲突。
+
+发往本端当前有效本地隧道地址的流量会在本地处理（经回环/本机流）而不会回灌隧道，离线或挂起后会撤销本地地址归属。NetBird DNS 转发器的 TCP/UDP 地址和端口继续经由 NetBird 设备栈处理，不会被普通本地自访问截获。远端未连接 UDP 关联不能向普通本地隧道地址回写（NetBird DNS 转发器除外），直接本地自访问也不会长期持有无意义的远端活动租约。
+
+#### gso
+
+<Callout type="info">
+
+仅在 Linux 上受支持。
+
+</Callout>
+
+尝试为系统接口启用通用分段卸载（GSO）。
+
+当 `system` 为 `true` 时默认启用；设为 `false` 可显式禁用。
+
+当 `system` 为 `false` 时此选项不生效。
+
+此选项仅控制系统接口；直连对端的 UDP socket 请参阅 `wireguard_dialer.udp_gso`（[拨号字段](/configuration/shared/dial/#udp_gso)）。
 
 #### name
 
@@ -121,6 +154,20 @@ WireGuard 预共享密钥。
 
 允许该端点在需要时断开连接。
 
+活跃出站连接（含派生 `exit_node` 标签选项出站）、引用此端点的 [NetBird DNS 服务器](/configuration/dns/server/netbird/) 在途查询以及活跃数据包流量都会延缓挂起直至空闲；设备暂停期间不会强行唤醒。
+
+#### inner_domain_resolver
+
+设置用于解析经由 NetBird 隧道连接的目标域名的 DNS 解析器。
+
+当此端点被选中用于 L3 转发时，NetBird 原生流域名查找同样会使用此选项指定的查询参数解析未解析域名目标（更早执行且未启用 `route_only` 的 `resolve` 动作仍优先）。
+
+此选项使用与 [domain_resolver](/configuration/shared/dial/#domain_resolver) 相同的格式。
+
+未设置时沿用现有 DNS 路由规则和默认 DNS。
+
+此选项不影响管理/控制面地址解析（仍使用拨号字段中的 `domain_resolver`），也不影响来自对端的 DNS 请求。
+
 ### UDP NAT 字段
 
 参阅 [UDP NAT 字段](/configuration/shared/udp-nat/)。
@@ -129,7 +176,7 @@ WireGuard 预共享密钥。
 
 <Callout type="info">
 
-NetBird 端点中的拨号字段仅控制它如何连接到控制平面。
+NetBird 端点的拨号字段用于控制如何连接到控制平面；当 `relay_dialer` 或 `wireguard_dialer` 未单独指定 `domain_resolver` 时，它们也会默认继承顶层的 `domain_resolver`。直连对端的 UDP 连接（含 `udp_gso`）通过 [wireguard_dialer](#wireguard_dialer) 配置，中继连接通过 [relay_dialer](#relay_dialer) 配置；受支持的底层 socket 会自动参与 eBPF 自绕行。
 
 </Callout>
 

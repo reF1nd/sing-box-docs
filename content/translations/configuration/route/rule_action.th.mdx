@@ -74,7 +74,7 @@ tag ของ outbound เป้าหมาย
 
 <Callout type="info">
 
-รองรับบน Linux ที่เปิดใช้งาน `auto_redirect` เท่านั้น
+Linux TUN รองรับ kernel bypass เมื่อเปิดใช้งาน `auto_redirect` นอกจากนี้ [eBPF inbound](/configuration/inbound/ebpf/) บน Linux และ Android ยังสามารถใช้ชุดกฎ bypass แบบคงที่จำนวนจำกัดก่อนการดักจับได้อีกด้วย
 
 </Callout>
 
@@ -89,9 +89,7 @@ tag ของ outbound เป้าหมาย
 
 `bypass` ข้าม sing-box ที่ระดับเคอร์เนลสำหรับการเชื่อมต่อแบบ auto redirect ในการจับคู่ล่วงหน้า
 
-สำหรับการเชื่อมต่อที่ไม่ใช่ auto-redirect และการเชื่อมต่อที่สร้างไว้แล้ว
-หากระบุ `outbound` จะมีพฤติกรรมเหมือน `route`
-มิฉะนั้นกฎจะถูกข้ามไป
+เมื่อการเชื่อมต่อมาถึงการกำหนดเส้นทางใน userspace ตามปกติ หากมีการระบุ `outbound` พฤติกรรมจะเหมือนกับ `route` มิฉะนั้นกฎจะถูกข้ามไป
 
 #### outbound
 
@@ -103,8 +101,7 @@ tag ของ outbound เป้าหมาย
 
 tag ของ outbound เป้าหมาย
 
-หากไม่ได้ระบุ กฎจะตรงกันเฉพาะใน[การจับคู่ล่วงหน้า](/configuration/shared/pre-match/)
-จาก auto redirect เท่านั้น และจะถูกข้ามในบริบทอื่น
+หากไม่ได้ระบุ กฎจะมีผลเฉพาะในช่วง [pre-match](/configuration/shared/pre-match/) จาก auto redirect หรือเมื่อ [eBPF inbound](/configuration/inbound/ebpf/) สามารถติดตั้งกฎนั้นลงในเคอร์เนลได้ และจะถูกข้ามไปในบริบทอื่นๆ
 
 #### ฟิลด์ route-options [#route-options-fields-1]
 
@@ -137,7 +134,7 @@ tag ของ outbound เป้าหมาย
 สำหรับการเชื่อมต่อ TCP และ UDP:
 
 - `default`: ตอบกลับด้วย TCP RST สำหรับการเชื่อมต่อ TCP และ ICMP port unreachable สำหรับแพ็กเก็ต UDP
-- `drop`: ทิ้งแพ็กเก็ต
+- `drop`: ทิ้งแพ็กเก็ต เมื่อคอมไพล์โดย TC data plane ของ [eBPF inbound](/configuration/inbound/ebpf/#static-pre-match) กฎ `drop` ที่ระบุชัดเจนจะทิ้งพอร์ตปลายทางที่ตรงกันในเคอร์เนลอย่างเงียบๆ โดยไม่ส่ง TCP RST หรือข้อผิดพลาด ICMP
 
 สำหรับคำขอ ICMP echo:
 

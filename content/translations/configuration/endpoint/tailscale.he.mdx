@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // או {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // או {}
 
   ... // שדות חיוג
 }
@@ -204,6 +207,10 @@ title: Tailscale
 
 [שדות חיוג](/configuration/shared/dial/) המשמשים לחיבורים ישירים לצמתים אחרים.
 
+`wireguard_dialer.udp_gso` שולט ב-UDP GSO עבור שקעי עמיתים ישירים (ושקעי UDP של `wireguard_dialer.detour`), באופן בלתי תלוי בשדות החיוג ברמה העליונה.
+
+`wireguard_dialer.detour` מתנגש עם `listen_port` ו-`relay_server_port`.
+
 #### listen_port
 
 <Callout type="info" title="החל מ-sing-box 1.14.0" />
@@ -220,6 +227,18 @@ title: Tailscale
 
 נקודות קצה סטטיות לפרסום עבור שרת הממסר.
 
+#### tcp_congestion_control
+
+בוחר את בקר הגודש עבור השולח המקומי במחסנית ה-Go TCP הפנימית של נקודת קצה זו.
+
+ערכים זמינים: `reno`, `cubic`, `bbr`. השמטת השדה משתמשת בברירת המחדל, BBR (בפורק זה). ערכים ריקים ו-`none` אינם נתמכים.
+
+משפיע רק על חיבורי TCP המסתיימים או נפתחים על ידי מחסנית ה-Go TCP הפנימית של נקודת קצה זו. אינו משפיע על ה-TCP של הקרנל, על TCP המועבר בשכבה 3 (L3), על UDP או על QUIC פנימי. צדדים שונים יכולים לבחור אלגוריתמים שונים. הגדרה זו משפיעה רק על נתונים הנשלחים על ידי נקודת קצה זו; לדוגמה, כאשר נקודת קצה זו משמשת כצומת יציאה (exit node) או נתב תת-רשת (subnet router), היא שולטת בנתוני ה-TCP הנשלחים מהמחסנית הפנימית שלה בחזרה לעמיתים ב-tailnet.
+
+מותר גם עם `system_interface: false` וגם עם `system_interface: true`, אך חל רק על חיבורים המטופלים על ידי מחסנית ה-Go TCP הפנימית. הפעלת ממשק המערכת אינה גורמת להגדרה זו להשפיע על ה-TCP של הקרנל.
+
+החלפת אלגוריתמים אינה מבטיחה קצב העברה גבוה יותר; מומלץ לבדוק בנתיב הרשת בפועל.
+
 #### system_interface
 
 יצירת ממשק TUN של המערכת עבור Tailscale.
@@ -227,6 +246,22 @@ title: Tailscale
 #### system_interface_name
 
 שם ממשק TUN מותאם אישית. כברירת מחדל נעשה שימוש ב-`tailscale` (או `utun` ב-macOS).
+
+#### system_interface_gso
+
+<Callout type="info">
+
+נתמך רק ב-Linux.
+
+</Callout>
+
+מנסה להפעיל פריקת פילוח גנרית (generic segmentation offload) עבור ממשק המערכת.
+
+מופעל כברירת מחדל כאשר `system_interface` הוא `true`. הגדירו `false` כדי להשבית.
+
+לאפשרות זו אין השפעה כאשר `system_interface` הוא `false`.
+
+אפשרות זו שולטת בממשק המערכת. עבור שקעי ה-UDP המשמשים לגישה לעמיתים, ראו `wireguard_dialer.udp_gso` ([שדות חיוג](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ title: Tailscale
 
 אפשור ניתוק נקודת הקצה בעת הצורך.
 
+חיבורים יוצאים פעילים (כולל רכיבים יוצאים הנגזרים מאפשרות התג `exit_node`), שאילתות בביצוע מתוך [שרת DNS של Tailscale](/configuration/dns/server/tailscale/) המפנה לנקודת קצה זו, ובקשות בביצוע מתוך [ספק אישורים של Tailscale](/configuration/shared/certificate-provider/tailscale/) משמרים פעילות לפי דרישה (on-demand) ודוחים השהיה עד לחוסר פעילות. `ssh_server` ו-`taildrop_directory` אינם מחזיקים חכירות קבועות במצב סרק.
+
+#### inner_domain_resolver
+
+מגדיר את מפענח ה-DNS המשמש לפענוח שמות דומיין של יעדים עבור חיבורים העוברים דרך מנהרת Tailscale.
+
+הוא משמש גם לפענוח יעדי דומיין שטרם פוענחו כאשר נקודת קצה זו נבחרת להעברה בשכבה 3 (L3).
+
+אפשרות זו משתמשת באותו פורמט כמו [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+כאשר אינה מוגדרת, חלים כללי ניתוב ה-DNS הקיימים וה-DNS המוגדר כברירת מחדל.
+
+אפשרות זו אינה משפיעה על פענוח כתובת מישור הבקרה (control plane), הממשיך להשתמש ב-`domain_resolver` משדות החיוג.
+
 ### שדות חיוג [#dial-fields]
 
 <Callout type="info">
 
-שדות חיוג בנקודות הקצה של Tailscale שולטים רק באופן החיבור למישור הבקרה (control plane) ואין להם קשר לחיבורים בפועל.
+שדות חיוג בנקודות קצה של Tailscale שולטים רק באופן שבו היא מתחברת למישור הבקרה (control plane) ואין להם קשר לחיבורים בפועל. חיבורי UDP ישירים לעמיתים (כולל `udp_gso`) מוגדרים באמצעות [wireguard_dialer](#wireguard_dialer).
 
 </Callout>
 

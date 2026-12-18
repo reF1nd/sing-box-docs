@@ -74,7 +74,7 @@ Se fälten för `route-options` nedan.
 
 <Callout type="info">
 
-Stöds endast på Linux när `auto_redirect` är aktiverat.
+Linux TUN stöder kärn-bypass med `auto_redirect` aktiverat. [eBPF-inkommande](/configuration/inbound/ebpf/) på Linux och Android kan också tillämpa en begränsad uppsättning statiska bypass-regler före fångst.
 
 </Callout>
 
@@ -89,9 +89,7 @@ Stöds endast på Linux när `auto_redirect` är aktiverat.
 
 `bypass` kringgår sing-box på kärnnivå för `auto_redirect`-anslutningar vid förhandsmatchning.
 
-För anslutningar som inte använder `auto_redirect` och för redan etablerade anslutningar
-är beteendet detsamma som för `route` om `outbound` anges;
-annars hoppas regeln över.
+När en anslutning når vanlig userspace-routing, om `outbound` anges, är beteendet detsamma som `route`; annars hoppas regeln över.
 
 #### outbound
 
@@ -103,8 +101,7 @@ annars hoppas regeln över.
 
 Tagg för mål-outbound.
 
-Om detta inte anges matchar regeln endast vid [förhandsmatchning](/configuration/shared/pre-match/)
-från `auto_redirect` och hoppas över i andra sammanhang.
+Om den inte anges gäller regeln endast under [pre-match](/configuration/shared/pre-match/) från auto redirect eller när [eBPF-inkommande](/configuration/inbound/ebpf/) kan installera den i kärnan, och hoppas över i andra sammanhang.
 
 #### Fält för route-options [#route-options-fields-1]
 
@@ -137,7 +134,7 @@ För icke-tun-anslutningar och redan etablerade anslutningar stängs anslutninge
 För TCP- och UDP-anslutningar:
 
 - `default`: Svara med TCP RST för TCP-anslutningar och ICMP port unreachable för UDP-paket.
-- `drop`: Kasta paket.
+- `drop`: Kasta paket. När de kompileras av TC-dataplanet i [eBPF-inkommande](/configuration/inbound/ebpf/#static-pre-match) kastar explicita `drop`-regler tyst matchande destinationsportar i kärnan utan att skicka TCP RST eller ICMP-fel.
 
 För ICMP-ekobegäranden:
 

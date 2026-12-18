@@ -31,13 +31,15 @@ title: NetBird
 
 L’étiquette du [point de terminaison NetBird](/configuration/endpoint/netbird/).
 
+Les requêtes en cours provenant de ce serveur DNS maintiennent un bail d'activité `on_demand` sur le point de terminaison référencé, le réveillant au besoin (à moins que l'appareil ne soit en pause) et reportant la suspension jusqu'à la fin des requêtes actives.
+
 #### accept_default_resolvers
 
 Utilise les serveurs de noms sans domaine de correspondance pour les autres requêtes.
 
 #### accept_search_domain
 
-Lors de la résolution d’un nom à une seule étiquette, essaie dans l’ordre chaque domaine de recherche.
+Essayer chaque domaine de recherche dans l'ordre lors de la résolution d'un nom à étiquette unique, en suivant la chaîne active de domaines de recherche annoncée par NetBird.
 
 ### Exemple [#example]
 

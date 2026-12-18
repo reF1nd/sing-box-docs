@@ -35,11 +35,12 @@ title: Snell
   "server": "127.0.0.1",
   "server_port": 1080,
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "userkey": "",
   "reuse": false,
   "network": "tcp",
   "mode": "",
+  "quic_proxy_mode": false,
 
   ... // 撥號欄位
 }
@@ -63,16 +64,17 @@ title: Snell
 
 **必填**
 
-Snell 協定版本，可選 `4` `6`。
+Snell 通訊協定版本，可選 `1` `2` `3` `4` `5` `6`。
 
-版本 `4` 支援 HTTP 混淆（`obfs_mode` / `obfs_host`）；版本 `6`
-改以流量整形（`mode`）取代，並要求 `psk` 長度為 12 至 255 byte。
+| 版本 | TCP | UDP |
+|------|-----|-----|
+| 1, 2 | 支援 | 不支援 |
+| 3 | 支援 | UDP over TCP |
+| 4 | 支援 | UDP over TCP |
+| 5 | 支援 | QUIC 使用 QUIC Proxy；其他使用 UDP over TCP |
+| 6 | 支援 | UDP over TCP；可選 QUIC Proxy 相容模式 |
 
-<Callout type="info">
-
-由於我們刻意不支援 Snell v5 的 QUIC 代理模式，v5 的線上協定實際上與 v4 相同，因此不另外提供 v4 伺服器或 v5 用戶端。
-
-</Callout>
+版本 4 與 5 使用相同的 TCP 線路通訊協定。版本 5 僅新增 QUIC Proxy Mode。
 
 #### psk
 
@@ -80,13 +82,17 @@ Snell 協定版本，可選 `4` `6`。
 
 預共享密鑰。
 
+版本 6 要求 PSK 長度介於 12 至 255 位元組之間。
+
 #### userkey
 
 用戶密鑰，用於向多用戶伺服器進行認證。
 
 #### reuse
 
-啟用連線重複使用（Snell v2 `CONNECT` 指令）。
+啟用連線重用。
+
+僅支援 Snell 通訊協定版本 `4` 或更高版本。
 
 #### network
 
@@ -94,19 +100,24 @@ Snell 協定版本，可選 `4` `6`。
 
 `tcp` 或 `udp`。
 
-預設兩者皆啟用。
+v1/v2 預設僅啟用 TCP。v3-v6 預設同時啟用 TCP 與
+UDP。v1/v2 無法啟用 UDP。
 
 #### obfs_mode
 
-**僅限版本 4**
+**僅版本 1-5**
 
-HTTP 混淆模式，可選 `none` `http`。
+Simple-obfs 模式。v1-v3 支援 `http` 與 `tls`；v4/v5 支援 `http`。
 
 預設使用 `none`。
 
+TLS simple-obfs 僅特意限於舊版 v1-v3 相容用途，
+不支援 v4/v5。如需 TLS 偽裝，請使用 [ShadowTLS](/configuration/outbound/shadowtls/)
+作為 detour。
+
 #### obfs_host
 
-**僅限版本 4**
+**僅版本 1-5**
 
 `obfs_mode` 為 `http` 時傳送的 HTTP `Host` 標頭。
 
@@ -119,6 +130,17 @@ HTTP 混淆模式，可選 `none` `http`。
 流量整形模式，可選 `default` `unshaped` `unsafe-raw`。
 
 預設使用 `default`。
+
+#### quic_proxy_mode
+
+**僅版本 6**
+
+為 QUIC 流量啟用舊版 Snell v5 QUIC Proxy Mode，同時讓其他
+UDP 流量繼續使用 Snell v6 的 UDP-over-TCP 路徑。
+
+預設停用。這是專為將 QUIC Proxy Mode 與 Snell v6 節點搭配使用的
+Surge 用戶端所提供的相容選項，即使標準 Snell v6 通訊協定並不支援該模式。
+伺服器必須在 Snell 連接埠上提供相應的 UDP 監聽器。
 
 ### 撥號欄位
 

@@ -2,9 +2,9 @@
 title: WireGuard
 ---
 
-<Callout type="error" title="Ngừng hỗ trợ trong sing-box 1.11.0">
+<Callout type="error" title="Đã xóa trong sing-box 1.13.0">
 
-Outbound WireGuard đã ngừng hỗ trợ và sẽ bị xóa trong sing-box 1.13.0, xem [Di chuyển](/migration/#migrate-wireguard-outbound-to-endpoint).
+Đầu ra WireGuard đã ngừng hỗ trợ trong sing-box 1.11.0 và bị xóa trong sing-box 1.13.0. Hãy dùng [Điểm cuối WireGuard](/configuration/endpoint/wireguard/) thay thế (nơi hỗ trợ các tùy chọn như `gso`), và xem [Di chuyển](/migration/#migrate-wireguard-outbound-to-endpoint).
 
 </Callout>
 
@@ -90,7 +90,7 @@ Tên giao diện tùy chỉnh cho giao diện hệ thống.
 
 <Callout type="error" title="Ngừng hỗ trợ trong sing-box 1.11.0">
 
-GSO sẽ được tự động bật khi khả dụng.
+GSO được bật tự động khi khả dụng. Đầu ra WireGuard đã bị xóa trong sing-box 1.13.0; hãy cấu hình `gso` trên [Điểm cuối WireGuard](/configuration/endpoint/wireguard/) để thay thế.
 
 </Callout>
 

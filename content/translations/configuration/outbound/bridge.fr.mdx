@@ -36,7 +36,8 @@ ne peuvent pas être routées.
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -77,3 +78,12 @@ Pris en charge uniquement sur Linux.
 Index de départ des règles iproute2 Linux.
 
 `100` est utilisé par défaut.
+
+#### domain_resolver
+
+Définit le résolveur de domaine utilisé pour résoudre les destinations par domaine non résolues lorsque ce
+sortant est sélectionné pour le transfert L3.
+
+Cette option utilise le même format que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Lorsqu'elle n'est pas définie, le DNS par défaut est utilisé.

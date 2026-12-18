@@ -20,7 +20,10 @@ title: OpenConnect-klient
   "type": "openconnect",
   "tag": "oc-client",
 
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // eller {}
   "name": "",
 
   ... // UDP NAT-felter
@@ -130,11 +133,49 @@ Du kan udelade JSON-array-klammerne `[]`, når indholdet kun består af ét elem
 
 ### Felter [#fields]
 
+#### tcp_congestion_control
+
+Vælger overbelastningskontrol for den lokale afsender i dette slutpunkts interne Go TCP-stak.
+
+Tilgængelige værdier: `reno`, `cubic`, `bbr`. Hvis feltet udelades, bruges standardværdien BBR (i denne fork). Tomme værdier og `none` understøttes ikke.
+
+Påvirker kun TCP-forbindelser, der termineres eller initieres af dette slutpunkts interne Go TCP-stak. Det påvirker ikke kerne-TCP, TCP videresendt på L3, UDP eller indre QUIC. Indstillingen påvirker kun data, der sendes af dette slutpunkt, såsom uploads over TCP-forbindelser, som det initierer gennem tunnelen. Data, der modtages gennem tunnelen, reguleres (pacing) af den eksterne TCP-afsender.
+
+Tilladt med både `system: false` og `system: true`, men gælder kun for forbindelser, der håndteres af den interne Go TCP-stak. Aktivering af systemgrænsefladen får ikke denne indstilling til at påvirke kerne-TCP.
+
+Ændring af algoritme garanterer ikke højere gennemstrømning; test på den faktiske netværkssti.
+
 #### system
 
 Brug en systemgrænseflade.
 
 Kræver rettigheder og må ikke være i konflikt med eksisterende systemgrænseflader.
+
+#### gso
+
+<Callout type="info">
+
+Understøttes kun på Linux.
+
+</Callout>
+
+Forsøg at aktivere generisk segmenteringsaflastning (generic segmentation offload) for systemgrænsefladen.
+
+Aktiveret som standard, når `system` er `true`. Sæt til `false` for at deaktivere.
+
+Denne indstilling har ingen effekt, når `system` er `false`.
+
+#### inner_domain_resolver
+
+Angiv den DNS-resolver, der bruges til destinationsdomænenavne, når dette slutpunkt vælges som udgående. Gælder for TCP og UDP.
+
+Den bruges også til at opslå ikke-opslåede domænedestinationer, når dette slutpunkt vælges til L3-videresendelse.
+
+Denne indstilling bruger samme format som [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Når den ikke er angivet, gælder de eksisterende DNS-routingregler og standard-DNS. IP-destinationer kræver ikke domæneopslag.
+
+Denne indstilling påvirker ikke opslag af VPN-serveradressen, som fortsat bruger `domain_resolver` fra dial-felterne.
 
 #### name
 
@@ -635,6 +676,8 @@ Konflikt med `form_entries.value`.
 <Callout type="info" title="Siden sing-box 1.15.0" />
 
 Tillad, at slutpunktet afbrydes, når det er nødvendigt.
+
+Aktive udgående forbindelser og igangværende forespørgsler fra en [OpenConnect DNS-server](/configuration/dns/server/openconnect/), der refererer til dette slutpunkt, holder on-demand-aktiviteten i gang og udskyder suspendering, indtil slutpunktet er inaktivt; opdateringer af keep-idle-politikken videregives også til resolverne i den tilknyttede DNS-transport.
 
 ### UDP NAT-felter [#udp-nat-fields]
 

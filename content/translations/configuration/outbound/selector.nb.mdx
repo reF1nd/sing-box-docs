@@ -21,7 +21,14 @@ title: Selector
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "default": "proxy-c",
+  "use_all_providers": false,
   "interrupt_exist_connections": false
 }
 ```
@@ -42,9 +49,23 @@ Selector kan for øyeblikket bare styres gjennom [Clash API](/configuration/expe
 
 </Callout>
 
-**Påkrevd**
-
 Liste over outbound-tagger å velge mellom.
+
+#### providers
+
+Liste over [Leverandør](/configuration/provider/)-tagger som skal velges.
+
+#### use_all_providers
+
+Inkluder utgående fra alle leverandører. Standard er `false`.
+
+#### exclude
+
+Regulært uttrykk for ekskludering for å filtrere `providers`-noder. Ekskluderingsuttrykket har høyere prioritet enn inkluderingsuttrykket.
+
+#### include
+
+Regulært uttrykk for inkludering for å filtrere `providers`-noder.
 
 #### default
 
@@ -54,7 +75,11 @@ Liste over outbound-tagger å velge mellom.
 
 </Callout>
 
-Standard outbound-tagg. Den første outbound-en brukes hvis feltet er tomt.
+Utgående som skal velges ved oppstart. For et leverandørmedlem bruker du den fullstendige taggen, for eksempel `provider-a/node-1`. Leverandøren må tilhøre gruppen, og medlemmet må passere filtrene `include` og `exclude`.
+
+Et medlem som er valgt via API-et eller gjenopprettet fra [hurtigbufferfilen](/configuration/experimental/cache-file/), har forrang når det er tilgjengelig. Ellers bruker velgeren `default`, eller det første medlemmet hvis `default` er tom. Hvis det konfigurerte leverandørmedlemmet fortsatt mangler etter at alle leverandører er lastet inn, logger velgeren en advarsel og bruker samme tilbakefall. En gruppe uten tilgjengelige medlemmer bruker `Compatible`.
+
+Etter oppstart bevarer en leverandøroppdatering det gjeldende valget så lenge det er tilgjengelig. Et eksplisitt valg trer i kraft igjen hvis medlemmet kommer tilbake.
 
 #### interrupt_exist_connections
 

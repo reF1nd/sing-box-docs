@@ -53,6 +53,8 @@ Beispiel:
 
 Vordefinierte Hosts.
 
+Jeder Eintrag ordnet einem Domainnamen entweder eine oder mehrere IP-Adressen oder einen anderen Domainnamen (Alias) zu.
+
 Beispiel:
 
 ```json
@@ -62,7 +64,8 @@ Beispiel:
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

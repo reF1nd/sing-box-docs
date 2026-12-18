@@ -18,8 +18,10 @@ title: HTTP
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // HTTP2-kentät / QUIC-kentät
@@ -77,11 +79,33 @@ Kun arvo on `3`, [HTTP2-kentät](#http2-fields) korvataan [QUIC-kentillä](#quic
 
 Poista käytöstä automaattinen paluu alempaan HTTP-versioon.
 
+#### h3_congestion_control
+
+Valitsee paikallisen lähettäjän ruuhkanhallinta-algoritmin HTTP/3-yhteyksille. Koskee vain HTTP/3-yhteyksiä.
+
+Käytettävissä olevat arvot: `new_reno`, `cubic`, `bbr`. HTTP-välityspalvelimet hylkäävät `none`-arvon käynnistyksen yhteydessä.
+
+Kentän pois jättäminen käyttää oletuksena BBR-algoritmia sekä asiakkaalla että palvelimella (tässä haarassa). BBR käyttää Standard-profiilia; profiili- ja kaistanleveysparametreja ei ole asetettu saataville. Asetus vaikuttaa vain paikalliseen lähetykseen, joten kaksi vertaisosapuolta voivat valita eri algoritmit.
+
+Kun kenttä on määritetty, `version`-arvon on oltava nimenomaisesti `3`. Käännökset ilman QUIC-tukea hylkäävät tämän asetuksen.
+
+Tämä kenttä ei muuta versiopalautusta. Asiakkaan versiopalautusta ohjaa edelleen `disable_version_fallback`; asetuksella ei ole vaikutusta HTTP/1- tai HTTP/2-versioon palaamisen jälkeen.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="sing-box 1.15.0:sta alkaen" />
 
 Katso HTTP/2- ja HTTP/3-yhteyksien kierrätyksestä kohdasta [HTTP-asiakas](/configuration/shared/http-client/#connection_rotation_interval).
+
+#### udp_fast_open
+
+Lähettää UDP-paketit `connect-udp`:n kautta odottamatta välityspalvelimen vastausta. Oletuksena pois käytöstä.
+
+Tunneli on valmis heti pyynnön lähettämisen jälkeen; vastaus vahvistetaan asynkronisesti taustalla kättelyn aikakatkaisun puitteissa. Hylätty tai aikakatkaistu pyyntö (esimerkiksi `407` tai `405`) sulkee virran ja raportoidaan yhteysvirheenä seuraavissa luku- tai kirjoitusoperaatioissa yhdistämisvirheen (dial error) sijaan. Versiopalautukseen ei ole vaikutusta.
+
+HTTP/3:ssa asiakas odottaa edelleen palvelimen SETTINGS-kehystä tietääkseen, voidaanko QUIC-datagrammeja käyttää. Varhaiset QUIC-datagrammit voivat pudota palvelimilla, jotka eivät puskuroi datagrammeja pyyntövirroille, joita ne eivät vielä ole hyväksyneet.
+
+Koskee vain `connect-udp`-yhteyksiä; TCP `CONNECT` odottaa aina vastausta.
 
 #### tls
 

@@ -49,6 +49,8 @@ nebo
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+Ve Windows příkazy `make` a `make install` automaticky připraví odpovídající `wintun.dll` vedle `sing-box.exe`. Pokud spouštíte `go build` přímo a povolíte Windows TUN, umístěte `wintun.dll` pro vaši cílovou architekturu (`amd64`, `arm64` nebo `386`) do stejného adresáře jako `sing-box.exe` (například pomocí `go run ./cmd/internal/stage_wintun <arch> <output_dir>`).
+
 ## Značky sestavení [#build-tags]
 
 | Značka sestavení | Ve výchozím stavu povolena | Popis |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api` | ✅ | Sestavení s podporou Clash API, viz [Clash API](/configuration/experimental/clash-api/). |
 | `with_v2ray_api` | ❌ | Sestavení s podporou V2Ray API, viz [V2Ray API](/configuration/experimental/v2ray-api/). |
 | `with_gvisor` | ❌ | Sestavení s podporou gVisor, kterou vyžadují zastaralé [zásobníky TUN](/configuration/inbound/tun/#stack) `gvisor` / `mixed`. |
+| `with_ebpf`                        | ❌     | Sestaví čistě Go runtime pro experimentální příchozí eBPF na Linuxu nebo Androidu. Viz [Příchozí eBPF](/configuration/inbound/ebpf/). |
 | `with_tailscale` | ✅ | Sestavení s podporou Tailscale, viz [koncový bod Tailscale](/configuration/endpoint/tailscale/), [server DNS Tailscale](/configuration/dns/server/tailscale/), [poskytovatel certifikátů Tailscale](/configuration/shared/certificate-provider/tailscale/), [příchozí spojení Tailcat](/configuration/inbound/tailcat/), [odchozí spojení Tailcat](/configuration/outbound/tailcat/) a [služba DERP](/configuration/service/derp/). |
 | `with_netbird` | ✅ | Sestavení s podporou NetBird, viz [koncový bod NetBird](/configuration/endpoint/netbird/) a [server DNS NetBird](/configuration/dns/server/netbird/).                                                                          |
 | `with_naive_outbound` | ✅ | Sestavení s podporou odchozího spojení NaiveProxy, viz [odchozí spojení NaiveProxy](/configuration/outbound/naive/). |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0` | ✅ | Označuje, že sestavení používá příznak linkeru `-checklinkname=0`. Vyžadováno společně s `badlinkname`. |
 
 Výchozí seznam značek sestavení se nedoporučuje měnit, pokud opravdu nevíte, co přidáváte.
+
+### eBPF
+
+Značka sestavení `with_ebpf` povoluje příchozí eBPF na Linuxu a Androidu.
+Vložené objekty poskytuje sing-ebpf; běžná sestavení nevyžadují cgo,
+Android NDK, clang ani libbpf.
+Sestavení balíčků pro desktopový Linux SFL automaticky přidávají `with_ebpf` přes `cmd/internal/build_boxdd`.
+
+Nativní zdrojové kódy, generování objektů a údržba ABI patří do
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md).
+Požadavky na nasazení viz [Požadavky na jádro](/manual/misc/ebpf-kernel-requirements/).
 
 ## Příznaky linkeru [#linker-flags]
 
@@ -91,7 +105,7 @@ Výchozí seznamy značek sestavení a příznaky linkeru jsou k dispozici jako 
 | Soubor | Popis |
 |------|------|
 | `release/DEFAULT_BUILD_TAGS` | Výchozí pro Linux (běžné architektury), Darwin a Android. |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Výchozí pro Windows (obsahuje `with_purego`). |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Výchozí pro Windows `amd64` a `arm64` (zahrnuje `with_purego`). Běžná sestavení pro Windows `386` a starší sestavení pro Windows 7 nezahrnují `with_naive_outbound`/`with_purego` a používají `release/DEFAULT_BUILD_TAGS_OTHERS` (Windows 7 navíc vynechává `with_usbip`). |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | Výchozí pro ostatní platformy (bez `with_naive_outbound`). |
 | `release/LDFLAGS` | Vyžadované příznaky linkeru (viz výše). |
 

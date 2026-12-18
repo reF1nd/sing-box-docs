@@ -12,6 +12,7 @@ title: 리슨 필드
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: 리슨 필드
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ TCP keep alive 간격입니다.
 
 기본값은 `75s`입니다.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="sing-box 1.13.0부터" />
+
+TCP keep-alive 프로브 횟수입니다.
+
+설정하지 않거나 `0`으로 설정하면 시스템 기본값을 사용합니다.
+
+#### udp_gso
+
+quic-go 기반 QUIC 전송을 포함하여 이 인바운드에서 클라이언트로 보내는 UDP 응답에 일반 세그멘테이션 오프로드(GSO)를 허용합니다.
+
+이 필드를 생략하거나 `true`로 설정하면 자동 감지가 유지됩니다. `false`로 설정하면 일반 UDP 배치 송수신은 유지하면서 전송 세그멘테이션을 비활성화합니다.
+이는 수신 측 GRO나 TUN `gso` 옵션을 제어하지 않습니다. 다른 네트워킹 엔진을 사용하는 프로토콜은 이 옵션의 제어를 받지 않습니다.
+
+프로세스 시작 시 읽히는 `SING_BOX_DISABLE_GSO=true`는 sing UDP, quic-go, WireGuard, Tailscale 및 NetBird 전체에서 GSO를 비활성화합니다.
+`QUIC_GO_DISABLE_GSO=true`는 계속 quic-go에서만 GSO를 비활성화합니다. `udp_gso: true`는 이러한 제한이나 플랫폼 제약을 재정의할 수 없습니다.
+
 #### udp_fragment
 
 UDP 조각화를 활성화합니다.
@@ -222,3 +243,11 @@ UDP NAT 만료 시간입니다.
 
 이 옵션은 Surge처럼 도메인 주소가 있는 UDP 패킷 수신을 지원하지 않는
 클라이언트와의 호환성을 위해 사용됩니다.
+
+#### proxy_protocol
+
+연결 헤더의 [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt)을 파싱합니다.
+
+#### proxy_protocol_accept_no_header
+
+Proxy Protocol 헤더가 없는 연결을 수락합니다.

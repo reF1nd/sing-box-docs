@@ -126,16 +126,19 @@ configurarea `gvisor` sau `mixed` fără aceasta declanșează un avertisment de
 - Pentru HTTP/2, copiați valoarea `stream_receive_window` în `connection_receive_window`, apoi înjumătățiți `stream_receive_window`.
 - Pentru QUIC, redenumiți `quic_session_receive_window` în `connection_receive_window`.
 
-### Migrarea adreselor IP permise WireGuard [#migrate-wireguard-allowed-ips]
+### IP-urile permise și selectarea partenerilor WireGuard [#migrate-wireguard-allowed-ips]
 
-Începând cu sing-box 1.15.0, peer-ii WireGuard sunt selectați cu
-opțiunea de etichetă [peer](/configuration/endpoint/wireguard/#peer) în loc de `allowed_ips`.
+În sing-box 1.15.0 upstream, partenerii WireGuard trec la opțiunea de etichetă
+[peer](/configuration/endpoint/wireguard/#peer) și învechesc `allowed_ips`.
+În fork-ul reF1nd, **`peers[].allowed_ips` este păstrat permanent, fără avertisment de învechire**, și poate fi combinat cu `peers[].tag` în același punct final:
 
-Eliminați `allowed_ips` din peer-i. Pentru a utiliza alți peer-i decât primul,
-setați `tag` pe aceștia și specificați opțiunea de etichetă `peer`.
+- Configurațiile existente cu mai mulți parteneri și `allowed_ips` explicit continuă să funcționeze fără migrare.
+- Omiterea `allowed_ips` la toți partenerii corespunde comportamentului sing-box 1.15.0 upstream (primul partener primește `0.0.0.0/0` și `::/0`; ceilalți parteneri sunt selectați prin `tag`).
+- Pentru rețele L3 `system: true` cu mai mulți parteneri (în care mai mulți parteneri accesează servicii legate la adresa interfeței WireGuard păstrându-și IP-ul sursă real de tunel), păstrați `allowed_ips` explicit pentru acești parteneri — migrarea la modul cu etichete unde toate sunt omise rutează partenerii diferiți de primul prin stive de partener în spațiul utilizatorului în loc de interfața de sistem.
+- Puteți adăuga `tag` direct partenerilor cu `allowed_ips` (a căror stivă de partener din spațiul utilizatorului este doar pentru ieșire) și/sau puteți adăuga parteneri de ieșire doar cu etichetă care omit `allowed_ips` în același punct final.
 
-<Tabs items={["Învechit", "Migrat"]}>
-<Tab value="Învechit">
+<Tabs items={["Rute explicite", "Selecție compatibilă upstream", "Rutare mixtă"]}>
+<Tab value="Rute explicite">
 
 ```json
 {
@@ -143,14 +146,16 @@ setați `tag` pe aceștia și specificați opțiunea de etichetă `peer`.
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -158,7 +163,7 @@ setați `tag` pe aceștia și specificați opțiunea de etichetă `peer`.
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -167,7 +172,7 @@ setați `tag` pe aceștia și specificați opțiunea de etichetă `peer`.
 ```
 
 </Tab>
-<Tab value="Migrat">
+<Tab value="Selecție compatibilă upstream">
 
 ```json
 {
@@ -197,6 +202,60 @@ setați `tag` pe aceștia și specificați opțiunea de etichetă `peer`.
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="Rutare mixtă">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

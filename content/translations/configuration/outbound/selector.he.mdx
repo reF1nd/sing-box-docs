@@ -21,7 +21,14 @@ title: Selector
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "default": "proxy-c",
+  "use_all_providers": false,
   "interrupt_exist_connections": false
 }
 ```
@@ -42,9 +49,23 @@ title: Selector
 
 </Callout>
 
-**חובה**
-
 רשימת ה-tags של ה-Outbounds לבחירה.
+
+#### providers
+
+רשימת תגי [ספק](/configuration/provider/) לבחירה.
+
+#### use_all_providers
+
+הכללת רכיבים יוצאים מכל הספקים. ברירת המחדל היא `false`.
+
+#### exclude
+
+ביטוי רגולרי לאי-הכללה לסינון צמתי `providers`. העדיפות של ביטוי האי-הכללה גבוהה מזו של ביטוי ההכללה.
+
+#### include
+
+ביטוי רגולרי להכללה לסינון צמתי `providers`.
 
 #### default
 
@@ -54,7 +75,11 @@ title: Selector
 
 </Callout>
 
-ה-tag של ה-Outbound המוגדר כברירת מחדל. אם השדה ריק, ייעשה שימוש ב-Outbound הראשון.
+היוצא לבחירה בעת ההפעלה. עבור חבר מספק, השתמשו בתג המלא שלו, כגון `provider-a/node-1`. הספק חייב להשתייך לקבוצה והחבר חייב לעבור את מסנני `include` ו-`exclude`.
+
+חבר שנבחר דרך ה-API או שוחזר מתוך [קובץ המטמון](/configuration/experimental/cache-file/) מקבל עדיפות כאשר הוא זמין. אחרת הבורר משתמש ב-`default`, או בחבר הראשון אם `default` ריק. אם חבר הספק שהוגדר עדיין חסר לאחר שכל הספקים נטענו, הבורר מתעד אזהרה ומחיל את אותו גיבוי (fallback). קבוצה ללא חברים זמינים משתמשת ב-`Compatible`.
+
+לאחר ההפעלה, עדכון ספק משמר את הבחירה הנוכחית כל עוד היא זמינה. בחירה מפורשת חוזרת לתוקף אם החבר שלה חוזר.
 
 #### interrupt_exist_connections
 

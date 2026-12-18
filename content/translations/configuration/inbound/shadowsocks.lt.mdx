@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ Pagal numatytuosius nustatymus `false`. Įjunkite, kai įeinantįjį ryšį dina
 #### multiplex
 
 Išsamiau žr. [Multiplex](/configuration/shared/multiplex/#inbound).
+
+#### obfs_mode
+
+Simple-obfs maskavimo režimas TCP ryšiams. Natūralūs UDP paketai nemaskuojami.
+
+Viena iš `http` `tls` reikšmių arba tuščia, kad išjungtumėte.
+
+#### obfs_host
+
+Priimama konfigūracijos suderinamumui; šis laukas įeinantiems ryšiams neturi poveikio.
+
+Maskavimo prieglobos vardą nustato klientas. Serveris netikrina HTTP Host ar TLS SNI.

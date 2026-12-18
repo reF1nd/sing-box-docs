@@ -29,7 +29,7 @@ Când o regulă potrivește o acțiune care necesită mai multe date ale conexiu
 
 #### reject
 
-Respinge conexiunea cu TCP RST / ICMP unreachable.
+Respinge conexiunea cu TCP RST / ICMP unreachable. Regulile TC statice `drop` compilate de [inbound-ul eBPF](/configuration/inbound/ebpf/#static-pre-match) elimină pachetele silențios fără a genera TCP RST sau erori ICMP.
 
 Consultați [reject](/configuration/route/rule_action/#reject) pentru detalii.
 
@@ -51,10 +51,9 @@ fără a trece prin traducerea de la L3 la L4.
 - Conexiuni TCP și UDP: ieșiri Bridge și puncte finale.
 
 Redirecționarea L3 se aplică și atunci când nicio regulă nu se potrivește, iar ieșirea implicită este o țintă
-acceptată; pentru grupurile de ieșiri, se utilizează ieșirea selectată curent.
+acceptată; pentru grupurile de ieșire, se utilizează ieșirea selectată în prezent.
 
-Destinațiile FakeIP necesită o acțiune `resolve` executată în pre-potrivire;
-în caz contrar, conexiunile vor fi respinse.
+Pentru destinațiile de domeniu nerezolvate restaurate din FakeIP sau suprascrise prin detectarea protocolului, se utilizează resolverul de domenii al outbound-ului selectat: WireGuard, Tailscale, OpenConnect, OpenVPN, MASQUE, IKEv2 și SSTP utilizează `inner_domain_resolver`, NetBird utilizează căutarea sa nativă de flux susținută de `inner_domain_resolver`, în timp ce Direct și Bridge utilizează `domain_resolver`. O acțiune `resolve` anterioară fără `route_only` are prioritate și poate suprascrie acest comportament. Traficul adresat propriei adrese locale active de tunel a unui endpoint este gestionat local în loc să fie trimis în buclă în redirecționarea L3 (cu excepția forwarder-ului DNS NetBird, care continuă prin stiva dispozitivului NetBird).
 
 Consultați [route](/configuration/route/rule_action/#route) pentru detalii.
 
@@ -74,14 +73,13 @@ Consultați [sniff](/configuration/route/rule_action/#sniff) pentru detalii.
 
 <Callout type="info">
 
-Acceptat doar pe Linux cu `auto_redirect` activat.
+TUN pe Linux acceptă bypass în kernel cu `auto_redirect` activat. [Inbound-ul eBPF](/configuration/inbound/ebpf/) pe Linux și Android poate aplica, de asemenea, un set limitat de reguli statice de bypass înainte de interceptare (compilate la pornire și recompilate dinamic la actualizările de reguli sau seturi de reguli în acest fork).
 
 </Callout>
 
 Ocolește sing-box și se conectează direct la nivelul nucleului.
 
-Dacă `outbound` nu este specificat, regula se potrivește doar în pre-potrivirea din `auto_redirect`
-și va fi omisă în alte contexte.
+Fără `outbound`, o regulă se aplică doar în timpul pre-potrivirii auto redirect sau atunci când inbound-ul eBPF o poate instala în kernel.
 
 În toate celelalte contexte, `bypass` cu `outbound` se comportă la fel ca acțiunea `route`.
 

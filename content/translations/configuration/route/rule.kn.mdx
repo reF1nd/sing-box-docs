@@ -100,6 +100,7 @@ title: ರೂಟ್ ನಿಯಮ
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: ರೂಟ್ ನಿಯಮ
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: ರೂಟ್ ನಿಯಮ
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ title: ರೂಟ್ ನಿಯಮ
 #### domain_regex
 
 ರೆಗ್ಯುಲರ್ ಎಕ್ಸ್‌ಪ್ರೆಶನ್ ಬಳಸಿ ಡೊಮೇನ್ ಹೊಂದಿಸಿ.
+
+#### domain_match_strategy
+
+ಈ ನಿಯಮದಲ್ಲಿನ ಡೊಮೇನ್ ಷರತ್ತುಗಳು (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex`, ಮತ್ತು `preferred_by` ಡೊಮೇನ್ ಹೊಂದಾಣಿಕೆ) ಯಾವ ಹೋಸ್ಟ್‌ಹೆಸರನ್ನು ಹೊಂದಿಸುತ್ತವೆ ಎಂಬುದನ್ನು ಆಯ್ಕೆಮಾಡುತ್ತದೆ. ತಾರ್ಕಿಕ ನಿಯಮಗಳು ತಮ್ಮ ತಂತ್ರವನ್ನು ನಿರ್ದಿಷ್ಟಪಡಿಸದ ಉಪ ನಿಯಮಗಳಿಗೆ ರವಾನಿಸುತ್ತವೆ.
+
+ಲಭ್ಯವಿರುವ ಮೌಲ್ಯಗಳು:
+
+- `as_is` (ಪೂರ್ವನಿಯೋಜಿತ): [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (ಅಥವಾ ಪೋಷಕ ತಾರ್ಕಿಕ ನಿಯಮದ ತಂತ್ರ) ಅನ್ನು ಆನುವಂಶಿಕವಾಗಿ ಪಡೆಯುತ್ತದೆ.
+- `prefer_sniffhost`: ಸ್ನಿಫ್ ಮಾಡಿದ ಹೋಸ್ಟ್‌ಹೆಸರಿಗೆ ಆದ್ಯತೆ ನೀಡುತ್ತದೆ, ಮೂಲ ಗಮ್ಯಸ್ಥಾನ ಡೊಮೇನ್‌ಗೆ ಫಾಲ್‌ಬ್ಯಾಕ್ ಆಗುತ್ತದೆ.
+- `prefer_fqdn`: ಮೂಲ ಗಮ್ಯಸ್ಥಾನ ಡೊಮೇನ್‌ಗೆ ಆದ್ಯತೆ ನೀಡುತ್ತದೆ, ಸ್ನಿಫ್ ಮಾಡಿದ ಹೋಸ್ಟ್‌ಹೆಸರಿಗೆ ಫಾಲ್‌ಬ್ಯಾಕ್ ಆಗುತ್ತದೆ.
+- `fqdn_only`: ಮೂಲ ಗಮ್ಯಸ್ಥಾನ ಡೊಮೇನ್ ಅನ್ನು ಮಾತ್ರ ಹೊಂದಿಸುತ್ತದೆ.
+- `sniffhost_only`: ಸ್ನಿಫ್ ಮಾಡಿದ ಹೋಸ್ಟ್‌ಹೆಸರನ್ನು ಮಾತ್ರ ಹೊಂದಿಸುತ್ತದೆ.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Clash ಮೋಡ್ ಹೊಂದಿಸಿ.
 
 <Callout type="info">
 
-Android ಮತ್ತು Apple ಪ್ಲಾಟ್‌ಫಾರ್ಮ್‌ಗಳಲ್ಲಿನ ಗ್ರಾಫಿಕಲ್ ಕ್ಲೈಂಟ್‌ಗಳಲ್ಲಿ ಮಾತ್ರ ಬೆಂಬಲಿತವಾಗಿದೆ.
+Android ಮತ್ತು Apple ಪ್ಲಾಟ್‌ಫಾರ್ಮ್‌ಗಳಲ್ಲಿನ ಗ್ರಾಫಿಕಲ್ ಕ್ಲೈಂಟ್‌ಗಳಲ್ಲಿ ಮತ್ತು Android ಕೋರ್‌ನಲ್ಲಿ ಮಾತ್ರ ಬೆಂಬಲಿತವಾಗಿದೆ.
 
 </Callout>
 

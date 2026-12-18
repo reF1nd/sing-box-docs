@@ -4,6 +4,7 @@ title: Tun
 
 <Callout type="info" title="sing-box 1.15.0での変更">
 
+- ➕ [auto_redirect_disable_mark_mode](#auto_redirect_disable_mark_mode)
 - ➕ [multi_queue](#multi_queue)
 - ⏳ [stack](#stack)
 
@@ -114,6 +115,7 @@ Linux、Windows、およびmacOSでのみサポートされています。
   "iproute2_table_index": 2022,
   "iproute2_rule_index": 9000,
   "auto_redirect": true,
+  "auto_redirect_disable_mark_mode": false,
   "auto_redirect_input_mark": "0x2023",
   "auto_redirect_output_mark": "0x2024",
   "auto_redirect_reset_mark": "0x2025",
@@ -391,6 +393,20 @@ Androidでは、グラフィカルクライアントのrootサービスまたは
 ルーター上で追加の設定なしで動作します。
 
 `route.default_mark`および`[dialOptions].routing_mark`と競合します。
+
+#### auto_redirect_disable_mark_mode
+
+<Callout type="info" title="sing-box 1.15.0以降" />
+
+<Callout type="info">
+
+`auto_route` および `auto_redirect` が有効なLinuxでのみサポートされます。
+
+</Callout>
+
+`auto_redirect` の接続マークベースのルーティングを無効にします。
+
+`route_address_set` および `route_exclude_address_set` と競合します。
 
 #### auto_redirect_input_mark
 

@@ -56,6 +56,7 @@ title: Kural Seti
   "type": "remote",
   "tag": "", // veya []
   "format": "source", // veya binary
+  "path": "",
   "url": "",
   "initial_path": "",
   "http_client": "", // veya {}
@@ -112,11 +113,9 @@ Kural seti dosyasının biçimi: `source` veya `binary`.
 
 `path` veya `url` uzantı olarak `json` ya da `srs` kullandığında isteğe bağlıdır.
 
-### Yerel Alanlar [#local-fields]
-
 #### path
 
-**Zorunlu**
+**Yerel kural kümeleri için zorunludur**
 
 <Callout type="info">
 
@@ -125,6 +124,10 @@ Dosya değiştirildiğinde otomatik olarak yeniden yüklenir.
 </Callout>
 
 Kural setinin dosya yolu.
+
+Uzak kural kümeleri için indirilen içerik bu yolda depolanırken önbellek meta verileri `cache.db` içinde depolanır. Boş bırakıldığında içeriğin kendisi `cache.db` içinde depolanır.
+
+Uzak kural kümelerinde `initial_path` ile çakışır.
 
 ### Uzak Alanlar [#remote-fields]
 
@@ -140,7 +143,9 @@ Kural setinin indirme URL’si.
 
 Başlangıç kural seti içeriğinin dosya yolu.
 
-Önbelleğe alınmış kural seti bulunmadığında başlangıçta kullanılır.
+`cache.db` içinde kural kümesi önbelleğe almayı gerektirir. Başlangıcın ilk indirme tarafından engellenmemesi için yalnızca kullanılabilir önbelleğe alınmış kural kümesi olmadığında başlangıçta bir kez okunur. Kural kümesi başlangıçtan hemen sonra arka planda yine güncellenir.
+
+`path` ile çakışır.
 
 #### http_client
 

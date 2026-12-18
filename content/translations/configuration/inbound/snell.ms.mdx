@@ -15,6 +15,7 @@ title: Snell
 
   "version": 5,
   "psk": "password",
+  "multi_user_authentication": "userkey",
   "users": [
     {
       "name": "sekai",
@@ -35,7 +36,7 @@ title: Snell
   ... // Medan Dengar
 
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "users": [
     {
       "name": "sekai",
@@ -58,28 +59,33 @@ Lihat [Medan Dengar](/configuration/shared/listen/) untuk butiran.
 
 Versi protokol Snell, salah satu daripada `5` `6`.
 
-Versi `5` menyokong pengaburan HTTP (`obfs_mode`); versi `6` menggantikannya
-dengan pembentukan trafik (`mode`) dan memerlukan `psk` sepanjang 12 hingga 255 bait.
+Versi `5` menyokong pengaburan HTTP dan Mod Proksi QUIC. Versi `6` menggantikan
+pengaburan dengan pembentukan trafik dan memerlukan PSK sepanjang 12 hingga 255 bait.
 
-<Callout type="info">
-
-Memandangkan kami sengaja tidak menyokong mod proksi QUIC bagi Snell v5, protokol wayar v5
-pada dasarnya sama dengan v4, oleh itu tiada pelayan v4 atau klien v5 yang berasingan disediakan.
-
-</Callout>
+Untuk keserasian Surge, masuk versi `6` turut mendengar pada UDP di port Snell
+dan menerima format wayar Proksi QUIC v5 legasi. Trafik UDP v6 standard
+terus menggunakan UDP melalui TCP.
 
 #### psk
 
-**Wajib**
-
-Kunci pradikongsi.
+Diperlukan dalam mod pengguna tunggal dan berbilang pengguna `userkey`. Ia mesti ditinggalkan dalam
+mod berbilang pengguna `psk`.
 
 #### users
 
 Pengguna Snell.
 
-Apabila ditetapkan, pelayan berjalan dalam mod berbilang pengguna: setiap entri mempunyai `name` (pilihan, digunakan dalam
-log) dan `userkey` (kunci pengguna).
+Dengan `multi_user_authentication: userkey`, setiap pengguna mesti mengandungi `userkey` dan
+tidak boleh mengandungi `psk`. Dengan `multi_user_authentication: psk`, setiap pengguna mesti
+mengandungi `psk` yang bebas dan tidak boleh mengandungi `userkey`.
+
+#### multi_user_authentication
+
+Mod pengesahan berbilang pengguna, salah satu daripada `userkey` atau `psk`. Lalai kepada
+`userkey`. Pilihan ini hanya sah apabila `users` dikonfigurasikan.
+
+Mod `psk` menyokong v5 dan v6 `default` / `unshaped`. Ia ditolak untuk v6
+`unsafe-raw`, yang tidak menggunakan PSK secara kriptografi dalam protokol tersebut.
 
 #### obfs_mode
 
@@ -88,6 +94,9 @@ log) dan `userkey` (kunci pengguna).
 Mod pengaburan HTTP, salah satu daripada `none` `http`.
 
 `none` digunakan secara lalai.
+
+Simple-obfs TLS sengaja tidak disokong. Gunakan masuk [ShadowTLS](/configuration/inbound/shadowtls/)
+di hadapan Snell apabila penyamaran TLS diperlukan.
 
 #### mode
 

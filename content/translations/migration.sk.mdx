@@ -126,16 +126,19 @@ a [`tls_fragment`](/configuration/route/rule_action/#tls_fragment).
 - Pri HTTP/2 skopírujte hodnotu `stream_receive_window` do `connection_receive_window` a potom `stream_receive_window` znížte na polovicu.
 - Pri QUIC premenujte `quic_session_receive_window` na `connection_receive_window`.
 
-### Migrácia povolených IP adries WireGuard [#migrate-wireguard-allowed-ips]
+### Povolené IP adresy WireGuard a výber náprotivku [#migrate-wireguard-allowed-ips]
 
-Od verzie sing-box 1.15.0 sa partneri WireGuard vyberajú pomocou
-voľby tagu [peer](/configuration/endpoint/wireguard/#peer) namiesto `allowed_ips`.
+V upstream sing-box 1.15.0 prechádzajú náprotivky WireGuard na možnosť značky
+[peer](/configuration/endpoint/wireguard/#peer) a vyraďujú `allowed_ips`.
+Vo forku reF1nd je **`peers[].allowed_ips` natrvalo zachované bez upozornenia o zastaraní** a dá sa kombinovať s `peers[].tag` v tom istom koncovom bode:
 
-Odstráňte `allowed_ips` z partnerov. Ak chcete použiť iných partnerov ako prvého,
-nastavte im `tag` a zadajte voľbu tagu `peer`.
+- Existujúce explicitné konfigurácie `allowed_ips` s viacerými náprotivkami fungujú ďalej bez migrácie.
+- Vynechanie `allowed_ips` pri všetkých náprotivkoch zodpovedá správaniu upstream sing-box 1.15.0 (prvý náprotivok dostane `0.0.0.0/0` a `::/0`; ostatné náprotivky sa vyberajú cez `tag`).
+- Pri viacnáprotivkovom sieťovaní `system: true` na vrstve L3 (kde viaceré náprotivky pristupujú k službám naviazaným na adresu rozhrania WireGuard so zachovaním ich skutočnej zdrojovej IP adresy tunela) ponechajte pri týchto náprotivkoch explicitné `allowed_ips` — migrácia do režimu značiek z upstreamu so všetkými vynechanými hodnotami smeruje ostatné náprotivky okrem prvého cez používateľské zásobníky náprotivkov namiesto systémového rozhrania.
+- Značku `tag` môžete pridať priamo náprotivkom s `allowed_ips` (ktorých používateľský zásobník náprotivku je iba pre odchádzajúci smer) a/alebo môžete do toho istého koncového bodu pridať čisto značkové výstupné náprotivky vynechávajúce `allowed_ips`.
 
-<Tabs items={["Zastarané", "Po migrácii"]}>
-<Tab value="Zastarané">
+<Tabs items={["Explicitné trasy", "Výber kompatibilný s upstreamom", "Zmiešané smerovanie"]}>
+<Tab value="Explicitné trasy">
 
 ```json
 {
@@ -143,14 +146,16 @@ nastavte im `tag` a zadajte voľbu tagu `peer`.
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -158,7 +163,7 @@ nastavte im `tag` a zadajte voľbu tagu `peer`.
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -167,7 +172,7 @@ nastavte im `tag` a zadajte voľbu tagu `peer`.
 ```
 
 </Tab>
-<Tab value="Po migrácii">
+<Tab value="Výber kompatibilný s upstreamom">
 
 ```json
 {
@@ -197,6 +202,60 @@ nastavte im `tag` a zadajte voľbu tagu `peer`.
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="Zmiešané smerovanie">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

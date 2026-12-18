@@ -32,7 +32,8 @@ Android-এ রুট অনুমতি আবশ্যক; iOS-এ জেল�
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -73,3 +74,12 @@ Linux iproute2 টেবিল ইনডেক্স।
 Linux iproute2 রুল শুরুর ইনডেক্স।
 
 ডিফল্টভাবে `100` ব্যবহৃত হয়।
+
+#### domain_resolver
+
+L3 ফরোয়ার্ডিংয়ের জন্য এই আউটবাউন্ডটি নির্বাচিত হলে রিজলভ না হওয়া ডোমেইন গন্তব্যগুলো রিজলভ করতে
+ব্যবহৃত ডোমেইন রিজলভার সেট করুন।
+
+এই অপশনটি [domain_resolver](/configuration/shared/dial/#domain_resolver)-এর মতো একই ফরম্যাট ব্যবহার করে।
+
+সেট না করা থাকলে ডিফল্ট DNS ব্যবহৃত হয়।

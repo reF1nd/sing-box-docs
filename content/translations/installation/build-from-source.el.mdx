@@ -49,6 +49,8 @@ TAGS="tag_a tag_b" make
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+Στα Windows, τα `make` και `make install` τοποθετούν αυτόματα το αντίστοιχο `wintun.dll` δίπλα στο `sing-box.exe`. Εάν εκτελείτε απευθείας `go build` και ενεργοποιείτε το Windows TUN, τοποθετήστε το `wintun.dll` για την αρχιτεκτονική-στόχο σας (`amd64`, `arm64` ή `386`) στον ίδιο κατάλογο με το `sing-box.exe` (για παράδειγμα μέσω `go run ./cmd/internal/stage_wintun <arch> <output_dir>`).
+
 ## Ετικέτες μεταγλώττισης [#build-tags]
 
 | Ετικέτα μεταγλώττισης              | Ενεργοποιημένη από προεπιλογή | Περιγραφή                                                                                                                                                                                                                                                                                                                     |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api`                   | ✅ | Μεταγλώττιση με υποστήριξη Clash API· δείτε [Clash API](/configuration/experimental/clash-api/).                                                                                                                                                                                                                               |
 | `with_v2ray_api`                   | ❌ | Μεταγλώττιση με υποστήριξη V2Ray API· δείτε [V2Ray API](/configuration/experimental/v2ray-api/).                                                                                                                                                                                                                               |
 | `with_gvisor`                      | ❌ | Μεταγλώττιση με υποστήριξη gVisor, που απαιτείται από τις παρωχημένες στοίβες `gvisor` / `mixed` του [Tun](/configuration/inbound/tun/#stack).                                                                                                                                                                                |
+| `with_ebpf`                        | ❌     | Δημιουργία του χρόνου εκτέλεσης καθαρής Go για το πειραματικό εισερχόμενο eBPF σε Linux ή Android. Ανατρέξτε στο [Εισερχόμενο eBPF](/configuration/inbound/ebpf/). |
 | `with_tailscale`                   | ✅     | Μεταγλώττιση με υποστήριξη Tailscale· δείτε [Endpoint Tailscale](/configuration/endpoint/tailscale/), [Διακομιστή DNS Tailscale](/configuration/dns/server/tailscale/), [Πάροχο πιστοποιητικών Tailscale](/configuration/shared/certificate-provider/tailscale/), [Εισερχόμενο Tailcat](/configuration/inbound/tailcat/), [Εξερχόμενο Tailcat](/configuration/outbound/tailcat/) και [Υπηρεσία DERP](/configuration/service/derp/). |
 | `with_netbird`                     | ✅     | Μεταγλώττιση με υποστήριξη NetBird· δείτε [Endpoint NetBird](/configuration/endpoint/netbird/) και [Διακομιστή DNS NetBird](/configuration/dns/server/netbird/). |
 | `with_naive_outbound`              | ✅ | Μεταγλώττιση με υποστήριξη εξερχόμενου NaiveProxy· δείτε [Εξερχόμενο NaiveProxy](/configuration/outbound/naive/).                                                                                                                                                                                                              |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0`             | ✅ | Υποδεικνύει ότι η μεταγλώττιση χρησιμοποιεί τη σημαία συνδέτη `-checklinkname=0`. Απαιτείται μαζί με το `badlinkname`.                                                                                                                                                                                                         |
 
 Δεν συνιστάται η αλλαγή της προεπιλεγμένης λίστας ετικετών μεταγλώττισης εκτός αν γνωρίζετε πραγματικά τι προσθέτετε.
+
+### eBPF
+
+Η ετικέτα μεταγλώττισης `with_ebpf` ενεργοποιεί το εισερχόμενο eBPF σε Linux και Android.
+Τα ενσωματωμένα αντικείμενα παρέχονται από το sing-ebpf· οι κανονικές μεταγλωττίσεις (builds) δεν απαιτούν cgo,
+Android NDK, clang ή libbpf.
+Οι μεταγλωττίσεις πακετοποίησης SFL desktop Linux προσθέτουν αυτόματα το `with_ebpf` μέσω του `cmd/internal/build_boxdd`.
+
+Ο εγγενής πηγαίος κώδικας, η δημιουργία αντικειμένων και η συντήρηση ABI ανήκουν στο
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md).
+Ανατρέξτε στις [Απαιτήσεις πυρήνα](/manual/misc/ebpf-kernel-requirements/) για την ανάπτυξη.
 
 ## Σημαίες συνδέτη [#linker-flags]
 
@@ -91,7 +105,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | Αρχείο | Περιγραφή |
 |--------|-----------|
 | `release/DEFAULT_BUILD_TAGS` | Προεπιλογή για Linux (κοινές αρχιτεκτονικές), Darwin και Android. |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Προεπιλογή για Windows (περιλαμβάνει το `with_purego`). |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Προεπιλογή για Windows `amd64` και `arm64` (περιλαμβάνει `with_purego`). Οι κανονικές εκδόσεις build για Windows `386` και παλαιού τύπου Windows 7 δεν περιλαμβάνουν `with_naive_outbound`/`with_purego` και χρησιμοποιούν `release/DEFAULT_BUILD_TAGS_OTHERS` (το Windows 7 παραλείπει επιπλέον το `with_usbip`). |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | Προεπιλογή για άλλες πλατφόρμες (χωρίς `with_naive_outbound`). |
 | `release/LDFLAGS` | Απαιτούμενες σημαίες συνδέτη (δείτε παραπάνω). |
 

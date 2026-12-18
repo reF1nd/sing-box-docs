@@ -22,10 +22,13 @@ title: NetBird
   "relay_dialer": {},
   "wireguard_dialer": {},
   "listen_port": 0,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
   "name": "",
   "mtu": 1280,
   "on_demand": false,
+  "inner_domain_resolver": "", // sau {}
 
   ... // Câmpuri UDP NAT
   ... // Câmpuri de conectare
@@ -91,6 +94,8 @@ Implicit se folosește nodul de ieșire aplicat automat de serverul de administr
 
 [Câmpuri de conectare](/configuration/shared/dial/) utilizate pentru conexiunile directe către alți peer-i.
 
+`wireguard_dialer.udp_gso` controlează UDP GSO pentru socketurile directe către peer-i (și socketurile UDP `wireguard_dialer.detour`), independent de câmpurile Dial de nivel superior.
+
 #### listen_port
 
 Portul UDP pe care se ascultă.
@@ -99,11 +104,39 @@ Implicit portul este selectat automat.
 
 Intră în conflict cu `wireguard_dialer.detour`.
 
+#### tcp_congestion_control
+
+Selectează controlerul de congestie pentru emițătorul local din stiva TCP Go internă a acestui endpoint (inclusiv outbound-urile `exit_node` derivate).
+
+Valori disponibile: `reno`, `cubic`, `bbr`. Omiterea câmpului folosește valoarea implicită, BBR (în acest fork). Valorile goale și `none` nu sunt acceptate.
+
+Afectează doar conexiunile TCP terminate sau inițiate de stiva TCP Go internă a acestui endpoint. Nu afectează TCP-ul din kernel, TCP-ul redirecționat la L3, UDP sau QUIC-ul intern. Peer-ii pot selecta algoritmi diferiți.
+
+Permis atât cu `system: false`, cât și cu `system: true`, dar se aplică doar conexiunilor gestionate de stiva TCP Go internă. Activarea interfeței de sistem nu face ca această setare să afecteze TCP-ul din kernel.
+
 #### system
 
 Folosește interfața de sistem.
 
 Necesită privilegii și nu poate intra în conflict cu interfețele de sistem existente.
+
+Traficul adresat propriei adrese locale active de tunel a endpointului este gestionat local (prin flux loopback/gazdă) în loc să fie trimis înapoi prin tunel, iar deținerea este revocată când este offline sau suspendat. Adresele și porturile TCP/UDP ale forwarder-ului DNS NetBird continuă prin stiva dispozitivului NetBird și nu sunt deturnate de auto-accesul local obișnuit. Asocierile UDP la distanță neconectate nu pot scrie înapoi către adrese locale obișnuite de tunel (cu excepția forwarder-ului DNS NetBird), iar auto-accesul local direct nu reține concesiuni de activitate la distanță inactive.
+
+#### gso
+
+<Callout type="info">
+
+Acceptat doar pe Linux.
+
+</Callout>
+
+Încearcă să activeze generic segmentation offload pentru interfața de sistem.
+
+Activat implicit când `system` este `true`. Setați la `false` pentru a dezactiva.
+
+Această opțiune nu are efect când `system` este `false`.
+
+Aceasta controlează interfața de sistem. Pentru socketurile UDP utilizate la conectarea cu peer-ii, consultați `wireguard_dialer.udp_gso` ([Câmpuri Dial](/configuration/shared/dial/#udp_gso)).
 
 #### name
 
@@ -121,6 +154,20 @@ Implicit se folosește `1280`.
 
 Permite deconectarea punctului final atunci când este necesar.
 
+Conexiunile outbound active (inclusiv outbound-urile derivate cu opțiune de etichetă `exit_node`), interogările în curs de la un [server DNS NetBird](/configuration/dns/server/netbird/) care referă acest endpoint și traficul activ de pachete amână suspendarea până la inactivitate; punerea în pauză a dispozitivului nu forțează trezirea.
+
+#### inner_domain_resolver
+
+Setează resolverul DNS utilizat pentru rezolvarea numelor de domenii de destinație ale conexiunilor care trec prin tunelul NetBird.
+
+Este utilizat și de căutarea nativă de flux a NetBird la rezolvarea destinațiilor de domeniu nerezolvate pentru redirecționarea L3 (o acțiune `resolve` anterioară fără `route_only` are în continuare prioritate).
+
+Această opțiune utilizează același format ca [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Când nu este setată, se aplică regulile existente de rutare DNS și DNS-ul implicit.
+
+Această opțiune nu afectează rezolvarea adreselor de management/plan de control (care continuă să utilizeze `domain_resolver` din câmpurile dial) și nici cererile DNS sosite de la peer-i.
+
 ### Câmpuri UDP NAT [#udp-nat-fields]
 
 Consultați [Câmpuri UDP NAT](/configuration/shared/udp-nat/) pentru detalii.
@@ -129,7 +176,7 @@ Consultați [Câmpuri UDP NAT](/configuration/shared/udp-nat/) pentru detalii.
 
 <Callout type="info">
 
-Câmpurile de conectare din punctele finale NetBird controlează doar modul de conectare la planul de control.
+Câmpurile Dial (Dial Fields) din endpoint-urile NetBird controlează modul în care acesta se conectează la planul de control, iar `domain_resolver` de nivel superior este, de asemenea, moștenit de `relay_dialer` și `wireguard_dialer`, cu excepția cazului în care aceste dialer-e imbricate își specifică propriul `domain_resolver`. Conexiunile UDP directe între parteneri (inclusiv `udp_gso`) sunt configurate prin [wireguard_dialer](#wireguard_dialer), iar conexiunile relay prin [relay_dialer](#relay_dialer). Socket-urile underlay acceptate participă automat la auto-bypass-ul eBPF.
 
 </Callout>
 

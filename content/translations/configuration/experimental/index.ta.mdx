@@ -16,7 +16,9 @@ title: சோதனை அம்சங்கள்
   "experimental": {
     "cache_file": {},
     "clash_api": {},
-    "v2ray_api": {}
+    "observability": {},
+    "v2ray_api": {},
+    "urltest_unified_delay": false
   }
 }
 ```
@@ -27,4 +29,9 @@ title: சோதனை அம்சங்கள்
 |--------------|-----------------------------------------------------------------|
 | `cache_file` | [தற்காலிகச் சேமிப்பு கோப்பு](/configuration/experimental/cache-file/) |
 | `clash_api`  | [Clash API](/configuration/experimental/clash-api/)             |
+| `observability` | [கண்காணிப்புத் திறன்](/configuration/experimental/observability/) |
 | `v2ray_api`  | [V2Ray API](/configuration/experimental/v2ray-api/)             |
+
+#### urltest_unified_delay
+
+இயக்கப்படும்போது, URL சோதனைகள் TCP/TLS கைகுலுக்கல் அமைப்பு நேரத்தைச் சேர்ப்பதற்குப் பதிலாக, ஏற்கனவே நிறுவப்பட்ட அதே இணைப்பில் இரண்டாவது HTTP கோரிக்கையை அனுப்பி அதன் தாமதத்தைப் (latency) புகாரளிக்கின்றன.

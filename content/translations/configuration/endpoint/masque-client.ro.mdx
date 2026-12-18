@@ -21,14 +21,24 @@ Punctul final `masque-client` este un client de proxy IP prin HTTP ([RFC 9484](h
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
   "http2_connect_mode": "extended",
   "disable_capsule_context_id": false,
   "tls": {},
   "address": [],
+  // "address_mode": "static",
   "advertise_routes": [],
+  "warp": {
+    "enabled": false,
+    "private_key": "",
+    "peer_public_key": ""
+  },
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // sau {}
   "name": "",
   "mtu": 1280,
   "on_demand": false,
@@ -97,6 +107,24 @@ Când este `2`, [câmpurile QUIC](#quic-fields) sunt înlocuite de [câmpurile H
 
 Dezactivează revenirea automată la o versiune HTTP inferioară.
 
+Când revenirea la o versiune inferioară este activată, HTTP/3 calculează un singur termen limită pentru deschiderea fluxului per încercare de deschidere a tunelului (limitat de `TCPConnectTimeout` și de jumătate din orice termen limită rămas al apelantului). Reîncercările interne permise în cadrul acelei încercări de deschidere partajează acest termen limită în loc să reseteze întregul timeout exterior; acest buget se aplică doar la deschiderea fluxului de tunel HTTP/3, nu și duratei de viață a unei sesiuni stabilite sau citirii răspunsului. Dacă HTTP/3 este indisponibil (inclusiv când calea QUIC nu poate transporta MTU-ul minim de legătură de 1280 de octeți) sau dacă o sesiune stabilită eșuează cu o eroare de indisponibilitate HTTP/3 în afara opririlor intenționate și a schimbărilor de rețea, următoarea încercare de conectare revine la o versiune HTTP inferioară.
+
+#### h3_congestion_control
+
+Selectează algoritmul de control al congestiei al emițătorului local pentru conexiunile HTTP/3. Se aplică doar pentru HTTP/3.
+
+Valori disponibile: `new_reno`, `cubic`, `bbr`, `none`.
+
+Omiterea câmpului folosește implicit BBR atât pe client, cât și pe server (în acest fork). BBR utilizează profilul Standard; parametrii de profil și de lățime de bandă nu sunt expuși. Setarea afectează doar trimiterea locală, astfel încât cei doi parteneri pot selecta algoritmi diferiți.
+
+Când este configurat, `version` trebuie să fie `3` sau omis; `0` se rezolvă la versiunea implicită `3`. Compilările fără suport QUIC resping această setare.
+
+Acest câmp nu modifică revenirea la o versiune inferioară. Revenirea la o versiune inferioară pe client rămâne controlată de `disable_version_fallback`; setarea nu are niciun efect după revenirea la HTTP/1 sau HTTP/2.
+
+`none` ocolește fereastra de congestie exterioară și controlul ritmului (pacing) doar pentru pachetele QUIC DATAGRAM care transportă trafic IP. Fluxurile de control, negocierea inițială (handshake) și capsulele fiabile păstrează controlul normal al congestiei. Revenirea la Capsule rămâne disponibilă atunci când DATAGRAM nu este acceptat. Pachetele exceptate păstrează urmărirea ACK/pierderilor, limitele de MTU ale căii și de resurse, și utilizează Not-ECT.
+
+Înainte de a utiliza `none`, asigurați-vă că traficul tunelat dispune de un control adecvat al congestiei sau că implementarea oferă o gestionare corespunzătoare a traficului. Simpla utilizare a UDP sau KCP nu demonstrează acest lucru. O latență mai mică nu este garantată. Configurați ambii parteneri pentru a excepta ambele sensuri de trimitere.
+
 #### connection_rotation_interval
 
 Consultați [Client HTTP](/configuration/shared/http-client/#connection_rotation_interval) pentru rotația conexiunilor HTTP/2 și HTTP/3.
@@ -122,7 +150,37 @@ Necesar pentru HTTP/3.
 
 Lista prefixelor IP de atribuit interfeței.
 
-Dacă este gol, se solicită de la server.
+Dacă este gol, clientul solicită adrese de la server prin negocierea standard `ADDRESS_REQUEST` de tip wildcard (primind adrese de gazdă dinamice sau rezervate de server), pornește dispozitivul local de tunel odată ce adresele sunt atribuite și actualizează dinamic configurația tunelului atunci când atribuirile se modifică.
+Când este configurat în modul `static` (implicit când `address_mode` este omis) sau în modul Cloudflare WARP (`warp.enabled` este `true`), dispozitivul local de tunel este inițializat și pornit cu aceste adrese în timpul pornirii punctului final (permițând intrărilor locale să se lege la acele adrese atunci când `system` este `true`, înainte de conectarea tunelului).
+Când `address_mode` este `request`, pornirea dispozitivului este amânată până când negocierea inițială a adreselor se stabilește asupra adresei (adreselor) efective. Numele interfețelor generate automat rămân rezervate pe parcursul reconfigurării tunelului și reconstrucției dispozitivului.
+
+Modul în care adresele configurate sunt utilizate în conexiunile standard este controlat de [address_mode](#address_mode) (implicit `static` când este omis, corespunzător comportamentului upstream).
+În modul Cloudflare WARP (`warp.enabled` este `true`), `address` este întotdeauna pur static: odată ce tunelul WARP este stabilit, clientul folosește aceste adrese pentru traficul din tunel, omite `ADDRESS_REQUEST` și ignoră capsulele de adrese ale serverului.
+
+#### address_mode
+
+Selectează modul de gestionare a intrărilor [address](#address) configurate pentru conexiunile standard (non-WARP). Necesită ca `address` să nu fie gol și nu poate fi setat când `warp.enabled` este `true`.
+
+Valori disponibile:
+
+- `static` (implicit când este omis): mod strict de adresă fixă, corespunzător comportamentului oficial sing-box. Utilizează prefixele configurate direct la fiecare conexiune, omite `ADDRESS_REQUEST`, ignoră `ADDRESS_ASSIGN` de la server, acceptă pachetele destinate acestor prefixe pe lângă [advertise_routes](#advertise_routes), permite mai multe prefixe per familie IP și pornește anticipat dispozitivul local de tunel în timpul pornirii punctului final, astfel încât intrările locale să se poată lega la acele adrese înainte de conectarea tunelului. Utilizați `static` (împreună cu o rezervare corespunzătoare pe server sau o configurare statică a serverului) atunci când clientul nu trebuie să accepte niciodată o adresă alternativă.
+- `request`: negociere a adresei preferate conform RFC 9484, cu mecanism de rezervă (cel mult un prefix IPv4 și unul IPv6, fără IPv6 mapat la IPv4). Numai familiile IP prezente în `address` sunt solicitate și activate local (adresele, rutele și pachetele familiilor neconfigurate sunt filtrate). Dispozitivul local de tunel nu este pornit până când negocierea inițială stabilește cel puțin o adresă efectivă. Dacă serverul confirmă IP-ul de gazdă solicitat, clientul păstrează lungimea prefixului interfeței configurate (de exemplu `10.80.1.8/24`); dacă serverul atribuie un IP sau un prefix de rețea alternativ (cum ar fi atunci când IP-ul solicitat este ocupat, contul are o altă rezervare pe server sau partenerul este un server oficial care ignoră cererile explicite), clientul înregistrează un avertisment în jurnal și adoptă strict adresa și lungimea prefixului atribuite de server. Dacă o familie solicitată este respinsă explicit fără o atribuire de rezervă utilizabilă, clientul reîncearcă acea familie o singură dată cu un `ADDRESS_REQUEST` de tip wildcard (`0.0.0.0/32` sau `::/128`). Configurațiile dual-stack devin pregătite cu un avertisment dacă cel puțin o familie configurată primește o adresă validă; la expirarea timpului de negociere, clientul revine la orice adresă validă atribuită de server deja primită și se deconectează pentru a reîncerca doar dacă nu este disponibilă niciuna. Odată activ, actualizările ulterioare `ADDRESS_ASSIGN` aplică dinamic modificările de adrese sau pun în pauză disponibilitatea la retragerea completă, fără a întrerupe sesiunea.
+
+Exemple:
+
+```json
+{
+  "address": ["10.80.1.8/24"],
+  "address_mode": "static"
+}
+```
+
+```json
+{
+  "address": ["10.80.1.8/24", "fd80::8/64"],
+  "address_mode": "request"
+}
+```
 
 #### advertise_routes
 
@@ -132,11 +190,119 @@ Serverul direcționează traficul pentru prefixele acceptate în acest punct fin
 
 Serverele sing-box acceptă numai prefixele permise de [users.allowed_routes](/configuration/endpoint/masque-server/#usersallowed_routes).
 
+În `address_mode: "request"`, rutele sunt anunțate după ce negocierea inițială a adreselor reușește și sunt filtrate în funcție de familiile IP active în acel moment (fiind actualizate sau retrase automat dacă familiile active se schimbă sau dacă toate adresele sunt retrase).
+În modul Cloudflare WARP, `advertise_routes` este respins când `version` este explicit `2`. Când `version` este omis/`0` sau `3`, rutele sunt anunțate în sesiunile HTTP/3 și omise cu un avertisment dacă sesiunea revine la (sau pornește fără QUIC pe) WARP HTTP/2.
+
+#### warp
+
+Mod de compatibilitate Cloudflare WARP MASQUE (`cf-connect-ip` peste HTTP/3 sau HTTP/2).
+
+Când `warp.enabled` este `true`:
+
+- `address` și `warp.private_key` sunt obligatorii. `warp.peer_public_key` este obligatoriu dacă `tls.insecure` nu este `true` sau dacă nu este configurat `tls.certificate_public_key_sha256` / `tls.certificate_sha256`.
+- Sunt acceptate doar valorile `version` `0` (omis, implicit `3`), `3` și `2`; WARP nu revine niciodată la HTTP/1 sau la HTTP/2 RFC 9484 standard.
+- Când `version` este omis/`0` sau `3` și `disable_version_fallback` este `false` (implicit), indisponibilitatea HTTP/3 determină revenirea la WARP HTTP/2 pe același punct final (`server`/`server_port` trebuie să accepte atât QUIC/UDP, cât și WARP HTTP/2/TCP, cum ar fi punctele finale dual-protocol `.2:443` ale Cloudflare). Sesiunile HTTP/2 active rămân stabilite și sondează din nou HTTP/3 la următoarea reconectare după expirarea perioadei de backoff sau la o schimbare de rețea. Setați `disable_version_fallback` la `true` pentru a bloca la HTTP/3; `version: 2` explicit este blocat doar la WARP HTTP/2.
+- În compilările fără suport QUIC (`!with_quic`), omiterea `version` (sau setarea la `0`) utilizează automat WARP HTTP/2 indiferent de `disable_version_fallback`, în timp ce `version: 3` explicit eșuează cu eroarea că QUIC nu este inclus.
+- TLS este activat automat cu SNI implicit `consumer-masque.cloudflareclient.com` (suprascris prin `tls.server_name`, de exemplu `zt-masque.cloudflareclient.com` pentru Zero Trust). Autoritatea HTTP implicită este `cloudflareaccess.com` (`cloudflareaccess.com:443` pentru HTTP/2), iar calea HTTP/3 implicită este `/`.
+- Nu sunt acceptate: `username`, `password`, `protocol`, `http2_connect_mode`, `disable_capsule_context_id`, `address_mode`, motoarele TLS de sistem (`apple` / `windows`), `tls.reality`, `tls.utls` când `version` este omis/`0` sau `3` și `advertise_routes` cu `version: 2` explicit.
+
+#### warp.enabled
+
+Activează modul de compatibilitate Cloudflare WARP MASQUE.
+
+#### warp.private_key
+
+Cheie privată de client ECDSA P-256 înrolată (base64 SEC1/PKCS#8 DER sau PEM).
+
+Un certificat de client autosemnat efemer este generat la cerere și rotit automat înainte de expirare. Intră în conflict cu `tls.client_certificate` / `tls.client_key` statice.
+
+#### warp.peer_public_key
+
+Cheia publică a punctului final Cloudflare WARP pentru fixarea (pinning) cheii publice a certificatului (PEM `PUBLIC KEY` sau base64 PKIX SPKI DER). Intră în conflict cu `tls.certificate` personalizat sau cu alte opțiuni de fixare a certificatului.
+
+#### Generarea unei configurații WARP MASQUE
+
+Puteți înregistra un dispozitiv și afișa un fragment JSON de punct final `masque-client` gata de utilizare prin CLI:
+
+```bash
+sing-box generate warp-masque --accept-tos
+```
+
+Pentru HTTP/2 (`--version 2`), punct final exterior IPv6 (`--ipv6`), licență WARP+ (`--license <key>`) sau Cloudflare Zero Trust (`--jwt <token>`, reciproc exclusiv cu `--license`):
+
+```bash
+sing-box generate warp-masque --version 2 --accept-tos
+sing-box generate warp-masque --license <warp-plus-license> --accept-tos
+sing-box generate warp-masque --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Implicit, înregistrarea este fără stare. Transmiteți `--account-file <path>` (salvat cu permisiuni `0600` pe Unix și un DACL protejat accesibil doar proprietarului pe Windows) pentru a păstra `device_id`, `token` de gestionare și cheia privată a clientului, astfel încât să puteți reutiliza dispozitivul ulterior fără a crea o nouă înregistrare:
+
+```bash
+# Înregistrează și salvează acreditările
+sing-box generate warp-masque --account-file warp.json --accept-tos
+
+# Reutilizează contul salvat pentru a comuta la HTTP/2, IPv6, a asocia/schimba licența WARP+ sau a redenumi
+sing-box generate warp-masque --account-file warp.json --version 2
+sing-box generate warp-masque --account-file warp.json --ipv6
+sing-box generate warp-masque --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Rotește cheia dispozitivului (sau comută un fișier de cont WireGuard existent la MASQUE)
+sing-box generate warp-masque --account-file warp.json --re-enroll
+
+# Anulează înregistrarea dispozitivului pe Cloudflare și șterge fișierul local de cont
+sing-box generate warp-masque --account-file warp.json --delete
+```
+
+`stdout` afișează configurația punctului final care conține cheia privată a clientului; opționalul `--account-file` stochează suplimentar tokenul bearer de gestionare Cloudflare — păstrați-le pe amândouă confidențiale. Dacă o înregistrare nouă eșuează în timpul înrolării MASQUE după crearea dispozitivului inițial, fișierul de cont salvat păstrează punctul de control WireGuard inițial valid și poate fi finalizat cu `sing-box generate warp-masque --account-file <path> --re-enroll`.
+
+Configurațiile `--version 3` generate emit explicit `"version": 3` și punctul final HTTP/3 al API-ului de înregistrare (de obicei `.1`). Pentru a activa revenirea HTTP/3 → HTTP/2 pe același punct final, setați `server` și `server_port` la un punct final care acceptă atât QUIC/UDP, cât și WARP HTTP/2/TCP (de exemplu `162.159.198.2` / `443` pentru Consumer sau `162.159.197.2` / `443` pentru Zero Trust, afișate pe `stderr`); pentru a permite și compilărilor fără suport QUIC să ruleze pe WARP HTTP/2, omiteți `version` sau setați-l la `0`.
+
+#### tcp_congestion_control
+
+Selectează algoritmul de control al congestiei pentru emițătorul local din stiva TCP internă Go a acestui punct final.
+
+Valori disponibile: `reno`, `cubic`, `bbr`. Omiterea câmpului folosește valoarea implicită, BBR (în acest fork). Valorile goale și `none` nu sunt acceptate.
+
+Afectează doar conexiunile TCP terminate sau inițiate de stiva TCP internă Go a acestui punct final. Nu afectează TCP-ul din kernel, traficul TCP redirecționat la nivel L3, UDP sau QUIC interior. Partenerii pot selecta algoritmi diferiți; de exemplu, configurați acest câmp pe server pentru a controla datele TCP de descărcare trimise de stiva sa internă către client.
+
+Permis atât cu `system: false`, cât și cu `system: true`, dar se aplică doar conexiunilor gestionate de stiva TCP internă Go. Activarea interfeței de sistem nu face ca această setare să afecteze TCP-ul din kernel.
+
+Se aplică pentru HTTP/1, HTTP/2 și HTTP/3, inclusiv după revenirea la o versiune inferioară. Nu necesită o compilare cu suport QUIC. Acest câmp este independent de `h3_congestion_control`, care controlează congestia HTTP/3 exterioară, și poate fi combinat cu valoarea sa `none`.
+
+Schimbarea algoritmilor nu garantează un debit mai mare; testați pe calea reală de rețea.
+
 #### system
 
 Folosește interfața de sistem.
 
 Necesită privilegii și nu poate intra în conflict cu interfețele de sistem existente.
+
+#### gso
+
+<Callout type="info">
+
+Acceptat doar pe Linux.
+
+</Callout>
+
+Încearcă să activeze descărcarea generică a segmentării (generic segmentation offload) pentru interfața de sistem.
+
+Activat implicit când `system` este `true`. Setați la `false` pentru a dezactiva.
+
+Această opțiune nu are niciun efect când `system` este `false`.
+
+#### inner_domain_resolver
+
+Setează rezolverul DNS utilizat pentru numele de domeniu de destinație atunci când acest punct final este selectat ca ieșire. Se aplică pentru TCP și UDP.
+
+Este utilizat și pentru a rezolva destinațiile de tip domeniu nerezolvate atunci când acest punct final este selectat pentru redirecționare L3.
+
+Această opțiune utilizează același format ca [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Când nu este setată, se aplică regulile existente de rutare DNS și DNS-ul implicit. Destinațiile IP nu necesită rezolvarea domeniului.
+
+Această opțiune nu afectează rezolvarea adresei serverului MASQUE, care continuă să utilizeze `domain_resolver` din câmpurile de conectare.
 
 #### name
 
@@ -173,3 +339,11 @@ Consultați [Câmpuri UDP NAT](/configuration/shared/udp-nat/) pentru detalii.
 ### Câmpuri de conectare
 
 Consultați [Câmpuri de conectare](/configuration/shared/dial/) pentru detalii.
+
+## Rutare (`preferred_by`)
+
+Când este referit de o regulă de rutare [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Se potrivește cu rutele anunțate de server numai atunci când clientul este configurat și pregătit (nu returnează nicio potrivire înainte de configurarea conexiunii sau cât timp este suspendat).
+- Respectă restricțiile de protocol privind intervalele de rute anunțate pentru TCP, UDP și ICMP (traficul de control ICMP se potrivește cu rutele restricționate după protocol; cererile cu o rețea necunoscută sau nespecificată se potrivesc doar cu rutele cu protocol wildcard).
+- Nu se potrivește cu nume de domeniu.

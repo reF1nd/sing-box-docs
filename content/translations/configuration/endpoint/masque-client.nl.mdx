@@ -21,14 +21,24 @@ Het `masque-client`-eindpunt is een client voor IP-proxying via HTTP ([RFC 9484]
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
   "http2_connect_mode": "extended",
   "disable_capsule_context_id": false,
   "tls": {},
   "address": [],
+  // "address_mode": "static",
   "advertise_routes": [],
+  "warp": {
+    "enabled": false,
+    "private_key": "",
+    "peer_public_key": ""
+  },
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // of {}
   "name": "",
   "mtu": 1280,
   "on_demand": false,
@@ -97,6 +107,24 @@ Bij `2` worden de [QUIC-velden](#quic-fields) vervangen door de [HTTP2-velden](#
 
 Schakel automatisch terugvallen op een lagere HTTP-versie uit.
 
+Wanneer versiefallback is ingeschakeld, berekent HTTP/3 één deadline voor het openen van de stream per poging om de tunnel te openen (begrensd door `TCPConnectTimeout` en de helft van een eventuele resterende deadline van de aanroeper). Toegestane interne herhaalpogingen binnen die openingspoging delen deze deadline in plaats van de volledige buitenste time-out opnieuw in te stellen; dit budget geldt alleen voor het openen van de HTTP/3-tunnelstream, niet voor de levensduur van een tot stand gebrachte sessie of het lezen van responsen. Als HTTP/3 niet beschikbaar is (inclusief wanneer het QUIC-pad de minimale link-MTU van 1280 bytes niet kan dragen) of een tot stand gebrachte sessie mislukt met een fout wegens onbeschikbaarheid van HTTP/3 buiten opzettelijke afsluitingen en netwerkwijzigingen om, valt de volgende verbindingspoging terug op een lagere HTTP-versie.
+
+#### h3_congestion_control
+
+Selecteert de congestiecontroller voor de lokale zender van HTTP/3-verbindingen. Geldt alleen voor HTTP/3.
+
+Beschikbare waarden: `new_reno`, `cubic`, `bbr`, `none`.
+
+Als het veld wordt weggelaten, wordt zowel op de client als op de server standaard BBR gebruikt (in deze fork). BBR gebruikt het Standard-profiel; profiel- en bandbreedteparameters worden niet blootgesteld. De instelling heeft alleen invloed op lokaal verzenden, dus de twee peers kunnen verschillende algoritmen kiezen.
+
+Wanneer dit veld is geconfigureerd, moet `version` gelijk zijn aan `3` of worden weggelaten; `0` wordt herleid naar de standaardversie `3`. Builds zonder QUIC-ondersteuning weigeren deze instelling.
+
+Dit veld verandert niets aan versiefallback. De fallback aan clientzijde blijft beheerd door `disable_version_fallback`; de instelling heeft geen effect na fallback naar HTTP/1 of HTTP/2.
+
+`none` omzeilt het buitenste congestievenster en pacing alleen voor QUIC DATAGRAM-pakketten die IP-verkeer dragen. Besturingsstreams, de handshake en betrouwbare capsules behouden normale congestiecontrole. Fallback naar capsules blijft beschikbaar wanneer DATAGRAM niet wordt ondersteund. Vrijgestelde pakketten behouden ACK- en verliesregistratie, pad-MTU- en resourcelimieten en gebruiken Not-ECT.
+
+Zorg er vóór het gebruik van `none` voor dat het getunnelde verkeer over geschikte congestiecontrole beschikt of dat de uitrol passend verkeersbeheer biedt. UDP of KCP alleen toont dit niet aan. Een lagere latentie wordt niet gegarandeerd. Configureer beide peers om beide zendrichtingen vrij te stellen.
+
 #### connection_rotation_interval
 
 Zie [HTTP-client](/configuration/shared/http-client/#connection_rotation_interval) voor verbindingsrotatie bij HTTP/2 en HTTP/3.
@@ -122,7 +150,37 @@ Vereist voor HTTP/3.
 
 Lijst met IP-prefixen die aan de interface worden toegewezen.
 
-Als dit leeg is, worden ze bij de server aangevraagd.
+Indien leeg, vraagt de client adressen aan bij de server via standaard wildcard-onderhandeling met `ADDRESS_REQUEST` (waarbij dynamische of door de server gereserveerde hostadressen worden ontvangen), start het lokale tunnelapparaat zodra adressen zijn toegewezen en werkt de tunnelconfiguratie dynamisch bij wanneer toewijzingen veranderen.
+Bij configuratie in de `static`-modus (standaard wanneer `address_mode` wordt weggelaten) of de Cloudflare WARP-modus (`warp.enabled` is `true`) wordt het lokale tunnelapparaat tijdens het starten van het eindpunt geïnitialiseerd en gestart met deze adressen (zodat lokale inkomende listeners die adressen kunnen binden wanneer `system` `true` is, nog voordat de tunnel verbinding maakt).
+Wanneer `address_mode` op `request` staat, wordt het starten van het apparaat uitgesteld totdat de initiële adresonderhandeling is afgerond met een of meer effectieve adressen. Automatisch gegenereerde interfacenamen blijven gereserveerd tijdens herconfiguratie van de tunnel en het opnieuw opbouwen van het apparaat.
+
+Hoe geconfigureerde adressen worden gebruikt bij standaardverbindingen, wordt geregeld door [address_mode](#address_mode) (standaard `static` wanneer dit wordt weggelaten, overeenkomstig het upstream-gedrag).
+In de Cloudflare WARP-modus (`warp.enabled` is `true`) is `address` altijd puur statisch: zodra de WARP-tunnel tot stand is gebracht, gebruikt de client deze adressen voor tunnelverkeer, slaat `ADDRESS_REQUEST` over en negeert adrescapsules van de server.
+
+#### address_mode
+
+Selecteert hoe geconfigureerde [address](#address)-items worden afgehandeld bij standaardverbindingen (niet-WARP). Vereist dat `address` niet leeg is en kan niet worden ingesteld wanneer `warp.enabled` `true` is.
+
+Beschikbare waarden:
+
+- `static` (standaard wanneer dit wordt weggelaten): strikte modus met vaste adressen, overeenkomstig het officiële sing-box-gedrag. Gebruikt de geconfigureerde prefixen rechtstreeks bij elke verbinding, slaat `ADDRESS_REQUEST` over, negeert `ADDRESS_ASSIGN` van de server, accepteert pakketten die bestemd zijn voor deze prefixen naast [advertise_routes](#advertise_routes), staat meerdere prefixen per IP-familie toe en start het lokale tunnelapparaat alvast tijdens het starten van het eindpunt zodat lokale inkomende listeners die adressen kunnen binden voordat de tunnel verbinding maakt. Gebruik `static` (samen met een bijpassende serverreservering of statische serverconfiguratie) wanneer de client nooit een alternatief adres mag accepteren.
+- `request`: RFC 9484-onderhandeling over een voorkeursadres met fallback (maximaal één IPv4- en één IPv6-prefix, geen IPv4-mapped IPv6). Alleen de IP-families die in `address` voorkomen worden aangevraagd en lokaal ingeschakeld (adressen, routes en pakketten van niet-geconfigureerde families worden weggefilterd). Het lokale tunnelapparaat wordt pas gestart zodra de initiële onderhandeling is afgerond met ten minste één effectief adres. Als de server het gevraagde host-IP bevestigt, behoudt de client de geconfigureerde prefixlengte van de interface (bijvoorbeeld `10.80.1.8/24`); als de server een alternatief IP-adres of netwerkprefix toewijst (bijvoorbeeld wanneer het gevraagde IP-adres bezet is, het account een andere serverreservering heeft of de peer een officiële server is die expliciete verzoeken negeert), logt de client een waarschuwing en neemt het door de server toegewezen adres en de bijbehorende prefixlengte strikt over. Als een gevraagde familie expliciet wordt geweigerd zonder bruikbare fallback-toewijzing, probeert de client die familie eenmalig opnieuw met een wildcard-verzoek via `ADDRESS_REQUEST` (`0.0.0.0/32` of `::/128`). Dual-stackconfiguraties worden met een waarschuwing gereed gemeld als ten minste één geconfigureerde familie een geldig adres ontvangt; bij een time-out tijdens de onderhandeling valt de client terug op een al ontvangen geldig adres van de server en verbreekt de verbinding alleen om het opnieuw te proberen als er geen beschikbaar is. Zodra de sessie actief is, passen latere `ADDRESS_ASSIGN`-updates adreswijzigingen dynamisch toe of pauzeren ze de gereedstatus bij volledige intrekking, zonder de sessie te verbreken.
+
+Voorbeelden:
+
+```json
+{
+  "address": ["10.80.1.8/24"],
+  "address_mode": "static"
+}
+```
+
+```json
+{
+  "address": ["10.80.1.8/24", "fd80::8/64"],
+  "address_mode": "request"
+}
+```
 
 #### advertise_routes
 
@@ -132,11 +190,119 @@ De server routeert verkeer voor geaccepteerde prefixen naar dit eindpunt, waar h
 
 sing-box-servers accepteren alleen prefixen die zijn toegestaan door [users.allowed_routes](/configuration/endpoint/masque-server/#usersallowed_routes).
 
+In `address_mode: "request"` worden routes geadverteerd nadat de initiële adresonderhandeling is geslaagd en gefilterd op de momenteel actieve IP-families (automatisch bijgewerkt of ingetrokken als de actieve families veranderen of alle adressen worden ingetrokken).
+In de Cloudflare WARP-modus wordt `advertise_routes` geweigerd wanneer `version` expliciet `2` is. Wanneer `version` is weggelaten/`0` of `3` is, worden routes op HTTP/3-sessies geadverteerd en met een waarschuwing overgeslagen als de sessie terugvalt op (of zonder QUIC start met) WARP HTTP/2.
+
+#### warp
+
+Cloudflare WARP MASQUE-compatibiliteitsmodus (`cf-connect-ip` via HTTP/3 of HTTP/2).
+
+Wanneer `warp.enabled` `true` is:
+
+- `address` en `warp.private_key` zijn vereist. `warp.peer_public_key` is vereist tenzij `tls.insecure` `true` is of `tls.certificate_public_key_sha256` / `tls.certificate_sha256` is geconfigureerd.
+- Alleen `version` `0` (weggelaten, standaard `3`), `3` en `2` worden ondersteund; WARP valt nooit terug op HTTP/1 of standaard RFC 9484 HTTP/2.
+- Wanneer `version` is weggelaten/`0` of `3` is en `disable_version_fallback` `false` is (standaard), valt HTTP/3 bij onbeschikbaarheid terug op WARP HTTP/2 op hetzelfde eindpunt (`server`/`server_port` moeten zowel QUIC/UDP als WARP HTTP/2/TCP accepteren, zoals de `.2:443`-eindpunten van Cloudflare voor beide protocollen). Actieve HTTP/2-sessies blijven behouden en testen HTTP/3 opnieuw bij de volgende herverbinding nadat de back-off is verlopen of bij een netwerkwijziging. Stel `disable_version_fallback` in op `true` om uitsluitend HTTP/3 af te dwingen; expliciet `version: 2` is beperkt tot uitsluitend WARP HTTP/2.
+- In builds zonder QUIC-ondersteuning (`!with_quic`) gebruikt het weglaten van `version` (of het instellen op `0`) automatisch WARP HTTP/2, ongeacht `disable_version_fallback`, terwijl expliciet `version: 3` mislukt met een foutmelding dat QUIC niet is inbegrepen.
+- TLS wordt automatisch ingeschakeld met de standaard SNI `consumer-masque.cloudflareclient.com` (te overschrijven via `tls.server_name`, bijvoorbeeld `zt-masque.cloudflareclient.com` voor Zero Trust). De standaard HTTP-authority is `cloudflareaccess.com` (`cloudflareaccess.com:443` voor HTTP/2) en het standaard HTTP/3-pad is `/`.
+- `username`, `password`, `protocol`, `http2_connect_mode`, `disable_capsule_context_id`, `address_mode`, systeem-TLS-engines (`apple` / `windows`), `tls.reality`, `tls.utls` wanneer `version` is weggelaten/`0` of `3` is, en `advertise_routes` met expliciet `version: 2` worden niet ondersteund.
+
+#### warp.enabled
+
+Schakel de Cloudflare WARP MASQUE-compatibiliteitsmodus in.
+
+#### warp.private_key
+
+Geregistreerde ECDSA P-256-clientprivésleutel (base64 SEC1/PKCS#8 DER of PEM).
+
+Op aanvraag wordt een tijdelijk zelfondertekend clientcertificaat gegenereerd en automatisch geroteerd voordat het verloopt. Conflicteert met statische `tls.client_certificate` / `tls.client_key`.
+
+#### warp.peer_public_key
+
+Publieke sleutel van het Cloudflare WARP-eindpunt voor pinning van de publieke sleutel van het certificaat (PEM `PUBLIC KEY` of base64 PKIX SPKI DER). Conflicteert met een aangepast `tls.certificate` of andere opties voor certificaatpinning.
+
+#### Een WARP MASQUE-configuratie genereren
+
+U kunt een apparaat registreren en een gebruiksklaar JSON-fragment voor het `masque-client`-eindpunt afdrukken via de CLI:
+
+```bash
+sing-box generate warp-masque --accept-tos
+```
+
+Voor HTTP/2 (`--version 2`), een IPv6-buiteneindpunt (`--ipv6`), een WARP+-licentie (`--license <key>`) of Cloudflare Zero Trust (`--jwt <token>`, wederzijds uitsluitend met `--license`):
+
+```bash
+sing-box generate warp-masque --version 2 --accept-tos
+sing-box generate warp-masque --license <warp-plus-license> --accept-tos
+sing-box generate warp-masque --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Standaard is de registratie stateless. Geef `--account-file <path>` op (opgeslagen met rechten `0600` op Unix en een beveiligde DACL uitsluitend voor de eigenaar op Windows) om `device_id`, het beheertoken (`token`) en de clientprivésleutel op te slaan, zodat u het apparaat later opnieuw kunt gebruiken zonder een nieuwe registratie aan te maken:
+
+```bash
+# Registreren en toegangsgegevens opslaan
+sing-box generate warp-masque --account-file warp.json --accept-tos
+
+# Opgeslagen account hergebruiken om over te schakelen naar HTTP/2, IPv6, een WARP+-licentie te koppelen/wijzigen of te hernoemen
+sing-box generate warp-masque --account-file warp.json --version 2
+sing-box generate warp-masque --account-file warp.json --ipv6
+sing-box generate warp-masque --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Apparaatsleutel roteren (of een bestaand WireGuard-accountbestand overschakelen naar MASQUE)
+sing-box generate warp-masque --account-file warp.json --re-enroll
+
+# Het apparaat afmelden bij Cloudflare en het lokale accountbestand verwijderen
+sing-box generate warp-masque --account-file warp.json --delete
+```
+
+`stdout` drukt de eindpuntconfiguratie met de clientprivésleutel af; het optionele `--account-file` slaat bovendien het Cloudflare-bearertoken voor beheer op — houd beide vertrouwelijk. Als een nieuwe registratie mislukt tijdens de MASQUE-inschrijving nadat het initiële apparaat is aangemaakt, behoudt het opgeslagen accountbestand het geldige initiële WireGuard-controlepunt en kan dit worden voltooid met `sing-box generate warp-masque --account-file <path> --re-enroll`.
+
+Gegenereerde `--version 3`-configuraties bevatten expliciet `"version": 3` en het HTTP/3-eindpunt van de registratie-API (doorgaans `.1`). Om fallback van HTTP/3 → HTTP/2 op hetzelfde eindpunt in te schakelen, stelt u `server` en `server_port` in op een eindpunt dat zowel QUIC/UDP als WARP HTTP/2/TCP ondersteunt (bijvoorbeeld `162.159.198.2` / `443` voor Consumer of `162.159.197.2` / `443` voor Zero Trust, afgedrukt naar `stderr`); om ook builds zonder QUIC-ondersteuning op WARP HTTP/2 te laten draaien, laat u `version` weg of stelt u deze in op `0`.
+
+#### tcp_congestion_control
+
+Selecteert de congestiecontroller voor de lokale zender in de interne Go TCP-stack van dit eindpunt.
+
+Beschikbare waarden: `reno`, `cubic`, `bbr`. Als het veld wordt weggelaten, wordt de standaardwaarde BBR gebruikt (in deze fork). Lege waarden en `none` worden niet ondersteund.
+
+Heeft alleen invloed op TCP-verbindingen die worden getermineerd of geïnitieerd door de interne Go TCP-stack van dit eindpunt. Dit heeft geen invloed op kernel-TCP, TCP dat op L3 wordt doorgestuurd, UDP of intern QUIC. Peers kunnen verschillende algoritmen kiezen; configureer dit veld bijvoorbeeld op de server om TCP-downloadgegevens te regelen die door de interne stack naar de client worden verzonden.
+
+Toegestaan met zowel `system: false` als `system: true`, maar alleen van toepassing op verbindingen die door de interne Go TCP-stack worden afgehandeld. Het inschakelen van de systeeminterface zorgt er niet voor dat deze instelling invloed heeft op kernel-TCP.
+
+Geldt voor HTTP/1, HTTP/2 en HTTP/3, ook na versiefallback. Vereist geen build met QUIC-ondersteuning. Dit veld staat los van `h3_congestion_control`, dat de buitenste HTTP/3-congestie regelt, en kan worden gecombineerd met de waarde `none` daarvan.
+
+Het wisselen van algoritme garandeert geen hogere doorvoer; test dit op het daadwerkelijke netwerkpad.
+
 #### system
 
 Gebruik een systeeminterface.
 
 Vereist rechten en mag niet conflicteren met bestaande systeeminterfaces.
+
+#### gso
+
+<Callout type="info">
+
+Alleen ondersteund op Linux.
+
+</Callout>
+
+Probeer generic segmentation offload in te schakelen voor de systeeminterface.
+
+Standaard ingeschakeld wanneer `system` `true` is. Stel in op `false` om dit uit te schakelen.
+
+Deze optie heeft geen effect wanneer `system` `false` is.
+
+#### inner_domain_resolver
+
+Stel de DNS-resolver in die wordt gebruikt voor bestemmingsdomeinnamen wanneer dit eindpunt als uitgaand eindpunt wordt geselecteerd. Geldt voor TCP en UDP.
+
+Deze wordt ook gebruikt om nog niet opgeloste domeinbestemmingen op te lossen wanneer dit eindpunt wordt geselecteerd voor L3-doorsturing.
+
+Deze optie gebruikt hetzelfde formaat als [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Wanneer dit niet is ingesteld, gelden de bestaande DNS-routeringsregels en de standaard-DNS. IP-bestemmingen vereisen geen domeinresolutie.
+
+Deze optie heeft geen invloed op het oplossen van het MASQUE-serveradres; hiervoor wordt nog steeds `domain_resolver` uit de verbindingsvelden gebruikt.
 
 #### name
 
@@ -173,3 +339,11 @@ Zie [UDP-NAT-velden](/configuration/shared/udp-nat/) voor meer informatie.
 ### Verbindingsvelden [#dial-fields]
 
 Zie [Verbindingsvelden](/configuration/shared/dial/) voor meer informatie.
+
+## Routering (`preferred_by`)
+
+Wanneer hiernaar wordt verwezen door een [`preferred_by`](/configuration/route/rule/#preferred_by)-routeringsregel:
+
+- Komt alleen overeen met door de server geadverteerde routes wanneer de client is geconfigureerd en gereed is (geeft geen overeenkomst vóór het opzetten van de verbinding of terwijl de client is gepauzeerd).
+- Respecteert protocolbeperkingen op geadverteerde routebereiken voor TCP, UDP en ICMP (ICMP-besturingsverkeer komt overeen met routes met protocolbeperkingen; verzoeken met een onbekend of niet-gespecificeerd netwerk komen alleen overeen met routes met wildcardprotocol).
+- Komt niet overeen met domeinnamen.

@@ -5,7 +5,7 @@ title: WireGuard
 <Callout type="info" title="Änderungen in sing-box 1.15.0">
 
 - ➕ [peers.tag](#peerstag)
-- ⏳ [peers.allowed_ips](#peersallowed_ips)
+- ➕ [peers.allowed_ips](#peersallowed_ips) (im reF1nd-Fork mit gemischter Unterstützung für Gegenstellen-Tags beibehalten)
 - ➕ [on_demand](#on_demand)
 - ➕ [Tag-Optionen](#tag-options)
 
@@ -26,24 +26,24 @@ title: WireGuard
   "type": "wireguard",
   "tag": "wg-ep",
   
+  // "tcp_congestion_control": "bbr",
   "system": false,
   "name": "",
+  "gso": false,
   "mtu": 1408,
   "address": [],
   "private_key": "",
   "listen_port": 10000,
   "peers": [
     {
-      "tag": "",
+      "tag": "peer-a",
       "address": "127.0.0.1",
       "port": 10001,
       "public_key": "",
       "pre_shared_key": "",
+      "allowed_ips": ["10.1.0.0/16"],
       "persistent_keepalive_interval": 0,
-      "reserved": [0, 0, 0],
-
-      // Veraltet
-      "allowed_ips": []
+      "reserved": [0, 0, 0]
     }
   ],
 
@@ -51,6 +51,7 @@ title: WireGuard
 
   "workers": 0,
   "on_demand": false,
+  "inner_domain_resolver": "", // oder {}
  
   ... // Dial-Felder
 }
@@ -64,15 +65,45 @@ Die JSON-Array-Klammern [] können weggelassen werden, wenn der Inhalt nur ein E
 
 ### Felder [#fields]
 
+#### tcp_congestion_control
+
+Wählt den Überlastungsregler (Congestion Controller) für den lokalen Sender im internen Go-TCP-Stack dieses Endpunkts aus.
+
+Verfügbare Werte: `reno`, `cubic`, `bbr`. Wird das Feld weggelassen, wird standardmäßig BBR verwendet (in diesem Fork). Leere Werte und `none` werden nicht unterstützt.
+
+Betrifft nur TCP-Verbindungen, die vom internen Go-TCP-Stack dieses Endpunkts terminiert oder initiiert werden. Es betrifft nicht Kernel-TCP, auf L3 weitergeleitetes TCP, UDP oder inneres QUIC. Gegenstellen können unterschiedliche Algorithmen wählen. Die Einstellung beeinflusst nur Daten, die von diesem Endpunkt gesendet werden: Uploads über TCP-Verbindungen, die er durch den Tunnel initiiert, sowie – wenn Gegenstellen Datenverkehr über diesen Endpunkt routen – TCP-Daten, die sein interner Stack an diese Gegenstellen zurücksendet.
+
+Sowohl mit `system: false` als auch mit `system: true` zulässig, gilt jedoch nur für Verbindungen, die vom internen Go-TCP-Stack verarbeitet werden. Das Aktivieren der Systemschnittstelle bewirkt nicht, dass diese Einstellung Kernel-TCP beeinflusst.
+
+Ein Wechsel des Algorithmus garantiert keinen höheren Durchsatz; auf dem tatsächlichen Netzwerkpfad testen.
+
 #### system
 
 Verwendet eine Systemschnittstelle.
 
 Erfordert Privilegien und darf nicht mit vorhandenen Systemschnittstellen kollidieren.
 
+Für L3-Netzwerke mit mehreren Gegenstellen, in denen Gegenstellen direkt Dienste erreichen sollen, die an die WireGuard-Schnittstellenadressen dieses Endpunkts gebunden sind (wobei die echte Tunnel-Quell-IP jeder Gegenstelle erhalten bleibt), explizite `peers[].allowed_ips` für diese Gegenstellen konfigurieren, sodass passende eingehende Pakete direkt an die Systemschnittstelle ausgeliefert statt an einen Userspace-Gegenstellen-Stack umgeleitet werden.
+
 #### name
 
 Benutzerdefinierter Schnittstellenname für die Systemschnittstelle.
+
+#### gso
+
+<Callout type="info">
+
+Nur unter Linux unterstützt.
+
+</Callout>
+
+Versucht, Generic Segmentation Offload (GSO) für die Systemschnittstelle zu aktivieren.
+
+Standardmäßig aktiviert, wenn `system` auf `true` gesetzt ist. Zum Deaktivieren auf `false` setzen.
+
+Diese Option hat keine Auswirkung, wenn `system` auf `false` gesetzt ist.
+
+Dies steuert die Systemschnittstelle. Für den UDP-Socket, der zum Erreichen der Gegenstellen verwendet wird, siehe `udp_gso` in den [Dial-Feldern](/configuration/shared/dial/#udp_gso).
 
 #### mtu
 
@@ -109,9 +140,9 @@ Liste der WireGuard-Peers.
 
 <Callout type="info" title="Seit sing-box 1.15.0" />
 
-Das Tag des Peers.
+Das Tag der Gegenstelle, das von [Tag-Optionen](#tag-options) (`peer`) verwendet wird, um eine Gegenstelle in Ausgehend-Referenzen explizit auszuwählen.
 
-Nicht kombinierbar mit `allowed_ips`.
+Muss, wenn vorhanden, nicht leer und innerhalb des Endpunkts eindeutig sein. Kann zusammen mit [peers.allowed_ips](#peersallowed_ips) konfiguriert werden. Im expliziten Routing-Modus (wenn eine beliebige Gegenstelle `allowed_ips` angibt) müssen Gegenstellen, die `allowed_ips` weglassen, ein nicht leeres `tag` konfigurieren.
 
 #### peers.address
 
@@ -133,14 +164,17 @@ Pre-Shared Key des WireGuard-Peers.
 
 #### peers.allowed_ips
 
-<Callout type="error" title="Veraltet seit sing-box 1.15.0">
+<Callout type="info" title="Im reF1nd-Fork beibehalten">
 
-`allowed_ips` ist veraltet und wird in sing-box 1.17.0 entfernt;
-siehe [Migration](/migration/#migrate-wireguard-allowed-ips).
+Anders als Upstream-sing-box 1.15.0 (das `allowed_ips` als veraltet markiert, um es in 1.17.0 zu entfernen), behält der reF1nd-Fork `peers[].allowed_ips` dauerhaft ohne Veraltungswarnung bei und unterstützt die gemischte Verwendung mit [peers.tag](#peerstag) innerhalb desselben Endpunkts. Siehe [Zulässige WireGuard-IPs und Gegenstellenauswahl](/migration/#migrate-wireguard-allowed-ips).
 
 </Callout>
 
-Erlaubte IPs für WireGuard.
+Liste der IP-Präfixe, die zu dieser Gegenstelle geroutet und von ihr akzeptiert werden (CryptoKey Routing, Longest-Prefix-Match).
+
+- **Alle Gegenstellen lassen `allowed_ips` weg** (Upstream-kompatibler Modus): Die erste Gegenstelle erhält automatisch `0.0.0.0/0` und `::/0`, und nachfolgende Gegenstellen verwenden unabhängige Userspace-Gegenstellen-Stacks.
+- **Mindestens eine Gegenstelle gibt nicht leere `allowed_ips` an** (expliziter / gemischter Routing-Modus): Die erste Gegenstelle erhält keine impliziten Standardrouten mehr. Gegenstellen mit `allowed_ips` nehmen an der primären Tunnel-Routing-Tabelle teil (einschließlich Auslieferung an die Schnittstelle bei `system: true` und `preferred_by`-Abgleich); Gegenstellen, die `allowed_ips` weglassen, müssen ein nicht leeres `tag` setzen und fungieren als reine per Tag ausgewählte Ausgehend-Gegenstellen.
+- Eine Gegenstelle darf sowohl `allowed_ips` als auch `tag` angeben. Explizit leere Arrays (`allowed_ips: []`) oder `null` werden abgelehnt.
 
 #### peers.persistent_keepalive_interval
 
@@ -163,6 +197,18 @@ Standardmäßig wird die Anzahl der CPUs verwendet.
 <Callout type="info" title="Seit sing-box 1.15.0" />
 
 Erlaubt, dass der Endpunkt bei Bedarf getrennt wird.
+
+#### inner_domain_resolver
+
+Legt den DNS-Resolver fest, der zum Auflösen der Ziel-Domainnamen von Verbindungen verwendet wird, die durch den WireGuard-Tunnel laufen.
+
+Er wird auch zum Auflösen unaufgelöster Domain-Ziele verwendet, wenn dieser Endpunkt für die L3-Weiterleitung ausgewählt wird.
+
+Diese Option verwendet dasselbe Format wie [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Wenn nicht gesetzt, gelten die vorhandenen DNS-Routing-Regeln und der Standard-DNS.
+
+Diese Option hat keinen Einfluss auf die Auflösung der Adresse der WireGuard-Gegenstelle, die weiterhin `domain_resolver` aus den Dial-Feldern verwendet.
 
 ### UDP-NAT-Felder [#udp-nat-fields]
 
@@ -188,4 +234,44 @@ Die Verwendung findest du unter [Tag-Optionen](/configuration/shared/tag-options
 
 Das Tag des zu verwendenden Peers.
 
-Standardmäßig wird der erste Peer verwendet.
+Wenn alle Gegenstellen `allowed_ips` weglassen, wird beim Weglassen von `peer` standardmäßig über die erste Gegenstelle geroutet. Wenn explizite `allowed_ips` konfiguriert sind, routen einfache Ausgehend-Referenzen über die explizite `allowed_ips`-Tabelle des Endpunkts, während die Angabe von `peer` nicht-lokale Ziele dynamisch pro aufgelöster Ziel-IP routet (Datenverkehr an die eigenen aktiven Tunneladressen dieses Endpunkts wird weiterhin zuerst lokal verarbeitet):
+
+- Ziele, die in der Longest-Prefix-`allowed_ips`-Tabelle des Endpunkts der ausgewählten Gegenstelle zugeordnet sind, verwenden das primäre Tunnelgerät (einschließlich `system: true`).
+- Andere entfernte Ziele (nicht übereinstimmend oder einer anderen Gegenstelle zugeordnet) verwenden den unabhängigen Userspace-Stack dieser Gegenstelle.
+- Für Gegenstellen, die sowohl `allowed_ips` als auch `tag` konfigurieren, ist ihr unabhängiger Userspace-Stack auf **nur ausgehend** beschränkt (bei Bedarf verzögert erstellt; unaufgeforderte eingehende Verbindungen von Quell-IPs außerhalb von `allowed_ips` werden verworfen). Gegenstellen, die `allowed_ips` weglassen, behalten das bidirektionale Upstream-Verhalten des Gegenstellen-Stacks bei.
+- Unverbundene UDP-Zuordnungen routen jedes entfernte Datagramm pro Ziel über primäre und Gegenstellen-Sockets (Quellports können sich zwischen Stacks oder IP-Familien unterscheiden); das Schreiben an die eigenen lokalen Tunneladressen dieses Endpunkts über eine bestehende entfernte UDP-Zuordnung wird abgelehnt.
+
+### Eine Cloudflare-WARP-WireGuard-Konfiguration generieren
+
+Über die CLI lässt sich ein Cloudflare-WARP-Gerät registrieren und ein direkt nutzbarer JSON-Abschnitt für einen `wireguard`-Endpunkt ausgeben (setzt explizit `mtu: 1280` und den Standard-Gegenstellenport `2408`, lässt `allowed_ips` für den Standard-Routing-Modus weg und dekodiert `reserved`-Bytes aus `client_id`, sofern angegeben):
+
+```bash
+sing-box generate warp-wireguard --accept-tos
+```
+
+Für einen äußeren IPv6-Endpunkt (`-6`/`--ipv6`), eine WARP+-Lizenz (`--license <key>`) oder Cloudflare Zero Trust (`--jwt <token>`, schließt `--license` gegenseitig aus):
+
+```bash
+sing-box generate warp-wireguard -6 --accept-tos
+sing-box generate warp-wireguard --license <warp-plus-license> --accept-tos
+sing-box generate warp-wireguard --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Standardmäßig ist die Registrierung zustandslos. Mit `--account-file <path>` (unter Unix mit den Rechten `0600` und unter Windows mit einer geschützten DACL nur für den Eigentümer) werden Zugangsdaten dauerhaft gespeichert, um später die Konfiguration zu aktualisieren, Lizenzen zu binden, Schlüssel zu rotieren/den Tunnel zu wechseln (`--re-enroll`) oder das Cloud-Gerät abzumelden (`--delete`):
+
+```bash
+# Registrieren und Zugangsdaten speichern
+sing-box generate warp-wireguard --account-file warp.json --accept-tos
+
+# Gespeichertes Konto wiederverwenden, um die äußere Endpunktfamilie zu wechseln, WARP+ zu binden oder umzubenennen
+sing-box generate warp-wireguard --account-file warp.json -6
+sing-box generate warp-wireguard --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# WireGuard-Schlüssel rotieren (oder eine bestehende MASQUE-Kontodatei auf WireGuard umstellen)
+sing-box generate warp-wireguard --account-file warp.json --re-enroll
+
+# Gerät bei Cloudflare abmelden und lokale Kontodatei löschen
+sing-box generate warp-wireguard --account-file warp.json --delete
+```
+
+`stdout` enthält den privaten Endpunktschlüssel und `--account-file` zusätzlich das Cloudflare-Verwaltungs-Bearer-Token – beides vertraulich aufbewahren. Weist Cloudflare nur lokale IPv4- oder nur lokale IPv6-Adressen zu, meldet der Verbindungsaufbau über die nicht zugewiesene Adressfamilie im Userspace-Stack eine fehlende lokale Adresse.

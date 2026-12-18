@@ -21,7 +21,14 @@ title: Selector
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "default": "proxy-c",
+  "use_all_providers": false,
   "interrupt_exist_connections": false
 }
 ```
@@ -42,9 +49,23 @@ title: Selector
 
 </Callout>
 
-**必須**
-
 選択対象のアウトバウンドタグのリスト。
+
+#### providers
+
+選択する [プロバイダー](/configuration/provider/) タグのリストです。
+
+#### use_all_providers
+
+すべてのプロバイダーのアウトバウンドを含めます。デフォルトは `false` です。
+
+#### exclude
+
+`providers` ノードをフィルタリングする除外正規表現です。除外正規表現の優先度は包含正規表現よりも高くなります。
+
+#### include
+
+`providers` ノードをフィルタリングする包含正規表現です。
 
 #### default
 
@@ -54,7 +75,11 @@ title: Selector
 
 </Callout>
 
-デフォルトのアウトバウンドタグ。空の場合は最初のアウトバウンドが使用されます。
+起動時に選択するアウトバウンドです。プロバイダーのメンバーを指定する場合は、`provider-a/node-1` のように完全なタグを使用してください。そのプロバイダーはグループに属しており、メンバーは `include` および `exclude` フィルターを通過している必要があります。
+
+API経由で選択されたメンバー、または [キャッシュファイル](/configuration/experimental/cache-file/) から復元されたメンバーが利用可能な場合は、そちらが優先されます。それ以外の場合、セレクターは `default` を使用し、`default` が空の場合は最初のメンバーを使用します。すべてのプロバイダーの読み込み完了後も指定されたプロバイダーメンバーが見つからない場合、セレクターは警告をログに出力し、同じフォールバックを適用します。利用可能なメンバーがないグループは `Compatible` を使用します。
+
+起動後、プロバイダーの更新時にも現在の選択が利用可能な限り維持されます。明示的に選択したメンバーが再度現れた場合、その選択が再び有効になります。
 
 #### interrupt_exist_connections
 

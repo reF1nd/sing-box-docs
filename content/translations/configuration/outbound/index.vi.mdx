@@ -42,6 +42,7 @@ title: Đầu ra
 | `selector`     | [Selector](/configuration/outbound/selector/)         |
 | `urltest`      | [URLTest](/configuration/outbound/urltest/)           |
 | `naive`        | [NaiveProxy](/configuration/outbound/naive/)          |
+| `loadbalance`  | [LoadBalance](/configuration/outbound/loadbalance/)   |
 
 #### tag
 
@@ -51,4 +52,4 @@ Tag của outbound.
 
 #### Các outbound hỗ trợ kết nối IP [#outbounds-that-support-ip-connection]
 
-* `WireGuard`
+* `WireGuard` (ngừng hỗ trợ trong sing-box 1.11.0 và đã bị xóa trong sing-box 1.13.0; hãy dùng [Điểm cuối WireGuard](/configuration/endpoint/wireguard/) thay thế)

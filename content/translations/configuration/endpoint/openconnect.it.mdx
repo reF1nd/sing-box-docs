@@ -20,7 +20,10 @@ title: Client OpenConnect
   "type": "openconnect",
   "tag": "oc-client",
 
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // oppure {}
   "name": "",
 
   ... // Campi NAT UDP
@@ -130,11 +133,49 @@ Puoi omettere le parentesi dell’array JSON [] quando il contenuto è un solo e
 
 ### Campi [#fields]
 
+#### tcp_congestion_control
+
+Seleziona l'algoritmo di controllo della congestione per il mittente locale nello stack TCP Go interno di questo endpoint.
+
+Valori disponibili: `reno`, `cubic`, `bbr`. Omettendo il campo viene utilizzato il valore predefinito, BBR (in questo fork). I valori vuoti e `none` non sono supportati.
+
+Influisce solo sulle connessioni TCP terminate o avviate dallo stack TCP Go interno di questo endpoint. Non influisce sul TCP del kernel, sul TCP inoltrato a livello L3, su UDP o sul QUIC interno. L'impostazione influisce solo sui dati inviati da questo endpoint, come gli upload sulle connessioni TCP avviate attraverso il tunnel. Il ritmo dei dati ricevuti attraverso il tunnel è regolato dal mittente TCP remoto.
+
+Consentito sia con `system: false` sia con `system: true`, ma si applica solo alle connessioni gestite dallo stack TCP Go interno. L'abilitazione dell'interfaccia di sistema non fa sì che questa impostazione influisca sul TCP del kernel.
+
+Cambiare algoritmo non garantisce un throughput più elevato; eseguire test sul percorso di rete effettivo.
+
 #### system
 
 Usa un’interfaccia di sistema.
 
 Richiede privilegi e non deve entrare in conflitto con le interfacce di sistema esistenti.
+
+#### gso
+
+<Callout type="info">
+
+Supportato solo su Linux.
+
+</Callout>
+
+Tenta di abilitare il generic segmentation offload per l'interfaccia di sistema.
+
+Abilitato per impostazione predefinita quando `system` è `true`. Impostare su `false` per disabilitare.
+
+Questa opzione non ha effetto quando `system` è `false`.
+
+#### inner_domain_resolver
+
+Imposta il risolutore DNS utilizzato per i nomi di dominio di destinazione quando questo endpoint viene selezionato in uscita. Si applica a TCP e UDP.
+
+Viene utilizzato anche per risolvere le destinazioni di dominio non risolte quando questo endpoint viene selezionato per l'inoltro a livello L3.
+
+Questa opzione utilizza lo stesso formato di [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Quando non è impostata, si applicano le regole di routing DNS esistenti e il DNS predefinito. Le destinazioni IP non richiedono la risoluzione dei domini.
+
+Questa opzione non influisce sulla risoluzione dell'indirizzo del server VPN, che continua a utilizzare `domain_resolver` dai campi di connessione.
 
 #### name
 
@@ -635,6 +676,8 @@ In conflitto con `form_entries.value`.
 <Callout type="info" title="Da sing-box 1.15.0" />
 
 Consente di disconnettere l’endpoint quando necessario.
+
+Le connessioni in uscita attive e le query in corso da un [server DNS OpenConnect](/configuration/dns/server/openconnect/) che fa riferimento a questo endpoint mantengono lo stato attivo su richiesta (on-demand) e rinviano la sospensione fino all'inattività; gli aggiornamenti delle policy keep-idle si propagano anche ai risolutori del trasporto DNS associato.
 
 ### Campi NAT UDP [#udp-nat-fields]
 

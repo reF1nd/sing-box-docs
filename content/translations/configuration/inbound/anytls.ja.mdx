@@ -18,7 +18,17 @@ title: AnyTLS
     }
   ],
   "padding_scheme": [],
-  "tls": {}
+  "tls": {},
+  "fallback": {
+    "server": "127.0.0.1",
+    "server_port": 8080
+  },
+  "fallback_for_alpn": {
+    "http/1.1": {
+      "server": "127.0.0.1",
+      "server_port": 8081
+    }
+  }
 }
 ```
 
@@ -57,3 +67,21 @@ AnyTLSのパディングスキーム（行の配列）。
 #### tls
 
 TLS設定。[TLS](/configuration/shared/tls/#インバウンド)を参照してください。
+
+#### fallback
+
+<Callout type="error">
+
+GFWがHTTPレスポンスに基づいてAnyTLSサーバーを検出・ブロックしているという証拠はなく、サーバー上で標準のhttp/sポートを開くことの方がはるかに大きな特徴になります。
+
+</Callout>
+
+フォールバックサーバーの設定です。`fallback` と `fallback_for_alpn` が空の場合は無効になります。
+
+#### fallback_for_alpn
+
+指定したALPNに対するフォールバックサーバーの設定です。
+
+空でない場合、このテーブルに含まれないALPNによるTLSフォールバックリクエストは拒否されます。
+
+TLSが必要です。ALPNがネゴシエートされなかった場合は `fallback` が使用され、デフォルトのフォールバックが設定されていない場合、接続は拒否されます。元のリクエストデータは選択されたフォールバックサーバーへ転送されます。

@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ Değerler:
 Desteklenen alanlar:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ Desteklenen alanlar:
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 Desteklenmeyen alanlar:
@@ -277,9 +282,21 @@ ClientHello içinde sunucu adını göndermez.
 
 #### server_name
 
-`insecure` verilmediği sürece döndürülen sertifikalardaki ana bilgisayar adını doğrulamak için kullanılır.
+`certificate_server_name` veya `insecure` verilmediği sürece döndürülen sertifikalardaki ana makine adını doğrulamak için kullanılır.
 
 Ayrıca bir IP adresi olmadığı sürece sanal barındırmayı desteklemek için istemcinin el sıkışmasına da dâhil edilir.
+
+#### certificate_server_name
+
+<Callout type="info" title="sing-box 1.14.0 sürümünden itibaren" />
+
+**Yalnızca istemci**
+
+Döndürülen sertifikalardaki ana makine adını doğrulamak için kullanılan sunucu adını geçersiz kılar.
+
+`server_name` seçeneğinden farklı olarak bu seçenek ClientHello (SNI) içinde yer alan sunucu adını etkilemez.
+
+Boş bırakılırsa sertifika ana makine adı doğrulaması için `server_name` kullanılır.
 
 #### insecure
 
@@ -362,6 +379,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # Uzak sunucudan alınan sertifika için
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**Yalnızca istemci**
+
+Tüm DER kodlu sertifikanın onaltılık biçimde tek bir SHA-256 parmak izi.
+Büyük harf, küçük harf, iki nokta ayırıcıları ve baştaki/sondaki boşluklar kabul edilir.
+
+Eşleşen bir yaprak (leaf) sertifika; ana makine adı, geçerlilik süresi veya sistem güven zinciri denetlenmeden kabul edilir.
+Zincirdeki eşleşen bir CA sertifikası güven çapası olarak kullanılır; ardından yaprağın zinciri, ana makine adı, geçerlilik süresi ve sunucu kimlik doğrulama kullanımı doğrulanır.
+Sabitlenen CA, motor tarafından alınan zincirde yer almalıdır; sistem motorları işletim sistemi tarafından oluşturulan bir zincir sağlayabilir.
+
+`certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` ve etkin `reality` ile karşılıklı olarak dışlayıcıdır; birlikte yapılandırılmaları hataya yol açar.
+`insecure: true` ile birlikte kullanılabilir, ancak bu durum pin doğrulamasını atlamaz.
+Go TLS, uTLS, Apple/Windows TLS ve Apple HTTP motoru tarafından desteklenir.
+Go TLS ve uTLS ayrıca `disable_sni` ayarına izin verir; CA sabitlemeleri hedef ana makine adını doğrulamaya devam eder.
+
+Parmak izini şu komutla oluşturun:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

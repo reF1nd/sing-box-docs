@@ -126,16 +126,19 @@ title: Міграція
 - Для HTTP/2 скопіюйте значення `stream_receive_window` у `connection_receive_window`, потім зменште `stream_receive_window` удвічі.
 - Для QUIC перейменуйте `quic_session_receive_window` на `connection_receive_window`.
 
-### Міграція дозволених IP-адрес WireGuard [#migrate-wireguard-allowed-ips]
+### Дозволені IP та вибір пірів у WireGuard [#migrate-wireguard-allowed-ips]
 
-Починаючи з sing-box 1.15.0, вузли WireGuard вибираються за допомогою
-параметра тегу [peer](/configuration/endpoint/wireguard/#peer) замість `allowed_ips`.
+В upstream sing-box 1.15.0 піри WireGuard переходять на параметр тегу
+[peer](/configuration/endpoint/wireguard/#peer) і позначають `allowed_ips` як застарілий.
+У форку reF1nd **`peers[].allowed_ips` постійно зберігається без попередження про застарівання** і може поєднуватися з `peers[].tag` у тій самій кінцевій точці:
 
-Видаліть `allowed_ips` з вузлів. Щоб використовувати вузли, відмінні від першого,
-задайте для них `tag` і вкажіть параметр тегу `peer`.
+- Наявні конфігурації з явними `allowed_ips` для кількох пірів продовжують працювати без міграції.
+- Пропуск `allowed_ips` для всіх пірів відповідає поведінці upstream sing-box 1.15.0 (перший пір отримує `0.0.0.0/0` і `::/0`; інші піри вибираються через `tag`).
+- Для L3-мереж із кількома пірами та `system: true` (де кілька пірів звертаються до служб, прив'язаних до адреси інтерфейсу WireGuard, зі збереженням реальної тунельної IP-адреси джерела) зберігайте явні `allowed_ips` для цих пірів — міграція до режиму upstream із повністю опущеними `allowed_ips` і тегами маршрутизує всіх пірів, крім першого, через користувацькі стеки пірів замість системного інтерфейсу.
+- Ви можете додавати `tag` безпосередньо до пірів з `allowed_ips` (чий користувацький стек піра працює лише для вихідних з'єднань) та/або додавати в тій самій кінцевій точці вихідні піри лише з тегом без `allowed_ips`.
 
-<Tabs items={["Застаріло", "Після міграції"]}>
-<Tab value="Застаріло">
+<Tabs items={["Явні маршрути", "Сумісний з upstream вибір", "Змішана маршрутизація"]}>
+<Tab value="Явні маршрути">
 
 ```json
 {
@@ -143,14 +146,16 @@ title: Міграція
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -158,7 +163,7 @@ title: Міграція
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -167,7 +172,7 @@ title: Міграція
 ```
 
 </Tab>
-<Tab value="Після міграції">
+<Tab value="Сумісний з upstream вибір">
 
 ```json
 {
@@ -197,6 +202,60 @@ title: Міграція
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="Змішана маршрутизація">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

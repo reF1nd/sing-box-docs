@@ -17,7 +17,8 @@ title: SOCKS
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // немесе {}
 
   ... // Dial өрістері
 }
@@ -64,6 +65,20 @@ SOCKS5 құпиясөзі.
 UDP over TCP протоколының параметрлері.
 
 Толығырақ: [UDP over TCP](/configuration/shared/udp-over-tcp/).
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+Тек `version` мәні `4` болғанда әсер етеді. SOCKS4 домендік атауларды тасымалдауды қолдамайтындықтан, қосылмас бұрын домен жергілікті түрде анықталуы тиіс.
+
+</Callout>
+
+SOCKS4 арқылы бағытталған қосылымдардың домендік атауларын анықтауға арналған домен анықтауышын орнатады.
+
+Бұл параметр [domain_resolver](/configuration/shared/dial/#domain_resolver) параметрімен бірдей пішімді қолданады.
+
+Орнатылмаған кезде әдепкі DNS қолданылады.
 
 ### Dial өрістері [#dial-fields]
 

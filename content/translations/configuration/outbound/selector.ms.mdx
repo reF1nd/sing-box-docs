@@ -21,7 +21,14 @@ title: Selector
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "default": "proxy-c",
+  "use_all_providers": false,
   "interrupt_exist_connections": false
 }
 ```
@@ -42,9 +49,23 @@ Pemilih hanya boleh dikawal melalui [Clash API](/configuration/experimental/clas
 
 </Callout>
 
-**Wajib**
-
 Senarai tag outbound untuk dipilih.
+
+#### providers
+
+Senarai tag [Pembekal](/configuration/provider/) untuk dipilih.
+
+#### use_all_providers
+
+Sertakan keluar daripada semua pembekal. Lalai kepada `false`.
+
+#### exclude
+
+Ungkapan nalar pengecualian untuk menapis nod `providers`. Keutamaan ungkapan pengecualian lebih tinggi daripada ungkapan penyertaan.
+
+#### include
+
+Ungkapan nalar penyertaan untuk menapis nod `providers`.
 
 #### default
 
@@ -54,7 +75,11 @@ Senarai tag outbound untuk dipilih.
 
 </Callout>
 
-Tag outbound lalai. Outbound pertama akan digunakan jika kosong.
+Keluar yang dipilih semasa permulaan. Untuk ahli pembekal, gunakan tag penuhnya, seperti `provider-a/node-1`. Pembekal mesti tergolong dalam kumpulan dan ahli tersebut mesti melepasi penapis `include` dan `exclude`.
+
+Ahli yang dipilih melalui API atau dipulihkan daripada [fail cache](/configuration/experimental/cache-file/) diberi keutamaan apabila tersedia. Jika tidak, pemilih menggunakan `default`, atau ahli pertama jika `default` kosong. Jika ahli pembekal yang dikonfigurasikan masih tiada selepas semua pembekal dimuatkan, pemilih merekodkan amaran dan menggunakan fallback yang sama. Kumpulan tanpa ahli yang tersedia menggunakan `Compatible`.
+
+Selepas permulaan, kemas kini pembekal mengekalkan pilihan semasa selagi ia tersedia. Pilihan eksplisit berkuat kuasa semula jika ahlinya muncul kembali.
 
 #### interrupt_exist_connections
 

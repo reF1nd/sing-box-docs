@@ -4,7 +4,15 @@ title: Clash API
 
 <Callout type="info" title="Muutokset sing-box 1.15.0:ssa">
 
+- ➕ [external_ui_update_interval](#external_ui_update_interval)
 - ⚠️ [external_ui_download_detour](#external_ui_download_detour)
+
+</Callout>
+
+<Callout type="info" title="Muutokset sing-box 1.14.0:ssa">
+
+- ➕ [external_ui_http_client](#external_ui_http_client)
+- ⏳ [external_ui_download_detour](#external_ui_download_detour)
 
 </Callout>
 
@@ -35,7 +43,8 @@ title: Clash API
   "external_controller": "127.0.0.1:9090",
   "external_ui": "",
   "external_ui_download_url": "",
-  "external_ui_download_detour": "", // tai {}
+  "external_ui_http_client": "", // tai {}
+  "external_ui_update_interval": "",
   "secret": "",
   "default_mode": "",
   "access_control_allow_origin": [],
@@ -43,6 +52,7 @@ title: Clash API
 
   // Vanhentunut
 
+  "external_ui_download_detour": "", // tai {}
   "store_mode": false,
   "store_selected": false,
   "store_fakeip": false,
@@ -70,9 +80,10 @@ title: Clash API
 
 ```json
 {
-  "external_controller": "0.0.0.0:9090",
-  "external_ui": "dashboard"
-  // "external_ui_download_detour": "direct"
+  "external_controller": "127.0.0.1:9090",
+  "external_ui": "dashboard",
+  "external_ui_http_client": "my-http-client",
+  "secret": "replace-with-a-long-secret"
 }
 ```
 
@@ -82,6 +93,14 @@ title: Clash API
 <Callout type="info">
 
 Voit jättää JSON-taulukon `[]`-hakasulkeet pois, kun sisältö koostuu vain yhdestä kohteesta.
+
+</Callout>
+
+<Callout type="info" title="Havainnoitavuuden API">
+
+Kun [kokeellinen havainnoitavuus](/configuration/experimental/observability/) on käytössä, sen erillinen
+`/observability/v1`-HTTP-API liitetään tähän ohjaimeen ja suojataan
+samalla `secret`-arvolla.
 
 </Callout>
 
@@ -102,7 +121,34 @@ Ulkoisen käyttöliittymän ZIP-latausosoite; käytetään, jos määritetty `ex
 
 Jos kenttä on tyhjä, käytetään osoitetta `https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip`.
 
+#### external_ui_http_client
+
+<Callout type="info" title="sing-box 1.14.0:sta alkaen" />
+
+HTTP-asiakas ulkoisen käyttöliittymän lataamiseen.
+
+Katso lisätietoja kohdasta [HTTP-asiakkaan kentät](/configuration/shared/http-client/).
+
+Jos kenttä on tyhjä, käytetään oletusarvoista HTTP-asiakasta: [`route.default_http_client`](/configuration/route/#default_http_client)-asetuksen
+valitsemaa asiakasta tai ensimmäistä ylätason `http_clients`-merkintää, jos oletustunnistetta ei ole määritetty.
+
+Kun ulkoisen käyttöliittymän lataaminen on käytössä, asiakasmääritys vahvistetaan käynnistyksen yhteydessä, vaikka käyttöliittymätiedostot olisivat jo olemassa.
+Tätä kenttää ei voi yhdistää `external_ui_download_detour`-asetukseen.
+
+<Callout type="error" title="Implisiittinen oletus on vanhentunut sing-box 1.14.0:ssa">
+
+Jos asiakasta tai aiempaa lataus-detouria ei kumpaakaan ole määritetty, lataukset palaavat implisiittiseen HTTP-asiakkaaseen, joka käyttää oletuslähtevää.
+Tämä varatapa on vanhentunut sing-box 1.14.0:ssa ja poistetaan sing-box 1.16.0:ssa. Määritä `http_clients` tai aseta tämä kenttä nimenomaisesti.
+
+</Callout>
+
 #### external_ui_download_detour
+
+<Callout type="error" title="Vanhentunut sing-box 1.14.0:ssa">
+
+`external_ui_download_detour` on vanhentunut sing-box 1.14.0:ssa ja poistetaan sing-box 1.16.0:ssa; käytä sen sijaan `external_ui_http_client`-asetusta.
+
+</Callout>
 
 <Callout type="info" title="Muutokset sing-box 1.15.0:ssa">
 
@@ -112,7 +158,15 @@ Jos kenttä on tyhjä, käytetään osoitetta `https://github.com/MetaCubeX/Yacd
 
 Ulkoisen käyttöliittymän lataamiseen käytettävän outboundin tunniste.
 
-Jos kenttä on tyhjä, käytetään oletus-outboundia.
+#### external_ui_update_interval
+
+<Callout type="info" title="sing-box 1.15.0:sta alkaen" />
+
+Ulkoisen käyttöliittymän päivitysväli. Oletuksena pois käytöstä (jätä tämä kenttä pois tai aseta arvoon `0` / `0s` poistaaksesi automaattiset päivitykset käytöstä).
+
+Vähimmäisväli on yksi tunti.
+
+Kun `cache_file.enabled` on käytössä, `external_ui_download_url`-arvon muuttaminen aiheuttaa ulkoisen käyttöliittymän uudelleenlatauksen.
 
 #### secret
 

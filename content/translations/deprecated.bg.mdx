@@ -37,10 +37,12 @@ title: Списък на отхвърлените функции
 
 #### Опция `allowed_ips` за пиъри на WireGuard [#wireguard-allowed_ips-peer-option]
 
-Опцията `allowed_ips` в пиърите на крайната точка WireGuard е отхвърлена;
-вижте [Миграция](/migration/#migrate-wireguard-allowed-ips).
+<Callout type="info" title="Запазено в разклонението reF1nd">
 
-Старото поле ще бъде премахнато във версия sing-box 1.17.0.
+Оригиналният sing-box 1.15.0 отбеляза `peers[].allowed_ips` в крайните точки на WireGuard като остаряло за премахване в 1.17.0.
+Разклонението reF1nd запазва за постоянно `peers[].allowed_ips` (без предупреждение за остаряване) и позволява смесването му с `peers[].tag`; вижте [Разрешени IP адреси и избор на пиър в WireGuard](/migration/#migrate-wireguard-allowed-ips).
+
+</Callout>
 
 ## 1.14.10
 

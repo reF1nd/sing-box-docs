@@ -37,10 +37,12 @@ TUN `stack` पर्याय कालबाह्य आहे आणि sing
 
 #### WireGuard `allowed_ips` पीअर पर्याय [#wireguard-allowed_ips-peer-option]
 
-WireGuard एंडपॉइंट पीअरमधील `allowed_ips` पर्याय कालबाह्य आहे,
-[स्थलांतर](/migration/#migrate-wireguard-allowed-ips) पहा.
+<Callout type="info" title="reF1nd फोर्कमध्ये कायम ठेवलेले">
 
-जुने फील्ड sing-box 1.17.0 मध्ये काढून टाकले जाईल.
+अपस्ट्रीम sing-box 1.15.0 ने 1.17.0 मध्ये काढण्यासाठी WireGuard एंडपॉइंटमधील `peers[].allowed_ips` कालबाह्य घोषित केले आहे.
+reF1nd फोर्क `peers[].allowed_ips` कायमचे राखून ठेवतो (कोणत्याही कालबाह्यतेच्या चेतावणीशिवाय) आणि ते `peers[].tag` सोबत मिसळून वापरण्याची परवानगी देतो; [WireGuard अनुमत IP आणि पिअर निवड](/migration/#migrate-wireguard-allowed-ips) पहा.
+
+</Callout>
 
 ## 1.14.10
 

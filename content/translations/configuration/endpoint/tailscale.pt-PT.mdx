@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // ou {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // ou {}
 
   ... // Campos de marcação
 }
@@ -205,6 +208,10 @@ Ignora as regiões DERP fornecidas pelo servidor de coordenação.
 
 [Campos de marcação](/configuration/shared/dial/) utilizados para ligações diretas a outros nós.
 
+`wireguard_dialer.udp_gso` controla o GSO UDP para sockets diretos de pares (e sockets UDP de `wireguard_dialer.detour`), independentemente dos campos de marcação de nível superior.
+
+`wireguard_dialer.detour` entra em conflito com `listen_port` e `relay_server_port`.
+
 #### listen_port
 
 <Callout type="info" title="Desde o sing-box 1.14.0" />
@@ -221,6 +228,18 @@ A porta onde escutar ligações de retransmissão de entrada de outros nós do T
 
 Pontos finais estáticos a anunciar para o servidor de retransmissão.
 
+#### tcp_congestion_control
+
+Seleciona o controlador de congestionamento para o emissor local na pilha TCP Go interna deste ponto final.
+
+Valores disponíveis: `reno`, `cubic`, `bbr`. Omitir o campo usa a predefinição, BBR (neste fork). Valores vazios e `none` não são suportados.
+
+Afeta apenas ligações TCP terminadas ou iniciadas pela pilha TCP Go interna deste ponto final. Não afeta o TCP do kernel, o TCP reencaminhado em L3, o UDP nem o QUIC interno. Os pares podem selecionar algoritmos diferentes. A definição afeta apenas os dados enviados por este ponto final; por exemplo, quando este ponto final atua como nó de saída ou encaminhador de sub-rede, controla os dados TCP enviados de volta pela sua pilha interna aos pares da tailnet.
+
+Permitido tanto com `system_interface: false` como com `system_interface: true`, mas aplica-se apenas às ligações tratadas pela pilha TCP Go interna. Ativar a interface do sistema não faz com que esta definição afete o TCP do kernel.
+
+Alterar o algoritmo não garante uma maior taxa de transferência; teste no percurso de rede real.
+
 #### system_interface
 
 Cria uma interface TUN do sistema para o Tailscale.
@@ -228,6 +247,22 @@ Cria uma interface TUN do sistema para o Tailscale.
 #### system_interface_name
 
 Nome personalizado da interface TUN. Por predefinição, é utilizado `tailscale` (ou `utun` no macOS).
+
+#### system_interface_gso
+
+<Callout type="info">
+
+Suportado apenas em Linux.
+
+</Callout>
+
+Tenta ativar a descarga de segmentação genérica (GSO) para a interface do sistema.
+
+Ativado por predefinição quando `system_interface` é `true`. Defina como `false` para desativar.
+
+Esta opção não tem efeito quando `system_interface` é `false`.
+
+Esta opção controla a interface do sistema. Para os sockets UDP utilizados para alcançar pares, consulte `wireguard_dialer.udp_gso` ([Campos de marcação](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -300,11 +335,25 @@ Por predefinição, é utilizado `Taildrop`.
 
 Permite que o ponto final seja desligado quando necessário.
 
+As ligações de saída ativas (incluindo saídas derivadas da opção de etiqueta `exit_node`), as consultas em curso de um [servidor DNS Tailscale](/configuration/dns/server/tailscale/) que referencie este ponto final e os pedidos em curso de um [fornecedor de certificados Tailscale](/configuration/shared/certificate-provider/tailscale/) mantêm a atividade sob pedido e adiam a suspensão até ficar inativo. `ssh_server` e `taildrop_directory` não mantêm concessões permanentes enquanto estiverem inativos.
+
+#### inner_domain_resolver
+
+Define o resolvedor de DNS utilizado para resolver os nomes de domínio de destino das ligações que passam através do túnel Tailscale.
+
+Também é utilizado para resolver destinos de domínio não resolvidos quando este ponto final é selecionado para reencaminhamento L3.
+
+Esta opção utiliza o mesmo formato que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Quando não definida, aplicam-se as regras de encaminhamento DNS existentes e o DNS predefinido.
+
+Esta opção não afeta a resolução do endereço do plano de controlo, que continua a utilizar `domain_resolver` a partir dos campos de marcação.
+
 ### Campos de marcação
 
 <Callout type="info">
 
-Nos pontos finais Tailscale, os campos de marcação controlam apenas a forma como se liga ao plano de controlo e não têm qualquer relação com as ligações reais.
+Os Campos de marcação nos pontos finais Tailscale controlam apenas a forma como este se liga ao plano de controlo e não têm qualquer relação com as ligações reais. As ligações UDP diretas entre pares (incluindo `udp_gso`) são configuradas através de [wireguard_dialer](#wireguard_dialer).
 
 </Callout>
 

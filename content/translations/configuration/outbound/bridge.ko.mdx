@@ -30,7 +30,8 @@ TUN 또는 기타 L3 엔드포인트에서 [사전 매칭](/configuration/shared
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -71,3 +72,11 @@ Linux에서만 지원됩니다.
 Linux iproute2 규칙 시작 인덱스입니다.
 
 기본적으로 `100`이 사용됩니다.
+
+#### domain_resolver
+
+이 아웃바운드가 L3 포워딩용으로 선택될 때 해석되지 않은 도메인 대상을 해석하는 데 사용할 도메인 리졸버를 설정합니다.
+
+이 옵션은 [domain_resolver](/configuration/shared/dial/#domain_resolver)와 동일한 형식을 사용합니다.
+
+설정하지 않으면 기본 DNS가 사용됩니다.

@@ -16,7 +16,9 @@ title: Experimental
   "experimental": {
     "cache_file": {},
     "clash_api": {},
-    "v2ray_api": {}
+    "observability": {},
+    "v2ray_api": {},
+    "urltest_unified_delay": false
   }
 }
 ```
@@ -27,4 +29,9 @@ title: Experimental
 |---|---|
 | `cache_file` | [Fișier cache](/configuration/experimental/cache-file/) |
 | `clash_api` | [Clash API](/configuration/experimental/clash-api/) |
+| `observability` | [Observabilitate](/configuration/experimental/observability/) |
 | `v2ray_api` | [V2Ray API](/configuration/experimental/v2ray-api/) |
+
+#### urltest_unified_delay
+
+Când este activat, testele URL trimit o a doua cerere HTTP prin aceeași conexiune stabilită și raportează latența acesteia în loc să includă timpul de stabilire a negocierii inițiale (handshake) TCP/TLS.

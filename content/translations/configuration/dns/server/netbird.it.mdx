@@ -31,13 +31,15 @@ title: NetBird
 
 Il tag dell’[Endpoint NetBird](/configuration/endpoint/netbird/).
 
+Le query in corso da questo server DNS mantengono un lease di attività `on_demand` sull'endpoint referenziato, riattivandolo quando necessario (a meno che il dispositivo non sia in pausa) e posticipando la sospensione fino al completamento delle query attive.
+
 #### accept_default_resolvers
 
 Usa i server dei nomi senza domini di corrispondenza per le altre query.
 
 #### accept_search_domain
 
-Durante la risoluzione di un nome con una sola etichetta, prova in ordine ciascun dominio di ricerca.
+Prova ciascun dominio di ricerca in ordine durante la risoluzione di un nome a singola etichetta, seguendo la catena attiva di domini di ricerca annunciata da NetBird.
 
 ### Esempio [#example]
 

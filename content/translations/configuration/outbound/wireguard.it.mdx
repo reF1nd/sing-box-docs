@@ -2,9 +2,9 @@
 title: WireGuard
 ---
 
-<Callout type="error" title="Deprecato in sing-box 1.11.0">
+<Callout type="error" title="Rimosso in sing-box 1.13.0">
 
-L’outbound WireGuard è deprecato e verrà rimosso in sing-box 1.13.0, consulta [Migrazione](/migration/#migrate-wireguard-outbound-to-endpoint).
+L'uscita WireGuard è stata deprecata in sing-box 1.11.0 e rimossa in sing-box 1.13.0. Utilizzare invece [Endpoint WireGuard](/configuration/endpoint/wireguard/) (dove sono supportate opzioni come `gso`) e consultare [Migrazione](/migration/#migrate-wireguard-outbound-to-endpoint).
 
 </Callout>
 
@@ -90,7 +90,7 @@ Nome personalizzato dell’interfaccia di sistema.
 
 <Callout type="error" title="Deprecato in sing-box 1.11.0">
 
-GSO viene abilitato automaticamente quando disponibile.
+GSO viene abilitato automaticamente quando disponibile. L'uscita WireGuard è stata rimossa in sing-box 1.13.0; configurare invece `gso` su [Endpoint WireGuard](/configuration/endpoint/wireguard/).
 
 </Callout>
 

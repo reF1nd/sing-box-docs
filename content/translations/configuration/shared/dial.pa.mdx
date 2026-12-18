@@ -22,6 +22,7 @@ title: ਡਾਇਲ ਫ਼ੀਲਡ
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ➕ [tcp_keep_alive](#tcp_keep_alive)
 - ➕ [tcp_keep_alive_interval](#tcp_keep_alive_interval)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 - ➕ [bind_address_no_port](#bind_address_no_port)
 
 </Callout>
@@ -61,6 +62,8 @@ title: ਡਾਇਲ ਫ਼ੀਲਡ
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
 
   "domain_resolver": "", // ਜਾਂ {}
@@ -93,7 +96,7 @@ title: ਡਾਇਲ ਫ਼ੀਲਡ
 
 ਅੱਪਸਟ੍ਰੀਮ ਆਊਟਬਾਊਂਡ ਦਾ ਟੈਗ।
 
-ਜੇ ਸਮਰੱਥ ਹੋਵੇ, ਤਾਂ ਹੋਰ ਸਾਰੇ ਫ਼ੀਲਡ ਅਣਡਿੱਠ ਕੀਤੇ ਜਾਣਗੇ।
+ਜੇਕਰ ਸਮਰੱਥ ਹੈ, ਤਾਂ ਹੋਰ ਸਾਕਟ dial fields ਨੂੰ ਨਜ਼ਰਅੰਦਾਜ਼ ਕੀਤਾ ਜਾਂਦਾ ਹੈ। `udp_gso` ਹਾਲੇ ਵੀ ਇਸ outbound ਦੇ ਆਪਣੇ quic-go ਟ੍ਰਾਂਸਪੋਰਟ, Tailscale ਅਤੇ NetBird `wireguard_dialer` UDP detours, ਅਤੇ Tailcat UDP ਸਾਕਟਾਂ 'ਤੇ ਲਾਗੂ ਹੁੰਦਾ ਹੈ।
 
 #### bind_interface
 
@@ -204,6 +207,22 @@ TCP ਕੀਪ-ਅਲਾਈਵ ਸ਼ੁਰੂਆਤੀ ਮਿਆਦ।
 TCP ਕੀਪ-ਅਲਾਈਵ ਅੰਤਰਾਲ।
 
 ਡਿਫ਼ੌਲਟ ਤੌਰ 'ਤੇ `75s` ਵਰਤਿਆ ਜਾਵੇਗਾ।
+
+#### tcp_keep_alive_count
+
+TCP ਕੀਪ-ਅਲਾਈਵ ਪ੍ਰੋਬ ਗਿਣਤੀ।
+
+ਜੇਕਰ ਸੈੱਟ ਨਾ ਹੋਵੇ ਜਾਂ `0` 'ਤੇ ਸੈੱਟ ਹੋਵੇ ਤਾਂ ਸਿਸਟਮ ਡਿਫਾਲਟ ਵਰਤਦਾ ਹੈ।
+
+#### udp_gso
+
+quic-go ਆਧਾਰਿਤ QUIC ਟ੍ਰਾਂਸਪੋਰਟਾਂ, WireGuard ਐਂਡਪੁਆਇੰਟਾਂ, Tailscale ਅਤੇ NetBird `wireguard_dialer` ਸਾਕਟਾਂ, ਅਤੇ Tailcat UDP ਸਾਕਟਾਂ ਸਮੇਤ, ਇਸ outbound 'ਤੇ ਰਿਮੋਟਸ ਨੂੰ UDP ਭੇਜਣ ਲਈ Generic Segmentation Offload ਦੀ ਆਗਿਆ ਦਿਓ।
+
+ਇਸ ਖੇਤਰ ਨੂੰ ਛੱਡਣ ਜਾਂ ਇਸਨੂੰ `true` 'ਤੇ ਸੈੱਟ ਕਰਨ ਨਾਲ ਆਟੋਮੈਟਿਕ ਖੋਜ ਬਰਕਰਾਰ ਰਹਿੰਦੀ ਹੈ। ਇਸਨੂੰ `false` 'ਤੇ ਸੈੱਟ ਕਰਨ ਨਾਲ ਆਮ UDP ਬੈਚ ਭੇਜਣ ਅਤੇ ਪ੍ਰਾਪਤ ਕਰਨ ਨੂੰ ਬਰਕਰਾਰ ਰੱਖਦੇ ਹੋਏ ਸੈਂਡ ਸੈਗਮੈਂਟੇਸ਼ਨ ਅਸਮਰੱਥ ਹੋ ਜਾਂਦੀ ਹੈ। ਇਹ ਰਸੀਵ-ਸਾਈਡ GRO ਜਾਂ TUN `gso` ਵਿਕਲਪ ਨੂੰ ਕੰਟਰੋਲ ਨਹੀਂ ਕਰਦਾ। ਹੋਰ ਨੈੱਟਵਰਕਿੰਗ ਇੰਜਣਾਂ ਦੀ ਵਰਤੋਂ ਕਰਨ ਵਾਲੇ ਪ੍ਰੋਟੋਕੋਲ ਇਸ ਵਿਕਲਪ ਦੁਆਰਾ ਕੰਟਰੋਲ ਨਹੀਂ ਹੁੰਦੇ।
+
+ਪ੍ਰੋਸੈਸ ਸਟਾਰਟਅੱਪ 'ਤੇ ਪੜ੍ਹਿਆ ਜਾਣ ਵਾਲਾ `SING_BOX_DISABLE_GSO=true`, sing UDP, quic-go, WireGuard, Tailscale ਅਤੇ NetBird ਲਈ ਵਿਸ਼ਵ ਪੱਧਰ 'ਤੇ GSO ਨੂੰ ਅਸਮਰੱਥ ਕਰਦਾ ਹੈ। `QUIC_GO_DISABLE_GSO=true` ਸਿਰਫ਼ quic-go ਵਿੱਚ ਹੀ GSO ਨੂੰ ਅਸਮਰੱਥ ਕਰਨਾ ਜਾਰੀ ਰੱਖਦਾ ਹੈ। `udp_gso: true` ਇਹਨਾਂ ਪਾਬੰਦੀਆਂ ਜਾਂ ਪਲੇਟਫਾਰਮ ਸੀਮਾਵਾਂ ਨੂੰ override ਨਹੀਂ ਕਰ ਸਕਦਾ।
+
+`detour` ਨਾਲ, ਅਸਲ UDP ਸਾਕਟ ਬਣਾਉਣ ਵਾਲਾ ਅੱਪਸਟ੍ਰੀਮ outbound ਇਸਦੀ GSO ਨੀਤੀ ਨੂੰ ਕੰਟਰੋਲ ਕਰਦਾ ਹੈ। ਇਹ ਵਿਕਲਪ ਹਾਲੇ ਵੀ ਮੌਜੂਦਾ outbound ਦੇ ਆਪਣੇ quic-go ਟ੍ਰਾਂਸਪੋਰਟ ਜਾਂ Tailscale/NetBird `wireguard_dialer` UDP detour ਨੂੰ ਅਸਮਰੱਥ ਕਰ ਸਕਦਾ ਹੈ। Tailscale ਅਤੇ NetBird ਐਂਡਪੁਆਇੰਟਾਂ ਲਈ, ਸਿੱਧਾ peer UDP GSO ਸਿਰਫ਼ `wireguard_dialer.udp_gso` ਦੁਆਰਾ ਕੰਟਰੋਲ ਹੁੰਦਾ ਹੈ (ਉੱਚ-ਪੱਧਰੀ Dial Fields ਦੁਆਰਾ ਨਹੀਂ); Tailcat ਹਮੇਸ਼ਾ ਆਪਣੇ UDP ਸਾਕਟ ਸਿੱਧੇ ਬਣਾਉਂਦਾ ਹੈ, ਇਸਲਈ `detour` ਦੀ ਪਰਵਾਹ ਕੀਤੇ ਬਿਨਾਂ ਇਸਦਾ ਉੱਚ-ਪੱਧਰੀ `udp_gso` ਲਾਗੂ ਹੁੰਦਾ ਹੈ।
 
 #### udp_fragment
 

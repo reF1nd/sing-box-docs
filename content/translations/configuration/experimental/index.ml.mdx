@@ -16,7 +16,9 @@ title: പരീക്ഷണാത്മകം
   "experimental": {
     "cache_file": {},
     "clash_api": {},
-    "v2ray_api": {}
+    "observability": {},
+    "v2ray_api": {},
+    "urltest_unified_delay": false
   }
 }
 ```
@@ -27,4 +29,9 @@ title: പരീക്ഷണാത്മകം
 |---|---|
 | `cache_file` | [കാഷെ ഫയൽ](/configuration/experimental/cache-file/) |
 | `clash_api` | [Clash API](/configuration/experimental/clash-api/) |
+| `observability` | [നിരീക്ഷണക്ഷമത](/configuration/experimental/observability/) |
 | `v2ray_api` | [V2Ray API](/configuration/experimental/v2ray-api/) |
+
+#### urltest_unified_delay
+
+പ്രവർത്തനക്ഷമമാക്കുമ്പോൾ, URL ടെസ്റ്റുകൾ TCP/TLS ഹാൻഡ്‌ഷേക്ക് സജ്ജീകരണ സമയം ഉൾപ്പെടുത്തുന്നതിന് പകരം അതേ സ്ഥാപിത കണക്ഷനിലൂടെ രണ്ടാമതൊരു HTTP അഭ്യർത്ഥന അയച്ച് അതിന്റെ ലേറ്റൻസി റിപ്പോർട്ട് ചെയ്യുന്നു.

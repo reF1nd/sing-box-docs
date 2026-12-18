@@ -2,9 +2,9 @@
 title: WireGuard
 ---
 
-<Callout type="error" title="sing-box 1.11.0 में अप्रचलित">
+<Callout type="error" title="sing-box 1.13.0 में हटाया गया">
 
-WireGuard आउटबाउंड अप्रचलित है और sing-box 1.13.0 में हटा दिया जाएगा, [माइग्रेशन](/migration/#migrate-wireguard-outbound-to-endpoint) देखें।
+WireGuard आउटबाउंड को sing-box 1.11.0 में अप्रचलित किया गया था और sing-box 1.13.0 में हटा दिया गया। इसके बजाय [WireGuard एंडपॉइंट](/configuration/endpoint/wireguard/) का उपयोग करें (जहाँ `gso` जैसे विकल्प समर्थित हैं), और [माइग्रेशन](/migration/#migrate-wireguard-outbound-to-endpoint) देखें।
 
 </Callout>
 
@@ -90,7 +90,7 @@ WireGuard आउटबाउंड अप्रचलित है और sing-b
 
 <Callout type="error" title="sing-box 1.11.0 में अप्रचलित">
 
-उपलब्ध होने पर GSO अपने आप चालू हो जाएगा।
+उपलब्ध होने पर GSO स्वतः सक्षम होता है। WireGuard आउटबाउंड को sing-box 1.13.0 में हटा दिया गया था; इसके बजाय [WireGuard एंडपॉइंट](/configuration/endpoint/wireguard/) पर `gso` कॉन्फ़िगर करें।
 
 </Callout>
 

@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ title: URLTest
 
 </Callout>
 
-**חובה**
-
 רשימת ה-tags של ה-Outbounds לבדיקה.
+
+#### providers
+
+רשימת תגי [ספק](/configuration/provider/) לבחירה.
+
+#### exclude
+
+ביטוי רגולרי לאי-הכללה לסינון צמתי `providers`.
+
+#### include
+
+ביטוי רגולרי להכללה לסינון צמתי `providers`.
 
 #### url
 
@@ -57,6 +78,26 @@ title: URLTest
 #### idle_timeout
 
 הזמן הקצוב לחוסר פעילות. אם השדה ריק, ייעשה שימוש ב-`30m`.
+
+#### use_all_providers
+
+האם להשתמש בכל הספקים לצורך בדיקה. אם ריק, ייעשה שימוש ב-`false`.
+
+#### fallback
+
+תצורת בחירת גיבוי (fallback).
+
+כאשר אפשרות זו מופעלת, היוצא הזמין הראשון נבחר לפי סדר התצורה במקום לבחור את היוצא בעל ההשהיה הנמוכה ביותר.
+
+##### fallback.enabled
+
+הפעלת בחירת גיבוי.
+
+##### fallback.max_delay
+
+השהיה מרבית מקובלת (משך זמן, כגון `"1s"` או `"500ms"`).
+
+יוצא שההשהיה שלו חורגת מערך זה מדולג. אם כל הרכיבים היוצאים הזמינים חורגים מהערך, נבחר היוצא שדולג עם ההשהיה הנמוכה ביותר.
 
 #### interrupt_exist_connections
 

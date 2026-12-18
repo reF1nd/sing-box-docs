@@ -22,10 +22,13 @@ title: NetBird
   "relay_dialer": {},
   "wireguard_dialer": {},
   "listen_port": 0,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
   "name": "",
   "mtu": 1280,
   "on_demand": false,
+  "inner_domain_resolver": "", // ou {}
 
   ... // Champs UDP NAT
   ... // Champs de connexion
@@ -91,6 +94,8 @@ Le nœud de sortie appliqué automatiquement par le serveur de gestion est utili
 
 [Champs de connexion](/configuration/shared/dial/) utilisés pour les connexions directes vers les autres pairs.
 
+`wireguard_dialer.udp_gso` contrôle le UDP GSO pour les sockets directs entre pairs (et les sockets UDP `wireguard_dialer.detour`), indépendamment des champs de composition de premier niveau.
+
 #### listen_port
 
 Le port UDP d’écoute.
@@ -99,11 +104,39 @@ Un port est sélectionné automatiquement par défaut.
 
 Incompatible avec `wireguard_dialer.detour`.
 
+#### tcp_congestion_control
+
+Sélectionne l'algorithme de contrôle de congestion pour l'émetteur local dans la pile TCP Go interne de ce point de terminaison (y compris les sorties dérivées `exit_node`).
+
+Valeurs disponibles : `reno`, `cubic`, `bbr`. Omettre le champ utilise la valeur par défaut, BBR (dans cet embranchement). Les valeurs vides et `none` ne sont pas prises en charge.
+
+N'affecte que les connexions TCP terminées ou initiées par la pile TCP Go interne de ce point de terminaison. Cela n'affecte pas le TCP du noyau, le TCP acheminé au niveau L3, l'UDP ni le QUIC interne. Les pairs peuvent sélectionner différents algorithmes.
+
+Autorisé avec `system: false` ou `system: true`, mais ne s'applique qu'aux connexions gérées par la pile TCP Go interne. Activer l'interface système ne fait pas en sorte que ce paramètre affecte le TCP du noyau.
+
 #### system
 
 Utilise une interface système.
 
 Nécessite des privilèges et ne doit pas entrer en conflit avec des interfaces système existantes.
+
+Le trafic ciblant l'adresse de tunnel locale active propre au point de terminaison est traité localement (via le flux de bouclage/hôte) plutôt que d'être renvoyé dans le tunnel, et la propriété est révoquée en mode hors ligne ou suspendu. Les adresses et ports TCP/UDP du redirecteur DNS de NetBird continuent de passer par la pile de périphérique NetBird et ne sont pas détournés par l'auto-accès local ordinaire. Les associations UDP distantes non connectées ne peuvent pas répondre aux adresses de tunnel locales ordinaires (à l'exception du redirecteur DNS de NetBird), et l'auto-accès local direct ne maintient pas de baux d'activité distante en veille.
+
+#### gso
+
+<Callout type="info">
+
+Pris en charge uniquement sur Linux.
+
+</Callout>
+
+Tente d'activer le délestage de segmentation générique (GSO) pour l'interface système.
+
+Activé par défaut lorsque `system` vaut `true`. Définissez à `false` pour désactiver.
+
+Cette option n'a aucun effet lorsque `system` vaut `false`.
+
+Cela contrôle l'interface système. Pour les sockets UDP utilisés pour joindre les pairs, consultez `wireguard_dialer.udp_gso` ([Champs de composition](/configuration/shared/dial/#udp_gso)).
 
 #### name
 
@@ -121,6 +154,20 @@ MTU du tunnel.
 
 Autorise la déconnexion du point de terminaison lorsque c’est nécessaire.
 
+Les connexions sortantes actives (incluant les sorties dérivées d'option d'étiquette `exit_node`), les requêtes en cours d'un [serveur DNS NetBird](/configuration/dns/server/netbird/) référençant ce point de terminaison et le trafic de paquets actif reportent la suspension jusqu'à l'inactivité; la mise en pause de l'appareil ne force pas le réveil.
+
+#### inner_domain_resolver
+
+Définit le résolveur DNS utilisé pour résoudre les noms de domaine de destination des connexions passant par le tunnel NetBird.
+
+Il est également utilisé par la recherche de flux native de NetBird lors de la résolution des destinations de domaine non résolues pour l'acheminement L3 (une action `resolve` antérieure sans `route_only` conserve tout de même la priorité).
+
+Cette option utilise le même format que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Lorsque non défini, les règles de routage DNS existantes et le DNS par défaut s'appliquent.
+
+Cette option n'affecte pas la résolution d'adresse de gestion/plan de contrôle (qui continue d'utiliser `domain_resolver` des champs de composition) ni les requêtes DNS provenant des pairs.
+
 ### Champs UDP NAT [#udp-nat-fields]
 
 Voir [Champs UDP NAT](/configuration/shared/udp-nat/) pour plus de détails.
@@ -129,7 +176,7 @@ Voir [Champs UDP NAT](/configuration/shared/udp-nat/) pour plus de détails.
 
 <Callout type="info">
 
-Dans les points de terminaison NetBird, les champs de connexion contrôlent uniquement la manière de se connecter au plan de contrôle.
+Les champs de connexion (Dial Fields) dans les points de terminaison NetBird contrôlent la manière dont ils se connectent au plan de contrôle, et leur `domain_resolver` de premier niveau est également hérité par `relay_dialer` et `wireguard_dialer`, à moins que ces composeurs imbriqués ne spécifient leur propre `domain_resolver`. Les connexions UDP directes entre pairs (y compris `udp_gso`) sont configurées via [wireguard_dialer](#wireguard_dialer), et les connexions par relais via [relay_dialer](#relay_dialer). Les sockets sous-jacents pris en charge participent automatiquement à l'auto-contournement eBPF.
 
 </Callout>
 

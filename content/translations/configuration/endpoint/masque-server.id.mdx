@@ -16,6 +16,7 @@ Endpoint `masque-server` adalah server proxy IP melalui HTTP ([RFC 9484](https:/
   ... // Field Listen
 
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "",
@@ -28,7 +29,10 @@ Endpoint `masque-server` adalah server proxy IP melalui HTTP ([RFC 9484](https:/
   "path": "",
   "address": [],
   "advertise_routes": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // atau {}
   "name": "",
   "mtu": 1280,
 
@@ -59,6 +63,22 @@ Semua versi digunakan secara default.
 
 TLS wajib untuk `3`.
 
+#### h3_congestion_control
+
+Memilih pengendali kongesti pengirim lokal untuk koneksi HTTP/3. Hanya berlaku untuk HTTP/3.
+
+Nilai yang tersedia: `new_reno`, `cubic`, `bbr`, `none`.
+
+Mengabaikan bidang ini menggunakan BBR secara default baik di klien maupun server (di fork ini). BBR menggunakan profil Standard; parameter profil dan bandwidth tidak diekspos. Pengaturan ini hanya memengaruhi pengiriman lokal, sehingga kedua peer dapat memilih algoritma yang berbeda.
+
+Saat dikonfigurasi, `version` harus menyertakan `3`. Daftar versi default menyertakan `3`. Build tanpa dukungan QUIC menolak pengaturan ini.
+
+Field ini tidak mengubah fallback versi. Fallback klien tetap dikontrol oleh `disable_version_fallback`; pengaturan ini tidak berpengaruh setelah fallback ke HTTP/1 atau HTTP/2.
+
+`none` melewati jendela kongesti luar dan pacing hanya untuk paket QUIC DATAGRAM yang membawa lalu lintas IP. Aliran kontrol, handshake, dan kapsul andal tetap menggunakan kontrol kongesti normal. Fallback kapsul tetap tersedia saat DATAGRAM tidak didukung. Paket yang dikecualikan tetap mempertahankan pelacakan ACK/kehilangan paket, MTU jalur dan batas sumber daya, serta menggunakan Not-ECT.
+
+Sebelum menggunakan `none`, pastikan lalu lintas yang melewati tunnel memiliki kontrol kongesti yang sesuai atau deployment menyediakan manajemen lalu lintas yang memadai. UDP atau KCP saja tidak memastikan hal ini. Latensi yang lebih rendah tidak dijamin. Konfigurasikan kedua peer untuk mengecualikan kedua arah pengiriman.
+
 #### users
 
 Pengguna HTTP, diverifikasi melalui header `Authorization`.
@@ -69,6 +89,62 @@ Tidak diperlukan autentikasi jika kosong.
 
 Daftar prefiks IP dalam [address](#address) yang dicadangkan untuk pengguna.
 
+`users[].address` menggunakan skema prefiks CIDR `VPNServerUser` yang terpadu (menerima string CIDR tunggal atau daftar prefiks CIDR). Gunakan `/32` (IPv4) atau `/128` (IPv6) untuk mencadangkan alamat host tetap, atau prefiks CIDR bermasker yang lebih besar (seperti `/28`) untuk mencadangkan pool alamat khusus per pengguna. Tidak menyertakan `address` atau mengaturnya ke `[]` akan menggunakan pool dinamis bersama.
+
+- Mengatur `users[].address` memerlukan `username` yang tidak kosong. Beberapa entri yang berbagi `username` yang sama tidak boleh mendefinisikan daftar `address` yang bertentangan.
+- Setiap prefiks harus berupa prefiks jaringan bermasker yang valid (dengan bit host bernilai nol) yang berada di dalam pool `address` tingkat atas yang dikonfigurasi pada keluarga IP yang sama, dan harus mencakup setidaknya satu alamat yang dapat ditetapkan (tidak termasuk alamat server itu sendiri, alamat jaringan, dan alamat broadcast IPv4).
+- Pool alamat pengguna yang dicadangkan tidak boleh tumpang tindih antar pengguna.
+- Prefiks pengguna yang dicadangkan dikecualikan dari alokator dinamis bersama dan tidak dapat diklaim atau digunakan sebagai alamat sumber oleh sesi lain (termasuk melalui `advertise_routes`), bahkan saat pengguna pemiliknya sedang offline.
+- Saat pengguna memiliki pool yang dicadangkan untuk suatu keluarga IP, sesi untuk pengguna tersebut melakukan alokasi secara eksklusif dari pool pengguna tersebut; jika tidak ada alamat yang tersedia di semua keluarga yang dikonfigurasi (misalnya, reservasi `/32` atau `/128` sudah ditempati oleh sesi aktif), sesi baru ditolak dengan `503 Service Unavailable`. Dalam konfigurasi dual-stack, mencadangkan prefiks hanya untuk satu keluarga IP akan tetap menggunakan alokasi dinamis bersama untuk keluarga lainnya.
+- Saat klien mengirim `ADDRESS_REQUEST` RFC 9484 eksplisit untuk IP host (`/32` atau `/128`), server mengalihkan sesi ke IP tersebut jika dapat ditetapkan di dalam pool yang cocok, diizinkan untuk pengguna (berada di dalam pool pengguna itu sendiri saat dikonfigurasi untuk keluarga tersebut, atau di luar semua pool cadangan pengguna lain jika tidak), dan saat ini tidak ditempati oleh sesi lain; jika tidak, server menolak permintaan sesuai RFC 9484 sambil mempertahankan penetapan yang ada. Untuk sesi dinamis atau anonim, IP yang diminta klien dilepaskan kembali ke pool saat sesi ditutup alih-alih dicadangkan secara permanen.
+- Alokasi alamat aktif tetap terikat pada sesi pemiliknya dan hanya dilepaskan oleh sesi tersebut saat pergantian alamat atau pemutusan koneksi.
+
+Contoh potongan field (tambahkan field Listen dan TLS untuk konfigurasi yang dapat dijalankan):
+
+```json
+{
+  "type": "masque-server",
+  "address": [
+    "10.80.1.1/24",
+    "fd00::1/64"
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "password": "<password>",
+      "address": [
+        "10.80.1.8/32",
+        "fd00::8/128"
+      ]
+    },
+    {
+      "username": "bob",
+      "password": "<password>",
+      "address": [
+        "10.80.1.16/28"
+      ]
+    },
+    {
+      "username": "other",
+      "password": "<password>"
+    }
+  ]
+}
+```
+
+<Callout type="warn" title="Migrasi dari alamat IP polos lama">
+
+String IP polos di `users[].address` tidak lagi diterima; konversikan reservasi host tetap ke prefiks CIDR `/32` atau `/128`:
+
+| Nilai lama | Nilai CIDR baru |
+|---|---|
+| `"10.80.1.8"` | `"10.80.1.8/32"` |
+| `"fd00::8"` | `"fd00::8/128"` |
+| `["10.80.1.8", "fd00::8"]` | `["10.80.1.8/32", "fd00::8/128"]` |
+| Pool pengguna multi-alamat | Prefiks CIDR bermasker yang valid (misalnya `"10.80.1.16/28"`) |
+
+</Callout>
+
 #### users.allowed_routes
 
 Daftar prefiks IP yang boleh diiklankan pengguna ke server.
@@ -76,6 +152,8 @@ Daftar prefiks IP yang boleh diiklankan pengguna ke server.
 Rute yang diiklankan dibatasi pada prefiks ini, tidak termasuk jaringan terowongan.
 
 Secara default, tidak ada rute yang diiklankan yang diterima.
+
+Mengatur `users[].allowed_routes` memerlukan `username` yang tidak kosong, dan beberapa entri yang berbagi `username` yang sama tidak boleh mendefinisikan daftar `allowed_routes` tidak kosong yang bertentangan. Setiap entri harus berupa prefiks jaringan bermasker yang tidak sepenuhnya berada di dalam pool `address` server, dan rute yang diizinkan tidak boleh tumpang tindih antar pengguna yang berbeda. Prefiks supernet yang berisi jaringan tunnel diterima, dengan jaringan tunnel dikurangkan dari kumpulan yang diizinkan secara efektif; rute yang benar-benar diterima untuk suatu sesi adalah irisan antara rute yang diiklankan klien dan kumpulan efektif yang diizinkan untuk pengguna.
 
 #### tls
 
@@ -105,11 +183,51 @@ Lalu lintas dari klien ke tujuan lain akan ditolak.
 
 Semua alamat diiklankan secara default.
 
+#### tcp_congestion_control
+
+Memilih pengendali kongesti untuk pengirim lokal di stack TCP Go internal endpoint ini.
+
+Nilai yang tersedia: `reno`, `cubic`, `bbr`. Mengabaikan bidang ini menggunakan nilai default, BBR (di fork ini). Nilai kosong dan `none` tidak didukung.
+
+Hanya memengaruhi koneksi TCP yang diterminasi atau diinisiasi oleh stack TCP Go internal endpoint ini. Tidak memengaruhi TCP kernel, TCP yang diteruskan pada L3, UDP, atau QUIC bagian dalam. Peer dapat memilih algoritma yang berbeda; misalnya, konfigurasikan field ini di server untuk mengontrol data unduhan TCP yang dikirim oleh stack internalnya ke klien.
+
+Diizinkan baik dengan `system: false` maupun `system: true`, tetapi hanya berlaku untuk koneksi yang ditangani oleh stack TCP Go internal. Mengaktifkan antarmuka sistem tidak membuat pengaturan ini memengaruhi TCP kernel.
+
+Berlaku untuk HTTP/1, HTTP/2, dan HTTP/3, termasuk setelah fallback versi. Tidak memerlukan build dengan dukungan QUIC. Field ini independen dari `h3_congestion_control`, yang mengontrol kongesti HTTP/3 bagian luar, dan dapat dikombinasikan dengan nilainya yaitu `none`.
+
+Mengubah algoritma tidak menjamin throughput yang lebih tinggi; uji pada jalur jaringan yang sebenarnya.
+
 #### system
 
 Menggunakan antarmuka sistem.
 
 Memerlukan hak akses dan tidak boleh bertentangan dengan antarmuka sistem yang ada.
+
+#### gso
+
+<Callout type="info">
+
+Hanya didukung di Linux.
+
+</Callout>
+
+Mencoba mengaktifkan generic segmentation offload untuk antarmuka sistem.
+
+Diaktifkan secara default saat `system` bernilai `true`. Atur ke `false` untuk menonaktifkan.
+
+Opsi ini tidak berpengaruh saat `system` bernilai `false`.
+
+#### inner_domain_resolver
+
+Atur resolver DNS yang digunakan untuk nama domain tujuan saat endpoint ini dipilih sebagai keluar. Berlaku untuk TCP dan UDP.
+
+Opsi ini juga digunakan untuk meresolusi tujuan domain yang belum diresolusi saat endpoint ini dipilih untuk penerusan L3.
+
+Opsi ini menggunakan format yang sama dengan [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Jika tidak diatur, aturan perutean DNS yang ada dan DNS default akan berlaku. Tujuan IP tidak memerlukan resolusi domain.
+
+Resolver ini juga meresolusi nama domain di `target` pada jalur permintaan CONNECT-IP. Alamat yang diresolusi tetap tunduk pada `advertise_routes`.
 
 #### name
 
@@ -138,3 +256,12 @@ Lihat [Field QUIC](/configuration/shared/quic/) untuk detailnya.
 ### Field UDP NAT [#udp-nat-fields]
 
 Lihat [Field UDP NAT](/configuration/shared/udp-nat/) untuk detailnya.
+
+## Perutean (`preferred_by`)
+
+Saat direferensikan oleh aturan rute [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Hanya aktif setelah endpoint server dimulai.
+- Mencocokkan alamat IP yang saat ini ditetapkan ke sesi klien online dan rute aktif yang diiklankan oleh klien yang terhubung (mematuhi filter protokol TCP, UDP, dan ICMP; permintaan dengan jaringan yang tidak diketahui atau tidak ditentukan hanya cocok dengan rute protokol wildcard).
+- Tidak mencocokkan alamat tunnel milik server sendiri atau prefiks `users[].address` yang dicadangkan untuk pengguna offline, dan segera menghapus kecocokan saat sesi klien ditutup.
+- Tidak mencocokkan nama domain.

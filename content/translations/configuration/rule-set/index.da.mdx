@@ -56,6 +56,7 @@ Eksterne regelsæt caches, hvis `experimental.cache_file.enabled` er aktiveret.
   "type": "remote",
   "tag": "", // eller []
   "format": "source", // eller binary
+  "path": "",
   "url": "",
   "initial_path": "",
   "http_client": "", // eller {}
@@ -113,11 +114,9 @@ Format for regelsætfilen, `source` eller `binary`.
 
 Valgfrit, når `path` eller `url` bruger filtypen `json` eller `srs`.
 
-### Lokale felter [#local-fields]
-
 #### path
 
-**Påkrævet**
+**Påkrævet for lokale regelsæt**
 
 <Callout type="info">
 
@@ -126,6 +125,10 @@ Genindlæses automatisk, hvis filen ændres.
 </Callout>
 
 Filsti til regelsættet.
+
+For eksterne regelsæt gemmes downloadet indhold på denne sti, mens cachemetadata gemmes i `cache.db`. Når den er tom, gemmes selve indholdet i `cache.db`.
+
+Er i konflikt med `initial_path` for eksterne regelsæt.
 
 ### Eksterne felter [#remote-fields]
 
@@ -141,7 +144,9 @@ Download-URL til regelsættet.
 
 Filsti til indledende indhold for regelsættet.
 
-Bruges ved opstart, når der ikke findes et cachelagret regelsæt.
+Kræver regelsæt-caching i `cache.db`. Det læses kun én gang ved opstart, når der ikke er noget cachelagret regelsæt tilgængeligt, så opstart ikke blokeres af det første download. Regelsættet opdateres stadig i baggrunden umiddelbart efter opstart.
+
+Er i konflikt med `path`.
 
 #### http_client
 

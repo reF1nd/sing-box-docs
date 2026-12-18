@@ -18,8 +18,10 @@ Odhodna povezava `http` je odjemalec proxyja HTTP CONNECT.
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // Polja HTTP2 / Polja QUIC
@@ -77,11 +79,33 @@ Kadar je `3`, [Polja HTTP2](#http2-fields) nadomestijo [Polja QUIC](#quic-fields
 
 Onemogoči samodejni preklop na nižjo različico HTTP.
 
+#### h3_congestion_control
+
+Izbere krmilnik preobremenitve lokalnega pošiljatelja za povezave HTTP/3. Velja samo za HTTP/3.
+
+Razpoložljive vrednosti: `new_reno`, `cubic`, `bbr`. Posredniki HTTP ob zagonu zavrnejo `none`.
+
+Če polje izpustite, se privzeto uporabi BBR tako na odjemalcu kot na strežniku (v tem forku). BBR uporablja profil Standard; parametri profila in pasovne širine niso izpostavljeni. Nastavitev vpliva le na lokalno pošiljanje, zato lahko oba vrstnika izbereta različna algoritma.
+
+Ko je konfigurirano, mora biti `version` izrecno nastavljen na `3`. Gradnje brez podpore za QUIC to nastavitev zavrnejo.
+
+To polje ne spremeni preklopa na nižjo različico. Preklop odjemalca ostaja pod nadzorom `disable_version_fallback`; po preklopu na HTTP/1 ali HTTP/2 nastavitev nima učinka.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="Od različice sing-box 1.15.0" />
 
 Za kroženje povezav HTTP/2 in HTTP/3 glejte [Odjemalec HTTP](/configuration/shared/http-client/#connection_rotation_interval).
+
+#### udp_fast_open
+
+Pošilja pakete UDP prek `connect-udp` brez čakanja na odgovor posrednika. Privzeto onemogočeno.
+
+Tunel je pripravljen takoj, ko je zahteva poslana; odgovor se preveri asinhrono v ozadju znotraj časovne omejitve rokovanja. Zavrnjena ali časovno potekla zahteva (na primer `407` ali `405`) zapre tok in se pri nadaljnjih branjih ali pisanjih javi kot napaka povezave namesto napake vzpostavitve povezave. Preklop na nižjo različico ostane nespremenjen.
+
+Pri HTTP/3 odjemalec še vedno počaka na strežnikovo sporočilo SETTINGS, da izve, ali je mogoče uporabiti datagrame QUIC. Zgodnji datagrami QUIC se lahko zavržejo na strežnikih, ki ne shranjujejo datagramov v medpomnilnik za tokove zahtev, ki jih še niso sprejeli.
+
+Vpliva samo na `connect-udp`; TCP `CONNECT` vedno počaka na odgovor.
 
 #### tls
 

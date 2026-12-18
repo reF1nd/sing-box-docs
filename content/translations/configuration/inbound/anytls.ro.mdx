@@ -18,7 +18,17 @@ title: AnyTLS
     }
   ],
   "padding_scheme": [],
-  "tls": {}
+  "tls": {},
+  "fallback": {
+    "server": "127.0.0.1",
+    "server_port": 8080
+  },
+  "fallback_for_alpn": {
+    "http/1.1": {
+      "server": "127.0.0.1",
+      "server_port": 8081
+    }
+  }
 }
 ```
 
@@ -57,3 +67,23 @@ Schema de umplere implicită:
 #### tls
 
 Configurare TLS, consultați [TLS](/configuration/shared/tls/#inbound).
+
+#### fallback
+
+<Callout type="error">
+
+Nu există dovezi că GFW detectează și blochează serverele AnyTLS pe baza răspunsurilor HTTP, iar deschiderea portului standard http/s pe server este o amprentă mult mai mare.
+
+</Callout>
+
+Configurația serverului de rezervă. Dezactivat dacă `fallback` și `fallback_for_alpn` sunt goale.
+
+#### fallback_for_alpn
+
+Configurația serverului de rezervă pentru ALPN-ul specificat.
+
+Dacă nu este gol, cererile de rezervă TLS cu ALPN care nu se află în acest tabel vor fi respinse.
+
+Necesită TLS. Dacă nu este negociat niciun ALPN, se utilizează `fallback`; conexiunea este
+respinsă atunci când nu este configurat niciun server de rezervă implicit. Datele originale ale cererii sunt
+redirecționate către serverul de rezervă selectat.

@@ -53,6 +53,8 @@ Ví dụ:
 
 Hosts được định nghĩa sẵn.
 
+Mỗi mục ánh xạ một tên miền tới một hoặc nhiều địa chỉ IP, hoặc tới một tên miền khác (bí danh).
+
 Ví dụ:
 
 ```json
@@ -62,7 +64,8 @@ Ví dụ:
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

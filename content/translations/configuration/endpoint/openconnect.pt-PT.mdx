@@ -20,7 +20,10 @@ title: Cliente OpenConnect
   "type": "openconnect",
   "tag": "oc-client",
 
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // ou {}
   "name": "",
 
   ... // Campos de UDP NAT
@@ -130,11 +133,49 @@ Pode omitir os parênteses retos de array JSON [] quando o conteúdo tiver apena
 
 ### Campos [#fields]
 
+#### tcp_congestion_control
+
+Seleciona o controlador de congestionamento para o emissor local na pilha TCP Go interna deste ponto final.
+
+Valores disponíveis: `reno`, `cubic`, `bbr`. Omitir o campo usa a predefinição, BBR (neste fork). Valores vazios e `none` não são suportados.
+
+Afeta apenas ligações TCP terminadas ou iniciadas pela pilha TCP Go interna deste ponto final. Não afeta o TCP do kernel, o TCP reencaminhado em L3, o UDP nem o QUIC interno. A definição afeta apenas os dados enviados por este ponto final, tais como uploads em ligações TCP que este inicia através do túnel. Os dados recebidos através do túnel têm o seu ritmo controlado pelo emissor TCP remoto.
+
+Permitido tanto com `system: false` como com `system: true`, mas aplica-se apenas às ligações tratadas pela pilha TCP Go interna. Ativar a interface do sistema não faz com que esta definição afete o TCP do kernel.
+
+Alterar o algoritmo não garante uma maior taxa de transferência; teste no percurso de rede real.
+
 #### system
 
 Utiliza uma interface do sistema.
 
 Requer privilégios e não pode entrar em conflito com as interfaces do sistema existentes.
+
+#### gso
+
+<Callout type="info">
+
+Suportado apenas em Linux.
+
+</Callout>
+
+Tenta ativar a descarga de segmentação genérica (GSO) para a interface do sistema.
+
+Ativado por predefinição quando `system` é `true`. Defina como `false` para desativar.
+
+Esta opção não tem efeito quando `system` é `false`.
+
+#### inner_domain_resolver
+
+Define o resolvedor de DNS utilizado para nomes de domínio de destino quando este ponto final é selecionado como saída. Aplica-se a TCP e UDP.
+
+Também é utilizado para resolver destinos de domínio não resolvidos quando este ponto final é selecionado para reencaminhamento L3.
+
+Esta opção utiliza o mesmo formato que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Quando não definida, aplicam-se as regras de encaminhamento DNS existentes e o DNS predefinido. Os destinos IP não requerem resolução de domínio.
+
+Esta opção não afeta a resolução do endereço do servidor VPN, que continua a utilizar `domain_resolver` a partir dos campos de marcação.
 
 #### name
 
@@ -635,6 +676,8 @@ Entra em conflito com `form_entries.value`.
 <Callout type="info" title="Desde o sing-box 1.15.0" />
 
 Permite que o ponto final seja desligado quando necessário.
+
+As ligações de saída ativas e as consultas em curso de um [servidor DNS OpenConnect](/configuration/dns/server/openconnect/) que referencie este ponto final mantêm a atividade sob pedido e adiam a suspensão até ficar inativo; as atualizações da política keep-idle também se propagam aos resolvedores do transporte DNS associado.
 
 ### Campos de UDP NAT [#udp-nat-fields]
 

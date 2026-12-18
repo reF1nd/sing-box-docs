@@ -74,7 +74,7 @@ Glejte polja `route-options` spodaj.
 
 <Callout type="info">
 
-Podprto samo v sistemu Linux z omogočenim `auto_redirect`.
+TUN v sistemu Linux podpira obvod v jedru z omogočenim `auto_redirect`. [Vhod eBPF](/configuration/inbound/ebpf/) v sistemih Linux in Android lahko pred prestrezanjem uporabi tudi omejen nabor statičnih pravil obvoda.
 
 </Callout>
 
@@ -89,9 +89,7 @@ Podprto samo v sistemu Linux z omogočenim `auto_redirect`.
 
 `bypass` obide sing-box na ravni jedra za povezave `auto_redirect` pri predhodnem ujemanju.
 
-Za povezave brez `auto_redirect` in že vzpostavljene povezave je
-vedenje enako kot pri `route`, če je določeno `outbound`;
-sicer se pravilo preskoči.
+Ko povezava doseže običajno usmerjanje v uporabniškem prostoru, je vedenje enako kot pri `route`, če je naveden `outbound`; sicer bo pravilo preskočeno.
 
 #### outbound
 
@@ -103,8 +101,7 @@ sicer se pravilo preskoči.
 
 Oznaka ciljne odhodne povezave.
 
-Če ni določeno, se pravilo ujema samo pri [predhodnem ujemanju](/configuration/shared/pre-match/)
-iz `auto_redirect`, v drugih kontekstih pa bo preskočeno.
+Če ni navedeno, pravilo velja samo med [predhodnim ujemanjem](/configuration/shared/pre-match/) iz samodejne preusmeritve ali kadar ga [vhod eBPF](/configuration/inbound/ebpf/) lahko namesti v jedro, v drugih kontekstih pa bo preskočeno.
 
 #### Polja route-options [#route-options-fields-1]
 
@@ -137,7 +134,7 @@ Povezave, ki niso tun, in že vzpostavljene povezave se preprosto zaprejo.
 Za povezave TCP in UDP:
 
 - `default`: Odgovori s TCP RST za povezave TCP in ICMP port unreachable za pakete UDP.
-- `drop`: Zavrže pakete.
+- `drop`: Zavrže pakete. Ko jih prevede podatkovna ravnina TC [vhoda eBPF](/configuration/inbound/ebpf/#static-pre-match), izrecna pravila `drop` v jedru tiho zavržejo ujemajoča se ciljna vrata brez pošiljanja TCP RST ali napak ICMP.
 
 Za zahteve ICMP echo:
 

@@ -35,11 +35,12 @@ title: Snell
   "server": "127.0.0.1",
   "server_port": 1080,
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "userkey": "",
   "reuse": false,
   "network": "tcp",
   "mode": "",
+  "quic_proxy_mode": false,
 
   ... // Campos de marcación
 }
@@ -63,18 +64,17 @@ El puerto del servidor.
 
 **Obligatorio**
 
-La versión del protocolo Snell, `4` o `6`.
+La versión del protocolo Snell, una de `1` `2` `3` `4` `5` `6`.
 
-La versión `4` admite la ofuscación HTTP (`obfs_mode` / `obfs_host`); la versión `6`
-la sustituye por el modelado de tráfico (`mode`) y requiere una `psk` de 12 a 255
-bytes.
+| Versión | TCP | UDP |
+|---------|-----|-----|
+| 1, 2 | Sí | No |
+| 3 | Sí | UDP sobre TCP |
+| 4 | Sí | UDP sobre TCP |
+| 5 | Sí | QUIC Proxy para QUIC; UDP sobre TCP en caso contrario |
+| 6 | Sí | UDP sobre TCP; compatibilidad opcional con QUIC Proxy |
 
-<Callout type="info">
-
-Como no admitimos intencionadamente el modo proxy QUIC de Snell v5, el protocolo de red de v5
-es en la práctica idéntico al de v4, por lo que no se ofrece un servidor v4 ni un cliente v5 por separado.
-
-</Callout>
+Las versiones 4 y 5 utilizan el mismo protocolo de red TCP. La versión 5 solo añade QUIC Proxy Mode.
 
 #### psk
 
@@ -82,13 +82,17 @@ es en la práctica idéntico al de v4, por lo que no se ofrece un servidor v4 ni
 
 La clave precompartida.
 
+La versión 6 requiere una PSK de entre 12 y 255 bytes.
+
 #### userkey
 
 La clave de usuario, que se usa para autenticarse en un servidor multiusuario.
 
 #### reuse
 
-Activa la reutilización de conexiones (el comando `CONNECT` de Snell v2).
+Habilita la reutilización de conexiones.
+
+Solo compatible con la versión `4` o superior del protocolo Snell.
 
 #### network
 
@@ -96,19 +100,24 @@ Red activada
 
 `tcp` o `udp`.
 
-Ambas están activadas de forma predeterminada.
+TCP está habilitado de forma predeterminada para v1/v2. TCP y UDP están habilitados de forma predeterminada para
+v3-v6. UDP no se puede habilitar para v1/v2.
 
 #### obfs_mode
 
-**Solo versión 4**
+**Solo versión 1-5**
 
-Modo de ofuscación HTTP, `none` o `http`.
+Modo Simple-obfs. v1-v3 admiten `http` y `tls`; v4/v5 admiten `http`.
 
-Se usa `none` de forma predeterminada.
+Se utiliza `none` de forma predeterminada.
+
+TLS simple-obfs está limitado intencionadamente a la compatibilidad heredada con v1-v3 y no
+es compatible con v4/v5. Utilice un detour [ShadowTLS](/configuration/outbound/shadowtls/)
+cuando se requiera camuflaje TLS.
 
 #### obfs_host
 
-**Solo versión 4**
+**Solo versión 1-5**
 
 El encabezado HTTP `Host` que se envía cuando `obfs_mode` es `http`.
 
@@ -121,6 +130,18 @@ Se usa `bing.com` de forma predeterminada.
 Modo de modelado de tráfico: `default`, `unshaped` o `unsafe-raw`.
 
 Se usa `default` de forma predeterminada.
+
+#### quic_proxy_mode
+
+**Solo versión 6**
+
+Habilita el modo heredado QUIC Proxy Mode de Snell v5 para el tráfico QUIC manteniendo el resto del
+tráfico UDP en la ruta UDP sobre TCP de Snell v6.
+
+Deshabilitado de forma predeterminada. Esta es una opción de compatibilidad para clientes Surge que utilizan
+QUIC Proxy Mode con un nodo Snell v6, aunque el protocolo estándar Snell v6
+no admite ese modo. El servidor debe proporcionar el listener UDP correspondiente
+en el puerto de Snell.
 
 ### Campos de marcación
 

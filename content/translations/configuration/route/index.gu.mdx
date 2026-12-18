@@ -58,6 +58,7 @@ title: રૂટ
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // અથવા {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ tun હેઠળ રૂટિંગ લૂપ રોકવા માટે ડ�
 
 `process_name`, `process_path` અથવા `process_path_regex` નિયમો અસ્તિત્વમાં હોય ત્યારે પ્રોસેસ પાથ શોધ આપમેળે સક્ષમ થાય છે.
 
+Android CLI પર, સોકેટ UIDs પહેલા એપ્લિકેશન પેકેજોને ઓળખે છે. લોગિંગ અને પેકેજ/વપરાશકર્તા નિયમો
+ઓળખાયેલી એપ્લિકેશનો માટે procfs ફાઇલ-ડિસ્ક્રિપ્ટર સ્કેન ફરજિયાત કર્યા વિના આ ઓળખનો ઉપયોગ કરે છે;
+એક્ઝિક્યુટેબલ પાથ્સ ગેરહાજર હોઈ શકે છે. `process_name`, `process_path`, અથવા `process_path_regex` નો ઉપયોગ કરતા નિયમો
+હજુ પણ મેચિંગ માટે જરૂર પડે ત્યારે સંપૂર્ણ પાથ્સ રિઝોલ્વ કરે છે. પેકેજ મેપિંગ વિનાની મૂળ પ્રક્રિયાઓ
+શ્રેષ્ઠ-પ્રયાસ પાથ માહિતી માટે ટૂંકા ગાળાના સ્નેપશોટ્સનો ઉપયોગ કરે છે.
+
 #### find_neighbor
 
 <Callout type="info" title="sing-box 1.14.0 થી" />
@@ -187,7 +194,7 @@ tun હેઠળ રૂટિંગ લૂપ રોકવા માટે ડ�
 
 <Callout type="info" title="sing-box 1.14.0 થી" />
 
-રિમોટ રૂલ-સેટ દ્વારા વપરાતા ડિફૉલ્ટ [HTTP ક્લાયન્ટ](/configuration/shared/http-client/)નો ટૅગ.
+રિસોર્સ ડાઉનલોડ્સ માટે વપરાતા ડિફોલ્ટ [HTTP ક્લાયન્ટ](/configuration/shared/http-client/) નું ટેગ.
 
 ખાલી હોય અને `http_clients` વ્યાખ્યાયિત હોય તો પ્રથમ HTTP ક્લાયન્ટ વપરાય છે.
 
@@ -196,6 +203,17 @@ tun હેઠળ રૂટિંગ લૂપ રોકવા માટે ડ�
 વિગતો માટે [ડાયલ ફીલ્ડ](/configuration/shared/dial/#domain_resolver) જુઓ.
 
 `outbound.domain_resolver` દ્વારા ઓવરરાઇડ કરી શકાય છે.
+
+#### default_domain_match_strategy
+
+જ્યારે કોઈ નિયમ [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy) સેટ ન કરે ત્યારે ડોમેન રૂટ નિયમો (અને સોર્સ રૂલ-સેટ્સ) દ્વારા મેળ ખાતા હોસ્ટનેમને પસંદ કરવા માટેની ડિફોલ્ટ વ્યૂહરચના.
+
+ઉપલબ્ધ મૂલ્યો:
+
+- `as_is` / `prefer_sniffhost` (ડિફોલ્ટ): સ્નિફ કરેલા હોસ્ટનેમને પ્રાથમિકતા આપો, મૂળ ગંતવ્ય ડોમેન પર ફોલબેક થઈને.
+- `prefer_fqdn`: મૂળ ગંતવ્ય ડોમેનને પ્રાથમિકતા આપો, સ્નિફ કરેલા હોસ્ટનેમ પર ફોલબેક થઈને.
+
+`fqdn_only` અને `sniffhost_only` ને ફક્ત વ્યક્તિગત નિયમો પર જ મંજૂરી છે અને `default_domain_match_strategy` તરીકે તેનો ઉપયોગ કરી શકાતો નથી.
 
 #### default_network_strategy
 

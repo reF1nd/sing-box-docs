@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // alebo {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // alebo {}
 
   ... // Polia vytáčania
 }
@@ -204,6 +207,10 @@ Ignoruje regióny DERP poskytované koordinačným serverom.
 
 [Polia vytáčania](/configuration/shared/dial/) používané na priame spojenia s ostatnými uzlami.
 
+`wireguard_dialer.udp_gso` ovláda UDP GSO pre sokety priamych náprotivkov (a sokety UDP pre `wireguard_dialer.detour`), nezávisle od polí vytáčania najvyššej úrovne.
+
+`wireguard_dialer.detour` je v konflikte s `listen_port` a `relay_server_port`.
+
 #### listen_port
 
 <Callout type="info" title="Od sing-box 1.14.0" />
@@ -220,6 +227,18 @@ Port na počúvanie prichádzajúcich prenosových (relay) spojení od ostatnýc
 
 Statické koncové body oznamované pre prenosový server.
 
+#### tcp_congestion_control
+
+Vyberie algoritmus riadenia preťaženia pre lokálneho odosielateľa v internom Go TCP zásobníku tohto koncového bodu.
+
+Dostupné hodnoty: `reno`, `cubic`, `bbr`. Vynechanie poľa použije predvolenú hodnotu BBR (v tomto forku). Prázdne hodnoty a `none` nie sú podporované.
+
+Ovplyvňuje iba pripojenia TCP ukončené alebo iniciované interným Go TCP zásobníkom tohto koncového bodu. Neovplyvňuje TCP jadra, TCP preposielaný na vrstve L3, UDP ani vnútorný QUIC. Náprotivky môžu zvoliť rôzne algoritmy. Toto nastavenie ovplyvňuje iba dáta odosielané týmto koncovým bodom; napríklad keď tento koncový bod slúži ako výstupný uzol alebo smerovač podsiete, riadi dáta TCP odosielané jeho interným zásobníkom späť náprotivkom v sieti tailnet.
+
+Povolené pre `system_interface: false` aj `system_interface: true`, no vzťahuje sa iba na pripojenia spracúvané interným Go TCP zásobníkom. Zapnutie systémového rozhrania nespôsobí, že by toto nastavenie ovplyvňovalo TCP jadra.
+
+Zmena algoritmu nezaručuje vyššiu priepustnosť; otestujte to na skutočnej sieťovej trase.
+
 #### system_interface
 
 Vytvorí systémové rozhranie TUN pre Tailscale.
@@ -227,6 +246,22 @@ Vytvorí systémové rozhranie TUN pre Tailscale.
 #### system_interface_name
 
 Vlastný názov rozhrania TUN. Predvolene sa použije `tailscale` (alebo `utun` v macOS).
+
+#### system_interface_gso
+
+<Callout type="info">
+
+Podporované iba v Linuxe.
+
+</Callout>
+
+Pokúsi sa zapnúť generické odľahčenie segmentácie (generic segmentation offload) pre systémové rozhranie.
+
+Predvolene zapnuté, keď je `system_interface` nastavené na `true`. Nastavením na `false` sa vypne.
+
+Táto možnosť nemá žiadny účinok, keď je `system_interface` nastavené na `false`.
+
+Táto možnosť ovláda systémové rozhranie. Informácie o soketoch UDP používaných na spojenie s náprotivkami nájdete v položke `wireguard_dialer.udp_gso` ([Polia vytáčania](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ Predvolene sa používa `Taildrop`.
 
 Umožňuje v prípade potreby koncový bod odpojiť.
 
+Aktívne odchádzajúce pripojenia (vrátane odvodených odchádzajúcich pripojení z možnosti značky `exit_node`), prebiehajúce dotazy z [DNS servera Tailscale](/configuration/dns/server/tailscale/), ktorý odkazuje na tento koncový bod, a prebiehajúce požiadavky od [poskytovateľa certifikátov Tailscale](/configuration/shared/certificate-provider/tailscale/) udržiavajú aktivitu na požiadanie (on-demand) a odkladajú pozastavenie do dosiahnutia nečinnosti. `ssh_server` a `taildrop_directory` počas nečinnosti nedržia trvalé prenájmy (leases).
+
+#### inner_domain_resolver
+
+Nastaví DNS resolver používaný na preklad cieľových názvov domén pripojení prechádzajúcich cez tunel Tailscale.
+
+Používa sa tiež na preklad nepreložených doménových cieľov, keď je tento koncový bod vybraný na preposielanie na vrstve L3.
+
+Táto možnosť používa rovnaký formát ako [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Ak nie je nastavená, použijú sa existujúce pravidlá smerovania DNS a predvolené DNS.
+
+Táto možnosť neovplyvňuje preklad adries riadiacej roviny, ktorý naďalej používa `domain_resolver` z polí vytáčania.
+
 ### Polia vytáčania [#dial-fields]
 
 <Callout type="info">
 
-Polia vytáčania pri koncových bodoch Tailscale riadia iba spôsob pripojenia k riadiacej rovine (control plane) a nemajú žiadny vplyv na skutočné spojenia.
+Polia vytáčania v koncových bodoch Tailscale ovládajú iba spôsob pripojenia k riadiacej rovine a nemajú nič spoločné so skutočnými pripojeniami. Priame pripojenia UDP k náprotivkom (vrátane `udp_gso`) sa konfigurujú cez [wireguard_dialer](#wireguard_dialer).
 
 </Callout>
 

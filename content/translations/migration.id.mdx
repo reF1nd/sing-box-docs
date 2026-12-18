@@ -126,16 +126,18 @@ dan [`tls_fragment`](/configuration/route/rule_action/#tls_fragment).
 - Untuk HTTP/2, salin nilai `stream_receive_window` ke `connection_receive_window`, lalu bagi dua nilai `stream_receive_window`.
 - Untuk QUIC, ganti nama `quic_session_receive_window` menjadi `connection_receive_window`.
 
-### Migrasi IP yang diizinkan WireGuard [#migrate-wireguard-allowed-ips]
+### IP yang diizinkan dan pemilihan peer WireGuard [#migrate-wireguard-allowed-ips]
 
-Sejak sing-box 1.15.0, peer WireGuard dipilih dengan opsi tag
-[peer](/configuration/endpoint/wireguard/#peer) alih-alih `allowed_ips`.
+Di upstream sing-box 1.15.0, peer WireGuard beralih ke opsi tag [peer](/configuration/endpoint/wireguard/#peer) dan menghentikan penggunaan `allowed_ips`.
+Di fork reF1nd, **`peers[].allowed_ips` dipertahankan secara permanen tanpa peringatan deprecation** dan dapat digabungkan dengan `peers[].tag` dalam endpoint yang sama:
 
-Hapus `allowed_ips` dari peer. Untuk menggunakan peer selain yang pertama,
-atur `tag` pada peer tersebut dan tentukan opsi tag `peer`.
+- Konfigurasi `allowed_ips` multi-peer eksplisit yang ada tetap berfungsi tanpa migrasi.
+- Tidak menyertakan `allowed_ips` pada semua peer sesuai dengan perilaku upstream sing-box 1.15.0 (peer pertama mendapatkan `0.0.0.0/0` dan `::/0`; peer lain dipilih melalui `tag`).
+- Untuk jaringan L3 multi-peer `system: true` (di mana beberapa peer menjangkau layanan yang terikat pada alamat antarmuka WireGuard dengan IP sumber tunnel aslinya tetap dipertahankan), pertahankan `allowed_ips` eksplisit pada peer tersebut—bermigrasi ke mode tag upstream yang semuanya tidak disertakan akan merutekan peer non-pertama melalui stack peer userspace alih-alih antarmuka sistem.
+- Anda dapat menambahkan `tag` langsung ke peer dengan `allowed_ips` (yang stack peer userspace-nya khusus keluar) dan/atau menambahkan peer keluar murni berbasis tag yang tidak menyertakan `allowed_ips` dalam endpoint yang sama.
 
-<Tabs items={["Usang", "Setelah migrasi"]}>
-<Tab value="Usang">
+<Tabs items={["Rute eksplisit", "Pemilihan kompatibel upstream", "Perutean campuran"]}>
+<Tab value="Rute eksplisit">
 
 ```json
 {
@@ -143,14 +145,16 @@ atur `tag` pada peer tersebut dan tentukan opsi tag `peer`.
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -158,7 +162,7 @@ atur `tag` pada peer tersebut dan tentukan opsi tag `peer`.
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -167,7 +171,7 @@ atur `tag` pada peer tersebut dan tentukan opsi tag `peer`.
 ```
 
 </Tab>
-<Tab value="Setelah migrasi">
+<Tab value="Pemilihan kompatibel upstream">
 
 ```json
 {
@@ -197,6 +201,60 @@ atur `tag` pada peer tersebut dan tentukan opsi tag `peer`.
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="Perutean campuran">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

@@ -17,7 +17,8 @@ title: SOCKS
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // یا {}
 
   ... // فیلدهای Dial
 }
@@ -64,6 +65,20 @@ title: SOCKS
 تنظیمات پروتکل UDP over TCP.
 
 برای جزئیات [UDP Over TCP](/configuration/shared/udp-over-tcp/) را ببینید.
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+فقط هنگامی که `version` برابر با `4` باشد مؤثر است. SOCKS4 از انتقال نام دامنه پشتیبانی نمی‌کند، بنابراین دامنه باید پیش از اتصال به‌صورت محلی تحلیل شود.
+
+</Callout>
+
+تحلیل‌گر دامنه را برای تحلیل نام‌های دامنه اتصالاتی که از طریق SOCKS4 هدایت می‌شوند تنظیم می‌کند.
+
+این گزینه از همان قالب [domain_resolver](/configuration/shared/dial/#domain_resolver) استفاده می‌کند.
+
+در صورت تنظیم نشدن، از DNS پیش‌فرض استفاده می‌شود.
 
 ### فیلدهای Dial [#dial-fields]
 

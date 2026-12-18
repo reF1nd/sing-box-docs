@@ -12,6 +12,7 @@ title: HTTP
   ... // Listen alanları
   
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "admin",
@@ -42,6 +43,18 @@ Kullanılabilir değerler: `1`, `2`, `3`.
 Varsayılan olarak `1` ve `2` kullanılır.
 
 `3` için TLS gereklidir.
+
+#### h3_congestion_control
+
+HTTP/3 bağlantıları için yerel gönderici tıkanıklık denetleyicisini seçer. Yalnızca HTTP/3 için geçerlidir.
+
+Kullanılabilir değerler: `new_reno`, `cubic`, `bbr`. HTTP vekil sunucuları başlangıçta `none` değerini reddeder.
+
+Alanın belirtilmemesi hem istemcide hem de sunucuda varsayılan olarak BBR kullanır (bu fork'ta). BBR, Standard profilini kullanır; profil ve bant genişliği parametreleri dışa açılmaz. Bu ayar yalnızca yerel gönderimi etkiler, bu nedenle iki eş farklı algoritmalar seçebilir.
+
+Yapılandırıldığında `version` alanı `3` değerini içermelidir. Varsayılan sürüm listesi `3` değerini içermez; açıkça etkinleştirin. QUIC desteği olmayan derlemeler bu ayarı reddeder.
+
+Bu alan sürüm geri dönüşünü değiştirmez. İstemci geri dönüşü `disable_version_fallback` tarafından denetlenmeye devam eder; HTTP/1 veya HTTP/2 sürümüne geri dönüşten sonra bu ayarın etkisi yoktur.
 
 #### tls
 

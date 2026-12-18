@@ -74,7 +74,7 @@ Consulta els camps de `route-options` a continuació.
 
 <Callout type="info">
 
-Només compatible amb Linux amb `auto_redirect` activat.
+Linux TUN admet la derivació al nucli amb `auto_redirect` habilitat. L'[entrant eBPF](/configuration/inbound/ebpf/) a Linux i Android també pot aplicar un conjunt limitat de regles estàtiques de derivació abans de la intercepció.
 
 </Callout>
 
@@ -89,9 +89,7 @@ Només compatible amb Linux amb `auto_redirect` activat.
 
 `bypass` evita sing-box a nivell de nucli per a connexions `auto_redirect` en precoincidència.
 
-Per a connexions que no siguin `auto_redirect` i connexions ja establertes,
-si s’especifica `outbound`, el comportament és igual que `route`;
-en cas contrari, la regla s’omet.
+Quan una connexió arriba a l'encaminament ordinari a l'espai d'usuari, si s'especifica `outbound`, el comportament és el mateix que amb `route`; en cas contrari, s'ometrà la regla.
 
 #### outbound
 
@@ -103,8 +101,7 @@ Les [opcions d’etiqueta](/configuration/shared/tag-options/) són compatibles.
 
 Etiqueta de la sortida de destinació.
 
-Si no s’especifica, la regla només coincideix en [precoincidència](/configuration/shared/pre-match/)
-des d’`auto_redirect` i s’omet en altres contextos.
+Si no s'especifica, la regla només s'aplica durant la [coincidència prèvia](/configuration/shared/pre-match/) des de la redirecció automàtica o quan l'[entrant eBPF](/configuration/inbound/ebpf/) la pot instal·lar al nucli, i s'ometrà en altres contextos.
 
 #### Camps de route-options [#route-options-fields-1]
 
@@ -137,7 +134,7 @@ Les connexions que no siguin TUN i les connexions ja establertes simplement es t
 Per a connexions TCP i UDP:
 
 - `default`: Respon amb TCP RST per a connexions TCP i ICMP port unreachable per a paquets UDP.
-- `drop`: Descarta els paquets.
+- `drop`: Descarta els paquets. Quan les compila el pla de dades TC de l'[entrant eBPF](/configuration/inbound/ebpf/#static-pre-match), les regles explícites `drop` descarten silenciosament els ports de destinació coincidents al nucli sense enviar TCP RST ni errors ICMP.
 
 Per a peticions ICMP echo:
 

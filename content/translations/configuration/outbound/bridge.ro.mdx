@@ -36,7 +36,8 @@ nu pot fi rutate.
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -77,3 +78,12 @@ Acceptat doar pe Linux.
 Indexul de început al regulilor Linux iproute2.
 
 Implicit se folosește `100`.
+
+#### domain_resolver
+
+Setează rezolverul de domenii utilizat pentru a rezolva destinațiile de tip domeniu nerezolvate atunci când această
+ieșire este selectată pentru redirecționare L3.
+
+Această opțiune utilizează același format ca [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Când nu este setată, se utilizează DNS-ul implicit.

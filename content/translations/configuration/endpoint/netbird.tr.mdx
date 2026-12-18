@@ -22,10 +22,13 @@ title: NetBird
   "relay_dialer": {},
   "wireguard_dialer": {},
   "listen_port": 0,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
   "name": "",
   "mtu": 1280,
   "on_demand": false,
+  "inner_domain_resolver": "", // veya {}
 
   ... // UDP NAT alanları
   ... // Dial alanları
@@ -91,6 +94,8 @@ Aktarma (relay) sunucularına bağlanmak için kullanılan [Dial alanları](/con
 
 Diğer eşlerle doğrudan bağlantılar için kullanılan [Dial alanları](/configuration/shared/dial/).
 
+`wireguard_dialer.udp_gso`, üst düzey Dial Fields'tan bağımsız olarak doğrudan eş soketleri (ve `wireguard_dialer.detour` UDP soketleri) için UDP GSO'yu kontrol eder.
+
 #### listen_port
 
 Dinlenecek UDP bağlantı noktası.
@@ -99,11 +104,39 @@ Varsayılan olarak otomatik bir bağlantı noktası seçilir.
 
 `wireguard_dialer.detour` ile çakışır.
 
+#### tcp_congestion_control
+
+Bu uç noktanın dahili Go TCP yığınında (türetilmiş `exit_node` gidenleri dahil) yerel gönderici için tıkanıklık denetleyicisini (congestion controller) seçer.
+
+Kullanılabilir değerler: `reno`, `cubic`, `bbr`. Alanın boş bırakılması varsayılan olarak BBR değerini kullanır (bu fork'ta). Boş değerler ve `none` desteklenmez.
+
+Yalnızca bu uç noktanın dahili Go TCP yığını tarafından sonlandırılan veya başlatılan TCP bağlantılarını etkiler. Çekirdek TCP'sini, L3'te iletilen TCP'yi, UDP'yi veya iç QUIC'i etkilemez. Eşler (peers) farklı algoritmalar seçebilir.
+
+Hem `system: false` hem de `system: true` ile kullanılabilir, ancak yalnızca dahili Go TCP yığını tarafından işlenen bağlantılar için geçerlidir. Sistem arayüzünün etkinleştirilmesi bu ayarın çekirdek TCP'sini etkilemesini sağlamaz.
+
 #### system
 
 Sistem arayüzünü kullanır.
 
 Ayrıcalık gerektirir ve mevcut sistem arayüzleriyle çakışmamalıdır.
+
+Uç noktanın kendi etkin yerel tünel adresini hedefleyen trafik, tünel üzerinden geri gönderilmek yerine yerel olarak (loopback/host akışı üzerinden) işlenir ve çevrimdışı olunduğunda veya askıya alındığında sahiplik iptal edilir. NetBird'in DNS iletici (forwarder) TCP/UDP adresleri ve bağlantı noktaları NetBird cihaz yığını üzerinden geçmeye devam eder ve olağan yerel öz erişim tarafından ele geçirilmez. Uzak bağlantısız UDP ilişkilendirmeleri olağan yerel tünel adreslerine geri yazamaz (NetBird DNS ileticisi hariç) ve doğrudan yerel öz erişim boşta kalan uzak etkinlik kiralarını (lease) tutmaz.
+
+#### gso
+
+<Callout type="info">
+
+Yalnızca Linux üzerinde desteklenir.
+
+</Callout>
+
+Sistem arayüzü için Generic Segmentation Offload'u etkinleştirmeyi deneyin.
+
+`system` değeri `true` olduğunda varsayılan olarak etkindir. Devre dışı bırakmak için `false` olarak ayarlayın.
+
+`system` değeri `false` olduğunda bu seçeneğin hiçbir etkisi yoktur.
+
+Bu seçenek sistem arayüzünü kontrol eder. Eşlere ulaşmak için kullanılan UDP soketleri için `wireguard_dialer.udp_gso` ([Dial Fields](/configuration/shared/dial/#udp_gso)) bölümüne bakın.
 
 #### name
 
@@ -121,6 +154,20 @@ Varsayılan olarak `1280` kullanılır.
 
 Gerektiğinde uç nokta bağlantısının kesilmesine izin verir.
 
+Etkin giden bağlantılar (türetilmiş `exit_node` tag-option gidenleri dahil), bu uç noktaya başvuran bir [NetBird DNS sunucusundan](/configuration/dns/server/netbird/) gelen işlenmekte olan sorgular ve etkin paket trafiği, boşta kalana kadar askıya almayı erteler; cihaz duraklatması uyanmaya zorlamaz.
+
+#### inner_domain_resolver
+
+NetBird tünelinden geçen bağlantıların hedef alan adlarını çözümlemek için kullanılan DNS çözümleyicisini ayarlayın.
+
+Ayrıca L3 iletimi (forwarding) için çözümlenmemiş alan adı hedeflerini çözümlerken NetBird'in yerel akış araması tarafından da kullanılır (`route_only` içermeyen daha önceki bir `resolve` eylemi yine önceliklidir).
+
+Bu seçenek [domain_resolver](/configuration/shared/dial/#domain_resolver) ile aynı biçimi kullanır.
+
+Ayarlanmadığında mevcut DNS yönlendirme kuralları ve varsayılan DNS uygulanır.
+
+Bu seçenek yönetim/kontrol düzlemi adres çözümlemesini (arama alanlarındaki `domain_resolver` değerini kullanmaya devam eder) veya eşlerden (peers) gelen DNS isteklerini etkilemez.
+
 ### UDP NAT alanları [#udp-nat-fields]
 
 Ayrıntılar için [UDP NAT alanları](/configuration/shared/udp-nat/) bölümüne bakın.
@@ -129,7 +176,7 @@ Ayrıntılar için [UDP NAT alanları](/configuration/shared/udp-nat/) bölümü
 
 <Callout type="info">
 
-NetBird uç noktalarındaki Dial alanları yalnızca denetim düzlemine nasıl bağlanılacağını denetler.
+NetBird uç noktalarındaki Dial Fields, kontrol düzlemine nasıl bağlanılacağını kontrol eder ve en üst düzeydeki `domain_resolver` ayarı, iç içe geçmiş dialer'lar kendi `domain_resolver` ayarını belirtmediği sürece `relay_dialer` ve `wireguard_dialer` tarafından da miras alınır. Doğrudan eş UDP bağlantıları (`udp_gso` dahil) [wireguard_dialer](#wireguard_dialer) üzerinden, aktarmalı (relay) bağlantılar ise [relay_dialer](#relay_dialer) üzerinden yapılandırılır. Desteklenen underlay soketleri otomatik olarak eBPF self-bypass mekanizmasına katılır.
 
 </Callout>
 

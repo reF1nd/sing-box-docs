@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // nebo {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // nebo {}
 
   ... // Pole vytáčení
 }
@@ -204,6 +207,10 @@ Ignoruje regiony DERP poskytované koordinačním serverem.
 
 [Pole vytáčení](/configuration/shared/dial/) používaná pro přímá spojení s ostatními uzly.
 
+`wireguard_dialer.udp_gso` řídí UDP GSO pro přímé sokety protějšků (a UDP sokety `wireguard_dialer.detour`), nezávisle na polích vytáčení nejvyšší úrovně.
+
+`wireguard_dialer.detour` je v konfliktu s `listen_port` a `relay_server_port`.
+
 #### listen_port
 
 <Callout type="info" title="Od sing-box 1.14.0" />
@@ -220,6 +227,18 @@ Port pro naslouchání příchozích přenosových (relay) spojení od ostatníc
 
 Statické koncové body oznamované pro přenosový server.
 
+#### tcp_congestion_control
+
+Vybere algoritmus řízení zahlcení pro lokálního odesílatele v interním Go TCP zásobníku tohoto koncového bodu.
+
+Dostupné hodnoty: `reno`, `cubic`, `bbr`. Vynechání pole použije výchozí hodnotu BBR (v tomto forku). Prázdné hodnoty a `none` nejsou podporovány.
+
+Ovlivňuje pouze TCP připojení ukončená nebo zahájená interním Go TCP zásobníkem tohoto koncového bodu. Neovlivňuje TCP v jádře, TCP předávané na L3, UDP ani vnitřní QUIC. Protějšky mohou zvolit různé algoritmy. Nastavení ovlivňuje pouze data odesílaná tímto koncovým bodem; například když tento koncový bod slouží jako výstupní uzel nebo směrovač podsítě, řídí TCP data odesílaná jeho interním zásobníkem zpět protějškům v tailnetu.
+
+Povoleno s `system_interface: false` i `system_interface: true`, ale platí pouze pro připojení zpracovávaná interním Go TCP zásobníkem. Povolení systémového rozhraní nezpůsobí, že by toto nastavení ovlivňovalo TCP v jádře.
+
+Změna algoritmu nezaručuje vyšší propustnost; otestujte na skutečné síťové trase.
+
 #### system_interface
 
 Vytvoří systémové rozhraní TUN pro Tailscale.
@@ -227,6 +246,22 @@ Vytvoří systémové rozhraní TUN pro Tailscale.
 #### system_interface_name
 
 Vlastní název rozhraní TUN. Ve výchozím stavu se použije `tailscale` (nebo `utun` v macOS).
+
+#### system_interface_gso
+
+<Callout type="info">
+
+Podporováno pouze v Linuxu.
+
+</Callout>
+
+Pokusí se povolit obecné odlehčení segmentace (GSO) pro systémové rozhraní.
+
+Ve výchozím nastavení je povoleno, pokud je `system_interface` nastaveno na `true`. Pro zakázání nastavte na `false`.
+
+Tato volba nemá žádný účinek, pokud je `system_interface` nastaveno na `false`.
+
+Tato volba řídí systémové rozhraní. Pro UDP sokety používané ke spojení s protějšky viz `wireguard_dialer.udp_gso` ([Pole vytáčení](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ Ve výchozím stavu se používá `Taildrop`.
 
 Umožňuje v případě potřeby koncový bod odpojit.
 
+Aktivní odchozí připojení (včetně odvozených odchozích z možnosti značky `exit_node`), probíhající dotazy ze [serveru DNS Tailscale](/configuration/dns/server/tailscale/) odkazujícího na tento koncový bod a probíhající požadavky z [poskytovatele certifikátů Tailscale](/configuration/shared/certificate-provider/tailscale/) udržují aktivitu na vyžádání a odkládají pozastavení až do nečinnosti. `ssh_server` a `taildrop_directory` při nečinnosti nedrží trvalé pronájmy.
+
+#### inner_domain_resolver
+
+Nastaví DNS resolver používaný k překladu cílových názvů domén připojení procházejících tunelem Tailscale.
+
+Používá se také k překladu dosud nepřeložených doménových cílů, když je tento koncový bod vybrán pro předávání na L3.
+
+Tato volba používá stejný formát jako [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Pokud není nastavena, použijí se stávající pravidla směrování DNS a výchozí DNS.
+
+Tato volba neovlivňuje překlad adresy řídicí roviny, který nadále používá `domain_resolver` z polí vytáčení.
+
 ### Pole vytáčení [#dial-fields]
 
 <Callout type="info">
 
-Pole vytáčení u koncových bodů Tailscale řídí pouze způsob připojení k řídicí rovině (control plane) a nemají žádný vliv na skutečná spojení.
+Pole vytáčení v koncových bodech Tailscale řídí pouze způsob připojení k řídicí rovině a nemají nic společného se skutečnými připojeními. Přímá UDP připojení protějšků (včetně `udp_gso`) se konfigurují pomocí [wireguard_dialer](#wireguard_dialer).
 
 </Callout>
 

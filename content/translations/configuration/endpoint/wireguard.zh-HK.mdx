@@ -5,7 +5,7 @@ title: WireGuard
 <Callout type="info" title="sing-box 1.15.0 中的更改">
 
 - ➕ [peers.tag](#peerstag)
-- ⏳ [peers.allowed_ips](#peersallowed_ips)
+- ➕ [peers.allowed_ips](#peersallowed_ips) （於 reF1nd 分支中保留並支援與對等方標籤混用）
 - ➕ [on_demand](#on_demand)
 - ➕ [標籤選項](#tag-options)
 
@@ -26,24 +26,24 @@ title: WireGuard
   "type": "wireguard",
   "tag": "wg-ep",
 
+  // "tcp_congestion_control": "bbr",
   "system": false,
   "name": "",
+  "gso": false,
   "mtu": 1408,
   "address": [],
   "private_key": "",
   "listen_port": 10000,
   "peers": [
     {
-      "tag": "",
+      "tag": "peer-a",
       "address": "127.0.0.1",
       "port": 10001,
       "public_key": "",
       "pre_shared_key": "",
+      "allowed_ips": ["10.1.0.0/16"],
       "persistent_keepalive_interval": 0,
-      "reserved": [0, 0, 0],
-
-      // 已棄用
-      "allowed_ips": []
+      "reserved": [0, 0, 0]
     }
   ],
 
@@ -51,6 +51,7 @@ title: WireGuard
 
   "workers": 0,
   "on_demand": false,
+  "inner_domain_resolver": "", // 或 {}
 
   ... // 撥號欄位
 }
@@ -64,15 +65,45 @@ title: WireGuard
 
 ### 欄位
 
+#### tcp_congestion_control
+
+選擇此端點內部 Go TCP 堆疊中本端傳送方的擁塞控制演算法。
+
+可用值：`reno`、`cubic`、`bbr`。省略此欄位將使用預設值 BBR（於此分支版本中）。不支援空值及 `none`。
+
+僅影響由此端點內部 Go TCP 堆疊終結或發起的 TCP 連線，不會影響核心 TCP、在 L3 轉發的 TCP、UDP 或內層 QUIC。對端可選擇不同演算法。此設定僅影響此端點傳送的資料：包括經隧道發起的 TCP 連線中的上載資料，以及當對端經由此端點路由流量時，內部堆疊傳回至該等對端的 TCP 資料。
+
+無論是 `system: false` 還是 `system: true` 皆可設定，但僅適用於由內部 Go TCP 堆疊處理的連線。啟用系統介面不會使此設定影響核心 TCP。
+
+更換演算法不保證能提高吞吐量；請在實際網絡路徑上進行測試。
+
 #### system
 
 使用系統介面。
 
 需要特權，且不能與現有的系統介面衝突。
 
+對於多個對等方需要直接存取繫結於此端點 WireGuard 介面位址之服務的多對等方 L3 網絡（並保留每個對等方的真實隧道來源 IP），請為這些對等方設定顯式 `peers[].allowed_ips`，讓符合的入站封包直接交付至系統介面，而非重新導向至使用者空間對等方堆疊。
+
 #### name
 
 系統介面的自訂介面名稱。
+
+#### gso
+
+<Callout type="info">
+
+僅支援 Linux。
+
+</Callout>
+
+嘗試為系統介面啟用通用分段卸載（GSO）。
+
+當 `system` 為 `true` 時，預設啟用。設為 `false` 可停用。
+
+當 `system` 為 `false` 時，此選項不生效。
+
+此選項控制系統介面。關於用於連線至對端的 UDP socket，請參閱 [撥號欄位](/configuration/shared/dial/#udp_gso) 中的 `udp_gso`。
 
 #### mtu
 
@@ -109,9 +140,9 @@ WireGuard 對等端列表。
 
 <Callout type="info" title="自 sing-box 1.15.0 起" />
 
-對等端的標籤。
+對等方的標籤，供[標籤選項](#tag-options)（`peer`）在出站引用中顯式選取對等方。
 
-與 `allowed_ips` 衝突。
+存在時必須為非空，且在端點內唯一。可與 [peers.allowed_ips](#peersallowed_ips) 一併設定。在顯式路由模式下（當任何對等方指定 `allowed_ips` 時），省略 `allowed_ips` 的對等方必須設定非空 `tag`。
 
 #### peers.address
 
@@ -133,13 +164,17 @@ WireGuard 對等端預共用密鑰。
 
 #### peers.allowed_ips
 
-<Callout type="error" title="已在 sing-box 1.15.0 中棄用">
+<Callout type="info" title="於 reF1nd 分支中保留">
 
-`allowed_ips` 已棄用，並將在 sing-box 1.17.0 中移除，請參閱[遷移指南](/migration/#migrate-wireguard-allowed-ips)。
+與上游 sing-box 1.15.0（棄用 `allowed_ips` 並將於 1.17.0 中移除）不同，reF1nd 分支永久保留 `peers[].allowed_ips` 且不輸出棄用警告，並支援在同一端點內與 [peers.tag](#peerstag) 混合使用。請參閱 [WireGuard 允許的 IP 與對等方選擇](/migration/#migrate-wireguard-allowed-ips)。
 
 </Callout>
 
-WireGuard 允許的 IP。
+路由至及接受自此對等方的 IP 前綴清單（CryptoKey Routing，最長前綴匹配）。
+
+- **所有對等方均省略 `allowed_ips`**（上游相容模式）：第一個對等方會自動獲得 `0.0.0.0/0` 與 `::/0`，後續對等方則使用獨立的使用者空間對等方堆疊。
+- **任何對等方指定非空 `allowed_ips`**（顯式／混合路由模式）：第一個對等方不再獲得隱式預設路由。設定了 `allowed_ips` 的對等方會參與主隧道路由表（包括 `system: true` 介面交付與 `preferred_by` 匹配）；省略 `allowed_ips` 的對等方必須設定非空 `tag`，並作為純標籤選取的出站對等方運作。
+- 對等方可同時指定 `allowed_ips` 與 `tag`。顯式空陣列（`allowed_ips: []`）或 `null` 會被拒絕。
 
 #### peers.persistent_keepalive_interval
 
@@ -162,6 +197,18 @@ WireGuard worker 數量。
 <Callout type="info" title="自 sing-box 1.15.0 起" />
 
 允許端點在必要時中斷連線。
+
+#### inner_domain_resolver
+
+設定用於解析通過 WireGuard 隧道的連線目標域名的 DNS 解析器。
+
+當此端點被選作 L3 轉發時，亦會用於解析尚未解析的域名目標。
+
+此選項使用與 [domain_resolver](/configuration/shared/dial/#domain_resolver) 相同的格式。
+
+未設定時，將套用現有的 DNS 路由規則與預設 DNS。
+
+此選項不影響 WireGuard 對端位址的解析，對端位址會繼續使用撥號欄位中的 `domain_resolver`。
 
 ### UDP NAT 欄位
 
@@ -187,4 +234,44 @@ WireGuard worker 數量。
 
 要使用的對等端標籤。
 
-預設使用第一個對等端。
+當所有對等方均省略 `allowed_ips` 時，省略 `peer` 預設會經由第一個對等方路由。當設定了顯式 `allowed_ips` 時，一般出站引用會經由端點的顯式 `allowed_ips` 路由表路由，而指定 `peer` 則會按解析後的目標 IP 動態路由非本機目標（以端點自身活躍隧道位址為目標的流量仍會優先在本機處理）：
+
+- 在端點最長前綴 `allowed_ips` 路由表中屬於所選對等方的目標，會使用主隧道裝置（包括 `system: true`）。
+- 其他遠端目標（未符合或屬於另一對等方）會使用該對等方的獨立使用者空間堆疊。
+- 同時設定 `allowed_ips` 與 `tag` 的對等方，其獨立使用者空間堆疊會限制為**僅限出站**（按需延遲建立；來自 `allowed_ips` 以外來源 IP 的非主動發起入站連線會被丟棄）。省略 `allowed_ips` 的對等方會保留上游的雙向對等方堆疊行為。
+- 未連線的 UDP 關聯會按每個遠端資料報的目標位址，在主 socket 與對等方 socket 之間進行路由（跨堆疊或 IP 位址族時，來源連接埠可能不同）；透過已建立的遠端 UDP 關聯寫入此端點自身的本機隧道位址會被拒絕。
+
+### 產生 Cloudflare WARP WireGuard 設定
+
+你可透過 CLI 註冊 Cloudflare WARP 裝置，並輸出可直接使用的 `wireguard` 端點 JSON 片段（顯式設定 `mtu: 1280`、預設對等方連接埠 `2408`、省略 `allowed_ips` 以使用預設路由模式，並在提供 `client_id` 時從中解碼 `reserved` 位元組）：
+
+```bash
+sing-box generate warp-wireguard --accept-tos
+```
+
+若要使用 IPv6 外層端點（`-6`／`--ipv6`）、WARP+ 授權（`--license <key>`）或 Cloudflare Zero Trust（`--jwt <token>`，與 `--license` 互斥）：
+
+```bash
+sing-box generate warp-wireguard -6 --accept-tos
+sing-box generate warp-wireguard --license <warp-plus-license> --accept-tos
+sing-box generate warp-wireguard --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+預設情況下註冊為無狀態。傳入 `--account-file <path>`（在 Unix 上以 `0600` 權限儲存，在 Windows 上則使用僅限擁有者的受保護 DACL）即可保存憑據，以便日後重新整理設定、綁定授權、輪換金鑰／切換隧道（`--re-enroll`）或註銷雲端裝置（`--delete`）：
+
+```bash
+# 註冊並儲存憑據
+sing-box generate warp-wireguard --account-file warp.json --accept-tos
+
+# 重用已儲存的帳戶以切換外層端點位址族、綁定 WARP+ 或重新命名
+sing-box generate warp-wireguard --account-file warp.json -6
+sing-box generate warp-wireguard --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# 輪換 WireGuard 金鑰（或將現有的 MASQUE 帳戶檔案切換為 WireGuard）
+sing-box generate warp-wireguard --account-file warp.json --re-enroll
+
+# 在 Cloudflare 上註銷該裝置並刪除本機帳戶檔案
+sing-box generate warp-wireguard --account-file warp.json --delete
+```
+
+`stdout` 包含端點私鑰，`--account-file` 亦會額外包含 Cloudflare 管理 Bearer token，請將兩者妥善保密。當 Cloudflare 僅分配 IPv4 或僅分配 IPv6 本機位址時，在使用者空間堆疊上撥號未分配的位址族會回報缺少本機位址。

@@ -30,9 +30,12 @@ TUN 的 `stack` 選項已棄用，並將在 sing-box 1.17.0 中移除。
 
 #### WireGuard 對等端 `allowed_ips` 選項
 
-WireGuard 端點對等端中的 `allowed_ips` 選項已棄用，參閱[遷移指南](/migration/#migrate-wireguard-allowed-ips)。
+<Callout type="info" title="於 reF1nd 分支中保留">
 
-舊欄位將在 sing-box 1.17.0 中移除。
+上游 sing-box 1.15.0 已棄用 WireGuard 端點中的 `peers[].allowed_ips`，並計劃於 1.17.0 中移除。
+reF1nd 分支永久保留 `peers[].allowed_ips`（不輸出棄用警告），並允許與 `peers[].tag` 混合使用；請參閱 [WireGuard 允許的 IP 與對等方選擇](/migration/#migrate-wireguard-allowed-ips)。
+
+</Callout>
 
 ## 1.14.10
 

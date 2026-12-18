@@ -34,7 +34,10 @@ Končna točka `sstp-client` je odjemalec [SSTP](https://learn.microsoft.com/en-
     "client_key_path": ""
   },
   "mppe": false,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // ali {}
   "name": "",
   "mtu": 1500,
   "on_demand": false,
@@ -101,6 +104,15 @@ Načini preverjanja pristnosti PPP po prednostnem vrstnem redu.
 
 Konfiguracija TLS za EAP-TLS in PEAP.
 
+Ko je `eap_tls` izpuščen, notranje rokovanje TLS podeduje ustrezne nastavitve preverjanja potrdila iz zunanje konfiguracije `tls` (vključno z `disable_sni`, `certificate_server_name`, `insecure`, `certificate`, `certificate_path`, `certificate_sha256`, `certificate_public_key_sha256` in `certificate_pin_sha256`). Ko je `eap_tls` izrecno nastavljen, namesto tega uporablja neodvisno notranjo konfiguracijo TLS.
+
+| Konfiguracija | Dejansko vedenje notranjega TLS |
+|---|---|
+| `eap_tls` izpuščen | Podeduje ustrezne nastavitve preverjanja potrdila iz zunanjega `tls` |
+| Nastavljen zunanji `tls.certificate_server_name`, `eap_tls` izpuščen | Podeduje notranji TLS |
+| Nastavljen zunanji `tls.certificate_pin_sha256`, `eap_tls` izpuščen | Podeduje notranji TLS |
+| `eap_tls` izrecno konfiguriran | Uporablja neodvisne nastavitve `eap_tls` brez dedovanja zunanjega `tls` |
+
 #### eap_tls.server_name
 
 Ime strežnika za preverjanje potrdila notranjega strežnika TLS.
@@ -143,11 +155,51 @@ Pot do zasebnega ključa odjemalca v zapisu PEM.
 
 Med pogajanjem PPP zahteva Microsoftovo šifriranje od točke do točke (MPPE).
 
+#### tcp_congestion_control
+
+Izbere krmilnik preobremenitve za lokalnega pošiljatelja v notranjem skladu Go TCP te končne točke.
+
+Razpoložljive vrednosti: `reno`, `cubic`, `bbr`. Če polje izpustite, se uporabi privzeta vrednost BBR (v tem forku). Prazne vrednosti in `none` niso podprti.
+
+Vpliva samo na povezave TCP, ki jih zaključi ali vzpostavi notranji sklad Go TCP te končne točke. Ne vpliva na jedrni TCP, TCP, posredovan na ravni L3, UDP ali notranji QUIC. Vrstnika lahko izbereta različna algoritma; na primer, to polje konfigurirajte na strežniku, da nadzorujete podatke TCP pri prenosu k odjemalcu, ki jih pošilja njegov notranji sklad.
+
+Dovoljeno pri `system: false` ali `system: true`, vendar velja samo za povezave, ki jih obravnava notranji sklad Go TCP. Omogočanje sistemskega vmesnika ne povzroči, da bi ta nastavitev vplivala na jedrni TCP.
+
+Sprememba algoritma ne zagotavlja večje prepustnosti; preizkusite jo na dejanski omrežni poti.
+
 #### system
 
 Uporabi sistemski vmesnik.
 
 Zahteva privilegije in ne sme biti v sporu z obstoječimi sistemskimi vmesniki.
+
+Promet, namenjen lastnemu aktivnemu lokalnemu naslovu tunela končne točke, se obravnava lokalno (prek povratne zanke ali toka gostitelja), namesto da bi se poslal nazaj skozi tunel, neposredne zanke povezovanja nase pa se zavrnejo.
+
+#### gso
+
+<Callout type="info">
+
+Podprto samo v sistemu Linux.
+
+</Callout>
+
+Poskusi omogočiti splošno razbremenitev segmentacije za sistemski vmesnik.
+
+Privzeto omogočeno, ko je `system` nastavljen na `true`. Nastavite na `false`, da onemogočite.
+
+Ta možnost nima učinka, ko je `system` nastavljen na `false`.
+
+#### inner_domain_resolver
+
+Nastavi razreševalnik DNS, ki se uporablja za ciljna domenska imena, ko je ta končna točka izbrana kot odhodna. Velja za TCP in UDP.
+
+Uporablja se tudi za razreševanje še nerazrešenih domenskih ciljev, ko je ta končna točka izbrana za posredovanje na ravni L3.
+
+Ta možnost uporablja isto obliko zapisa kot [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Če ni nastavljena, veljajo obstoječa pravila usmerjanja DNS in privzeti DNS. Cilji IP ne zahtevajo razreševanja domen.
+
+Ta možnost ne vpliva na razreševanje naslova strežnika SSTP, ki še naprej uporablja `domain_resolver` iz polj za povezovanje.
 
 #### name
 
@@ -165,6 +217,11 @@ Privzeto se uporabi `1500`.
 
 Dovoli, da se končna točka po potrebi odklopi.
 
+- Odhodno povezovanje ob hladnem zagonu (in usmerjeni nelokalni promet) pred povezovanjem samodejno prebudi in vzpostavi tunel SSTP; preverjanja zmožnosti s praznim ciljem ne prebudijo začasno ustavljene končne točke.
+- Aktivne povezave TCP in UDP prek končne točke ohranjajo aktivnost na zahtevo in odložijo začasno ustavitev, dokler se ne zaprejo in končna točka ne postane nedejavna.
+- Več [strežnikov DNS SSTP](/configuration/dns/server/sstp/), ki se sklicujejo na isto končno točko, med potekom poizvedb DNS neodvisno ohranja aktivnost, spremembe pravilnika za ohranjanje ob nedejavnosti pa se razširijo na vse priložene prenose DNS.
+- Lastni dostop, namenjen lastnemu aktivnemu lokalnemu naslovu tunela končne točke, se obravnava lokalno, ne da bi ohranjal oddaljeni tunel buden.
+
 ### Polja UDP NAT
 
 Podrobnosti so v [Polja UDP NAT](/configuration/shared/udp-nat/).
@@ -172,3 +229,15 @@ Podrobnosti so v [Polja UDP NAT](/configuration/shared/udp-nat/).
 ### Polja za povezovanje
 
 Podrobnosti so v [Polja za povezovanje](/configuration/shared/dial/).
+
+## Usmerjanje (`preferred_by`)
+
+Kadar se nanjo sklicuje pravilo usmerjanja [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Ko je konfigurirana, se ujema s pogajanimi potmi tunela, naslovi vrstnikov, objavljenimi naslovi strežnikov DNS in objavljenimi iskalnimi domenami.
+- Izrecno izključi razrešeni naslov IP osnovnega strežnika VPN, da prepreči zanke usmerjanja.
+- Ko se tunel zapre, počisti vsa ujemanja.
+
+## Podpora za ponudnike
+
+Ko je naložen iz [Ponudnika](/configuration/provider/), `sstp-client` podpira [`override_dialer`](/configuration/provider/override_dialer/) in [`override_endpoint.on_demand`](/configuration/provider/override_endpoint/).

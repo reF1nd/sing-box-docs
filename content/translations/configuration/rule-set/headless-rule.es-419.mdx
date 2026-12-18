@@ -24,6 +24,12 @@ title: Regla headless
 
 </Callout>
 
+### domain_match_strategy
+
+Las reglas predeterminadas y lógicas en formato fuente admiten `domain_match_strategy`. Las reglas lógicas pasan su estrategia a las subreglas que no especifican una; de lo contrario, se aplica el valor predeterminado a nivel de ruta.
+
+El formato binario actual de conjuntos de reglas no puede conservar una estrategia explícita. Compilar dichas reglas devuelve un error; utiliza el formato fuente. En iOS, estas reglas fuente permanecen en memoria en lugar de convertirse a almacenamiento mmap.
+
 ### Estructura
 
 ```json
@@ -252,7 +258,7 @@ Coincide con el nombre del paquete de Android mediante una expresión regular.
 
 <Callout type="info">
 
-Solo compatible con los clientes gráficos de Android y de las plataformas de Apple.
+Solo compatible con clientes gráficos en plataformas Android y Apple, y en el núcleo de Android.
 
 </Callout>
 

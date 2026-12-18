@@ -35,11 +35,12 @@ title: Snell
   "server": "127.0.0.1",
   "server_port": 1080,
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "userkey": "",
   "reuse": false,
   "network": "tcp",
   "mode": "",
+  "quic_proxy_mode": false,
 
   ... // Polja za povezivanje
 }
@@ -63,18 +64,17 @@ Port poslužitelja.
 
 **Obavezno**
 
-Verzija protokola Snell, jedna od `4` `6`.
+Verzija protokola Snell, jedna od `1` `2` `3` `4` `5` `6`.
 
-Verzija `4` podržava HTTP zamagljivanje (`obfs_mode` / `obfs_host`); verzija `6`
-zamjenjuje ga oblikovanjem prometa (`mode`) i zahtijeva `psk` duljine od 12 do 255
-bajtova.
+| Verzija | TCP | UDP |
+|---------|-----|-----|
+| 1, 2 | Da | Ne |
+| 3 | Da | UDP over TCP |
+| 4 | Da | UDP over TCP |
+| 5 | Da | QUIC Proxy za QUIC; inače UDP over TCP |
+| 6 | Da | UDP over TCP; opcionalna kompatibilnost za QUIC Proxy |
 
-<Callout type="info">
-
-Budući da namjerno ne podržavamo QUIC proxy način rada protokola Snell v5, mrežni protokol v5
-praktički je identičan verziji v4, pa nije osiguran zaseban v4 poslužitelj niti v5 klijent.
-
-</Callout>
+Verzije 4 i 5 koriste isti mrežni TCP protokol. Verzija 5 dodaje samo QUIC Proxy Mode.
 
 #### psk
 
@@ -82,13 +82,17 @@ praktički je identičan verziji v4, pa nije osiguran zaseban v4 poslužitelj ni
 
 Unaprijed podijeljeni ključ.
 
+Verzija 6 zahtijeva PSK duljine između 12 i 255 bajtova.
+
 #### userkey
 
 Korisnički ključ za provjeru autentičnosti prema višekorisničkom poslužitelju.
 
 #### reuse
 
-Omogućuje ponovnu upotrebu veze (naredba `CONNECT` u Snell v2).
+Omogućuje ponovnu upotrebu veza.
+
+Podržano samo za verziju protokola Snell `4` ili noviju.
 
 #### network
 
@@ -96,19 +100,24 @@ Omogućena mreža.
 
 Jedna od `tcp` `udp`.
 
-Zadano su omogućene obje.
+TCP je po zadanom omogućen za v1/v2. TCP i UDP po zadanom su omogućeni za
+v3-v6. UDP se ne može omogućiti za v1/v2.
 
 #### obfs_mode
 
-**Samo verzija 4**
+**Samo verzije 1-5**
 
-Način HTTP zamagljivanja, jedan od `none` `http`.
+Način Simple-obfs. v1-v3 podržavaju `http` i `tls`; v4/v5 podržavaju `http`.
 
-Zadano se koristi `none`.
+Po zadanom se koristi `none`.
+
+TLS simple-obfs namjerno je ograničen na zastarjelu kompatibilnost za v1-v3 i
+nije podržan za v4/v5. Koristite [ShadowTLS](/configuration/outbound/shadowtls/)
+detour kada je potrebna TLS kamuflaža.
 
 #### obfs_host
 
-**Samo verzija 4**
+**Samo verzije 1-5**
 
 HTTP zaglavlje `Host` koje se šalje kada je `obfs_mode` postavljen na `http`.
 
@@ -121,6 +130,18 @@ Zadano se koristi `bing.com`.
 Način oblikovanja prometa, jedan od `default` `unshaped` `unsafe-raw`.
 
 Zadano se koristi `default`.
+
+#### quic_proxy_mode
+
+**Samo verzija 6**
+
+Omogućuje zastarjeli Snell v5 QUIC Proxy Mode za QUIC promet dok ostali
+UDP promet ostaje na putanji Snell v6 UDP-over-TCP.
+
+Onemogućeno po zadanom. Ovo je opcija kompatibilnosti za Surge klijente koji koriste
+QUIC Proxy Mode sa Snell v6 čvorom, iako standardni protokol Snell v6
+ne podržava taj način. Poslužitelj mora osigurati odgovarajući UDP
+osluškivač na Snell priključku.
 
 ### Polja za povezivanje [#dial-fields]
 

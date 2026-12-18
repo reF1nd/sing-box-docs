@@ -12,6 +12,7 @@ title: فیلدهای Listen
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: فیلدهای Listen
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ title: فیلدهای Listen
 
 به‌طور پیش‌فرض از `75s` استفاده می‌شود.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="از sing-box 1.13.0" />
+
+تعداد کاوش‌های (probe) زنده نگه‌داشتن TCP (keep-alive).
+
+اگر تنظیم نشده باشد یا روی `0` قرار گیرد، از مقدار پیش‌فرض سیستم استفاده می‌شود.
+
+#### udp_gso
+
+اجازه می‌دهد برای پاسخ‌های UDP به کلاینت‌ها در این ورودی، از تخلیه بخش‌بندی عمومی (Generic Segmentation Offload) استفاده شود؛ این شامل انتقال‌های QUIC مبتنی بر quic-go نیز است.
+
+حذف این فیلد یا تنظیم آن روی `true` تشخیص خودکار را حفظ می‌کند. تنظیم آن روی `false` بخش‌بندی ارسال را غیرفعال می‌کند، در حالی که ارسال‌ها و دریافت‌های دسته‌ای عادی UDP حفظ می‌شوند.
+این گزینه GRO سمت دریافت یا گزینه `gso` در TUN را کنترل نمی‌کند. پروتکل‌هایی که از موتورهای شبکه دیگر استفاده می‌کنند توسط این گزینه کنترل نمی‌شوند.
+
+متغیر `SING_BOX_DISABLE_GSO=true` که هنگام راه‌اندازی پردازه خوانده می‌شود، GSO را به‌صورت سراسری برای sing UDP، quic-go، WireGuard، Tailscale و NetBird غیرفعال می‌کند.
+متغیر `QUIC_GO_DISABLE_GSO=true` همچنان GSO را فقط در quic-go غیرفعال می‌کند. مقدار `udp_gso: true` نمی‌تواند این محدودیت‌ها یا محدودیت‌های پلتفرم را دور بزند.
+
 #### udp_fragment
 
 فعال کردن تکه‌تکه‌سازی (fragmentation) UDP.
@@ -222,3 +243,11 @@ title: فیلدهای Listen
 
 این گزینه برای سازگاری با کلاینت‌هایی استفاده می‌شود که
 از دریافت بسته‌های UDP با آدرس دامنه پشتیبانی نمی‌کنند، مانند Surge.
+
+#### proxy_protocol
+
+تجزیه [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) در سرآیند اتصال.
+
+#### proxy_protocol_accept_no_header
+
+پذیرش اتصالاتی که سرآیند Proxy Protocol ندارند.

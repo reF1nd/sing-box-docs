@@ -17,7 +17,8 @@ title: SOCKS
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // eller {}
 
   ... // Dial-fält
 }
@@ -64,6 +65,20 @@ Båda är aktiverade som standard.
 Inställningar för UDP over TCP-protokollet.
 
 Se [UDP Over TCP](/configuration/shared/udp-over-tcp/) för mer information.
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+Endast effektivt när `version` är `4`. SOCKS4 stöder inte överföring av domännamn, så domänen måste lösas lokalt före anslutning.
+
+</Callout>
+
+Ange domänresolver för att lösa domännamn för anslutningar som vidarebefordras genom SOCKS4.
+
+Detta alternativ använder samma format som [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+När det inte är angivet används standard-DNS.
 
 ### Dial-fält [#dial-fields]
 

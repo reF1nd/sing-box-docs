@@ -17,7 +17,8 @@ title: SOCKS
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // أو {}
 
   ... // حقول الاتصال
 }
@@ -64,6 +65,20 @@ title: SOCKS
 إعدادات بروتوكول UDP over TCP.
 
 راجع [UDP Over TCP](/configuration/shared/udp-over-tcp/) للتفاصيل.
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+فعّال فقط عندما تكون قيمة `version` مساويةً لـ `4`. لا يدعم SOCKS4 نقل أسماء النطاقات، لذلك يجب حلّ النطاق محليًا قبل الاتصال.
+
+</Callout>
+
+يحدد محلل النطاقات المستخدم لحلّ أسماء النطاقات للاتصالات المُعاد توجيهها عبر SOCKS4.
+
+يستخدم هذا الخيار التنسيق نفسه المستخدم في [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+عند عدم ضبطه، يُستخدم DNS الافتراضي.
 
 ### حقول الاتصال [#dial-fields]
 

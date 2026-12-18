@@ -56,6 +56,7 @@ Nuotolinis taisyklių rinkinys bus saugomas podėlyje, jei įjungta `experimenta
   "type": "remote",
   "tag": "", // arba []
   "format": "source", // arba binary
+  "path": "",
   "url": "",
   "initial_path": "",
   "http_client": "", // arba {}
@@ -113,11 +114,9 @@ Taisyklių rinkinio failo formatas: `source` arba `binary`.
 
 Neprivaloma, kai `path` arba `url` naudoja `json` arba `srs` plėtinį.
 
-### Vietiniai laukai [#local-fields]
-
 #### path
 
-**Privaloma**
+**Privaloma vietiniams taisyklių rinkiniams**
 
 <Callout type="info">
 
@@ -126,6 +125,10 @@ Bus automatiškai įkeltas iš naujo, jei failas pakeistas.
 </Callout>
 
 Taisyklių rinkinio failo kelias.
+
+Nuotoliniams taisyklių rinkiniams atsisiųstas turinys saugomas šiame kelyje, o talpyklos metaduomenys saugomi `cache.db`. Kai tuščia, pats turinys saugomas `cache.db`.
+
+Nuotoliniams taisyklių rinkiniams nesuderinama su `initial_path`.
 
 ### Nuotoliniai laukai [#remote-fields]
 
@@ -141,7 +144,9 @@ Taisyklių rinkinio atsisiuntimo URL.
 
 Pradinio taisyklių rinkinio turinio failo kelias.
 
-Naudojamas paleidžiant, kai nėra podėlyje išsaugoto taisyklių rinkinio.
+Reikalauja taisyklių rinkinio talpinimo `cache.db`. Jis perskaitomas vieną kartą paleidimo metu tik tada, kai nėra jokio talpykloje saugomo taisyklių rinkinio, todėl pradinis atsisiuntimas neblokuoja paleidimo. Taisyklių rinkinys vis tiek atnaujinamas fone iškart po paleidimo.
+
+Nesuderinama su `path`.
 
 #### http_client
 

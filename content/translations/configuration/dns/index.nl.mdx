@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // of {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // Verouderd
@@ -93,11 +97,35 @@ Conflicteert met `optimistic`.
 
 Maakt de cache van elke DNS-server onafhankelijk voor speciale doeleinden. Indien ingeschakeld, vermindert dit de prestaties enigszins.
 
+#### round_robin_cache
+
+Laat de volgorde van in de cache opgeslagen responsadressen via round-robin roteren.
+
 #### cache_capacity
 
 Capaciteit van de LRU-cache.
 
 Waarden lager dan 1024 worden genegeerd.
+
+#### min_cache_ttl
+
+Minimale TTL van de DNS-cache in seconden.
+
+TTL-waarden onder deze waarde worden verhoogd voordat een respons in de cache wordt opgeslagen en geretourneerd.
+
+`0` schakelt de minimale TTL-limiet uit.
+
+#### max_cache_ttl
+
+Maximale TTL van de DNS-cache in seconden.
+
+TTL-waarden boven deze waarde worden verlaagd voordat een respons in de cache wordt opgeslagen en geretourneerd.
+
+`0` schakelt de maximale TTL-limiet uit. Als beide opties niet zijn ingesteld, blijft de TTL behouden die is afgeleid van de DNS-respons.
+
+Als `min_cache_ttl` groter is dan een `max_cache_ttl` die niet `0` is, wordt `min_cache_ttl` voor beide limieten gebruikt.
+
+Een `rewrite_ttl`-actie op regelniveau wordt na deze limieten toegepast en heeft er voorrang op.
 
 #### optimistic
 
@@ -143,6 +171,14 @@ Slaat na het beantwoorden van een DNS-aanvraag een omgekeerde koppeling van IP-a
 
 Omdat dit proces afhankelijk is van het omzetten van domeinnamen door een app voordat deze een verzoek doet, kan dit
 problematisch zijn in omgevingen zoals macOS, waar DNS door het systeem wordt geproxyd en gecachet.
+
+#### allow_resolver_discovery
+
+Sta toe dat query's voor resolverdiscovery de normale DNS-regels en serverselectie volgen.
+
+Standaard uitgeschakeld. Wanneer dit is uitgeschakeld, ontvangen SVCB-query's waarvan de naam begint met `_dns.` (hoofdletterongevoelig), zoals `_dns.resolver.arpa.`, een lege geslaagde respons (`NOERROR`) voordat DNS-regels of upstreamservers worden geraadpleegd.
+
+Stel dit in op `true` om deze ingebouwde weigering op te heffen. DNS-regels kunnen deze query's nog steeds weigeren. Andere querytypen en -namen worden niet beïnvloed.
 
 #### client_subnet
 

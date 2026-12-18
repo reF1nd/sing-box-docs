@@ -18,8 +18,10 @@ El saliente `http` es un cliente proxy HTTP CONNECT.
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // Campos de HTTP2 / Campos de QUIC
@@ -77,11 +79,33 @@ Si es `3`, los [campos de HTTP2](#http2-fields) se sustituyen por los [campos de
 
 Desactiva el retroceso automático a una versión inferior de HTTP.
 
+#### h3_congestion_control
+
+Selecciona el controlador de congestión del emisor local para las conexiones HTTP/3. Se aplica únicamente a HTTP/3.
+
+Valores disponibles: `new_reno`, `cubic`, `bbr`. Los proxies HTTP rechazan `none` al iniciar.
+
+Si se omite el campo, el valor predeterminado es BBR tanto en el cliente como en el servidor (en este fork). BBR utiliza el perfil Standard; los parámetros de perfil y ancho de banda no están expuestos. El ajuste solo afecta al envío local, por lo que ambos pares pueden seleccionar algoritmos distintos.
+
+Cuando se configura, `version` debe ser explícitamente `3`. Las compilaciones sin compatibilidad con QUIC rechazan esta configuración.
+
+Este campo no modifica el retroceso de versión. El retroceso en el cliente sigue controlado por `disable_version_fallback`; esta configuración no tiene efecto tras retroceder a HTTP/1 o HTTP/2.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="Desde sing-box 1.15.0" />
 
 Consulta [Cliente HTTP](/configuration/shared/http-client/#connection_rotation_interval) para la rotación de conexiones HTTP/2 y HTTP/3.
+
+#### udp_fast_open
+
+Envía paquetes UDP a través de `connect-udp` sin esperar la respuesta del proxy. Deshabilitado de forma predeterminada.
+
+El túnel queda listo una vez que se envía la solicitud; la respuesta se verifica de forma asíncrona en segundo plano bajo el tiempo de espera del protocolo de enlace (handshake). Una solicitud rechazada o cuyo tiempo de espera haya expirado (por ejemplo `407` o `405`) cierra el flujo y se informa como un error de conexión en lecturas o escrituras posteriores en lugar de un error de marcación. El retroceso de versión no se ve afectado.
+
+En HTTP/3, el cliente sigue esperando los SETTINGS del servidor para saber si se pueden utilizar datagramas QUIC. Los datagramas QUIC tempranos pueden ser descartados por servidores que no almacenan en búfer datagramas para flujos de solicitud que aún no han aceptado.
+
+Solo afecta a `connect-udp`; TCP `CONNECT` siempre espera la respuesta.
 
 #### tls
 

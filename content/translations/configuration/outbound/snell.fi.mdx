@@ -35,11 +35,12 @@ title: Snell
   "server": "127.0.0.1",
   "server_port": 1080,
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "userkey": "",
   "reuse": false,
   "network": "tcp",
   "mode": "",
+  "quic_proxy_mode": false,
 
   ... // Dial-kentät
 }
@@ -63,18 +64,17 @@ Palvelimen portti.
 
 **Pakollinen**
 
-Snell-protokollan versio, joko `4` tai `6`.
+Snell-protokollan versio, yksi arvoista `1` `2` `3` `4` `5` `6`.
 
-Versio `4` tukee HTTP-hämäystä (`obfs_mode` / `obfs_host`); versio `6`
-korvaa sen liikenteen muokkauksella (`mode`) ja edellyttää 12–255 tavun mittaista
-`psk`-avainta.
+| Versio | TCP | UDP |
+|---------|-----|-----|
+| 1, 2 | Kyllä | Ei |
+| 3 | Kyllä | UDP over TCP |
+| 4 | Kyllä | UDP over TCP |
+| 5 | Kyllä | QUIC Proxy QUIC:lle; muutoin UDP over TCP |
+| 6 | Kyllä | UDP over TCP; valinnainen QUIC Proxy -yhteensopivuus |
 
-<Callout type="info">
-
-Koska emme tarkoituksella tue Snell v5:n QUIC-välityspalvelintilaa, v5:n siirtoprotokolla
-on käytännössä identtinen v4:n kanssa, joten erillistä v4-palvelinta tai v5-asiakasta ei tarjota.
-
-</Callout>
+Versiot 4 ja 5 käyttävät samaa TCP-verkkoprotokollaa. Versio 5 lisää vain QUIC Proxy Mode -tilan.
 
 #### psk
 
@@ -82,13 +82,17 @@ on käytännössä identtinen v4:n kanssa, joten erillistä v4-palvelinta tai v5
 
 Esijaettu avain (pre-shared key).
 
+Versio 6 edellyttää 12–255 tavun pituista PSK-avainta.
+
 #### userkey
 
 Käyttäjäavain, jota käytetään todennukseen monen käyttäjän palvelimella.
 
 #### reuse
 
-Ota käyttöön yhteyksien uudelleenkäyttö (Snell v2:n `CONNECT`-komento).
+Ota yhteyden uudelleenkäyttö käyttöön.
+
+Tuettu vain Snell-protokollan versiossa `4` tai uudemmassa.
 
 #### network
 
@@ -96,19 +100,24 @@ Käytössä oleva verkko
 
 Joko `tcp` tai `udp`.
 
-Molemmat ovat oletuksena käytössä.
+TCP on oletuksena käytössä versioilla v1/v2. TCP ja UDP ovat oletuksena käytössä
+versioilla v3–v6. UDP:tä ei voida ottaa käyttöön versioilla v1/v2.
 
 #### obfs_mode
 
-**Vain versio 4**
+**Vain versiot 1–5**
 
-HTTP-hämäystila, joko `none` tai `http`.
+Simple-obfs-tila. Versiot v1–v3 tukevat arvoja `http` ja `tls`; v4/v5 tukevat arvoa `http`.
 
 Oletuksena käytetään arvoa `none`.
 
+TLS simple-obfs on tarkoituksella rajoitettu aiempien v1–v3-versioiden yhteensopivuuteen, eikä
+sitä tueta versioissa v4/v5. Käytä [ShadowTLS](/configuration/outbound/shadowtls/)-detouria,
+kun TLS-naamiointia tarvitaan.
+
 #### obfs_host
 
-**Vain versio 4**
+**Vain versiot 1–5**
 
 HTTP:n `Host`-otsikko, joka lähetetään, kun `obfs_mode` on `http`.
 
@@ -121,6 +130,18 @@ Oletuksena käytetään arvoa `bing.com`.
 Liikenteen muokkaustila, yksi arvoista `default`, `unshaped`, `unsafe-raw`.
 
 Oletuksena käytetään arvoa `default`.
+
+#### quic_proxy_mode
+
+**Vain versio 6**
+
+Ota käyttöön aiempi Snell v5 QUIC Proxy Mode -tila QUIC-liikenteelle pitäen muun
+UDP-liikenteen Snell v6:n UDP-over-TCP-reitillä.
+
+Oletuksena pois käytöstä. Tämä on yhteensopivuusasetus Surge-asiakkaille, jotka käyttävät
+QUIC Proxy Mode -tilaa Snell v6 -solmun kanssa, vaikka tavallinen Snell v6 -protokolla
+ei tue kyseistä tilaa. Palvelimen on tarjottava vastaava UDP-kuuntelija
+Snell-portissa.
 
 ### Dial-kentät [#dial-fields]
 

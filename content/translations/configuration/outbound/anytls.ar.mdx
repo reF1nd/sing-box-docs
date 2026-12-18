@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // حقول الاتصال
@@ -58,6 +59,12 @@ title: AnyTLS
 
 راجع [بيانات تعريف عميل AnyTLS](/manual/misc/anytls-client-metadata/).
 
+عند حذفه، يُرسَل `sing-anytls/0.0.13 sing-box/<version>` لأغراض التوافق. هذه هوية قديمة وليست إصدار المكتبة المُعاد كتابتها. يؤدي تمرير سلسلة نصية فارغة صراحةً إلى إرسال إعداد `client=` فارغ دون تعريف العميل.
+
+#### disable_reuse
+
+تعطيل إعادة استخدام اتصالات TLS. القيمة الافتراضية: false.
+
 #### tls
 
 **مطلوب**
@@ -67,3 +74,5 @@ title: AnyTLS
 ### حقول الاتصال [#dial-fields]
 
 راجع [حقول الاتصال](/configuration/shared/dial/) للتفاصيل.
+
+الخيار `tcp_fast_open` مدعوم.

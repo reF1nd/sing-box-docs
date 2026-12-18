@@ -10,6 +10,14 @@ iOS, macOS ve Android için [sing-box grafik istemcileri](/clients/) (Uzaktan De
 
 Sunucu ayrıca [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md) isteklerini de kabul eder.
 
+Birlikte gelen `sing-box api` istemcisi bu hizmeti sorgulayabilir. eBPF çalışma zamanı
+tanılaması için `sing-box api ebpf` komutunu kullanın; sahip olunan programları ve haritaları (map)
+isteğe bağlı olarak incelemek için `--deep` ekleyin. Bkz. [eBPF sorun giderme](/manual/misc/ebpf-troubleshooting/).
+
+[Deneysel gözlemlenebilirlik](/configuration/experimental/observability/) etkinleştirildiğinde,
+özel `/observability/v1` HTTP API de bu dinleyiciye bağlanır ve aynı
+`secret` ve TLS yapılandırmasını kullanır.
+
 ### Yapı [#structure]
 
 ```json

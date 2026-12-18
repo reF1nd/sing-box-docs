@@ -100,6 +100,7 @@ title: Maršrutizavimo taisyklė
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Maršrutizavimo taisyklė
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Maršrutizavimo taisyklė
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ Atitikti domeną pagal raktinį žodį.
 #### domain_regex
 
 Atitikti domeną naudojant reguliarųjį reiškinį.
+
+#### domain_match_strategy
+
+Pasirenka, kurį prieglobos vardą atitinka domenų sąlygos (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` ir `preferred_by` domenų atitiktis) šioje taisyklėje. Loginės taisyklės perduoda savo strategiją antrinėms taisyklėms, kurios nenurodo savos.
+
+Galimos reikšmės:
+
+- `as_is` (numatytoji): paveldi [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (arba pirminės loginės taisyklės strategiją).
+- `prefer_sniffhost`: teikia pirmenybę aptiktam (sniffed) prieglobos vardui, o jo nesant naudoja pradinį paskirties domeną.
+- `prefer_fqdn`: teikia pirmenybę pradiniam paskirties domenui, o jo nesant naudoja aptiktą (sniffed) prieglobos vardą.
+- `fqdn_only`: atitinka tik pradinį paskirties domeną.
+- `sniffhost_only`: atitinka tik aptiktą (sniffed) prieglobos vardą.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Atitikti Clash režimą.
 
 <Callout type="info">
 
-Palaikoma tik Android ir „Apple” platformų grafinėse programose.
+Palaikoma tik Android ir Apple platformų grafiniuose klientuose bei Android branduolyje.
 
 </Callout>
 

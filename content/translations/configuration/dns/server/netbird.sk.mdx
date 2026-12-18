@@ -31,13 +31,15 @@ title: NetBird
 
 Značka [koncového bodu NetBird](/configuration/endpoint/netbird/).
 
+Prebiehajúce dopyty z tohto DNS servera držia prenájom aktivity `on_demand` na odkazovanom koncovom bode, čím ho v prípade potreby prebudia (pokiaľ nie je zariadenie pozastavené) a odkladajú uspanie, kým sa aktívne dopyty nedokončia.
+
 #### accept_default_resolvers
 
 Pre ostatné dopyty použije menné servery bez priradených domén (match domains).
 
 #### accept_search_domain
 
-Pri preklade jednoslovného názvu postupne vyskúša každú vyhľadávaciu doménu.
+Pri preklade jednoštítkového názvu postupne vyskúša každú vyhľadávaciu doménu podľa aktívneho reťazca vyhľadávacích domén oznamovaného službou NetBird.
 
 ### Príklad [#example]
 

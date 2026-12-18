@@ -58,6 +58,7 @@ title: Rutare
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // sau {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ Activează căutarea căii procesului pentru jurnalizare.
 
 Căutarea căii procesului este activată automat când există reguli `process_name`, `process_path` sau `process_path_regex`.
 
+În CLI pe Android, UID-urile socketurilor identifică mai întâi pachetele aplicațiilor. Jurnalizarea și regulile de pachet/utilizator
+utilizează această identitate fără a forța o scanare a descriptorilor de fișiere din procfs pentru aplicațiile identificate;
+căile executabilelor pot lipsi. Regulile care utilizează `process_name`, `process_path` sau `process_path_regex`
+rezolvă în continuare căile complete atunci când este necesar pentru potrivire. Procesele native fără o mapare de pachet
+utilizează instantanee cu durată scurtă de viață pentru informații despre cale de tip best-effort.
+
 #### find_neighbor
 
 <Callout type="info" title="Începând cu sing-box 1.14.0" />
@@ -187,7 +194,7 @@ Detectate automat de la serverele DHCP obișnuite (dnsmasq, odhcpd, ISC dhcpd, K
 
 <Callout type="info" title="Începând cu sing-box 1.14.0" />
 
-Eticheta [Clientului HTTP](/configuration/shared/http-client/) implicit utilizat de seturile de reguli la distanță.
+Eticheta [clientului HTTP](/configuration/shared/http-client/) implicit utilizat pentru descărcarea resurselor.
 
 Dacă este gol și `http_clients` este definit, se folosește primul client HTTP.
 
@@ -196,6 +203,17 @@ Dacă este gol și `http_clients` este definit, se folosește primul client HTTP
 Consultați [Câmpuri de conectare](/configuration/shared/dial/#domain_resolver) pentru detalii.
 
 Poate fi suprascris de `outbound.domain_resolver`.
+
+#### default_domain_match_strategy
+
+Strategia implicită pentru selectarea numelui de gazdă potrivit de regulile de rutare pe domeniu (și de seturile de reguli sursă) atunci când o regulă nu setează [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy).
+
+Valori disponibile:
+
+- `as_is` / `prefer_sniffhost` (implicit): Preferă numele de gazdă detectat (sniffed), revenind la domeniul de destinație original.
+- `prefer_fqdn`: Preferă domeniul de destinație original, revenind la numele de gazdă detectat (sniffed).
+
+`fqdn_only` și `sniffhost_only` sunt permise doar pe reguli individuale și nu pot fi utilizate ca `default_domain_match_strategy`.
 
 #### default_network_strategy
 

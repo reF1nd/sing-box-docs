@@ -29,7 +29,7 @@ Kada pravilo odgovara radnji koja zahtijeva više podataka o vezi nego što ih j
 
 #### reject
 
-Odbija vezu pomoću TCP RST / ICMP unreachable.
+Odbija vezu pomoću TCP RST / ICMP unreachable. Statička TC `drop` pravila koja je kompilirao [eBPF inbound](/configuration/inbound/ebpf/#static-pre-match) tiho odbacuju pakete bez generiranja TCP RST paketa ili ICMP pogrešaka.
 
 Pojedinosti potražite u [reject](/configuration/route/rule_action/#reject).
 
@@ -50,11 +50,10 @@ Podržani ciljevi:
 - ICMP veze: odlazne veze Direct i Bridge te krajnje točke.
 - TCP i UDP veze: odlazne veze Bridge te krajnje točke.
 
-L3 prosljeđivanje primjenjuje se i kada nijedno pravilo ne odgovara, a zadana je odlazna veza podržani
-cilj; za grupe odlaznih veza koristi se trenutačno odabrana odlazna veza.
+L3 prosljeđivanje primjenjuje se i kada se nijedno pravilo ne podudara, a zadana odlazna konfiguracija je podržano
+odredište; za grupe odlaznih konfiguracija koristi se trenutačno odabrana odlazna konfiguracija.
 
-Odredišta FakeIP zahtijevaju radnju `resolve` izvršenu u fazi prethodnog podudaranja;
-u suprotnom će veze biti odbijene.
+Za nerazriješena odredišta domena vraćena iz FakeIP-a ili nadjačana protokolnim sniffingom koristi se razrješivač domena odabranog outbounda: WireGuard, Tailscale, OpenConnect, OpenVPN, MASQUE, IKEv2 i SSTP koriste `inner_domain_resolver`, NetBird koristi svoje izvorno pretraživanje tokova podržano opcijom `inner_domain_resolver`, dok Direct i Bridge koriste `domain_resolver`. Ranija akcija `resolve` bez `route_only` ima prednost i može nadjačati ovo ponašanje. Promet usmjeren prema vlastitoj aktivnoj lokalnoj adresi tunela krajnje točke obrađuje se lokalno umjesto da se vraća natrag u L3 prosljeđivanje (osim NetBirdovog DNS prosljeđivača, koji nastavlja kroz NetBirdov stog uređaja).
 
 Pojedinosti potražite u [route](/configuration/route/rule_action/#route).
 
@@ -74,14 +73,13 @@ Pojedinosti potražite u [sniff](/configuration/route/rule_action/#sniff).
 
 <Callout type="info">
 
-Podržano samo na Linuxu s omogućenim `auto_redirect`.
+Linux TUN podržava zaobilaženje u kernelu (kernel bypass) kada je omogućeno `auto_redirect`. [eBPF inbound](/configuration/inbound/ebpf/) na sustavima Linux i Android također može primijeniti ograničeni skup statičkih pravila zaobilaženja prije presretanja (kompiliranih pri pokretanju i dinamički ponovno kompiliranih pri ažuriranju pravila ili skupova pravila u ovom forku).
 
 </Callout>
 
 Zaobilazi sing-box i povezuje se izravno na razini jezgre.
 
-Ako nije navedeno polje `outbound`, pravilo se podudara samo u prethodnom podudaranju iz značajke `auto_redirect`,
-a u ostalim se kontekstima preskače.
+Bez `outbound`, pravilo se primjenjuje samo tijekom pre-match faze automatskog preusmjeravanja (auto redirect) ili kada ga eBPF inbound može instalirati u kernel.
 
 U svim ostalim kontekstima `bypass` s poljem `outbound` ponaša se kao radnja `route`.
 

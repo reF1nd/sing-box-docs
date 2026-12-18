@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ Les deux si ce champ est vide.
 #### multiplex
 
 Voir [Multiplex](/configuration/shared/multiplex/#inbound) pour plus de détails.
+
+#### obfs_mode
+
+Mode d’obfuscation Simple-obfs pour les connexions TCP. Les paquets UDP natifs ne sont pas obfusqués.
+
+L’une des valeurs `http` ou `tls`, ou vide pour désactiver.
+
+#### obfs_host
+
+Accepté pour des raisons de compatibilité de configuration; ce champ n’a aucun effet sur l’entrant.
+
+Le nom d’hôte de camouflage est défini par le client. Le serveur ne valide pas HTTP Host ni TLS SNI.

@@ -4,7 +4,15 @@ title: Clash API
 
 <Callout type="info" title="Промени в sing-box 1.15.0">
 
+- ➕ [external_ui_update_interval](#external_ui_update_interval)
 - ⚠️ [external_ui_download_detour](#external_ui_download_detour)
+
+</Callout>
+
+<Callout type="info" title="Промени в sing-box 1.14.0">
+
+- ➕ [external_ui_http_client](#external_ui_http_client)
+- ⏳ [external_ui_download_detour](#external_ui_download_detour)
 
 </Callout>
 
@@ -35,7 +43,8 @@ title: Clash API
   "external_controller": "127.0.0.1:9090",
   "external_ui": "",
   "external_ui_download_url": "",
-  "external_ui_download_detour": "", // или {}
+  "external_ui_http_client": "", // или {}
+  "external_ui_update_interval": "",
   "secret": "",
   "default_mode": "",
   "access_control_allow_origin": [],
@@ -43,6 +52,7 @@ title: Clash API
 
   // Остаряло
 
+  "external_ui_download_detour": "", // или {}
   "store_mode": false,
   "store_selected": false,
   "store_fakeip": false,
@@ -70,9 +80,10 @@ title: Clash API
 
 ```json
 {
-  "external_controller": "0.0.0.0:9090",
-  "external_ui": "dashboard"
-  // "external_ui_download_detour": "direct"
+  "external_controller": "127.0.0.1:9090",
+  "external_ui": "dashboard",
+  "external_ui_http_client": "my-http-client",
+  "secret": "replace-with-a-long-secret"
 }
 ```
 
@@ -82,6 +93,14 @@ title: Clash API
 <Callout type="info">
 
 Можете да пропуснете скобите за JSON масив `[]`, когато съдържанието е само един елемент.
+
+</Callout>
+
+<Callout type="info" title="API за наблюдаемост">
+
+Когато [експерименталната наблюдаемост](/configuration/experimental/observability/) е активирана, нейният специализиран
+HTTP API `/observability/v1` се монтира на този контролер и е защитен от
+същия `secret`.
 
 </Callout>
 
@@ -101,7 +120,34 @@ URL адрес за изтегляне на ZIP архив с външен по�
 
 Ако е празно, се използва `https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip`.
 
+#### external_ui_http_client
+
+<Callout type="info" title="От sing-box 1.14.0" />
+
+HTTP клиент за изтегляне на външен потребителски интерфейс.
+
+Вижте [Полета на HTTP клиент](/configuration/shared/http-client/) за подробности.
+
+Ако е празно, се използва HTTP клиентът по подразбиране: клиентът, избран от
+[`route.default_http_client`](/configuration/route/#default_http_client), или първият запис в `http_clients` от най-високо ниво, ако не е посочен етикет по подразбиране.
+
+Когато изтеглянето на външен потребителски интерфейс е активирано, конфигурацията на клиента се валидира при стартиране, дори ако файловете на интерфейса вече съществуват.
+Това поле не може да се комбинира с `external_ui_download_detour`.
+
+<Callout type="error" title="Неявната стойност по подразбиране е остаряла в sing-box 1.14.0">
+
+Ако не е конфигуриран нито клиент, нито старият detour за изтегляне, изтеглянията преминават към неявния HTTP клиент, използващ изходящата конфигурация по подразбиране.
+Това резервно поведение е остаряло в sing-box 1.14.0 и ще бъде премахнато в sing-box 1.16.0. Дефинирайте `http_clients` или конфигурирайте това поле изрично.
+
+</Callout>
+
 #### external_ui_download_detour
+
+<Callout type="error" title="Остаряло в sing-box 1.14.0">
+
+`external_ui_download_detour` е остаряло в sing-box 1.14.0 и ще бъде премахнато в sing-box 1.16.0; използвайте `external_ui_http_client` вместо него.
+
+</Callout>
 
 <Callout type="info" title="Промени в sing-box 1.15.0">
 
@@ -111,7 +157,15 @@ URL адрес за изтегляне на ZIP архив с външен по�
 
 Етикет на изходящата връзка за изтегляне на външния потребителски интерфейс.
 
-Ако е празно, се използва изходящата връзка по подразбиране.
+#### external_ui_update_interval
+
+<Callout type="info" title="От sing-box 1.15.0" />
+
+Интервал на актуализиране за външния потребителски интерфейс. Деактивирано по подразбиране (пропуснете това поле или го задайте на `0` / `0s`, за да деактивирате автоматичните актуализации).
+
+Минималният интервал е един час.
+
+Когато `cache_file.enabled` е активирано, промяната на `external_ui_download_url` води до повторно изтегляне на външния потребителски интерфейс.
 
 #### secret
 

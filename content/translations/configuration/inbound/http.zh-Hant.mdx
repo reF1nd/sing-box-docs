@@ -12,6 +12,7 @@ title: HTTP
   ... // 監聽欄位
   
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "admin",
@@ -42,6 +43,18 @@ title: HTTP
 預設使用 `1` 和 `2`。
 
 `3` 需要 TLS。
+
+#### h3_congestion_control
+
+選擇 HTTP/3 連線的本機傳送端壅塞控制演算法。僅適用於 HTTP/3。
+
+可用值：`new_reno`、`cubic`、`bbr`。HTTP 代理會在啟動時拒絕 `none`。
+
+省略此欄位時，用戶端與伺服器端皆預設使用 BBR（在此分支版本中）。BBR 使用 Standard 設定檔；不公開設定檔與頻寬參數。此設定僅影響本地傳送，因此通訊雙方可選擇不同的演算法。
+
+設定此欄位時，`version` 必須包含 `3`。預設版本清單不包含 `3`；請明確啟用。不包含 QUIC 支援的建置會拒絕此設定。
+
+此欄位不會變更版本回退行為。用戶端回退仍由 `disable_version_fallback` 控制；回退至 HTTP/1 或 HTTP/2 後，此設定不會生效。
 
 #### tls
 

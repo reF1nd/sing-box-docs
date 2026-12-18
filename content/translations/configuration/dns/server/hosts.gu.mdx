@@ -53,6 +53,8 @@ Windows પર ડિફૉલ્ટ રૂપે `C:\Windows\System32\Drivers\e
 
 પૂર્વનિર્ધારિત હોસ્ટ.
 
+દરેક એન્ટ્રી ડોમેન નામને કાં તો એક અથવા વધુ IP સરનામાંઓ સાથે, અથવા અન્ય ડોમેન નામ (એલિયાસ) સાથે મેપ કરે છે.
+
 ઉદાહરણ :
 
 ```json
@@ -62,7 +64,8 @@ Windows પર ડિફૉલ્ટ રૂપે `C:\Windows\System32\Drivers\e
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

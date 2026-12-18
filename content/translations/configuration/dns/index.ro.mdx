@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // sau {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // Învechit
@@ -93,11 +97,35 @@ Intră în conflict cu `optimistic`.
 
 Face ca memoria cache a fiecărui server DNS să fie independentă, pentru scopuri speciale. Dacă este activat, performanța scade ușor.
 
+#### round_robin_cache
+
+Rotește ordinea adreselor din răspunsurile stocate în cache în mod round-robin.
+
 #### cache_capacity
 
 Capacitatea memoriei cache LRU.
 
 Valorile mai mici de 1024 sunt ignorate.
+
+#### min_cache_ttl
+
+TTL minim al cache-ului DNS, în secunde.
+
+Valorile TTL mai mici decât această valoare sunt crescute înainte ca un răspuns să fie stocat în cache și returnat.
+
+`0` dezactivează limita minimă de TTL.
+
+#### max_cache_ttl
+
+TTL maxim al cache-ului DNS, în secunde.
+
+Valorile TTL mai mari decât această valoare sunt reduse înainte ca un răspuns să fie stocat în cache și returnat.
+
+`0` dezactivează limita maximă de TTL. Lăsarea ambelor opțiuni nesetate păstrează TTL-ul derivat din răspunsul DNS.
+
+Dacă `min_cache_ttl` este mai mare decât un `max_cache_ttl` diferit de zero, `min_cache_ttl` este utilizat pentru ambele limite.
+
+O acțiune `rewrite_ttl` la nivel de regulă se aplică după aceste limite și are prioritate față de ele.
 
 #### optimistic
 
@@ -143,6 +171,14 @@ Stochează o mapare inversă a adreselor IP după răspunsul la o interogare DNS
 
 Deoarece acest proces se bazează pe faptul că o aplicație rezolvă numele de domeniu înainte de a face o cerere, poate fi
 problematic în medii precum macOS, unde DNS-ul este trecut prin proxy și memorat în cache de sistem.
+
+#### allow_resolver_discovery
+
+Permite interogărilor de descoperire a rezolverului să urmeze regulile DNS normale și selecția obișnuită a serverelor.
+
+Dezactivat implicit. Când este dezactivat, interogările SVCB ale căror nume încep cu `_dns.` (fără distincție între majuscule și minuscule), cum ar fi `_dns.resolver.arpa.`, primesc un răspuns gol de succes (`NOERROR`) înainte ca regulile DNS sau serverele upstream să fie consultate.
+
+Setați la `true` pentru a elimina această respingere integrată. Regulile DNS pot respinge în continuare aceste interogări. Celelalte tipuri și nume de interogări nu sunt afectate.
 
 #### client_subnet
 

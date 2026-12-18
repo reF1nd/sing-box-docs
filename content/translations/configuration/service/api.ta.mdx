@@ -10,6 +10,14 @@ sing-box API சேவை என்பது இயங்கிக்கொண�
 
 சர்வர் [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md) கோரிக்கைகளையும் ஏற்றுக்கொள்ளும்.
 
+உடன்வரும் `sing-box api` கிளையன்ட் இந்தச் சேவையை வினவலாம். eBPF இயக்க நேரக்
+கண்டறிதலுக்கு `sing-box api ebpf` ஐப் பயன்படுத்தவும்; சொந்த நிரல்கள் மற்றும் மேப்களைத்
+தேவைக்கேற்ப ஆய்வுசெய்ய `--deep` ஐச் சேர்க்கவும். [eBPF சிக்கல் தீர்வு](/manual/misc/ebpf-troubleshooting/) பகுதியைப் பார்க்கவும்.
+
+[சோதனைக் கண்காணிப்புத் திறன்](/configuration/experimental/observability/) இயக்கப்படும்போது,
+பிரத்யேக `/observability/v1` HTTP API உம் இந்தக் கேட்பானில் (listener) ஏற்றப்பட்டு
+அதே `secret` மற்றும் TLS கட்டமைப்பைப் பயன்படுத்துகிறது.
+
 ### கட்டமைப்பு [#structure]
 
 ```json

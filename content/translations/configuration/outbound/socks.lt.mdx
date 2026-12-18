@@ -17,7 +17,8 @@ title: SOCKS
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // arba {}
 
   ... // Dial laukai
 }
@@ -64,6 +65,20 @@ Pagal numatytuosius nustatymus įjungti abu.
 UDP over TCP protokolo nustatymai.
 
 Išsamiau žr. [UDP over TCP](/configuration/shared/udp-over-tcp/).
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+Veikia tik tada, kai `version` yra `4`. SOCKS4 nepalaiko domenų vardų perdavimo, todėl prieš jungiantis domenas turi būti išspręstas lokaliai.
+
+</Callout>
+
+Nustato domenų sprendiklį ryšių, persiunčiamų per SOCKS4, domenų vardams spręsti.
+
+Ši parinktis naudoja tą patį formatą kaip [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kai nenustatyta, naudojamas numatytasis DNS.
 
 ### Dial laukai [#dial-fields]
 

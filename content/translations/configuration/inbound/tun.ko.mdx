@@ -4,6 +4,7 @@ title: Tun
 
 <Callout type="info" title="sing-box 1.15.0의 변경 사항">
 
+- ➕ [auto_redirect_disable_mark_mode](#auto_redirect_disable_mark_mode)
 - ➕ [multi_queue](#multi_queue)
 - ⏳ [stack](#stack)
 
@@ -114,6 +115,7 @@ Linux, Windows 및 macOS에서만 지원됩니다.
   "iproute2_table_index": 2022,
   "iproute2_rule_index": 9000,
   "auto_redirect": true,
+  "auto_redirect_disable_mark_mode": false,
   "auto_redirect_input_mark": "0x2023",
   "auto_redirect_output_mark": "0x2024",
   "auto_redirect_reset_mark": "0x2025",
@@ -392,6 +394,20 @@ Android에서는 그래픽 클라이언트의 root 서비스 또는 root 셸을 
 추가 구성 없이 라우터에서 작동합니다.
 
 `route.default_mark` 및 `[dialOptions].routing_mark`와 충돌합니다.
+
+#### auto_redirect_disable_mark_mode
+
+<Callout type="info" title="sing-box 1.15.0부터" />
+
+<Callout type="info">
+
+`auto_route`와 `auto_redirect`가 활성화된 Linux에서만 지원됩니다.
+
+</Callout>
+
+`auto_redirect`에 대해 연결 마크 기반 라우팅을 비활성화합니다.
+
+`route_address_set` 및 `route_exclude_address_set`과 충돌합니다.
 
 #### auto_redirect_input_mark
 

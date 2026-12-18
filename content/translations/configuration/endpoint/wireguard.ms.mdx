@@ -5,7 +5,7 @@ title: WireGuard
 <Callout type="info" title="Perubahan dalam sing-box 1.15.0">
 
 - ➕ [peers.tag](#peerstag)
-- ⏳ [peers.allowed_ips](#peersallowed_ips)
+- ➕ [peers.allowed_ips](#peersallowed_ips) (dikekalkan dalam fork reF1nd dengan sokongan tag rakan setara campuran)
 - ➕ [on_demand](#on_demand)
 - ➕ [Pilihan Tag](#tag-options)
 
@@ -26,24 +26,24 @@ title: WireGuard
   "type": "wireguard",
   "tag": "wg-ep",
   
+  // "tcp_congestion_control": "bbr",
   "system": false,
   "name": "",
+  "gso": false,
   "mtu": 1408,
   "address": [],
   "private_key": "",
   "listen_port": 10000,
   "peers": [
     {
-      "tag": "",
+      "tag": "peer-a",
       "address": "127.0.0.1",
       "port": 10001,
       "public_key": "",
       "pre_shared_key": "",
+      "allowed_ips": ["10.1.0.0/16"],
       "persistent_keepalive_interval": 0,
-      "reserved": [0, 0, 0],
-
-      // Tidak lagi disarankan
-      "allowed_ips": []
+      "reserved": [0, 0, 0]
     }
   ],
 
@@ -51,6 +51,7 @@ title: WireGuard
 
   "workers": 0,
   "on_demand": false,
+  "inner_domain_resolver": "", // atau {}
  
   ... // Medan Dail
 }
@@ -64,15 +65,45 @@ Anda boleh mengabaikan tanda JSON Array `[]` apabila kandungannya hanya satu ite
 
 ### Medan [#fields]
 
+#### tcp_congestion_control
+
+Memilih pengawal kesesakan bagi penghantar setempat dalam tindanan TCP Go dalaman titik akhir ini.
+
+Nilai tersedia: `reno`, `cubic`, `bbr`. Mengabaikan medan ini akan menggunakan lalai, iaitu BBR (dalam fork ini). Nilai kosong dan `none` tidak disokong.
+
+Hanya menjejaskan sambungan TCP yang ditamatkan atau dimulakan oleh tindanan TCP Go dalaman titik akhir ini. Ia tidak menjejaskan TCP kernel, TCP yang dimajukan pada L3, UDP, atau QUIC dalaman. Rakan setara boleh memilih algoritma yang berbeza. Tetapan ini hanya menjejaskan data yang dihantar oleh titik akhir ini: muat naik melalui sambungan TCP yang dimulakannya menerusi terowong dan, apabila rakan setara menghalakan trafik melalui titik akhir ini, data TCP yang dihantar semula oleh tindanan dalamannya kepada rakan setara tersebut.
+
+Dibenarkan sama ada dengan `system: false` atau `system: true`, tetapi hanya terpakai pada sambungan yang dikendalikan oleh tindanan TCP Go dalaman. Mendayakan antara muka sistem tidak menyebabkan tetapan ini menjejaskan TCP kernel.
+
+Menukar algoritma tidak menjamin daya pemprosesan yang lebih tinggi; uji pada laluan rangkaian sebenar.
+
 #### system
 
 Gunakan antara muka sistem.
 
 Memerlukan keistimewaan dan tidak boleh bercanggah dengan antara muka sistem sedia ada.
 
+Untuk rangkaian L3 berbilang rakan setara yang mana rakan setara mencapai terus perkhidmatan yang diikat pada alamat antara muka WireGuard titik akhir ini (sambil mengekalkan IP sumber terowong sebenar setiap rakan setara), konfigurasikan `peers[].allowed_ips` secara eksplisit bagi rakan setara tersebut supaya paket masuk yang dipadankan dihantar terus ke antara muka sistem dan bukannya dialihkan ke tindanan rakan setara ruang pengguna.
+
 #### name
 
 Nama antara muka tersuai untuk antara muka sistem.
+
+#### gso
+
+<Callout type="info">
+
+Hanya disokong pada Linux.
+
+</Callout>
+
+Cuba dayakan pemunggahan segmentasi generik untuk antara muka sistem.
+
+Didayakan secara lalai apabila `system` bernilai `true`. Tetapkan kepada `false` untuk melumpuhkannya.
+
+Pilihan ini tidak memberi kesan apabila `system` bernilai `false`.
+
+Ini mengawal antara muka sistem. Untuk soket UDP yang digunakan bagi menghubungi rakan setara, lihat `udp_gso` dalam [Medan Dail](/configuration/shared/dial/#udp_gso).
 
 #### mtu
 
@@ -109,9 +140,9 @@ Senarai rakan WireGuard.
 
 <Callout type="info" title="Sejak sing-box 1.15.0" />
 
-Tag rakan.
+Tag rakan setara yang digunakan oleh [Pilihan Tag](#tag-options) (`peer`) untuk memilih rakan setara secara eksplisit dalam rujukan keluar.
 
-Bercanggah dengan `allowed_ips`.
+Mestilah tidak kosong apabila disertakan dan unik di dalam titik akhir. Boleh dikonfigurasikan bersama [peers.allowed_ips](#peersallowed_ips). Dalam mod penghalaan eksplisit (apabila mana-mana rakan setara menetapkan `allowed_ips`), rakan setara yang meninggalkan `allowed_ips` mesti mengkonfigurasikan `tag` yang tidak kosong.
 
 #### peers.address
 
@@ -133,14 +164,17 @@ Kunci pradikongsi rakan WireGuard.
 
 #### peers.allowed_ips
 
-<Callout type="error" title="Lapuk dalam sing-box 1.15.0">
+<Callout type="info" title="Dikekalkan dalam fork reF1nd">
 
-`allowed_ips` telah lapuk dan akan dialih keluar dalam sing-box 1.17.0,
-semak [Migrasi](/migration/#migrate-wireguard-allowed-ips).
+Berbeza dengan sing-box 1.15.0 upstream (yang melapukkan `allowed_ips` untuk dibuang dalam 1.17.0), fork reF1nd mengekalkan `peers[].allowed_ips` secara kekal tanpa amaran kelapukan dan menyokong pencampurannya dengan [peers.tag](#peerstag) di dalam titik akhir yang sama. Lihat [IP yang dibenarkan WireGuard dan pemilihan rakan setara](/migration/#migrate-wireguard-allowed-ips).
 
 </Callout>
 
-IP yang dibenarkan bagi WireGuard.
+Senarai awalan IP yang dihalakan ke dan diterima daripada rakan setara ini (CryptoKey Routing, padanan awalan terpanjang).
+
+- **Semua rakan setara meninggalkan `allowed_ips`** (mod serasi upstream): rakan setara pertama secara automatik menerima `0.0.0.0/0` dan `::/0`, dan rakan setara seterusnya menggunakan tindanan rakan setara ruang pengguna bebas.
+- **Mana-mana rakan setara menetapkan `allowed_ips` tidak kosong** (mod penghalaan eksplisit / campuran): rakan setara pertama tidak lagi menerima haluan lalai tersirat. Rakan setara dengan `allowed_ips` menyertai jadual penghalaan terowong utama (termasuk penghantaran antara muka `system: true` dan padanan `preferred_by`); rakan setara yang meninggalkan `allowed_ips` mesti menetapkan `tag` tidak kosong dan bertindak sebagai rakan setara keluar pilihan tag tulen.
+- Sesuatu rakan setara boleh menetapkan kedua-dua `allowed_ips` dan `tag`. Tatasusunan kosong eksplisit (`allowed_ips: []`) atau `null` akan ditolak.
 
 #### peers.persistent_keepalive_interval
 
@@ -163,6 +197,18 @@ Bilangan CPU digunakan secara lalai.
 <Callout type="info" title="Sejak sing-box 1.15.0" />
 
 Benarkan titik akhir diputuskan sambungannya apabila perlu.
+
+#### inner_domain_resolver
+
+Tetapkan penyelesai DNS yang digunakan untuk menyelesaikan nama domain destinasi bagi sambungan yang melalui terowong WireGuard.
+
+Ia juga digunakan untuk menyelesaikan destinasi domain yang belum diselesaikan apabila titik akhir ini dipilih untuk pemajuan L3.
+
+Pilihan ini menggunakan format yang sama seperti [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Apabila tidak ditetapkan, peraturan penghalaan DNS sedia ada dan DNS lalai akan digunakan.
+
+Pilihan ini tidak menjejaskan penyelesaian alamat rakan setara WireGuard, yang terus menggunakan `domain_resolver` daripada medan dail.
 
 ### Medan UDP NAT [#udp-nat-fields]
 
@@ -188,4 +234,44 @@ Lihat [Pilihan Tag](/configuration/shared/tag-options/) untuk penggunaan.
 
 Tag rakan untuk digunakan.
 
-Rakan pertama digunakan secara lalai.
+Apabila semua rakan setara meninggalkan `allowed_ips`, meninggalkan `peer` akan menghalakan melalui rakan setara pertama secara lalai. Apabila `allowed_ips` eksplisit dikonfigurasikan, rujukan keluar biasa dihalakan melalui jadual `allowed_ips` eksplisit titik akhir, manakala menetapkan `peer` akan menghalakan destinasi bukan setempat secara dinamik mengikut IP destinasi yang diselesaikan (trafik yang menyasarkan alamat terowong aktif milik titik akhir ini sendiri masih dikendalikan secara setempat terlebih dahulu):
+
+- Destinasi milik rakan setara yang dipilih dalam jadual `allowed_ips` awalan terpanjang titik akhir akan menggunakan peranti terowong utama (termasuk `system: true`).
+- Destinasi jauh lain (tidak dipadankan atau milik rakan setara lain) akan menggunakan tindanan ruang pengguna bebas milik rakan setara tersebut.
+- Bagi rakan setara yang mengkonfigurasikan kedua-dua `allowed_ips` dan `tag`, tindanan ruang pengguna bebas mereka dihadkan kepada **keluar sahaja** (dicipta secara malas atas permintaan; sambungan masuk tidak diminta daripada IP sumber di luar `allowed_ips` akan digugurkan). Rakan setara yang meninggalkan `allowed_ips` mengekalkan tingkah laku tindanan rakan setara dwiarah upstream.
+- Perkaitan UDP yang tidak bersambung menghalakan setiap datagram jauh mengikut destinasi merentas soket utama dan soket rakan setara (port sumber mungkin berbeza merentas tindanan atau keluarga IP); menulis ke alamat terowong setempat milik titik akhir ini sendiri melalui perkaitan UDP jauh yang telah diwujudkan akan ditolak.
+
+### Menjana konfigurasi WireGuard Cloudflare WARP
+
+Anda boleh mendaftarkan peranti Cloudflare WARP dan mencetak coretan JSON titik akhir `wireguard` yang sedia digunakan melalui CLI (menetapkan `mtu: 1280` secara eksplisit, port rakan setara lalai `2408`, meninggalkan `allowed_ips` untuk menggunakan mod penghalaan lalai, dan menyahkod bait `reserved` daripada `client_id` apabila disediakan):
+
+```bash
+sing-box generate warp-wireguard --accept-tos
+```
+
+Untuk titik akhir luaran IPv6 (`-6`/`--ipv6`), lesen WARP+ (`--license <key>`), atau Cloudflare Zero Trust (`--jwt <token>`, saling eksklusif dengan `--license`):
+
+```bash
+sing-box generate warp-wireguard -6 --accept-tos
+sing-box generate warp-wireguard --license <warp-plus-license> --accept-tos
+sing-box generate warp-wireguard --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Secara lalai pendaftaran adalah tanpa keadaan. Hantar `--account-file <path>` (keizinan `0600` pada Unix dan DACL terlindung pemilik sahaja pada Windows) untuk mengekalkan kelayakan bagi penyegaran konfigurasi kemudian, pengikatan lesen, putaran kunci/pertukaran terowong (`--re-enroll`), atau penyahdaftaran peranti awan (`--delete`):
+
+```bash
+# Daftar dan simpan kelayakan
+sing-box generate warp-wireguard --account-file warp.json --accept-tos
+
+# Guna semula akaun yang disimpan untuk menukar keluarga titik akhir luaran, mengikat WARP+, atau menamakan semula
+sing-box generate warp-wireguard --account-file warp.json -6
+sing-box generate warp-wireguard --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Putar kunci WireGuard (atau tukar fail akaun MASQUE sedia ada ke WireGuard)
+sing-box generate warp-wireguard --account-file warp.json --re-enroll
+
+# Nyahdaftar peranti di Cloudflare dan padam fail akaun setempat
+sing-box generate warp-wireguard --account-file warp.json --delete
+```
+
+`stdout` mengandungi kunci peribadi titik akhir dan `--account-file` turut mengandungi token pembawa pengurusan Cloudflare—simpan kedua-duanya secara sulit. Apabila Cloudflare hanya memberikan alamat setempat IPv4 atau IPv6 sahaja, pendailan keluarga alamat yang tidak diberikan pada tindanan ruang pengguna akan melaporkan alamat setempat tiada.

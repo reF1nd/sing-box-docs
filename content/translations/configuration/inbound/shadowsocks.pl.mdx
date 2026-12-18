@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ Domyślnie `false`. Włącz, gdy połączenie przychodzące jest zarządzane prz
 #### multiplex
 
 Szczegóły w sekcji [Multipleksowanie](/configuration/shared/multiplex/#inbound).
+
+#### obfs_mode
+
+Tryb obfuskacji Simple-obfs dla połączeń TCP. Natywne pakiety UDP nie są obfuskowane.
+
+Jedna z wartości `http` `tls` lub pusta, aby wyłączyć.
+
+#### obfs_host
+
+Akceptowane dla zgodności konfiguracji; to pole nie ma wpływu na element przychodzący.
+
+Nazwa hosta maskowania jest ustawiana przez klienta. Serwer nie weryfikuje nagłówka HTTP Host ani TLS SNI.

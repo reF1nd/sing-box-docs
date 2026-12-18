@@ -35,11 +35,12 @@ title: Snell
   "server": "127.0.0.1",
   "server_port": 1080,
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "userkey": "",
   "reuse": false,
   "network": "tcp",
   "mode": "",
+  "quic_proxy_mode": false,
 
   ... // Trường Dial
 }
@@ -63,18 +64,17 @@ Cổng máy chủ.
 
 **Bắt buộc**
 
-Phiên bản giao thức Snell, một trong `4` `6`.
+Phiên bản giao thức Snell, một trong `1` `2` `3` `4` `5` `6`.
 
-Phiên bản `4` hỗ trợ làm nhiễu HTTP (`obfs_mode` / `obfs_host`); phiên bản `6`
-thay thế nó bằng định hình lưu lượng (`mode`) và yêu cầu `psk` dài từ 12 đến 255
-byte.
+| Phiên bản | TCP | UDP |
+|-----------|-----|-----|
+| 1, 2 | Có | Không |
+| 3 | Có | UDP qua TCP |
+| 4 | Có | UDP qua TCP |
+| 5 | Có | QUIC Proxy cho QUIC; UDP qua TCP cho trường hợp khác |
+| 6 | Có | UDP qua TCP; tùy chọn tương thích QUIC Proxy |
 
-<Callout type="info">
-
-Vì chúng tôi cố ý không hỗ trợ chế độ proxy QUIC của Snell v5, giao thức đường truyền v5
-về cơ bản giống hệt v4, do đó không cung cấp riêng máy chủ v4 hay ứng dụng khách v5.
-
-</Callout>
+Phiên bản 4 và 5 sử dụng cùng giao thức đường truyền TCP. Phiên bản 5 chỉ bổ sung Chế độ Proxy QUIC.
 
 #### psk
 
@@ -82,13 +82,17 @@ về cơ bản giống hệt v4, do đó không cung cấp riêng máy chủ v4 
 
 Khóa chia sẻ trước.
 
+Phiên bản 6 yêu cầu PSK dài từ 12 đến 255 byte.
+
 #### userkey
 
 Khóa người dùng, dùng để xác thực với máy chủ nhiều người dùng.
 
 #### reuse
 
-Bật tái sử dụng kết nối (lệnh `CONNECT` của Snell v2).
+Bật tái sử dụng kết nối.
+
+Chỉ hỗ trợ đối với phiên bản giao thức Snell `4` trở lên.
 
 #### network
 
@@ -96,19 +100,24 @@ Mạng được bật.
 
 Một trong `tcp` `udp`.
 
-Cả hai được bật theo mặc định.
+TCP được bật mặc định cho v1/v2. TCP và UDP được bật mặc định cho
+v3-v6. Không thể bật UDP cho v1/v2.
 
 #### obfs_mode
 
-**Chỉ phiên bản 4**
+**Chỉ phiên bản 1-5**
 
-Chế độ làm nhiễu HTTP, một trong `none` `http`.
+Chế độ Simple-obfs. v1-v3 hỗ trợ `http` và `tls`; v4/v5 hỗ trợ `http`.
 
 Mặc định sử dụng `none`.
 
+TLS simple-obfs cố ý bị giới hạn để tương thích với v1-v3 cũ và
+không được hỗ trợ cho v4/v5. Hãy dùng detour [ShadowTLS](/configuration/outbound/shadowtls/)
+khi cần ngụy trang TLS.
+
 #### obfs_host
 
-**Chỉ phiên bản 4**
+**Chỉ phiên bản 1-5**
 
 Tiêu đề HTTP `Host` được gửi khi `obfs_mode` là `http`.
 
@@ -121,6 +130,18 @@ Mặc định sử dụng `bing.com`.
 Chế độ định hình lưu lượng, một trong `default` `unshaped` `unsafe-raw`.
 
 Mặc định sử dụng `default`.
+
+#### quic_proxy_mode
+
+**Chỉ phiên bản 6**
+
+Bật Chế độ Proxy QUIC của Snell v5 cũ cho lưu lượng QUIC trong khi vẫn giữ
+lưu lượng UDP khác trên đường dẫn UDP qua TCP của Snell v6.
+
+Mặc định bị tắt. Đây là tùy chọn tương thích cho các ứng dụng khách Surge sử dụng
+Chế độ Proxy QUIC với nút Snell v6, mặc dù giao thức Snell v6 tiêu chuẩn
+không hỗ trợ chế độ đó. Máy chủ phải cung cấp trình lắng nghe UDP tương ứng
+trên cổng Snell.
 
 ### Trường Dial [#dial-fields]
 

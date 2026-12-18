@@ -21,7 +21,14 @@ title: Selector
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "default": "proxy-c",
+  "use_all_providers": false,
   "interrupt_exist_connections": false
 }
 ```
@@ -42,9 +49,23 @@ Selector se trenutačno može upravljati samo putem [Clash API-ja](/configuratio
 
 </Callout>
 
-**Obavezno**
-
 Popis oznaka odlaznih veza za odabir.
+
+#### providers
+
+Popis oznaka [Pružatelja](/configuration/provider/) za odabir.
+
+#### use_all_providers
+
+Uključuje odlazne konfiguracije svih pružatelja. Zadano je `false`.
+
+#### exclude
+
+Regularni izraz za isključivanje radi filtriranja čvorova `providers`. Izraz za isključivanje ima viši prioritet od izraza za uključivanje.
+
+#### include
+
+Regularni izraz za uključivanje radi filtriranja čvorova `providers`.
 
 #### default
 
@@ -54,7 +75,11 @@ Popis oznaka odlaznih veza za odabir.
 
 </Callout>
 
-Zadana oznaka odlazne veze. Ako je prazno, koristit će se prva odlazna veza.
+Odlazna konfiguracija koja se odabire pri pokretanju. Za člana pružatelja koristite njegovu punu oznaku, primjerice `provider-a/node-1`. Pružatelj mora pripadati grupi i član mora proći filtre `include` i `exclude`.
+
+Član odabran putem API-ja ili vraćen iz [datoteke predmemorije](/configuration/experimental/cache-file/) ima prednost kada je dostupan. U suprotnom selektor koristi `default`, ili prvog člana ako je `default` prazno. Ako konfigurirani član pružatelja i dalje nedostaje nakon učitavanja svih pružatelja, selektor bilježi upozorenje i primjenjuje isto zamjensko ponašanje. Grupa bez dostupnih članova koristi `Compatible`.
+
+Nakon pokretanja, ažuriranje pružatelja zadržava trenutačni odabir dok god je dostupan. Izričit odabir ponovno stupa na snagu ako se njegov član vrati.
 
 #### interrupt_exist_connections
 

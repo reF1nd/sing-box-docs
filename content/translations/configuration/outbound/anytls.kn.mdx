@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // ಡಯಲ್ ಕ್ಷೇತ್ರಗಳು
@@ -58,6 +59,12 @@ AnyTLS ಪಾಸ್‌ವರ್ಡ್.
 
 [AnyTLS ಕ್ಲೈಂಟ್ ಮೆಟಾಡೇಟಾ](/manual/misc/anytls-client-metadata/) ನೋಡಿ.
 
+ಬಿಟ್ಟಾಗ, ಹೊಂದಾಣಿಕೆಗಾಗಿ `sing-anytls/0.0.13 sing-box/<version>` ಅನ್ನು ಕಳುಹಿಸುತ್ತದೆ. ಇದು ಹಳೆಯ ಗುರುತಾಗಿದೆ, ಮರುಬರೆದ ಲೈಬ್ರರಿಯ ಆವೃತ್ತಿಯಲ್ಲ. ಸ್ಪಷ್ಟ ಖಾಲಿ ಸ್ಟ್ರಿಂಗ್ ಕ್ಲೈಂಟ್ ಗುರುತಿಸುವಿಕೆ ಇಲ್ಲದೆ ಖಾಲಿ `client=` ಸೆಟ್ಟಿಂಗ್ ಅನ್ನು ಕಳುಹಿಸುತ್ತದೆ.
+
+#### disable_reuse
+
+TLS ಸಂಪರ್ಕ ಮರುಬಳಕೆಯನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ. ಪೂರ್ವನಿಯೋಜಿತ: false.
+
 #### tls
 
 **ಅಗತ್ಯವಿದೆ**
@@ -67,3 +74,5 @@ TLS ಕಾನ್ಫಿಗರೇಶನ್, [TLS](/configuration/shared/tls/#outbo
 ### ಡಯಲ್ ಕ್ಷೇತ್ರಗಳು [#dial-fields]
 
 ವಿವರಗಳಿಗಾಗಿ [ಡಯಲ್ ಕ್ಷೇತ್ರಗಳು](/configuration/shared/dial/) ನೋಡಿ.
+
+`tcp_fast_open` ಬೆಂಬಲಿತವಾಗಿದೆ.

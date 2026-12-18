@@ -35,7 +35,8 @@ Helper Service આવશ્યક છે; Android પર root પરવાનગ
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -76,3 +77,11 @@ Linux iproute2 ટેબલ ઇન્ડેક્સ.
 Linux iproute2 નિયમ સ્ટાર્ટ ઇન્ડેક્સ.
 
 ડિફૉલ્ટ રૂપે `100` વપરાય છે.
+
+#### domain_resolver
+
+જ્યારે આ આઉટબાઉન્ડ L3 ફોરવર્ડિંગ માટે પસંદ કરવામાં આવે ત્યારે રિઝોલ્વ ન થયેલા ડોમેન ગંતવ્યોને રિઝોલ્વ કરવા માટે વપરાતો ડોમેન રિઝોલ્વર સેટ કરો.
+
+આ વિકલ્પ [domain_resolver](/configuration/shared/dial/#domain_resolver) જેવું જ ફોર્મેટ વાપરે છે.
+
+જ્યારે સેટ ન હોય, ત્યારે ડિફોલ્ટ DNS નો ઉપયોગ થાય છે.

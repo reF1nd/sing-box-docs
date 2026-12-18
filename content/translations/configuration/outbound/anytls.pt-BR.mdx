@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // Campos de discagem
@@ -58,6 +59,12 @@ Na verificação, pelo menos as primeiras `n` sessões ociosas são mantidas abe
 
 Consulte [Metadados do cliente AnyTLS](/manual/misc/anytls-client-metadata/).
 
+Quando omitido, envia `sing-anytls/0.0.13 sing-box/<version>` por compatibilidade. Essa é uma identidade legada, não a versão da biblioteca reescrita. Uma string vazia explícita envia uma configuração `client=` vazia sem identificação do cliente.
+
+#### disable_reuse
+
+Desativa a reutilização de conexões TLS. Padrão: false.
+
 #### tls
 
 **Obrigatório**
@@ -67,3 +74,5 @@ Configuração de TLS; consulte [TLS](/configuration/shared/tls/#outbound).
 ### Campos de discagem
 
 Consulte [Campos de discagem](/configuration/shared/dial/) para mais detalhes.
+
+`tcp_fast_open` é compatível.

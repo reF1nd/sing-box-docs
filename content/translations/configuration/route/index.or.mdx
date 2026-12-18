@@ -58,6 +58,7 @@ title: ରୁଟ୍
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // କିମ୍ବା {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ TUN ଅଧୀନରେ ରୁଟିଂ ଲୁପ୍ ରୋକିବା ପାଇ
 
 `process_name`, `process_path` କିମ୍ବା `process_path_regex` ନିୟମ ଥିଲେ ପ୍ରୋସେସ୍ ପଥ ସନ୍ଧାନ ସ୍ୱୟଂଚାଳିତ ଭାବରେ ସକ୍ଷମ ହୁଏ।
 
+Android CLI ରେ, ସକେଟ୍ UID ଗୁଡ଼ିକ ପ୍ରଥମେ ଆପ୍ଲିକେସନ୍ ପ୍ୟାକେଜ୍ ଗୁଡ଼ିକୁ ଚିହ୍ନଟ କରେ। ଲଗିଂ ଏବଂ ପ୍ୟାକେଜ୍/ବ୍ୟବହାରକାରୀ ନିୟମଗୁଡ଼ିକ
+ଚିହ୍ନଟ ହୋଇଥିବା ଆପ୍ଲିକେସନ୍ ଗୁଡ଼ିକ ପାଇଁ procfs ଫାଇଲ୍-ଡେସ୍କ୍ରିପ୍ଟର୍ ସ୍କାନ୍ ବାଧ୍ୟତାମୂଳକ ନ କରି ଏହି ପରିଚୟ ବ୍ୟବହାର କରେ;
+ଏକ୍ଜିକ୍ୟୁଟେବଲ୍ ପଥ ଅନୁପସ୍ଥିତ ରହିପାରେ। `process_name`, `process_path`, କିମ୍ବା `process_path_regex` ବ୍ୟବହାର କରୁଥିବା ନିୟମଗୁଡ଼ିକ
+ମେଳ ପାଇଁ ଆବଶ୍ୟକ ହେଲେ ତଥାପି ସମ୍ପୂର୍ଣ୍ଣ ପଥ ରିଜଲ୍ଭ କରେ। ପ୍ୟାକେଜ୍ ମ୍ୟାପିଂ ନ ଥିବା ନେଟିଭ୍ ପ୍ରକ୍ରିୟାଗୁଡ଼ିକ
+ସର୍ବୋତ୍ତମ ପ୍ରୟାସ ପଥ ସୂଚନା ପାଇଁ ସ୍ୱଳ୍ପକାଳୀନ ସ୍ନାପସଟ୍ ବ୍ୟବହାର କରେ।
+
 #### find_neighbor
 
 <Callout type="info" title="sing-box 1.14.0 ଠାରୁ" />
@@ -187,7 +194,7 @@ TUN ଅଧୀନରେ ରୁଟିଂ ଲୁପ୍ ରୋକିବା ପାଇ
 
 <Callout type="info" title="sing-box 1.14.0 ଠାରୁ" />
 
-ରିମୋଟ୍ ନିୟମ ସେଟ୍ ଦ୍ୱାରା ବ୍ୟବହୃତ ଡିଫଲ୍ଟ [HTTP କ୍ଲାଏଣ୍ଟ](/configuration/shared/http-client/) ର ଟ୍ୟାଗ୍।
+ସମ୍ବଳ ଡାଉନଲୋଡ୍ ପାଇଁ ବ୍ୟବହୃତ ଡିଫଲ୍ଟ [HTTP କ୍ଲାଏଣ୍ଟ](/configuration/shared/http-client/) ର ଟ୍ୟାଗ୍।
 
 ଯଦି ଖାଲି ଥାଏ ଏବଂ `http_clients` ପରିଭାଷିତ ଥାଏ, ତେବେ ପ୍ରଥମ HTTP କ୍ଲାଏଣ୍ଟ ବ୍ୟବହୃତ ହୁଏ।
 
@@ -196,6 +203,17 @@ TUN ଅଧୀନରେ ରୁଟିଂ ଲୁପ୍ ରୋକିବା ପାଇ
 ବିବରଣୀ ପାଇଁ [ଡାଏଲ୍ ଫିଲ୍ଡଗୁଡ଼ିକ](/configuration/shared/dial/#domain_resolver) ଦେଖନ୍ତୁ।
 
 `outbound.domain_resolver` ଦ୍ୱାରା ଓଭରରାଇଡ୍ କରାଯାଇପାରିବ।
+
+#### default_domain_match_strategy
+
+ଯେତେବେଳେ କୌଣସି ନିୟମ [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy) ସେଟ୍ କରେ ନାହିଁ, ସେତେବେଳେ ଡୋମେନ୍ ରାଉଟ୍ ନିୟମ (ଏବଂ ସୋର୍ସ ରୁଲ୍-ସେଟ୍) ଦ୍ୱାରା ମେଳ ହେଉଥିବା ହୋଷ୍ଟନାମ ଚୟନ କରିବାର ଡିଫଲ୍ଟ ରଣନୀତି।
+
+ଉପଲବ୍ଧ ମୂଲ୍ୟଗୁଡ଼ିକ:
+
+- `as_is` / `prefer_sniffhost` (ଡିଫଲ୍ଟ): ସ୍ନିଫ୍ ହୋଇଥିବା ହୋଷ୍ଟନାମକୁ ପ୍ରାଥମିକତା ଦିଏ, ଏବଂ ନ ଥିଲେ ମୂଳ ଗନ୍ତବ୍ୟ ଡୋମେନ୍ କୁ ଫଲବ୍ୟାକ୍ କରେ।
+- `prefer_fqdn`: ମୂଳ ଗନ୍ତବ୍ୟ ଡୋମେନ୍ କୁ ପ୍ରାଥମିକତା ଦିଏ, ଏବଂ ନ ଥିଲେ ସ୍ନିଫ୍ ହୋଇଥିବା ହୋଷ୍ଟନାମକୁ ଫଲବ୍ୟାକ୍ କରେ।
+
+`fqdn_only` ଏବଂ `sniffhost_only` କେବଳ ବ୍ୟକ୍ତିଗତ ନିୟମଗୁଡ଼ିକରେ ଅନୁମୋଦିତ ଏବଂ `default_domain_match_strategy` ଭାବରେ ବ୍ୟବହାର କରାଯାଇପାରିବ ନାହିଁ।
 
 #### default_network_strategy
 

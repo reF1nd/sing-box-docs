@@ -58,6 +58,7 @@ title: Usmerjanje
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // ali {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ Omogoči iskanje poti procesa za beleženje v dnevnik.
 
 Iskanje poti procesa se samodejno omogoči, kadar obstajajo pravila `process_name`, `process_path` ali `process_path_regex`.
 
+V Android CLI UID-ji vtičnic najprej prepoznajo pakete aplikacij. Beleženje in pravila za pakete/uporabnike
+uporabljajo to identiteto brez vsiljevanja pregleda datotečnih deskriptorjev v procfs za prepoznane aplikacije;
+poti izvedljivih datotek morda ne bodo prisotne. Pravila z `process_name`, `process_path` ali `process_path_regex`
+še vedno razrešijo polne poti, kadar je to potrebno za ujemanje. Domorodni procesi brez preslikave paketa
+uporabljajo kratkotrajne posnetke za informacije o poti po najboljših močeh.
+
 #### find_neighbor
 
 <Callout type="info" title="Od različice sing-box 1.14.0" />
@@ -187,7 +194,7 @@ Poti po meri do datotek zakupov DHCP za razreševanje imen gostiteljev in naslov
 
 <Callout type="info" title="Od različice sing-box 1.14.0" />
 
-Oznaka privzetega [odjemalca HTTP](/configuration/shared/http-client/), ki ga uporabljajo oddaljeni nabori pravil.
+Oznaka privzetega [odjemalca HTTP](/configuration/shared/http-client/), ki se uporablja za prenos virov.
 
 Če je prazno in je določeno `http_clients`, se uporabi prvi odjemalec HTTP.
 
@@ -196,6 +203,17 @@ Oznaka privzetega [odjemalca HTTP](/configuration/shared/http-client/), ki ga up
 Podrobnosti so v [Polja za povezovanje](/configuration/shared/dial/#domain_resolver).
 
 Lahko ga preglasi `outbound.domain_resolver`.
+
+#### default_domain_match_strategy
+
+Privzeta strategija za izbiro imena gostitelja, ki ga ujemajo domenska pravila usmerjanja (in izvorni nabori pravil), kadar pravilo ne nastavi [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy).
+
+Razpoložljive vrednosti:
+
+- `as_is` / `prefer_sniffhost` (privzeto): daje prednost prepoznanemu imenu gostitelja, sicer uporabi izvorno ciljno domeno.
+- `prefer_fqdn`: daje prednost izvorni ciljni domeni, sicer uporabi prepoznano ime gostitelja.
+
+`fqdn_only` in `sniffhost_only` sta dovoljeni samo v posameznih pravilih in ju ni mogoče uporabiti kot `default_domain_match_strategy`.
 
 #### default_network_strategy
 

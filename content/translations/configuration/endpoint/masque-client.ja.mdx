@@ -21,14 +21,24 @@ title: MASQUEクライアント
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
   "http2_connect_mode": "extended",
   "disable_capsule_context_id": false,
   "tls": {},
   "address": [],
+  // "address_mode": "static",
   "advertise_routes": [],
+  "warp": {
+    "enabled": false,
+    "private_key": "",
+    "peer_public_key": ""
+  },
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // または {}
   "name": "",
   "mtu": 1280,
   "on_demand": false,
@@ -97,6 +107,24 @@ HTTPバージョン。
 
 下位のHTTPバージョンへの自動フォールバックを無効にします。
 
+バージョンフォールバックが有効な場合、HTTP/3はトンネル確立の試行ごとに1つのストリームオープン期限（deadline）を計算します（`TCPConnectTimeout` および呼び出し元の残り期限の半分の両方を上限とします）。その試行内で許可される内部リトライは、外側のタイムアウト全体をリセットする代わりにこの期限を共有します。この制限時間はHTTP/3トンネルストリームを開く処理にのみ適用され、確立済みセッションの存続期間やレスポンスの読み取りには適用されません。HTTP/3が利用できない場合（QUIC経路が最小リンクMTUの1280バイトを伝送できない場合を含む）、または意図的なシャットダウンやネットワーク変更以外で確立済みセッションがHTTP/3利用不可エラーにより失敗した場合、次回の接続試行ではより低いHTTPバージョンにフォールバックします。
+
+#### h3_congestion_control
+
+HTTP/3接続におけるローカル送信側の輻輳制御アルゴリズムを選択します。HTTP/3にのみ適用されます。
+
+利用可能な値: `new_reno`、`cubic`、`bbr`、`none`。
+
+このフィールドを省略すると、クライアントとサーバーの双方でデフォルトの BBR が使用されます（このフォークの場合）。BBR は Standard プロファイルを使用し、プロファイルおよび帯域幅のパラメーターは公開されていません。この設定はローカルの送信にのみ影響するため、通信相手と異なるアルゴリズムを選択できます。
+
+このフィールドを設定する場合、`version` は `3` または省略する必要があります。`0` はデフォルトのバージョン `3` として解決されます。QUICサポートのないビルドではこの設定は拒否されます。
+
+このフィールドはバージョンフォールバックを変更しません。クライアントのフォールバックは引き続き `disable_version_fallback` で制御され、HTTP/1またはHTTP/2へのフォールバック後はこの設定は効果がありません。
+
+`none` は、IPトラフィックを運ぶQUIC DATAGRAMパケットに対してのみ外側の輻輳ウィンドウとペーシングをバイパスします。制御ストリーム、ハンドシェイク、および信頼性のあるカプセルでは通常の輻輳制御が維持されます。DATAGRAMがサポートされない場合、カプセルへのフォールバックは引き続き利用できます。この免除の対象となるパケットでもACK/ロス追跡、パスMTUおよびリソース制限は維持され、Not-ECTが使用されます。
+
+`none` を使用する前に、トンネル化されたトラフィックが適切な輻輳制御を備えていること、またはデプロイ環境に適切なトラフィック管理があることを確認してください。単にUDPやKCPであるだけでは、これを満たしているとは言えません。低遅延は保証されません。両方の送信方向を免除するには、双方のピアで設定してください。
+
 #### connection_rotation_interval
 
 HTTP/2およびHTTP/3の接続ローテーションについては、[HTTPクライアント](/configuration/shared/http-client/#connection_rotation_interval)を参照してください。
@@ -122,7 +150,37 @@ HTTP/3では必須です。
 
 インターフェイスに割り当てるIPプレフィックスのリスト。
 
-空の場合はサーバに要求されます。
+空の場合、クライアントは標準のワイルドカード `ADDRESS_REQUEST` ネゴシエーションでサーバーにアドレスを要求し（動的なホストアドレスまたはサーバーで予約されたホストアドレスを受信）、アドレスが割り当てられるとローカルのトンネルデバイスを起動し、割り当てが変更された際にはトンネル設定を動的に更新します。
+`static` モード（`address_mode` 省略時のデフォルト）またはCloudflare WARPモード（`warp.enabled` が `true`）で設定した場合、ローカルのトンネルデバイスはエンドポイントの起動時にこれらのアドレスで初期化・起動されます（これにより、`system` が `true` の場合にトンネル接続前でもローカルインバウンドがそれらのアドレスにバインドできます）。
+`address_mode` が `request` の場合、デバイスの起動は初期アドレスネゴシエーションで有効なアドレスが確定するまで延期されます。自動生成されたインターフェース名は、トンネルの再設定およびデバイスの再構築中も予約されたままになります。
+
+通常の接続で設定済みアドレスをどのように使用するかは [address_mode](#address_mode) で制御されます（省略時はアップストリームの動作に合わせて `static` がデフォルトです）。
+Cloudflare WARPモード（`warp.enabled` が `true`）では、`address` は常に完全な静的設定として扱われます。WARPトンネルの確立後、クライアントはこれらのアドレスをトンネルトラフィックに使用し、`ADDRESS_REQUEST` をスキップし、サーバーからのアドレスカプセルを無視します。
+
+#### address_mode
+
+通常の（非WARP）接続において、設定済みの [address](#address) エントリをどのように扱うかを選択します。`address` が空でない必要があり、`warp.enabled` が `true` の場合は設定できません。
+
+利用可能な値:
+
+- `static`（省略時のデフォルト）: 公式のsing-boxの動作と一致する厳格な固定アドレスモードです。すべての接続で設定されたプレフィックスを直接使用し、`ADDRESS_REQUEST` をスキップし、サーバーの `ADDRESS_ASSIGN` を無視し、[advertise_routes](#advertise_routes) に加えてこれらのプレフィックス宛てのパケットも受け入れます。IPファミリーごとに複数のプレフィックスを指定でき、エンドポイント起動時にローカルのトンネルデバイスを事前起動するため、トンネル接続前でもローカルインバウンドがそれらのアドレスにバインドできます。クライアントが代替アドレスを決して受け入れてはならない場合は、`static` を使用してください（あわせてサーバー側の予約または静的設定を行ってください）。
+- `request`: フォールバック付きのRFC 9484優先アドレスネゴシエーションモードです（IPv4およびIPv6のプレフィックスはそれぞれ最大1つで、IPv4射影IPv6アドレスは不可）。`address` に含まれるIPファミリーのみが要求され、ローカルで有効化されます（未設定のファミリーのアドレス、ルート、パケットはフィルタリングされます）。ローカルのトンネルデバイスは、初期ネゴシエーションで少なくとも1つの有効なアドレスが確定するまで起動されません。サーバーが要求したホストIPを確認した場合、クライアントは設定されたインターフェースのプレフィックス長を保持します（例: `10.80.1.8/24`）。サーバーが別のIPまたはネットワークプレフィックスを割り当てた場合（要求したIPが使用中である場合、アカウントに別のサーバー予約がある場合、またはピアが明示的な要求を無視する公式サーバーである場合など）、クライアントは警告をログに出力し、サーバーが割り当てたアドレスとプレフィックス長を厳密に採用します。要求したファミリーが明示的に拒否され、利用可能なフォールバック割り当てがない場合、クライアントはそのファミリーに対してワイルドカード `ADDRESS_REQUEST`（`0.0.0.0/32` または `::/128`）で1回リトライします。デュアルスタック構成では、少なくとも1つの設定済みファミリーが有効なアドレスを受け取れば警告付きで準備完了状態になります。ネゴシエーションがタイムアウトした場合、クライアントは既に受信した有効なサーバー割り当てアドレスへフォールバックし、利用可能なアドレスがない場合にのみ切断してリトライします。接続確立後は、以降の `ADDRESS_ASSIGN` 更新によってセッションを切断せずにアドレス変更を動的に適用し、すべてのアドレスが撤回された場合は準備完了状態を一時停止します。
+
+例:
+
+```json
+{
+  "address": ["10.80.1.8/24"],
+  "address_mode": "static"
+}
+```
+
+```json
+{
+  "address": ["10.80.1.8/24", "fd80::8/64"],
+  "address_mode": "request"
+}
+```
 
 #### advertise_routes
 
@@ -132,11 +190,119 @@ HTTP/3では必須です。
 
 sing-boxサーバは、[users.allowed_routes](/configuration/endpoint/masque-server/#usersallowed_routes)で許可されたプレフィックスのみを受け入れます。
 
+`address_mode: "request"` の場合、ルートは初期アドレスネゴシエーションの成功後に広告され、現在アクティブなIPファミリーにフィルタリングされます（アクティブなファミリーが変更された場合や、すべてのアドレスが撤回された場合には自動的に更新または撤回されます）。
+Cloudflare WARPモードでは、`version` を明示的に `2` に設定すると `advertise_routes` は拒否されます。`version` を省略または `0` にするか、`3` に設定した場合、ルートはHTTP/3セッションでは広告され、セッションがWARP HTTP/2にフォールバックした場合（またはQUICなしで起動した場合）は警告付きでスキップされます。
+
+#### warp
+
+Cloudflare WARP MASQUE互換モード（HTTP/3またはHTTP/2上の `cf-connect-ip`）です。
+
+`warp.enabled` が `true` の場合:
+
+- `address` と `warp.private_key` が必須です。`tls.insecure` が `true` であるか、`tls.certificate_public_key_sha256` / `tls.certificate_sha256` が設定されている場合を除き、`warp.peer_public_key` も必須です。
+- `version` は `0`（省略時、デフォルトは `3`）、`3`、および `2` のみサポートされます。WARPがHTTP/1または標準のRFC 9484 HTTP/2にフォールバックすることはありません。
+- `version` が省略または `0` もしくは `3` で、`disable_version_fallback` が `false`（デフォルト）の場合、HTTP/3が利用できないときは同じエンドポイントのWARP HTTP/2にフォールバックします（`server`/`server_port` はCloudflareの `.2:443` デュアルプロトコルエンドポイントのように、QUIC/UDPとWARP HTTP/2/TCPの両方を受け入れる必要があります）。アクティブなHTTP/2セッションは維持され、バックオフ期間終了後の次回の再接続時またはネットワーク変更時にHTTP/3を再びプローブします。HTTP/3のみに固定するには `disable_version_fallback` を `true` に設定してください。`version: 2` を明示するとWARP HTTP/2のみに固定されます。
+- QUICサポートのないビルド（`!with_quic`）では、`version` を省略（または `0` に設定）すると `disable_version_fallback` の設定にかかわらず自動的にWARP HTTP/2が使用されます。一方、`version: 3` を明示するとQUICが含まれていない旨のエラーで失敗します。
+- TLSは自動的に有効になり、デフォルトSNIは `consumer-masque.cloudflareclient.com` です（`tls.server_name` で上書きできます。たとえばZero Trustの場合は `zt-masque.cloudflareclient.com`）。デフォルトのHTTP authorityは `cloudflareaccess.com`（HTTP/2では `cloudflareaccess.com:443`）、デフォルトのHTTP/3パスは `/` です。
+- `username`、`password`、`protocol`、`http2_connect_mode`、`disable_capsule_context_id`、`address_mode`、システムTLSエンジン（`apple` / `windows`）、`tls.reality`、`version` が省略/`0` または `3` のときの `tls.utls`、および `version: 2` を明示したときの `advertise_routes` はサポートされません。
+
+#### warp.enabled
+
+Cloudflare WARP MASQUE互換モードを有効にします。
+
+#### warp.private_key
+
+登録済みのECDSA P-256クライアント秘密鍵です（base64 SEC1/PKCS#8 DERまたはPEM）。
+
+一時的な自己署名クライアント証明書は必要に応じて生成され、有効期限前に自動ローテーションされます。静的な `tls.client_certificate` / `tls.client_key` とは競合します。
+
+#### warp.peer_public_key
+
+証明書公開鍵ピンニング用のCloudflare WARPエンドポイント公開鍵です（PEM `PUBLIC KEY` またはbase64 PKIX SPKI DER）。カスタムの `tls.certificate` や他の証明書ピンニングオプションとは競合します。
+
+#### WARP MASQUE設定の生成
+
+CLIを使用してデバイスを登録し、そのまま使える `masque-client` エンドポイントのJSONスニペットを出力できます:
+
+```bash
+sing-box generate warp-masque --accept-tos
+```
+
+HTTP/2（`--version 2`）、IPv6外部エンドポイント（`--ipv6`）、WARP+ライセンス（`--license <key>`）、またはCloudflare Zero Trust（`--jwt <token>`、`--license` とは排他）を使用する場合:
+
+```bash
+sing-box generate warp-masque --version 2 --accept-tos
+sing-box generate warp-masque --license <warp-plus-license> --accept-tos
+sing-box generate warp-masque --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+デフォルトでは登録処理はステートレスです。`--account-file <path>`（Unixでは `0600` パーミッション、Windowsでは所有者専用の保護されたDACLで保存）を指定すると、`device_id`、管理用 `token`、クライアント秘密鍵が永続化されるため、新規登録を作成せずに後から同じデバイスを再利用できます:
+
+```bash
+# デバイスを登録して認証情報を保存
+sing-box generate warp-masque --account-file warp.json --accept-tos
+
+# 保存したアカウントを再利用してHTTP/2・IPv6への切り替え、WARP+ライセンスの紐づけ/変更、名前変更を実施
+sing-box generate warp-masque --account-file warp.json --version 2
+sing-box generate warp-masque --account-file warp.json --ipv6
+sing-box generate warp-masque --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# デバイス鍵をローテーション（または既存のWireGuardアカウントファイルをMASQUEに切り替え）
+sing-box generate warp-masque --account-file warp.json --re-enroll
+
+# Cloudflare上でデバイスの登録を解除し、ローカルのアカウントファイルを削除
+sing-box generate warp-masque --account-file warp.json --delete
+```
+
+`stdout` にはクライアント秘密鍵を含むエンドポイント設定が出力されます。オプションの `--account-file` にはさらにCloudflare管理用のベアラートークンも保存されるため、どちらも機密情報として厳重に管理してください。初期デバイスの作成後、MASQUE登録（enrollment）中に新規登録が失敗した場合、保存されたアカウントファイルには有効な初期WireGuardチェックポイントが保持されるため、`sing-box generate warp-masque --account-file <path> --re-enroll` で完了できます。
+
+生成された `--version 3` 設定では、`"version": 3` と登録APIのHTTP/3エンドポイント（通常は `.1`）が明示的に出力されます。同一エンドポイントでのHTTP/3 → HTTP/2フォールバックを有効にするには、`server` と `server_port` をQUIC/UDPとWARP HTTP/2/TCPの両方に対応するエンドポイントに設定してください（たとえばConsumerでは `162.159.198.2` / `443`、Zero Trustでは `162.159.197.2` / `443` であり、`stderr` に出力されます）。また、QUICサポートのないビルドでWARP HTTP/2として動作させたい場合は、`version` を省略するか `0` に設定してください。
+
+#### tcp_congestion_control
+
+このエンドポイントの内部Go TCPスタックにおける、ローカル送信側の輻輳制御アルゴリズムを選択します。
+
+指定可能な値: `reno`、`cubic`、`bbr`。このフィールドを省略すると、デフォルトの BBR が使用されます（このフォークの場合）。空の値および `none` はサポートされていません。
+
+このエンドポイントの内部Go TCPスタックによって終端または開始されるTCP接続にのみ影響します。カーネルTCP、L3で転送されるTCP、UDP、および内部QUICには影響しません。ピアごとに異なるアルゴリズムを選択できます。たとえば、サーバーの内部スタックからクライアントに送信されるTCPダウンロードデータを制御するには、サーバー側でこのフィールドを設定してください。
+
+`system: false` と `system: true` のいずれでも指定できますが、内部Go TCPスタックで処理される接続にのみ適用されます。システムインターフェースを有効にしても、この設定がカーネルTCPに影響することはありません。
+
+バージョンフォールバック後を含め、HTTP/1、HTTP/2、HTTP/3に適用されます。QUICサポート付きのビルドは不要です。このフィールドは外側のHTTP/3の輻輳制御を行う `h3_congestion_control` から独立しており、その `none` 値と組み合わせて使用できます。
+
+アルゴリズムを変更してもスループットが向上するとは限りません。実際のネットワーク経路でテストしてください。
+
 #### system
 
 システムインターフェイスを使用します。
 
 特権が必要で、既存のシステムインターフェイスと競合してはなりません。
+
+#### gso
+
+<Callout type="info">
+
+Linuxでのみサポートされます。
+
+</Callout>
+
+システムインターフェースのGeneric Segmentation Offload（GSO）の有効化を試みます。
+
+`system` が `true` の場合、デフォルトで有効です。無効にするには `false` に設定してください。
+
+`system` が `false` の場合、このオプションは効果がありません。
+
+#### inner_domain_resolver
+
+このエンドポイントがアウトバウンドとして選択されたときに、宛先ドメイン名の解決に使用するDNSリゾルバーを設定します。TCPとUDPに適用されます。
+
+このエンドポイントがL3転送用に選択された場合、未解決のドメイン宛先の解決にも使用されます。
+
+このオプションは [domain_resolver](/configuration/shared/dial/#domain_resolver) と同じ形式を使用します。
+
+未設定の場合、既存のDNSルーティングルールおよびデフォルトDNSが適用されます。IP宛先ではドメイン解決は必要ありません。
+
+このオプションはMASQUEサーバーアドレスの解決には影響せず、引き続きダイヤルフィールドの `domain_resolver` が使用されます。
 
 #### name
 
@@ -173,3 +339,11 @@ sing-boxサーバは、[users.allowed_routes](/configuration/endpoint/masque-ser
 ### ダイヤルフィールド
 
 詳細は[ダイヤルフィールド](/configuration/shared/dial/)を参照してください。
+
+## ルーティング（`preferred_by`）
+
+[`preferred_by`](/configuration/route/rule/#preferred_by) ルーティングルールから参照された場合:
+
+- クライアントが設定済みかつ準備完了状態のときにのみ、サーバーが広告したルートに一致します（接続設定前または一時停止中は一致しません）。
+- TCP、UDP、およびICMPに対する広告ルート範囲のプロトコル制限を尊重します（ICMP制御トラフィックはプロトコル制限付きルートに一致します。ネットワークが不明または未指定のリクエストはワイルドカードプロトコルのルートにのみ一致します）。
+- ドメイン名には一致しません。

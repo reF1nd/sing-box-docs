@@ -10,6 +10,14 @@ sing-box API ಸೇವೆಯು ಚಾಲನೆಯಲ್ಲಿರುವ sing-box
 
 ಸರ್ವರ್ [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md) ವಿನಂತಿಗಳನ್ನೂ ಸ್ವೀಕರಿಸುತ್ತದೆ.
 
+ಬಂಡಲ್ ಮಾಡಿದ `sing-box api` ಕ್ಲೈಂಟ್ ಈ ಸೇವೆಯನ್ನು ಪ್ರಶ್ನಿಸಬಹುದು. eBPF ರನ್‌ಟೈಮ್
+ರೋಗನಿರ್ಣಯಕ್ಕಾಗಿ, `sing-box api ebpf` ಬಳಸಿ; ಸ್ವಾಮ್ಯದ ಪ್ರೋಗ್ರಾಮ್‌ಗಳು ಮತ್ತು ಮ್ಯಾಪ್‌ಗಳ ಆನ್-ಡಿಮ್ಯಾಂಡ್ ಪರಿಶೀಲನೆಗಾಗಿ
+`--deep` ಸೇರಿಸಿ. [eBPF ದೋಷನಿವಾರಣೆ](/manual/misc/ebpf-troubleshooting/) ನೋಡಿ.
+
+[ಪ್ರಾಯೋಗಿಕ ವೀಕ್ಷಣೀಯತೆ](/configuration/experimental/observability/) ಅನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಿದಾಗ,
+ಮೀಸಲಾದ `/observability/v1` HTTP API ಅನ್ನು ಸಹ ಈ ಲಿಸನರ್‌ನಲ್ಲಿ ಮೌಂಟ್ ಮಾಡಲಾಗುತ್ತದೆ ಮತ್ತು ಅದು
+ಅದೇ `secret` ಮತ್ತು TLS ಕಾನ್ಫಿಗರೇಶನ್ ಅನ್ನು ಬಳಸುತ್ತದೆ.
+
 ### ರಚನೆ [#structure]
 
 ```json

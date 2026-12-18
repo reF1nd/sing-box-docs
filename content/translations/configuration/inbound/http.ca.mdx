@@ -12,6 +12,7 @@ title: HTTP
   ... // Camps d'escolta
   
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "admin",
@@ -42,6 +43,18 @@ Valors disponibles: `1`, `2`, `3`.
 Per defecte s’utilitzen `1` i `2`.
 
 `3` requereix TLS.
+
+#### h3_congestion_control
+
+Selecciona el controlador de congestió de l’emissor local per a les connexions HTTP/3. Només s’aplica a HTTP/3.
+
+Valors disponibles: `new_reno`, `cubic`, `bbr`. Els servidors intermediaris HTTP rebutgen `none` a l’inici.
+
+Ometre el camp utilitza BBR de manera predeterminada tant al client com al servidor (en aquest fork). BBR utilitza el perfil Standard; els paràmetres de perfil i d'amplada de banda no estan exposats. La configuració només afecta l'enviament local, de manera que els dos parells poden seleccionar algoritmes diferents.
+
+Quan està configurat, `version` ha d’incloure `3`. La llista de versions per defecte no inclou `3`; activa-la explícitament. Les compilacions sense compatibilitat amb QUIC rebutgen aquesta configuració.
+
+Aquest camp no canvia el retrocés de versió. El retrocés del client continua controlat per `disable_version_fallback`; la configuració no té efecte després del retrocés a HTTP/1 o HTTP/2.
 
 #### tls
 

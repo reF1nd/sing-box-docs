@@ -53,6 +53,8 @@ Windows లో డిఫాల్ట్‌గా `C:\Windows\System32\Drivers\et
 
 ముందే నిర్వచించిన hosts.
 
+ప్రతి ఎంట్రీ ఒక డొమైన్ పేరును ఒకటి లేదా అంతకంటే ఎక్కువ IP చిరునామాలకు లేదా మరొక డొమైన్ పేరుకు (అలియాస్) మ్యాప్ చేస్తుంది.
+
 ఉదాహరణ:
 
 ```json
@@ -62,7 +64,8 @@ Windows లో డిఫాల్ట్‌గా `C:\Windows\System32\Drivers\et
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

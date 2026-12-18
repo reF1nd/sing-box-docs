@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ title: TLS
 שדות נתמכים:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ title: TLS
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 שדות שאינם נתמכים:
@@ -277,9 +282,21 @@ title: TLS
 
 #### server_name
 
-משמש לאימות שם המארח בתעודות המוחזרות, אלא אם `insecure` מופעל.
+משמש לאימות שם המארח באישורים המוחזרים, אלא אם צוין `certificate_server_name` או `insecure`.
 
 נכלל גם בלחיצת היד של הלקוח כדי לתמוך באירוח וירטואלי, אלא אם מדובר בכתובת IP.
+
+#### certificate_server_name
+
+<Callout type="info" title="החל מ-sing-box 1.14.0" />
+
+**לקוח בלבד**
+
+עוקף את שם השרת המשמש לאימות שם המארח באישורים המוחזרים.
+
+בניגוד ל-`server_name`, אפשרות זו אינה משפיעה על שם השרת הכלול ב-ClientHello (SNI).
+
+אם ריק, `server_name` משמש לאימות שם המארח של האישור.
 
 #### insecure
 
@@ -364,6 +381,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # עבור אישור משרת מרוחק
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**לקוח בלבד**
+
+טביעת אצבע SHA-256 יחידה של האישור השלם בקידוד DER, בפורמט הקסדצימלי.
+אותיות גדולות, אותיות קטנות, מפרידי נקודתיים ורווחים לבנים מסביב מתקבלים.
+
+אישור עלה (leaf) תואם מתקבל ללא בדיקת שם המארח שלו, תקופת התוקף או שרשרת האמון של המערכת.
+אישור CA תואם בשרשרת משמש כעוגן אמון; לאחר מכן מאומתים השרשרת, שם המארח, תקופת התוקף ושימוש אימות השרת של אישור העלה.
+ה-CA המוצמד חייב להופיע בשרשרת המתקבלת על ידי המנוע; מנועי מערכת עשויים לספק שרשרת שנבנתה על ידי מערכת ההפעלה.
+
+סותר הדדית את `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` ו-`reality` מופעל; הגדרתם יחד מהווה שגיאה.
+ניתן לשלב עם `insecure: true`, שאינו עוקף את אימות ההצמדה (pin).
+נתמך על ידי Go TLS, uTLS, Apple/Windows TLS ומנוע ה-HTTP של Apple.
+Go TLS ו-uTLS מאפשרים גם `disable_sni`; הצמדות CA עדיין מאמתות את שם מארח היעד.
+
+צרו את טביעת האצבע באמצעות:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

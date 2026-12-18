@@ -12,6 +12,7 @@ title: Luistervelden
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Luistervelden
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ Interval van TCP-keepalive.
 
 Standaard wordt `75s` gebruikt.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="Sinds sing-box 1.13.0" />
+
+Aantal TCP keep-alive-probes.
+
+Gebruikt de systeemstandaard indien niet ingesteld of ingesteld op `0`.
+
+#### udp_gso
+
+Sta Generic Segmentation Offload toe voor UDP-antwoorden aan clients via deze inkomende listener, inclusief op quic-go gebaseerde QUIC-transporten.
+
+Door dit veld weg te laten of in te stellen op `true` blijft automatische detectie behouden. Door het in te stellen op `false` wordt verzendsegmentatie uitgeschakeld met behoud van gewone batchgewijze UDP-verzendingen en -ontvangsten.
+Dit regelt geen GRO aan de ontvangstzijde of de TUN-optie `gso`. Protocollen die andere netwerkengines gebruiken, worden niet door deze optie bestuurd.
+
+`SING_BOX_DISABLE_GSO=true`, gelezen bij het opstarten van het proces, schakelt GSO globaal uit voor sing UDP, quic-go, WireGuard, Tailscale en NetBird.
+`QUIC_GO_DISABLE_GSO=true` blijft GSO alleen in quic-go uitschakelen. `udp_gso: true` kan deze beperkingen of platformlimieten niet opheffen.
+
 #### udp_fragment
 
 Schakel UDP-fragmentatie in.
@@ -222,3 +243,11 @@ het oorspronkelijke pakketadres in het antwoord verstuurd in plaats van het gema
 
 Deze optie dient voor compatibiliteit met clients
 die geen UDP-pakketten met domeinadressen kunnen ontvangen, zoals Surge.
+
+#### proxy_protocol
+
+Parseer [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) in de verbindingsheader.
+
+#### proxy_protocol_accept_no_header
+
+Accepteer verbindingen zonder Proxy Protocol-header.

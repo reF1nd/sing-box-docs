@@ -29,7 +29,7 @@ Amikor egy szabály olyan műveletre illeszkedik, amely a rendelkezésre állón
 
 #### reject
 
-Elutasítás TCP RST / ICMP unreachable válasszal.
+Elutasítás TCP RST / ICMP unreachable válasszal. Az [eBPF inbound](/configuration/inbound/ebpf/#static-pre-match) által fordított statikus TC `drop` szabályok TCP RST vagy ICMP hibák generálása nélkül, csendben eldobják a csomagokat.
 
 Részletekért lásd: [reject](/configuration/route/rule_action/#reject).
 
@@ -50,11 +50,10 @@ Támogatott célok:
 - ICMP-kapcsolatok: Direct és Bridge outboundok, valamint endpointok.
 - TCP- és UDP-kapcsolatok: Bridge outboundok, valamint endpointok.
 
-Az L3 továbbítás akkor is érvényesül, ha egyetlen szabály sem illeszkedik és az alapértelmezett outbound támogatott
-cél; outbound csoportoknál az aktuálisan kiválasztott outbound kerül felhasználásra.
+Az L3-továbbítás akkor is érvényesül, ha egyetlen szabály sem egyezik, és az alapértelmezett kimenő egy támogatott
+cél; kimenőcsoportok esetén az aktuálisan kiválasztott kimenő kerül használatra.
 
-A FakeIP célokhoz az előillesztés során végrehajtott `resolve` művelet szükséges,
-különben a kapcsolatok elutasításra kerülnek.
+A FakeIP-ből visszaállított vagy protokoll-sniffing által felülbírált, még feloldatlan tartománycélok esetén a kiválasztott outbound tartományfeloldója kerül használatra: a WireGuard, Tailscale, OpenConnect, OpenVPN, MASQUE, IKEv2 és SSTP az `inner_domain_resolver` opciót használja, a NetBird az `inner_domain_resolver` által támogatott natív folyamkeresését használja, míg a Direct és a Bridge a `domain_resolver` opciót használja. Egy korábbi, `route_only` nélküli `resolve` művelet elsőbbséget élvez, és felülbírálhatja ezt a viselkedést. A végpont saját aktív helyi alagútcímére irányuló forgalom helyben kerül kezelésre ahelyett, hogy visszakerülne az L3-továbbításba (kivéve a NetBird DNS-továbbítóját, amely továbbra is a NetBird eszközvermen halad át).
 
 Részletekért lásd: [route](/configuration/route/rule_action/#route).
 
@@ -74,14 +73,13 @@ Részletekért lásd: [sniff](/configuration/route/rule_action/#sniff).
 
 <Callout type="info">
 
-Csak Linux rendszeren támogatott, engedélyezett `auto_redirect` mellett.
+A Linux TUN támogatja a kernelbeli megkerülést (kernel bypass), ha az `auto_redirect` engedélyezve van. A Linuxon és Androidon futó [eBPF inbound](/configuration/inbound/ebpf/) szintén alkalmazhatja a statikus megkerülési szabályok egy korlátozott készletét az elfogás előtt (indításkor lefordítva, és ebben a forkban a szabályok vagy szabálykészletek frissítésekor dinamikusan újrafordítva).
 
 </Callout>
 
 A sing-box kikerülése és közvetlen csatlakozás kernelszinten.
 
-Ha az `outbound` nincs megadva, a szabály csak az automatikus átirányításból származó előillesztésben illeszkedik,
-és más kontextusokban kihagyásra kerül.
+`outbound` nélkül a szabály csak az automatikus átirányítás (auto redirect) előillesztése (pre-match) során érvényesül, vagy amikor az eBPF inbound telepíteni tudja a kernelbe.
 
 Minden más kontextusban az `outbound` mezővel ellátott bypass úgy viselkedik, mint a `route` művelet.
 

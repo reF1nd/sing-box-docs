@@ -49,6 +49,8 @@ o
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+En Windows, `make` y `make install` preparan automáticamente el archivo `wintun.dll` correspondiente junto a `sing-box.exe`. Si ejecutas `go build` directamente y habilitas Windows TUN, coloca `wintun.dll` para tu arquitectura de destino (`amd64`, `arm64` o `386`) en el mismo directorio que `sing-box.exe` (por ejemplo, mediante `go run ./cmd/internal/stage_wintun <arch> <output_dir>`).
+
 ## Etiquetas de compilación [#build-tags]
 
 | Etiqueta de compilación            | Activada de forma predeterminada | Descripción |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api`                   | ✅     | Compila con compatibilidad con la API de Clash; consulta [API de Clash](/configuration/experimental/clash-api/). |
 | `with_v2ray_api`                   | ❌    | Compila con compatibilidad con la API de V2Ray; consulta [API de V2Ray](/configuration/experimental/v2ray-api/). |
 | `with_gvisor`                      | ❌     | Compila con compatibilidad con gVisor, necesaria para las [pilas de TUN](/configuration/inbound/tun/#stack) obsoletas `gvisor` / `mixed`. |
+| `with_ebpf`                        | ❌     | Compila el entorno de ejecución en Go puro para el entrante experimental eBPF en Linux o Android. Consulte [Entrante eBPF](/configuration/inbound/ebpf/). |
 | `with_tailscale`                   | ✅     | Compila con compatibilidad con Tailscale; consulta [endpoint Tailscale](/configuration/endpoint/tailscale/), [servidor DNS Tailscale](/configuration/dns/server/tailscale/), [proveedor de certificados Tailscale](/configuration/shared/certificate-provider/tailscale/), [entrante Tailcat](/configuration/inbound/tailcat/), [saliente Tailcat](/configuration/outbound/tailcat/) y [servicio DERP](/configuration/service/derp/). |
 | `with_netbird`                     | ✅     | Compila con compatibilidad con NetBird; consulta [endpoint NetBird](/configuration/endpoint/netbird/) y [servidor DNS NetBird](/configuration/dns/server/netbird/). |
 | `with_naive_outbound`              | ✅     | Compila con compatibilidad con el saliente NaiveProxy; consulta [saliente NaiveProxy](/configuration/outbound/naive/). |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0`             | ✅     | Indica que la compilación usa el flag del enlazador `-checklinkname=0`. Es necesaria junto con `badlinkname`. |
 
 No se recomienda cambiar la lista predeterminada de etiquetas de compilación a menos que sepas realmente lo que estás añadiendo.
+
+### eBPF
+
+La etiqueta de compilación `with_ebpf` habilita el entrante eBPF en Linux y Android.
+Los objetos integrados los proporciona sing-ebpf; las compilaciones normales no requieren cgo,
+NDK de Android, clang ni libbpf.
+Las compilaciones de empaquetado de escritorio SFL para Linux añaden `with_ebpf` automáticamente mediante `cmd/internal/build_boxdd`.
+
+El código fuente nativo, la generación de objetos y el mantenimiento de ABI pertenecen a
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md).
+Consulte [Requisitos del kernel](/manual/misc/ebpf-kernel-requirements/) para el despliegue.
 
 ## Flags del enlazador
 
@@ -91,7 +105,7 @@ Las listas predeterminadas de etiquetas de compilación y los flags del enlazado
 | Archivo | Descripción |
 |------|-------------|
 | `release/DEFAULT_BUILD_TAGS` | Predeterminada para Linux (arquitecturas comunes), Darwin y Android. |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Predeterminada para Windows (incluye `with_purego`). |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Predeterminado para Windows `amd64` y `arm64` (incluye `with_purego`). Las compilaciones normales de Windows `386` y heredadas de Windows 7 no incluyen `with_naive_outbound`/`with_purego` y utilizan `release/DEFAULT_BUILD_TAGS_OTHERS` (Windows 7 además omite `with_usbip`). |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | Predeterminada para otras plataformas (sin `with_naive_outbound`). |
 | `release/LDFLAGS` | Flags del enlazador necesarios (ver arriba). |
 

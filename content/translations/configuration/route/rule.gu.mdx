@@ -100,6 +100,7 @@ title: રૂટ નિયમ
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: રૂટ નિયમ
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: રૂટ નિયમ
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ title: રૂટ નિયમ
 #### domain_regex
 
 રેગ્યુલર એક્સપ્રેશન દ્વારા ડોમેન મૅચ કરો.
+
+#### domain_match_strategy
+
+આ નિયમમાં ડોમેન શરતો (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex`, અને `preferred_by` ડોમેન મેચિંગ) દ્વારા કયું હોસ્ટનેમ મેળ ખાય છે તે પસંદ કરે છે. લોજિકલ નિયમો તેમની વ્યૂહરચના એવા ચાઇલ્ડ નિયમોને આપે છે જે કોઈ વ્યૂહરચના નિર્દિષ્ટ કરતા નથી.
+
+ઉપલબ્ધ મૂલ્યો:
+
+- `as_is` (ડિફોલ્ટ): [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (અથવા પેરેન્ટ લોજિકલ નિયમની વ્યૂહરચના) વારસામાં મેળવો.
+- `prefer_sniffhost`: સ્નિફ કરેલા હોસ્ટનેમને પ્રાથમિકતા આપો, મૂળ ગંતવ્ય ડોમેન પર ફોલબેક થઈને.
+- `prefer_fqdn`: મૂળ ગંતવ્ય ડોમેનને પ્રાથમિકતા આપો, સ્નિફ કરેલા હોસ્ટનેમ પર ફોલબેક થઈને.
+- `fqdn_only`: ફક્ત મૂળ ગંતવ્ય ડોમેન સાથે મેળ ખાવ.
+- `sniffhost_only`: ફક્ત સ્નિફ કરેલા હોસ્ટનેમ સાથે મેળ ખાવ.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Clash મોડ મૅચ કરો.
 
 <Callout type="info">
 
-ફક્ત Android અને Apple પ્લેટફોર્મના ગ્રાફિકલ ક્લાયન્ટમાં સમર્થિત.
+ફક્ત Android અને Apple પ્લેટફોર્મ્સ પરના ગ્રાફિકલ ક્લાયન્ટ્સમાં અને Android કોરમાં સમર્થિત.
 
 </Callout>
 

@@ -2,9 +2,9 @@
 title: WireGuard
 ---
 
-<Callout type="error" title="Vanhentunut sing-box 1.11.0:ssa">
+<Callout type="error" title="Poistettu sing-box 1.13.0:ssa">
 
-WireGuard-outbound on vanhentunut ja se poistetaan sing-box 1.13.0:ssa, katso [Siirtyminen](/migration/#migrate-wireguard-outbound-to-endpoint).
+Lähtevä WireGuard merkittiin vanhentuneeksi sing-box 1.11.0:ssa ja poistettiin sing-box 1.13.0:ssa. Käytä sen sijaan [WireGuard-päätepistettä](/configuration/endpoint/wireguard/) (jossa tuetaan muun muassa `gso`-asetusta) ja tutustu kohtaan [Siirtyminen](/migration/#migrate-wireguard-outbound-to-endpoint).
 
 </Callout>
 
@@ -90,7 +90,7 @@ Mukautettu liitäntänimi järjestelmäliitännälle.
 
 <Callout type="error" title="Vanhentunut sing-box 1.11.0:ssa">
 
-GSO otetaan automaattisesti käyttöön sen ollessa saatavilla.
+GSO otetaan käyttöön automaattisesti, kun se on saatavilla. Lähtevä WireGuard poistettiin sing-box 1.13.0:ssa; määritä `gso` sen sijaan [WireGuard-päätepisteessä](/configuration/endpoint/wireguard/).
 
 </Callout>
 

@@ -16,6 +16,7 @@ title: DNS over HTTPS (DoH)
         "server_port": 443,
         
         "path": "",
+        "method": "",
         "headers": {},
         
         "tls": {},
@@ -55,6 +56,14 @@ title: DNS over HTTPS (DoH)
 พาธของเซิร์ฟเวอร์ DNS
 
 ใช้ `/dns-query` โดยค่าเริ่มต้น
+
+#### method
+
+เมธอด HTTP ของเซิร์ฟเวอร์ DNS
+
+รองรับเฉพาะ `GET` และ `POST` เท่านั้น
+
+จะใช้ `POST` โดยค่าเริ่มต้น
 
 #### headers
 

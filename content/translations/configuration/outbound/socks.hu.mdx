@@ -17,7 +17,8 @@ A `socks` outbound egy socks4/socks4a/socks5 kliens.
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // vagy {}
 
   ... // Dial-mezők
 }
@@ -64,6 +65,20 @@ Alapértelmezés szerint mindkettő engedélyezve van.
 UDP over TCP protokollbeállítások.
 
 Részletekért lásd: [UDP Over TCP](/configuration/shared/udp-over-tcp/).
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+Csak akkor hatásos, ha a `version` értéke `4`. A SOCKS4 nem támogatja a domainnév-átvitelt, ezért a domaint csatlakozás előtt helyben kell feloldani.
+
+</Callout>
+
+Beállítja a SOCKS4-en keresztül továbbított kapcsolatok domainneveinek feloldásához használt domainfeloldót.
+
+Ez az opció a [domain_resolver](/configuration/shared/dial/#domain_resolver) mezővel azonos formátumot használ.
+
+Ha nincs megadva, az alapértelmezett DNS kerül használatra.
 
 ### Dial-mezők [#dial-fields]
 

@@ -53,6 +53,8 @@ Príklad:
 
 Preddefinované záznamy hosts.
 
+Každá položka mapuje názov domény buď na jednu alebo viacero IP adries, alebo na iný názov domény (alias).
+
 Príklad:
 
 ```json
@@ -62,7 +64,8 @@ Príklad:
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

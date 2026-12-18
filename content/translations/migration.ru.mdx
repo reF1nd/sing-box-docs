@@ -126,16 +126,19 @@ title: Миграция
 - Для HTTP/2 скопируйте значение `stream_receive_window` в `connection_receive_window`, затем уменьшите `stream_receive_window` вдвое.
 - Для QUIC переименуйте `quic_session_receive_window` в `connection_receive_window`.
 
-### Миграция разрешенных IP-адресов WireGuard [#migrate-wireguard-allowed-ips]
+### Разрешённые IP-адреса WireGuard и выбор пира [#migrate-wireguard-allowed-ips]
 
-Начиная с sing-box 1.15.0, узлы WireGuard выбираются с помощью
-параметра тега [peer](/configuration/endpoint/wireguard/#peer) вместо `allowed_ips`.
+В upstream sing-box 1.15.0 пиры WireGuard переходят на параметр тега
+[peer](/configuration/endpoint/wireguard/#peer), а `allowed_ips` объявляется устаревшим.
+В форке reF1nd параметр **`peers[].allowed_ips` постоянно сохраняется без предупреждения об устаревании** и может сочетаться с `peers[].tag` в одной и той же конечной точке:
 
-Удалите `allowed_ips` из узлов. Чтобы использовать узлы, отличные от первого,
-задайте для них `tag` и укажите параметр тега `peer`.
+- Существующие конфигурации с явным `allowed_ips` для нескольких пиров продолжают работать без миграции.
+- Отсутствие `allowed_ips` у всех пиров соответствует поведению upstream sing-box 1.15.0 (первый пир получает `0.0.0.0/0` и `::/0`; остальные пиры выбираются по `tag`).
+- Для многопировых сетей уровня L3 с `system: true` (когда несколько пиров обращаются к службам, привязанным к адресу интерфейса WireGuard, с сохранением реального туннельного IP-адреса источника) оставляйте явный `allowed_ips` для этих пиров — переход к режиму upstream с полным отказом от `allowed_ips` перенаправляет все пиры, кроме первого, через пользовательские стеки пиров вместо системного интерфейса.
+- Вы можете добавить `tag` непосредственно к пирам с `allowed_ips` (их пользовательский стек пира работает только на исходящие подключения) и/или добавить в той же конечной точке пиры только с `tag`, не указывая `allowed_ips`.
 
-<Tabs items={["Устарело", "После миграции"]}>
-<Tab value="Устарело">
+<Tabs items={["Явные маршруты", "Совместимый с upstream выбор", "Смешанная маршрутизация"]}>
+<Tab value="Явные маршруты">
 
 ```json
 {
@@ -143,14 +146,16 @@ title: Миграция
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -158,7 +163,7 @@ title: Миграция
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -167,7 +172,7 @@ title: Миграция
 ```
 
 </Tab>
-<Tab value="После миграции">
+<Tab value="Совместимый с upstream выбор">
 
 ```json
 {
@@ -197,6 +202,60 @@ title: Миграция
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="Смешанная маршрутизация">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

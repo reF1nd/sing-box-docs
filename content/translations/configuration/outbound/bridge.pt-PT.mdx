@@ -36,7 +36,8 @@ não podem ser encaminhados.
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -77,3 +78,12 @@ Suportado apenas em Linux.
 Índice inicial das regras do iproute2 do Linux.
 
 Por predefinição, é utilizado `100`.
+
+#### domain_resolver
+
+Define o resolvedor de domínio utilizado para resolver destinos de domínio não resolvidos quando esta
+saída é selecionada para reencaminhamento L3.
+
+Esta opção utiliza o mesmo formato que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Quando não definido, é utilizado o DNS predefinido.

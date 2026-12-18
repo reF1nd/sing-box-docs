@@ -37,10 +37,12 @@ title: รายการฟีเจอร์ที่เลิกใช้
 
 #### ตัวเลือก `allowed_ips` ของเพียร์ WireGuard
 
-ตัวเลือก `allowed_ips` ในเพียร์ของปลายทาง WireGuard เลิกใช้แล้ว
-ดู[การย้ายระบบ](/migration/#migrate-wireguard-allowed-ips)
+<Callout type="info" title="คงไว้ใน reF1nd fork">
 
-ฟิลด์เดิมจะถูกลบออกใน sing-box 1.17.0
+sing-box 1.15.0 ต้นน้ำได้เลิกใช้ `peers[].allowed_ips` ในปลายทาง WireGuard เพื่อเตรียมนำออกใน 1.17.0
+reF1nd fork จะคง `peers[].allowed_ips` ไว้อย่างถาวร (โดยไม่มีคำเตือนการเลิกใช้) และอนุญาตให้ใช้ร่วมกับ `peers[].tag` ได้ โปรดดู [ที่อยู่ IP ที่อนุญาตและการเลือกคู่เชื่อมต่อของ WireGuard](/migration/#migrate-wireguard-allowed-ips)
+
+</Callout>
 
 ## 1.14.10
 

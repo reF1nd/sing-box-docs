@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ Standardmäßig `false`. Aktiviere diese Option, wenn der Inbound für dynamisch
 #### multiplex
 
 Details findest du unter [Multiplex](/configuration/shared/multiplex/#inbound).
+
+#### obfs_mode
+
+Simple-obfs-Verschleierungsmodus für TCP-Verbindungen. Native UDP-Pakete werden nicht verschleiert.
+
+Einer von `http` `tls` oder leer zum Deaktivieren.
+
+#### obfs_host
+
+Aus Gründen der Konfigurationskompatibilität akzeptiert; dieses Feld hat keine Auswirkung auf Eingehend.
+
+Der Tarn-Hostname wird vom Client gesetzt. Der Server validiert weder HTTP-Host noch TLS-SNI.

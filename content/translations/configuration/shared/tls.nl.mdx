@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ Waarden:
 Ondersteunde velden:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ Ondersteunde velden:
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 Niet-ondersteunde velden:
@@ -277,9 +282,21 @@ Verstuur de servernaam niet in de ClientHello.
 
 #### server_name
 
-Wordt gebruikt om de hostnaam in de ontvangen certificaten te controleren, tenzij insecure is opgegeven.
+Wordt gebruikt om de hostnaam op de geretourneerde certificaten te verifiëren, tenzij `certificate_server_name` of `insecure` is opgegeven.
 
 Wordt ook in de handshake van de client opgenomen ter ondersteuning van virtual hosting, tenzij het een IP-adres is.
+
+#### certificate_server_name
+
+<Callout type="info" title="Sinds sing-box 1.14.0" />
+
+**Alleen client**
+
+Overschrijft de servernaam die wordt gebruikt om de hostnaam op de geretourneerde certificaten te verifiëren.
+
+In tegenstelling tot `server_name` heeft deze optie geen invloed op de servernaam in de ClientHello (SNI).
+
+Indien leeg, wordt `server_name` gebruikt voor verificatie van de certificaathostnaam.
 
 #### insecure
 
@@ -364,6 +381,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # Voor een certificaat van een externe server
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**Alleen client**
+
+Eén SHA-256-vingerafdruk van het volledige DER-gecodeerde certificaat in hexadecimaal formaat.
+Hoofdletters, kleine letters, dubbele punten als scheidingsteken en omliggende witruimte worden geaccepteerd.
+
+Een overeenkomend leaf-certificaat wordt geaccepteerd zonder de hostnaam, geldigheidsduur of vertrouwensketen van het systeem te controleren.
+Een overeenkomend CA-certificaat in de keten wordt gebruikt als vertrouwensanker; de keten, hostnaam, geldigheidsduur en het gebruik voor serverauthenticatie van het leaf-certificaat worden daarna geverifieerd.
+De vastgezette CA moet voorkomen in de keten die door de engine wordt verkregen; systeemengines kunnen een keten leveren die door het besturingssysteem is opgebouwd.
+
+Wederzijds uitsluitend met `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` en ingeschakeld `reality`; deze samen configureren is een fout.
+Mag worden gecombineerd met `insecure: true`, waarmee pinverificatie niet wordt omzeild.
+Ondersteund door Go TLS, uTLS, Apple/Windows TLS en de Apple HTTP-engine.
+Go TLS en uTLS staan ook `disable_sni` toe; CA-pins verifiëren nog steeds de doelhostnaam.
+
+Genereer de vingerafdruk met:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

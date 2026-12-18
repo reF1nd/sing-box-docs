@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ title: Shadowsocks
 #### multiplex
 
 برای جزئیات، [Multiplex](/configuration/shared/multiplex/#inbound) را ببینید.
+
+#### obfs_mode
+
+حالت مبهم‌سازی Simple-obfs برای اتصالات TCP. بسته‌های بومی UDP مبهم‌سازی نمی‌شوند.
+
+یکی از مقادیر `http` `tls`، یا خالی برای غیرفعال کردن.
+
+#### obfs_host
+
+برای سازگاری پیکربندی پذیرفته می‌شود؛ این فیلد هیچ تأثیری روی ورودی ندارد.
+
+نام میزبان استتار توسط کلاینت تنظیم می‌شود. سرور فیلدهای HTTP Host یا TLS SNI را اعتبارسنجی نمی‌کند.

@@ -49,6 +49,8 @@ tai
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+Windows-ympäristössä `make` ja `make install` sijoittavat vastaavan `wintun.dll`-tiedoston automaattisesti tiedoston `sing-box.exe` viereen. Jos ajat suoraan komennon `go build` ja otat Windows TUN -tuen käyttöön, sijoita kohdearkkitehtuurisi (`amd64`, `arm64` tai `386`) mukainen `wintun.dll` samaan hakemistoon tiedoston `sing-box.exe` kanssa (esimerkiksi komennolla `go run ./cmd/internal/stage_wintun <arch> <output_dir>`).
+
 ## Käännöstunnisteet [#build-tags]
 
 | Käännöstunniste | Oletuksena käytössä | Kuvaus |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api` | ✅ | Käännä Clash API -tuella, katso [Clash API](/configuration/experimental/clash-api/). |
 | `with_v2ray_api` | ❌ | Käännä V2Ray API -tuella, katso [V2Ray API](/configuration/experimental/v2ray-api/). |
 | `with_gvisor` | ❌ | Käännä gVisor-tuella, vaaditaan vanhentuneille [Tun-pinoille](/configuration/inbound/tun/#stack) `gvisor` / `mixed`. |
+| `with_ebpf`                        | ❌     | Kääntää puhtaan Go-ajoympäristön kokeelliselle eBPF-saapuvalle Linuxissa tai Androidissa. Katso [eBPF-saapuva](/configuration/inbound/ebpf/). |
 | `with_tailscale` | ✅ | Käännä Tailscale-tuella, katso [Tailscale-endpoint](/configuration/endpoint/tailscale/), [Tailscale-DNS-palvelin](/configuration/dns/server/tailscale/), [Tailscale-varmenteen tarjoaja](/configuration/shared/certificate-provider/tailscale/), [Tailcat-inbound](/configuration/inbound/tailcat/), [Tailcat-outbound](/configuration/outbound/tailcat/) ja [DERP-palvelu](/configuration/service/derp/). |
 | `with_netbird` | ✅ | Käännä NetBird-tuella, katso [NetBird-endpoint](/configuration/endpoint/netbird/) ja [NetBird-DNS-palvelin](/configuration/dns/server/netbird/).                                                                      |
 | `with_naive_outbound` | ✅ | Käännä NaiveProxy-outboundin tuella, katso [NaiveProxy-outbound](/configuration/outbound/naive/). |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0` | ✅ | Ilmaisee, että käännöksessä käytetään linkittäjän lippua `-checklinkname=0`. Vaaditaan yhdessä `badlinkname`-tunnisteen kanssa. |
 
 Oletusarvoista käännöstunnisteluetteloa ei suositella muutettavaksi, ellet todella tiedä, mitä olet lisäämässä.
+
+### eBPF
+
+Käännöstunniste `with_ebpf` ottaa eBPF-saapuvan käyttöön Linuxissa ja Androidissa.
+Upotetut objektit tarjoaa sing-ebpf; tavalliset käännökset eivät edellytä cgo:ta,
+Android NDK:ta, clangia eivätkä libbpf:ää.
+SFL:n Linux-työpöytäpaketointi lisää `with_ebpf`-tunnisteen automaattisesti `cmd/internal/build_boxdd`:n kautta.
+
+Natiivit lähdekoodit, objektien generointi ja ABI-ylläpito kuuluvat projektiin
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md).
+Katso käyttöönoton osalta [ytimen vaatimukset](/manual/misc/ebpf-kernel-requirements/).
 
 ## Linkittäjän liput [#linker-flags]
 
@@ -91,7 +105,7 @@ Oletusarvoiset käännöstunnisteluettelot ja linkittäjän liput ovat tiedostoi
 | Tiedosto | Kuvaus |
 |------|-------------|
 | `release/DEFAULT_BUILD_TAGS` | Oletus Linuxille (yleiset arkkitehtuurit), Darwinille ja Androidille. |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Oletus Windowsille (sisältää tunnisteen `with_purego`). |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Oletus Windows `amd64`- ja `arm64`-versioille (sisältää tunnisteen `with_purego`). Tavalliset Windows `386`- ja vanhat Windows 7 -käännökset eivät sisällä tunnisteita `with_naive_outbound`/`with_purego` ja käyttävät tiedostoa `release/DEFAULT_BUILD_TAGS_OTHERS` (Windows 7 jättää lisäksi pois tunnisteen `with_usbip`). |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | Oletus muille alustoille (ilman tunnistetta `with_naive_outbound`). |
 | `release/LDFLAGS` | Vaaditut linkittäjän liput (katso yllä). |
 

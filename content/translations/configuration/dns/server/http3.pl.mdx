@@ -16,6 +16,7 @@ title: DNS over HTTP3 (DoH3)
         "server_port": 443,
         
         "path": "",
+        "method": "",
         "headers": {},
         
         "tls": {},
@@ -55,6 +56,14 @@ Domyślnie używany jest port `443`.
 Ścieżka serwera DNS.
 
 Domyślnie używana jest ścieżka `/dns-query`.
+
+#### method
+
+Metoda HTTP serwera DNS.
+
+Obsługiwane są tylko `GET` i `POST`.
+
+Domyślnie używana będzie metoda `POST`.
 
 #### headers
 

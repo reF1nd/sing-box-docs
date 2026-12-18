@@ -31,13 +31,15 @@ title: NetBird
 
 De tag van het [NetBird-endpoint](/configuration/endpoint/netbird/).
 
+Lopende query's van deze DNS-server houden een `on_demand`-activiteitslease vast op het gerefereerde endpoint, waardoor dit indien nodig wordt gewekt (tenzij het apparaat is gepauzeerd) en pauzering wordt uitgesteld totdat actieve query's zijn voltooid.
+
 #### accept_default_resolvers
 
 Gebruik nameservers zonder matchdomeinen voor andere aanvragen.
 
 #### accept_search_domain
 
-Probeer bij het omzetten van een naam met één label elk zoekdomein in volgorde.
+Probeer elk zoekdomein in volgorde bij het omzetten van een enkelvoudige naam (single-label), volgens de actieve zoekdomeinketen die door NetBird wordt geadverteerd.
 
 ### Voorbeeld [#example]
 

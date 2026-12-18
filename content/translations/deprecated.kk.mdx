@@ -33,10 +33,12 @@ TUN `stack` опциясы ескірді және sing-box 1.17.0 нұсқас�
 
 #### WireGuard пирінің `allowed_ips` опциясы [#wireguard-allowed_ips-peer-option]
 
-WireGuard соңғы нүктесі пирлеріндегі `allowed_ips` опциясы ескірді;
-қараңыз: [Көшіру](/migration/#migrate-wireguard-allowed-ips).
+<Callout type="info" title="reF1nd тармағында сақталған">
 
-Ескі өріс sing-box 1.17.0 нұсқасында жойылады.
+Негізгі (upstream) sing-box 1.15.0 нұсқасы WireGuard соңғы нүктелеріндегі `peers[].allowed_ips` өрісін 1.17.0 нұсқасында жою үшін ескіртті.
+reF1nd тармағы `peers[].allowed_ips` өрісін тұрақты түрде сақтайды (ескіру ескертуінсіз) және оны `peers[].tag` өрісімен араластырып қолдануға мүмкіндік береді; [WireGuard рұқсат етілген IP мекенжайлары және тарапты таңдау](/migration/#migrate-wireguard-allowed-ips) бөлімін қараңыз.
+
+</Callout>
 
 ## 1.14.10
 

@@ -19,7 +19,10 @@ title: Servidor OpenVPN
 
   ... // Campos de escucha
 
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // o {}
   "name": "",
   "mtu": 1500,
   "mode": "tls",
@@ -116,11 +119,47 @@ Consulta [Campos de escucha](/configuration/shared/listen/) para más detalles. 
 
 ### Campos [#fields]
 
+#### tcp_congestion_control
+
+Selecciona el controlador de congestión para el emisor local en la pila TCP interna de Go de este endpoint.
+
+Valores disponibles: `reno`, `cubic`, `bbr`. Si se omite el campo, se utiliza el valor predeterminado, BBR (en este fork). No se admiten valores vacíos ni `none`.
+
+Solo afecta a las conexiones TCP terminadas o iniciadas por la pila TCP interna de Go de este endpoint. No afecta al TCP del kernel, al TCP reenviado en L3, a UDP ni al QUIC interno. Los pares pueden seleccionar algoritmos diferentes; por ejemplo, configure este campo en el servidor para controlar los datos de descarga TCP enviados por su pila interna al cliente.
+
+Se permite tanto con `system: false` como con `system: true`, pero solo se aplica a las conexiones gestionadas por la pila TCP interna de Go. Habilitar la interfaz del sistema no hace que esta configuración afecte al TCP del kernel.
+
+Cambiar de algoritmo no garantiza un mayor rendimiento; pruébelo en la ruta de red real.
+
 #### system
 
 Usa la interfaz del sistema.
 
 Requiere privilegios y no puede entrar en conflicto con las interfaces del sistema existentes.
+
+#### gso
+
+<Callout type="info">
+
+Solo compatible con Linux.
+
+</Callout>
+
+Intenta habilitar la descarga genérica de segmentación (GSO) para la interfaz del sistema.
+
+Habilitado de forma predeterminada cuando `system` es `true`. Establézcalo en `false` para deshabilitarlo.
+
+Esta opción no tiene efecto cuando `system` es `false`.
+
+#### inner_domain_resolver
+
+Establece el resolutor DNS utilizado para los nombres de dominio de destino cuando este endpoint se selecciona como saliente. Se aplica a TCP y UDP.
+
+También se utiliza para resolver destinos de dominio sin resolver cuando este endpoint se selecciona para reenvío L3.
+
+Esta opción utiliza el mismo formato que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Cuando no se establece, se aplican las reglas de enrutamiento DNS existentes y el DNS predeterminado. Los destinos IP no requieren resolución de dominio.
 
 #### name
 

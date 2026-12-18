@@ -53,6 +53,8 @@ Exemplo:
 
 Hosts predefinidos.
 
+Cada entrada mapeia um nome de domínio para um ou mais endereços IP, ou para outro nome de domínio (alias).
+
 Exemplo:
 
 ```json
@@ -62,7 +64,8 @@ Exemplo:
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

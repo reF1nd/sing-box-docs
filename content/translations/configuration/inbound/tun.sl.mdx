@@ -4,6 +4,7 @@ title: Tun
 
 <Callout type="info" title="Spremembe v različici sing-box 1.15.0">
 
+- ➕ [auto_redirect_disable_mark_mode](#auto_redirect_disable_mark_mode)
 - ➕ [multi_queue](#multi_queue)
 - ⏳ [stack](#stack)
 
@@ -114,6 +115,7 @@ Podprto samo v sistemih Linux, Windows in macOS.
   "iproute2_table_index": 2022,
   "iproute2_rule_index": 9000,
   "auto_redirect": true,
+  "auto_redirect_disable_mark_mode": false,
   "auto_redirect_input_mark": "0x2023",
   "auto_redirect_output_mark": "0x2024",
   "auto_redirect_reset_mark": "0x2025",
@@ -395,6 +397,20 @@ v tabelo OpenWrt fw4, torej
 deluje na usmerjevalnikih brez kakršne koli dodatne konfiguracije.
 
 V sporu z `route.default_mark` in `[dialOptions].routing_mark`.
+
+#### auto_redirect_disable_mark_mode
+
+<Callout type="info" title="Od različice sing-box 1.15.0" />
+
+<Callout type="info">
+
+Podprto samo v sistemu Linux z omogočenima `auto_route` in `auto_redirect`.
+
+</Callout>
+
+Onemogoči usmerjanje na podlagi oznake povezave za `auto_redirect`.
+
+V nasprotju je z `route_address_set` in `route_exclude_address_set`.
 
 #### auto_redirect_input_mark
 

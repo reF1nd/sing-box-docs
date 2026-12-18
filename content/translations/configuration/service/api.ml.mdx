@@ -10,6 +10,14 @@ iOS, macOS, Android എന്നിവയ്ക്കുള്ള [sing-box ഗ�
 
 സെർവർ [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md) അഭ്യർത്ഥനകളും സ്വീകരിക്കുന്നു.
 
+ബണ്ടിൽ ചെയ്ത `sing-box api` ക്ലയന്റിന് ഈ സേവനത്തോട് അന്വേഷിക്കാനാകും. eBPF റൺടൈം ഡയഗ്നോസ്റ്റിക്സിനായി
+`sing-box api ebpf` ഉപയോഗിക്കുക; സ്വന്തം പ്രോഗ്രാമുകളുടെയും മാപ്പുകളുടെയും ആവശ്യാനുസരണ പരിശോധനയ്ക്കായി `--deep` ചേർക്കുക.
+[eBPF ട്രബിൾഷൂട്ടിംഗ്](/manual/misc/ebpf-troubleshooting/) കാണുക.
+
+[പരീക്ഷണാത്മക നിരീക്ഷണക്ഷമത](/configuration/experimental/observability/) പ്രവർത്തനക്ഷമമാക്കുമ്പോൾ,
+പ്രത്യേക `/observability/v1` HTTP API-യും ഈ ലിസണറിൽ മൗണ്ട് ചെയ്യപ്പെടുകയും
+അതേ `secret`-ഉം TLS കോൺഫിഗറേഷനും ഉപയോഗിക്കുകയും ചെയ്യുന്നു.
+
 ### ഘടന [#structure]
 
 ```json

@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // または {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // 非推奨
@@ -93,11 +97,35 @@ DNSキャッシュの有効期限切れを無効にします。
 
 特別な目的のために、各DNSサーバのキャッシュを独立させます。有効にすると、パフォーマンスがわずかに低下します。
 
+#### round_robin_cache
+
+キャッシュされた応答アドレスの順序をラウンドロビン方式でローテーションします。
+
 #### cache_capacity
 
 LRUキャッシュの容量。
 
 1024未満の値は無視されます。
+
+#### min_cache_ttl
+
+DNSキャッシュの最小TTL（秒単位）です。
+
+この値より小さいTTLは、応答がキャッシュされて返される前に引き上げられます。
+
+`0` を指定すると、最小TTLの制限を無効にします。
+
+#### max_cache_ttl
+
+DNSキャッシュの最大TTL（秒単位）です。
+
+この値より大きいTTLは、応答がキャッシュされて返される前に引き下げられます。
+
+`0` を指定すると、最大TTLの制限を無効にします。両方のオプションを未設定のままにすると、DNS応答から算出されたTTLがそのまま保持されます。
+
+`min_cache_ttl` が0以外の `max_cache_ttl` より大きい場合、`min_cache_ttl` が両方の制限値として使用されます。
+
+ルールレベルの `rewrite_ttl` アクションはこれらの制限の後に適用され、これらより優先されます。
 
 #### optimistic
 
@@ -143,6 +171,14 @@ LRUキャッシュの容量。
 
 この処理は、アプリケーションがリクエストを行う前にドメイン名を解決する動作に依存するため、
 macOSのようにDNSがシステムによってプロキシおよびキャッシュされる環境では問題が生じる可能性があります。
+
+#### allow_resolver_discovery
+
+リゾルバー検出クエリが通常のDNSルールおよびサーバー選択に従って処理されることを許可します。
+
+デフォルトでは無効です。無効の場合、`_dns.resolver.arpa.` のように名前が `_dns.` で始まる（大文字・小文字を区別しない）SVCBクエリは、DNSルールや上流サーバーが参照される前に空の成功応答（`NOERROR`）を受け取ります。
+
+この組み込みの拒否を解除するには `true` に設定してください。この場合でも、DNSルールでこれらのクエリを拒否できます。その他のクエリタイプや名前は影響を受けません。
 
 #### client_subnet
 

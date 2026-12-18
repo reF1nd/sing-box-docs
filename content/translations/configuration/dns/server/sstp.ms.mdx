@@ -33,6 +33,8 @@ Tag [Titik Akhir Klien SSTP](/configuration/endpoint/sstp-client/).
 
 Pertanyaan DNS dihantar melalui titik akhir kepada pelayan DNS yang diiklankan oleh pelayan SSTP.
 
+Apabila titik akhir yang dirujuk menggunakan `on_demand`, kuiri DNS aktif akan membangunkan titik akhir dan berbilang pelayan DNS `sstp` yang merujuk titik akhir yang sama akan mengekalkan status aktif secara bebas selagi kuiri sedang berjalan.
+
 #### accept_default_resolvers
 
 Gunakan pelayan DNS VPN untuk pertanyaan di luar domain carian yang diiklankan.

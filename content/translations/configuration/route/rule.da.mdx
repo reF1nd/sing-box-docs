@@ -100,6 +100,7 @@ title: Routingregel
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Routingregel
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Routingregel
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ Match domæne med nøgleord.
 #### domain_regex
 
 Match domæne med regulært udtryk.
+
+#### domain_match_strategy
+
+Vælger, hvilket værtsnavn der matches af domænebetingelser (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` og `preferred_by`-domænematchning) i denne regel. Logiske regler videregiver deres strategi til underregler, der ikke angiver en.
+
+Tilgængelige værdier:
+
+- `as_is` (standard): Arv [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (eller den overordnede logiske regels strategi).
+- `prefer_sniffhost`: Foretræk det sniffede værtsnavn, og fald tilbage til det oprindelige destinationsdomæne.
+- `prefer_fqdn`: Foretræk det oprindelige destinationsdomæne, og fald tilbage til det sniffede værtsnavn.
+- `fqdn_only`: Match kun det oprindelige destinationsdomæne.
+- `sniffhost_only`: Match kun det sniffede værtsnavn.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Match Clash-tilstand.
 
 <Callout type="info">
 
-Understøttes kun i grafiske klienter på Android- og Apple-platforme.
+Understøttes kun i grafiske klienter på Android- og Apple-platforme samt i Android-kernen.
 
 </Callout>
 

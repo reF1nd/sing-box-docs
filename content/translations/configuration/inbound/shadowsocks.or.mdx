@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ title: Shadowsocks
 #### multiplex
 
 ବିବରଣୀ ପାଇଁ [ମଲ୍ଟିପ୍ଲେକ୍ସ](/configuration/shared/multiplex/#ଇନବାଉଣ୍ଡ) ଦେଖନ୍ତୁ।
+
+#### obfs_mode
+
+TCP ସଂଯୋଗଗୁଡ଼ିକ ପାଇଁ Simple-obfs ଅବଫସ୍କେସନ୍ ମୋଡ୍। ନେଟିଭ୍ UDP ପ୍ୟାକେଟ୍ ଗୁଡ଼ିକ ଅବଫସ୍କେଟ୍ କରାଯାଏ ନାହିଁ।
+
+`http` `tls` ମଧ୍ୟରୁ ଗୋଟିଏ, କିମ୍ବା ନିଷ୍କ୍ରିୟ କରିବାକୁ ଖାଲି ରଖନ୍ତୁ।
+
+#### obfs_host
+
+କନଫିଗରେସନ୍ ସୁସଙ୍ଗତତା ପାଇଁ ଗ୍ରହଣ କରାଯାଏ; ଇନବାଉଣ୍ଡରେ ଏହି ଫିଲ୍ଡର କୌଣସି ପ୍ରଭାବ ନାହିଁ।
+
+ଛଦ୍ମବେଶୀ ହୋଷ୍ଟନାମ କ୍ଲାଏଣ୍ଟ ଦ୍ୱାରା ସେଟ୍ କରାଯାଏ। ସର୍ଭର HTTP Host କିମ୍ବା TLS SNI ଯାଞ୍ଚ କରେ ନାହିଁ।

@@ -74,7 +74,7 @@ Siehe die `route-options`-Felder unten.
 
 <Callout type="info">
 
-Nur unter Linux mit aktiviertem `auto_redirect` unterstützt.
+Linux TUN unterstützt Kernel-Bypass bei aktiviertem `auto_redirect`. Der [eBPF-Inbound](/configuration/inbound/ebpf/) unter Linux und Android kann ebenfalls einen begrenzten Satz statischer Bypass-Regeln vor dem Abfangen anwenden.
 
 </Callout>
 
@@ -89,9 +89,7 @@ Nur unter Linux mit aktiviertem `auto_redirect` unterstützt.
 
 `bypass` umgeht sing-box auf Kernelebene für Auto-Redirect-Verbindungen beim Vorabgleich.
 
-Bei Verbindungen ohne Auto-Redirect und bereits aufgebauten Verbindungen
-verhält es sich wie `route`, wenn `outbound` angegeben ist;
-andernfalls wird die Regel übersprungen.
+Wenn eine Verbindung das reguläre Userspace-Routing erreicht und `outbound` angegeben ist, entspricht das Verhalten dem von `route`; andernfalls wird die Regel übersprungen.
 
 #### outbound
 
@@ -103,8 +101,7 @@ andernfalls wird die Regel übersprungen.
 
 Tag des Ziel-Outbounds.
 
-Ist es nicht angegeben, trifft die Regel nur beim [Vorabgleich](/configuration/shared/pre-match/)
-von Auto-Redirect zu und wird in anderen Kontexten übersprungen.
+Wenn nicht angegeben, gilt die Regel nur während des [Pre-Match](/configuration/shared/pre-match/) von Auto-Redirect oder wenn der [eBPF-Inbound](/configuration/inbound/ebpf/) sie im Kernel installieren kann, und wird in anderen Kontexten übersprungen.
 
 #### route-options-Felder [#route-options-fields-1]
 
@@ -137,7 +134,7 @@ Verbindungen, die nicht über tun laufen, und bereits aufgebaute Verbindungen we
 Für TCP- und UDP-Verbindungen:
 
 - `default`: Antwortet bei TCP-Verbindungen mit TCP RST und bei UDP-Paketen mit ICMP port unreachable.
-- `drop`: Verwirft Pakete.
+- `drop`: Verwirft Pakete. Bei Kompilierung durch die TC-Datenebene des [eBPF-Inbounds](/configuration/inbound/ebpf/#static-pre-match) verwerfen explizite `drop`-Regeln passende Zielports stillschweigend im Kernel, ohne TCP-RST- oder ICMP-Fehler zu senden.
 
 Für ICMP-Echo-Anfragen:
 

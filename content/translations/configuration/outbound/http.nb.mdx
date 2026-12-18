@@ -18,8 +18,10 @@ title: HTTP
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // HTTP2-felt / QUIC-felt
@@ -77,11 +79,33 @@ Når verdien er `3`, erstattes [HTTP2-felt](#http2-fields) med [QUIC-felt](#quic
 
 Deaktiver automatisk tilbakefall til lavere HTTP-versjon.
 
+#### h3_congestion_control
+
+Velger overbelastningskontrollalgoritme for lokal sending på HTTP/3-tilkoblinger. Gjelder bare for HTTP/3.
+
+Tilgjengelige verdier: `new_reno`, `cubic`, `bbr`. HTTP-proxyer avviser `none` ved oppstart.
+
+Hvis feltet utelates, brukes BBR som standard på både klient og server (i denne forken). BBR bruker Standard-profilen; profil- og båndbreddeparametere er ikke eksponert. Innstillingen påvirker bare lokal sending, så de to nodene kan velge ulike algoritmer.
+
+Når feltet er konfigurert, må `version` eksplisitt være `3`. Bygg uten QUIC-støtte avviser denne innstillingen.
+
+Dette feltet endrer ikke versjonstilbakefall. Klientens tilbakefall styres fortsatt av `disable_version_fallback`; innstillingen har ingen effekt etter tilbakefall til HTTP/1 eller HTTP/2.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="Siden sing-box 1.15.0" />
 
 Se [HTTP-klient](/configuration/shared/http-client/#connection_rotation_interval) for tilkoblingsrotasjon for HTTP/2 og HTTP/3.
+
+#### udp_fast_open
+
+Send UDP-pakker over `connect-udp` uten å vente på proxyens svar. Deaktivert som standard.
+
+Tunnelen er klar så snart forespørselen er sendt; svaret verifiseres asynkront i bakgrunnen under tidsavbruddet for håndtrykk. En avvist forespørsel eller en forespørsel som får tidsavbrudd (for eksempel `407` eller `405`), lukker strømmen og rapporteres som en tilkoblingsfeil ved etterfølgende lesing eller skriving i stedet for en oppringingsfeil. Versjonstilbakefall påvirkes ikke.
+
+For HTTP/3 venter klienten fortsatt på serverens SETTINGS slik at den vet om QUIC-datagrammer kan brukes. Tidlige QUIC-datagrammer kan bli droppet av servere som ikke bufrer datagrammer for forespørselsstrømmer de ikke har godtatt ennå.
+
+Bare `connect-udp` påvirkes; TCP `CONNECT` venter alltid på svaret.
 
 #### tls
 

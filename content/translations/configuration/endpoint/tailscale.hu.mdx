@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // vagy {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // vagy {}
 
   ... // Dial-mezők
 }
@@ -204,6 +207,10 @@ A koordinációs szerver által biztosított DERP-régiók figyelmen kívül hag
 
 A más csomópontokkal létesített közvetlen kapcsolatokhoz használt [Dial-mezők](/configuration/shared/dial/).
 
+A `wireguard_dialer.udp_gso` a legfelső szintű Dial-mezőktől függetlenül szabályozza az UDP GSO-t a közvetlen partner-socketeken (és a `wireguard_dialer.detour` UDP-socketeken).
+
+A `wireguard_dialer.detour` ütközik a `listen_port` és a `relay_server_port` mezőkkel.
+
 #### listen_port
 
 <Callout type="info" title="A sing-box 1.14.0 verziója óta" />
@@ -220,6 +227,18 @@ A más Tailscale csomópontoktól érkező bejövő továbbítási (relay) kapcs
 
 A továbbítószerverhez meghirdetett statikus végpontok.
 
+#### tcp_congestion_control
+
+Kiválasztja a helyi küldő torlódásvezérlő algoritmusát ennek a végpontnak a belső Go TCP-vermében.
+
+Elérhető értékek: `reno`, `cubic`, `bbr`. A mező elhagyása az alapértelmezett BBR értéket használja (ebben a forkban). Az üres értékek és a `none` nem támogatottak.
+
+Csak az ennek a végpontnak a belső Go TCP-verme által lezárt vagy kezdeményezett TCP-kapcsolatokat érinti. Nem érinti a kernel TCP-t, az L3-szinten továbbított TCP-t, az UDP-t és a belső QUIC-ot. A felek eltérő algoritmusokat választhatnak. A beállítás csak az e végpont által küldött adatokat érinti; például amikor ez a végpont kilépési csomópontként (exit node) vagy alhálózati útválasztóként (subnet router) működik, a belső verme által a tailnet-partnereknek visszaküldött TCP-adatokat szabályozza.
+
+Mind `system_interface: false`, mind `system_interface: true` esetén engedélyezett, de kizárólag a belső Go TCP-verem által kezelt kapcsolatokra vonatkozik. A rendszerinterfész engedélyezésével ez a beállítás továbbra sem érinti a kernel TCP-t.
+
+Az algoritmus módosítása nem garantál nagyobb átviteli sebességet; tesztelje a tényleges hálózati útvonalon.
+
 #### system_interface
 
 Rendszerszintű TUN-interfész létrehozása a Tailscale számára.
@@ -227,6 +246,22 @@ Rendszerszintű TUN-interfész létrehozása a Tailscale számára.
 #### system_interface_name
 
 Egyéni TUN-interfésznév. Alapértelmezés szerint `tailscale` (vagy macOS-en `utun`).
+
+#### system_interface_gso
+
+<Callout type="info">
+
+Csak Linux rendszeren támogatott.
+
+</Callout>
+
+Megpróbálja engedélyezni az általános szegmentálási tehermentesítést (generic segmentation offload) a rendszerinterfészen.
+
+Alapértelmezés szerint engedélyezett, ha a `system_interface` értéke `true`. Állítsa `false` értékre a letiltáshoz.
+
+Ez az opció nincs hatással, ha a `system_interface` értéke `false`.
+
+Ez a beállítás a rendszerinterfészt szabályozza. A partnerek eléréséhez használt UDP-socketek esetében lásd a `wireguard_dialer.udp_gso` opciót ([Dial-mezők](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ Alapértelmezés szerint `Taildrop`.
 
 Lehetővé teszi a végpont bontását, amikor szükséges.
 
+Az aktív kimenő kapcsolatok (beleértve a származtatott `exit_node` címkeopciós kimenőket), az erre a végpontra hivatkozó [Tailscale DNS-szerver](/configuration/dns/server/tailscale/) folyamatban lévő lekérdezései, valamint a [Tailscale tanúsítványszolgáltató](/configuration/shared/certificate-provider/tailscale/) folyamatban lévő kérései fenntartják az igény szerinti (on-demand) aktivitást, és elhalasztják a felfüggesztést, amíg a végpont tétlenné nem válik. Az `ssh_server` és a `taildrop_directory` tétlen állapotban nem tart fenn állandó bérletet (lease).
+
+#### inner_domain_resolver
+
+Beállítja a Tailscale-alagúton áthaladó kapcsolatok cél domainneveinek feloldásához használt DNS-feloldót.
+
+Akkor is ezt használja a feloldatlan domain típusú célok feloldására, amikor ezt a végpontot L3-továbbításra választják ki.
+
+Ez az opció a [domain_resolver](/configuration/shared/dial/#domain_resolver) mezővel azonos formátumot használ.
+
+Ha nincs megadva, a meglévő DNS-útválasztási szabályok és az alapértelmezett DNS érvényesülnek.
+
+Ez az opció nem érinti a vezérlősík címének feloldását, amely továbbra is a Dial-mezők `domain_resolver` beállítását használja.
+
 ### Dial-mezők [#dial-fields]
 
 <Callout type="info">
 
-A Tailscale végpontok Dial-mezői csak a vezérlősíkhoz (control plane) való csatlakozást szabályozzák, és nincs közük a tényleges kapcsolatokhoz.
+A Tailscale-végpontok Dial-mezői kizárólag a vezérlősíkhoz való csatlakozást szabályozzák, és nincs közük a tényleges kapcsolatokhoz. A közvetlen partneri UDP-kapcsolatok (beleértve az `udp_gso` opciót) a [wireguard_dialer](#wireguard_dialer) segítségével konfigurálhatók.
 
 </Callout>
 

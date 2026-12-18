@@ -34,10 +34,12 @@ TUN `stack` ఎంపిక నిలిపివేయబడింది మర
 
 #### WireGuard `allowed_ips` పీర్ ఎంపిక [#wireguard-allowed_ips-peer-option]
 
-WireGuard ఎండ్‌పాయింట్ పీర్‌లలోని `allowed_ips` ఎంపిక నిలిపివేయబడింది,
-[మైగ్రేషన్](/migration/#migrate-wireguard-allowed-ips) చూడండి.
+<Callout type="info" title="reF1nd ఫోర్క్‌లో కొనసాగించబడింది">
 
-పాత ఫీల్డ్ sing-box 1.17.0 లో తొలగించబడుతుంది.
+అప్‌స్ట్రీమ్ sing-box 1.15.0 అనేది 1.17.0 లో తొలగించడానికి WireGuard ఎండ్‌పాయింట్‌లలోని `peers[].allowed_ips` ను నిలిపివేసింది.
+reF1nd ఫోర్క్ ఎటువంటి డిప్రీకేషన్ హెచ్చరిక లేకుండా `peers[].allowed_ips` ను శాశ్వతంగా కొనసాగిస్తుంది మరియు దాన్ని `peers[].tag` తో కలిపి ఉపయోగించడానికి అనుమతిస్తుంది; [WireGuard అనుమతించిన IP లు మరియు పీర్ ఎంపిక](/migration/#migrate-wireguard-allowed-ips) చూడండి.
+
+</Callout>
 
 ## 1.14.10
 

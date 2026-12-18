@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // หรือ {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // หรือ {}
 
   ... // ฟิลด์ Dial
 }
@@ -204,6 +207,10 @@ URL ของเซิร์ฟเวอร์ประสานงาน
 
 [ฟิลด์ Dial](/configuration/shared/dial/) ที่ใช้สำหรับการเชื่อมต่อโดยตรงไปยังโหนดอื่น
 
+`wireguard_dialer.udp_gso` ควบคุม UDP GSO สำหรับซ็อกเก็ตคู่เชื่อมต่อโดยตรง (และซ็อกเก็ต UDP ของ `wireguard_dialer.detour`) โดยแยกจากฟิลด์ Dial ระดับบนสุด
+
+`wireguard_dialer.detour` ขัดแย้งกับ `listen_port` และ `relay_server_port`
+
 #### listen_port
 
 <Callout type="info" title="ตั้งแต่ sing-box 1.14.0" />
@@ -220,6 +227,18 @@ URL ของเซิร์ฟเวอร์ประสานงาน
 
 ปลายทางแบบคงที่ที่จะประกาศสำหรับเซิร์ฟเวอร์รีเลย์
 
+#### tcp_congestion_control
+
+เลือกอัลกอริทึมควบคุมความแออัดสำหรับฝั่งส่งของเครื่องนี้ใน Go TCP stack ภายในของปลายทางนี้
+
+ค่าที่ใช้ได้: `reno`, `cubic`, `bbr` หากละเว้นฟิลด์นี้จะใช้ค่าเริ่มต้นคือ BBR (ใน fork นี้) ไม่รองรับค่าว่างและ `none`
+
+มีผลเฉพาะกับการเชื่อมต่อ TCP ที่สิ้นสุดหรือเริ่มต้นโดย Go TCP stack ภายในของปลายทางนี้เท่านั้น ไม่มีผลกับ kernel TCP, TCP ที่ส่งต่อในระดับ L3, UDP หรือ QUIC ชั้นใน คู่เชื่อมต่อสามารถเลือกอัลกอริทึมที่แตกต่างกันได้ การตั้งค่านี้มีผลเฉพาะกับข้อมูลที่ส่งโดยปลายทางนี้ ตัวอย่างเช่น เมื่อปลายทางนี้ทำหน้าที่เป็น exit node หรือ subnet router จะควบคุมข้อมูล TCP ที่สแต็กภายในส่งกลับไปยังคู่เชื่อมต่อใน tailnet
+
+สามารถใช้ได้ทั้งเมื่อตั้งค่า `system_interface: false` หรือ `system_interface: true` แต่จะมีผลเฉพาะกับการเชื่อมต่อที่จัดการโดย Go TCP stack ภายในเท่านั้น การเปิดใช้อินเทอร์เฟซระบบจะไม่ทำให้การตั้งค่านี้มีผลกับ kernel TCP
+
+การเปลี่ยนอัลกอริทึมไม่รับประกันว่าจะได้ปริมาณงาน (throughput) สูงขึ้น ควรทดสอบบนเส้นทางเครือข่ายจริง
+
 #### system_interface
 
 สร้างอินเทอร์เฟซ TUN ของระบบสำหรับ Tailscale
@@ -227,6 +246,22 @@ URL ของเซิร์ฟเวอร์ประสานงาน
 #### system_interface_name
 
 ชื่ออินเทอร์เฟซ TUN แบบกำหนดเอง ค่าเริ่มต้นจะใช้ `tailscale` (หรือ `utun` บน macOS)
+
+#### system_interface_gso
+
+<Callout type="info">
+
+รองรับเฉพาะบน Linux
+
+</Callout>
+
+พยายามเปิดใช้งาน generic segmentation offload (GSO) สำหรับอินเทอร์เฟซระบบ
+
+เปิดใช้งานโดยค่าเริ่มต้นเมื่อ `system_interface` เป็น `true` ตั้งค่าเป็น `false` เพื่อปิดใช้งาน
+
+ตัวเลือกนี้จะไม่มีผลเมื่อ `system_interface` เป็น `false`
+
+ตัวเลือกนี้ควบคุมอินเทอร์เฟซระบบ สำหรับซ็อกเก็ต UDP ที่ใช้เชื่อมต่อกับคู่เชื่อมต่อ โปรดดู `wireguard_dialer.udp_gso` ([ฟิลด์ Dial](/configuration/shared/dial/#udp_gso))
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ URL ของเซิร์ฟเวอร์ประสานงาน
 
 อนุญาตให้ตัดการเชื่อมต่อปลายทางเมื่อจำเป็น
 
+การเชื่อมต่อขาออกที่ทำงานอยู่ (รวมถึงขาออกที่สร้างจากตัวเลือกแท็ก `exit_node`), คำค้นหาที่กำลังดำเนินการจาก [เซิร์ฟเวอร์ DNS Tailscale](/configuration/dns/server/tailscale/) ที่อ้างอิงปลายทางนี้ และคำขอที่กำลังดำเนินการจาก [ผู้ให้บริการใบรับรอง Tailscale](/configuration/shared/certificate-provider/tailscale/) จะคงสถานะการใช้งานแบบตามต้องการ (on-demand) และเลื่อนการระงับชั่วคราวออกไปจนกว่าจะว่าง ส่วน `ssh_server` และ `taildrop_directory` จะไม่ถือสิทธิ์เช่าแบบถาวรขณะว่าง
+
+#### inner_domain_resolver
+
+กำหนดตัวแปลงชื่อ DNS ที่ใช้สำหรับแปลงชื่อโดเมนเป้าหมายของการเชื่อมต่อที่ผ่านอุโมงค์ Tailscale
+
+นอกจากนี้ยังใช้แปลงชื่อโดเมนเป้าหมายที่ยังไม่ได้รับการแปลงเมื่อปลายทางนี้ถูกเลือกสำหรับการส่งต่อในระดับ L3
+
+ตัวเลือกนี้ใช้รูปแบบเดียวกับ [domain_resolver](/configuration/shared/dial/#domain_resolver)
+
+เมื่อไม่ได้กำหนดค่า จะใช้กฎการกำหนดเส้นทาง DNS ที่มีอยู่และ DNS ค่าเริ่มต้น
+
+ตัวเลือกนี้ไม่มีผลต่อการแปลงที่อยู่ของ control plane ซึ่งจะยังคงใช้ `domain_resolver` จากฟิลด์ Dial
+
 ### ฟิลด์ Dial [#dial-fields]
 
 <Callout type="info">
 
-ฟิลด์ Dial ในปลายทาง Tailscale ใช้ควบคุมเฉพาะวิธีการเชื่อมต่อไปยังระนาบควบคุมเท่านั้น และไม่เกี่ยวข้องกับการเชื่อมต่อจริง
+ฟิลด์ Dial ในปลายทาง Tailscale ควบคุมเฉพาะวิธีการเชื่อมต่อกับ control plane เท่านั้น และไม่เกี่ยวข้องกับการเชื่อมต่อจริง การเชื่อมต่อ UDP โดยตรงกับคู่เชื่อมต่อ (รวมถึง `udp_gso`) กำหนดค่าผ่าน [wireguard_dialer](#wireguard_dialer)
 
 </Callout>
 

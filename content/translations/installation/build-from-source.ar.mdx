@@ -49,6 +49,8 @@ TAGS="tag_a tag_b" make
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+في نظام Windows، يقوم كل من `make` و`make install` تلقائيًا بوضع ملف `wintun.dll` المطابق بجانب `sing-box.exe`. إذا قمت بتشغيل `go build` مباشرةً وقمت بتمكين Windows TUN، فقم بوضع `wintun.dll` الخاص بالمعمارية المستهدفة (`amd64` أو `arm64` أو `386`) في نفس الدليل الموجود فيه `sing-box.exe` (على سبيل المثال عبر `go run ./cmd/internal/stage_wintun <arch> <output_dir>`).
+
 ## وسوم البناء [#build-tags]
 
 | وسم البناء                         | مُمكَّن افتراضيًا     | الوصف                                                                                                                                                                                                                                                                                                          |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api`                   | ✅     | البناء مع دعم Clash API، راجع [Clash API](/configuration/experimental/clash-api/).                                                                                                                                                                                                                                         |
 | `with_v2ray_api`                   | ❌    | البناء مع دعم V2Ray API، راجع [V2Ray API](/configuration/experimental/v2ray-api/).                                                                                                                                                                                                                                         |
 | `with_gvisor`                      | ❌     | البناء مع دعم gVisor، وهو مطلوب لـ[مكدسات Tun](/configuration/inbound/tun/#stack) المُهمَلة `gvisor` / `mixed`.                                                                                                                                                                   |
+| `with_ebpf`                        | ❌     | بناء وقت التشغيل المكتوب بلغة Go الخالصة لوارد eBPF التجريبي على Linux أو Android. راجع [وارد eBPF](/configuration/inbound/ebpf/). |
 | `with_tailscale`                   | ✅     | البناء مع دعم Tailscale، راجع [نقطة النهاية Tailscale](/configuration/endpoint/tailscale/) و[خادم DNS من نوع Tailscale](/configuration/dns/server/tailscale/) و[موفّر الشهادات Tailscale](/configuration/shared/certificate-provider/tailscale/) و[الوارد Tailcat](/configuration/inbound/tailcat/) و[الصادر Tailcat](/configuration/outbound/tailcat/) و[خدمة DERP](/configuration/service/derp/). |
 | `with_netbird`                     | ✅     | البناء مع دعم NetBird، راجع [نقطة النهاية NetBird](/configuration/endpoint/netbird/) و[خادم DNS من نوع NetBird](/configuration/dns/server/netbird/).                                                                                                                                                                               |
 | `with_naive_outbound`              | ✅     | البناء مع دعم الصادر NaiveProxy، راجع [الصادر NaiveProxy](/configuration/outbound/naive/).                                                                                                                                                                                                                             |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0`             | ✅     | يشير إلى أن البناء يستخدم علامة الرابط `-checklinkname=0`. وهو مطلوب مع `badlinkname`.                                                                                                                                                                                                                            |
 
 لا يُنصح بتغيير قائمة وسوم البناء الافتراضية ما لم تكن تعرف حقًا ما تضيفه.
+
+### eBPF
+
+يُفعِّل وسم البناء `with_ebpf` وارد eBPF على Linux وAndroid.
+تُوفَّر الكائنات المدمجة بواسطة sing-ebpf؛ ولا تتطلب عمليات البناء العادية cgo
+أو Android NDK أو clang أو libbpf.
+تُضيف عمليات بناء حزم سطح مكتب Linux لـ SFL الوسم `with_ebpf` تلقائيًا عبر `cmd/internal/build_boxdd`.
+
+تندرج الشيفرة المصدرية الأصلية وتوليد الكائنات وصيانة واجهة ABI ضمن
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md).
+راجع [متطلبات النواة](/manual/misc/ebpf-kernel-requirements/) للتفاصيل المتعلقة بالنشر.
 
 ## علامات الرابط [#linker-flags]
 
@@ -91,7 +105,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | الملف | الوصف |
 |------|-------------|
 | `release/DEFAULT_BUILD_TAGS` | الافتراضي لـ Linux (المعماريات الشائعة) وDarwin وAndroid. |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | الافتراضي لـ Windows (يتضمن `with_purego`). |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | افتراضي لنظام Windows بمعماريتي `amd64` و`arm64` (يتضمن `with_purego`). لا تتضمن إصدارات Windows `386` العادية وإصدارات Windows 7 القديمة `with_naive_outbound`/`with_purego` وتستخدم `release/DEFAULT_BUILD_TAGS_OTHERS` (كما يحذف Windows 7 أيضًا `with_usbip`). |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | الافتراضي للمنصات الأخرى (بدون `with_naive_outbound`). |
 | `release/LDFLAGS` | علامات الرابط المطلوبة (انظر أعلاه). |
 

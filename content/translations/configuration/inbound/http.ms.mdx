@@ -12,6 +12,7 @@ title: HTTP
   ... // Medan Dengar
   
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "admin",
@@ -42,6 +43,18 @@ Nilai yang tersedia: `1`, `2`, `3`.
 `1` dan `2` digunakan secara lalai.
 
 TLS wajib untuk `3`.
+
+#### h3_congestion_control
+
+Memilih pengawal kesesakan penghantar setempat bagi sambungan HTTP/3. Terpakai pada HTTP/3 sahaja.
+
+Nilai yang tersedia: `new_reno`, `cubic`, `bbr`. Proksi HTTP menolak `none` semasa permulaan.
+
+Mengabaikan medan ini akan menetapkannya kepada BBR secara lalai pada kedua-dua klien dan pelayan (dalam fork ini). BBR menggunakan profil Standard; parameter profil dan lebar jalur tidak didedahkan. Tetapan ini hanya mempengaruhi penghantaran setempat, jadi kedua-dua rakan boleh memilih algoritma yang berbeza.
+
+Apabila dikonfigurasikan, `version` mesti merangkumi `3`. Senarai versi lalai tidak merangkumi `3`; dayakannya secara eksplisit. Binaan tanpa sokongan QUIC akan menolak tetapan ini.
+
+Medan ini tidak mengubah fallback versi. Fallback klien kekal dikawal oleh `disable_version_fallback`; tetapan ini tidak memberi kesan selepas fallback ke HTTP/1 atau HTTP/2.
 
 #### tls
 

@@ -38,7 +38,10 @@ Le point de terminaison `sstp-server` est un serveur [SSTP](https://learn.micros
   "dns": [],
   "search_domains": [],
   "wins": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // ou {}
   "name": "",
   "mtu": 1500,
 
@@ -61,6 +64,8 @@ Voir [Champs d’écoute](/configuration/shared/listen/) pour plus de détails.
 Configuration TLS ; voir [TLS](/configuration/shared/tls/#inbound).
 
 EAP-TLS et PEAP utilisent le même certificat de serveur que SSTP.
+
+Lorsqu'un point de terminaison `sstp-server` est chargé depuis un [Fournisseur](/configuration/provider/) dynamique (`remote` ou `local`), les objets `tls.certificate_provider` intégrés ne sont pas pris en charge ; référencez plutôt un tag `certificate_provider` partagé (la même restriction s'applique à `ikev2-server`).
 
 #### address
 
@@ -118,11 +123,47 @@ Domaines de recherche DNS à envoyer aux clients.
 
 Adresses IPv4 des serveurs de noms Internet Windows (WINS) à envoyer aux clients.
 
+#### tcp_congestion_control
+
+Sélectionne l'algorithme de contrôle de congestion pour l'émetteur local dans la pile TCP Go interne de ce point de terminaison.
+
+Valeurs disponibles : `reno`, `cubic`, `bbr`. Si le champ est omis, la valeur par défaut est BBR (dans ce fork). Les valeurs vides et `none` ne sont pas prises en charge.
+
+N'affecte que les connexions TCP terminées ou initiées par la pile TCP Go interne de ce point de terminaison. Cela n'affecte pas le TCP du noyau, le TCP transféré en L3, l'UDP ni le QUIC interne. Les pairs peuvent sélectionner des algorithmes différents ; par exemple, configurez ce champ sur le serveur pour contrôler les données TCP descendantes envoyées par sa pile interne au client.
+
+Autorisé avec `system: false` ou `system: true`, mais ne s'applique qu'aux connexions gérées par la pile TCP Go interne. L'activation de l'interface système n'applique pas ce paramètre au TCP du noyau.
+
+Changer d'algorithme ne garantit pas un débit plus élevé ; testez sur le chemin réseau réel.
+
 #### system
 
 Utilise une interface système.
 
 Nécessite des privilèges et ne doit pas entrer en conflit avec des interfaces système existantes.
+
+#### gso
+
+<Callout type="info">
+
+Pris en charge uniquement sur Linux.
+
+</Callout>
+
+Tente d'activer le déchargement de segmentation générique (GSO) pour l'interface système.
+
+Activé par défaut lorsque `system` vaut `true`. Définissez cette option sur `false` pour la désactiver.
+
+Cette option n'a aucun effet lorsque `system` vaut `false`.
+
+#### inner_domain_resolver
+
+Définit le résolveur DNS utilisé pour les noms de domaine de destination lorsque ce point de terminaison est sélectionné comme sortant. S'applique à TCP et UDP.
+
+Il est également utilisé pour résoudre les destinations par domaine non résolues lorsque ce point de terminaison est sélectionné pour le transfert L3.
+
+Cette option utilise le même format que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Lorsqu'elle n'est pas définie, les règles de routage DNS existantes et le DNS par défaut s'appliquent. Les destinations IP ne nécessitent pas de résolution de domaine.
 
 #### name
 
@@ -139,3 +180,11 @@ MTU du tunnel.
 ### Champs UDP NAT [#udp-nat-fields]
 
 Voir [Champs UDP NAT](/configuration/shared/udp-nat/) pour plus de détails.
+
+## Routage (`preferred_by`)
+
+Lorsqu'il est référencé par une règle de routage [`preferred_by`](/configuration/route/rule/#preferred_by) :
+
+- Correspond aux adresses IP actuellement attribuées aux clients connectés en ligne.
+- Efface les correspondances lorsqu'un tunnel client se ferme.
+- Ne correspond pas aux noms de domaine.

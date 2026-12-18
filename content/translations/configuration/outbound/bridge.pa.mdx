@@ -35,7 +35,8 @@ Helper Service ਲੋੜੀਂਦੀ ਹੈ; Android 'ਤੇ, root ਇਜਾਜ�
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -76,3 +77,12 @@ Linux iproute2 ਸਾਰਣੀ ਸੂਚਕ ਅੰਕ।
 Linux iproute2 ਨਿਯਮ ਸ਼ੁਰੂਆਤੀ ਸੂਚਕ ਅੰਕ।
 
 ਡਿਫ਼ੌਲਟ ਤੌਰ 'ਤੇ `100` ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ।
+
+#### domain_resolver
+
+ਜਦੋਂ ਇਸ ਆਊਟਬਾਊਂਡ ਨੂੰ L3 ਫਾਰਵਰਡਿੰਗ ਲਈ ਚੁਣਿਆ ਜਾਂਦਾ ਹੈ, ਤਾਂ ਅਣ-ਰਿਜ਼ੋਲਵ ਕੀਤੀਆਂ ਡੋਮੇਨ ਮੰਜ਼ਿਲਾਂ ਨੂੰ
+ਰਿਜ਼ੋਲਵ ਕਰਨ ਲਈ ਵਰਤਿਆ ਜਾਣ ਵਾਲਾ ਡੋਮੇਨ ਰਿਜ਼ੋਲਵਰ ਸੈੱਟ ਕਰੋ।
+
+ਇਹ ਵਿਕਲਪ [domain_resolver](/configuration/shared/dial/#domain_resolver) ਵਾਲਾ ਹੀ ਫਾਰਮੈਟ ਵਰਤਦਾ ਹੈ।
+
+ਸੈੱਟ ਨਾ ਹੋਣ 'ਤੇ, ਡਿਫਾਲਟ DNS ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ।

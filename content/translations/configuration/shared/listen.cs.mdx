@@ -12,6 +12,7 @@ title: Pole naslouchání
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Pole naslouchání
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ Interval TCP keep alive.
 
 Ve výchozím stavu se použije `75s`.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="Od sing-box 1.13.0" />
+
+Počet sond TCP keep-alive.
+
+Pokud není nastaveno nebo je nastaveno na `0`, použije se výchozí hodnota systému.
+
+#### udp_gso
+
+Povolí obecné odlehčení segmentace (Generic Segmentation Offload) pro odpovědi UDP klientům na tomto příchozím, včetně přenosů QUIC založených na quic-go.
+
+Vynechání tohoto pole nebo nastavení na `true` zachová automatickou detekci. Nastavení na `false` zakáže segmentaci při odesílání při zachování běžného dávkového odesílání a příjmu UDP.
+Toto neovlivňuje GRO na straně příjmu ani volbu `gso` v TUN. Protokoly používající jiné síťové enginy nejsou touto volbou řízeny.
+
+`SING_BOX_DISABLE_GSO=true`, čtená při spuštění procesu, globálně zakáže GSO pro sing UDP, quic-go, WireGuard, Tailscale a NetBird.
+`QUIC_GO_DISABLE_GSO=true` nadále zakazuje GSO pouze v quic-go. `udp_gso: true` nemůže tyto zákazy ani omezení platformy přepsat.
+
 #### udp_fragment
 
 Povolí fragmentaci UDP.
@@ -222,3 +243,11 @@ se v odpovědi místo namapované domény odešle původní adresa paketu.
 
 Tato volba slouží ke kompatibilitě s klienty, kteří
 nepodporují příjem paketů UDP s doménovými adresami, například Surge.
+
+#### proxy_protocol
+
+Zpracuje [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) v hlavičce připojení.
+
+#### proxy_protocol_accept_no_header
+
+Přijímá připojení bez hlavičky Proxy Protocol.

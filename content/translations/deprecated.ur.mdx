@@ -37,10 +37,12 @@ TUN `stack` اختیار فرسودہ ہو چکا ہے اور sing-box 1.17.0 م
 
 #### WireGuard پیئر `allowed_ips` اختیار [#wireguard-allowed_ips-peer-option]
 
-WireGuard اینڈ پوائنٹ پیئرز میں `allowed_ips` اختیار فرسودہ ہو چکا ہے،
-[منتقلی](/migration/#migrate-wireguard-allowed-ips) دیکھیں۔
+<Callout type="info" title="reF1nd فورک میں برقرار">
 
-پرانا فیلڈ sing-box 1.17.0 میں ہٹا دیا جائے گا۔
+اپ اسٹریم sing-box 1.15.0 نے 1.17.0 میں ہٹانے کے لیے WireGuard اینڈ پوائنٹس میں `peers[].allowed_ips` کو فرسودہ قرار دیا تھا۔
+reF1nd فورک `peers[].allowed_ips` کو مستقل طور پر برقرار رکھتا ہے (بغیر کسی فرسودگی انتباہ کے) اور اسے `peers[].tag` کے ساتھ ملا کر استعمال کرنے کی اجازت دیتا ہے؛ [WireGuard مجاز IPs اور پیئر کا انتخاب](/migration/#migrate-wireguard-allowed-ips) دیکھیں۔
+
+</Callout>
 
 ## 1.14.10
 

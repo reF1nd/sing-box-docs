@@ -12,6 +12,7 @@ title: Trường Listen
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Trường Listen
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ Khoảng thời gian TCP keep alive.
 
 Mặc định sử dụng `75s`.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="Kể từ sing-box 1.13.0" />
+
+Số lần thăm dò TCP keep-alive.
+
+Sử dụng giá trị mặc định của hệ thống nếu chưa được thiết lập hoặc đặt thành `0`.
+
+#### udp_gso
+
+Cho phép Giảm tải phân đoạn chung (Generic Segmentation Offload) đối với các phản hồi UDP gửi tới máy khách trên đầu vào này, bao gồm các lớp truyền tải QUIC dựa trên quic-go.
+
+Bỏ qua trường này hoặc đặt thành `true` sẽ giữ nguyên tính năng tự động phát hiện. Đặt thành `false` sẽ tắt phân đoạn gửi trong khi vẫn giữ nguyên việc gửi và nhận UDP theo lô thông thường.
+Tùy chọn này không kiểm soát GRO phía nhận hay tùy chọn `gso` của TUN. Các giao thức sử dụng công cụ mạng khác không do tùy chọn này kiểm soát.
+
+`SING_BOX_DISABLE_GSO=true`, được đọc khi khởi chạy tiến trình, sẽ tắt GSO trên toàn cục cho sing UDP, quic-go, WireGuard, Tailscale và NetBird.
+`QUIC_GO_DISABLE_GSO=true` vẫn tiếp tục tắt GSO chỉ trong quic-go. `udp_gso: true` không thể ghi đè các lệnh cấm này hoặc các giới hạn của nền tảng.
+
 #### udp_fragment
 
 Bật phân mảnh UDP.
@@ -222,3 +243,11 @@ Nếu bật, đối với các yêu cầu proxy UDP gửi đến một tên mi�
 
 Tùy chọn này dùng để tương thích với các ứng dụng khách
 không hỗ trợ nhận gói UDP có địa chỉ tên miền, chẳng hạn như Surge.
+
+#### proxy_protocol
+
+Phân tích cú pháp [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) trong tiêu đề kết nối.
+
+#### proxy_protocol_accept_no_header
+
+Chấp nhận các kết nối không có tiêu đề Proxy Protocol.

@@ -58,6 +58,7 @@ title: Маршрутизация
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // или {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ title: Маршрутизация
 
 Поиск пути процесса включается автоматически, если существуют правила `process_name`, `process_path` или `process_path_regex`.
 
+В Android CLI UID сокетов сначала определяют пакеты приложений. Журналирование и правила пакетов/пользователей
+используют эту идентификацию без принудительного сканирования файловых дескрипторов procfs для распознанных приложений;
+пути к исполняемым файлам могут отсутствовать. Правила с `process_name`, `process_path` или `process_path_regex`
+по-прежнему разрешают полные пути, когда это необходимо для сопоставления. Нативные процессы без сопоставления с пакетом
+используют краткоживущие снимки для получения информации о путях по мере возможности.
+
 #### find_neighbor
 
 <Callout type="info" title="Начиная с sing-box 1.14.0" />
@@ -187,7 +194,7 @@ title: Маршрутизация
 
 <Callout type="info" title="Начиная с sing-box 1.14.0" />
 
-Тег [HTTP-клиента](/configuration/shared/http-client/) по умолчанию, используемого удаленными наборами правил.
+Тег [HTTP-клиента](/configuration/shared/http-client/) по умолчанию, используемого для загрузки ресурсов.
 
 Если не задан и определен `http_clients`, используется первый HTTP-клиент.
 
@@ -196,6 +203,17 @@ title: Маршрутизация
 Подробнее см. в разделе [Поля подключения](/configuration/shared/dial/#domain_resolver).
 
 Может быть переопределен параметром `outbound.domain_resolver`.
+
+#### default_domain_match_strategy
+
+Стратегия по умолчанию для выбора имени хоста, сопоставляемого доменными правилами маршрутизации (и исходными наборами правил), когда правило не задаёт [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy).
+
+Доступные значения:
+
+- `as_is` / `prefer_sniffhost` (по умолчанию): предпочитать определённое (sniffed) имя хоста, откатываясь к исходному домену назначения.
+- `prefer_fqdn`: предпочитать исходный домен назначения, откатываясь к определённому (sniffed) имени хоста.
+
+Значения `fqdn_only` и `sniffhost_only` допускаются только в отдельных правилах и не могут использоваться в качестве `default_domain_match_strategy`.
 
 #### default_network_strategy
 

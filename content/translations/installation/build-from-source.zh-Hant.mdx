@@ -49,6 +49,8 @@ TAGS="tag_a tag_b" make
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+在 Windows 上，`make` 與 `make install` 會自動將對應的 `wintun.dll` 放置於 `sing-box.exe` 旁邊。如果您直接執行 `go build` 並啟用 Windows TUN，請將目標架構（`amd64`、`arm64` 或 `386`）對應的 `wintun.dll` 放置於與 `sing-box.exe` 相同的目錄中（例如透過 `go run ./cmd/internal/stage_wintun <arch> <output_dir>`）。
+
 ## 建置標記
 
 | 建置標記 | 預設啟用 | 說明 |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api` | ✅ | 建置 Clash API 支援，請參閱 [Clash API](/configuration/experimental/clash-api/)。 |
 | `with_v2ray_api` | ❌ | 建置 V2Ray API 支援，請參閱 [V2Ray API](/configuration/experimental/v2ray-api/)。 |
 | `with_gvisor` | ❌ | 建置 gVisor 支援，已棄用的 `gvisor` / `mixed` [Tun 堆疊](/configuration/inbound/tun/#stack)需要此標記。 |
+| `with_ebpf`                        | ❌     | 在 Linux 或 Android 上建置實驗性 eBPF 入站的純 Go 執行階段。請參閱 [eBPF 入站](/configuration/inbound/ebpf/)。 |
 | `with_tailscale` | ✅ | 建置 Tailscale 支援，請參閱 [Tailscale 端點](/configuration/endpoint/tailscale/)、[Tailscale DNS 伺服器](/configuration/dns/server/tailscale/)、[Tailscale 憑證提供者](/configuration/shared/certificate-provider/tailscale/)、[Tailcat 入站](/configuration/inbound/tailcat/)、[Tailcat 出站](/configuration/outbound/tailcat/)與 [DERP 服務](/configuration/service/derp/)。 |
 | `with_netbird` | ✅ | 建置 NetBird 支援，請參閱 [NetBird 端點](/configuration/endpoint/netbird/)與 [NetBird DNS 伺服器](/configuration/dns/server/netbird/)。 |
 | `with_naive_outbound` | ✅ | 建置 NaiveProxy 出站支援，請參閱 [NaiveProxy 出站](/configuration/outbound/naive/)。 |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0` | ✅ | 表示建置使用 `-checklinkname=0` 連結器旗標，必須與 `badlinkname` 一起使用。 |
 
 除非你確實清楚自己新增的內容，否則不建議變更預設的建置標記清單。
+
+### eBPF
+
+`with_ebpf` 建置標籤會在 Linux 與 Android 上啟用 eBPF 入站。
+內嵌物件由 sing-ebpf 提供；一般建置不需要 cgo、
+Android NDK、clang 或 libbpf。
+SFL 桌面版 Linux 打包建置會透過 `cmd/internal/build_boxdd` 自動附加 `with_ebpf`。
+
+原生原始碼、物件產生與 ABI 維護屬於
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md)。
+部署請參閱 [核心需求](/manual/misc/ebpf-kernel-requirements/)。
 
 ## 連結器旗標
 
@@ -91,7 +105,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | 檔案 | 說明 |
 |------|------|
 | `release/DEFAULT_BUILD_TAGS` | Linux（常見架構）、Darwin 與 Android 的預設值。 |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Windows 的預設值（包含 `with_purego`）。 |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Windows `amd64` 與 `arm64` 的預設選項（包含 `with_purego`）。一般 Windows `386` 與 Windows 7 舊版建置不包含 `with_naive_outbound`/`with_purego`，並使用 `release/DEFAULT_BUILD_TAGS_OTHERS`（Windows 7 另外移除 `with_usbip`）。 |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | 其他平台的預設值（不含 `with_naive_outbound`）。 |
 | `release/LDFLAGS` | 必要的連結器旗標（請參閱上文）。 |
 

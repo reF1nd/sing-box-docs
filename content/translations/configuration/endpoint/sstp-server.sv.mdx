@@ -38,7 +38,10 @@ Slutpunkten `sstp-server` är en [SSTP](https://learn.microsoft.com/en-us/opensp
   "dns": [],
   "search_domains": [],
   "wins": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // eller {}
   "name": "",
   "mtu": 1500,
 
@@ -61,6 +64,8 @@ Se [Listen-fält](/configuration/shared/listen/) för mer information.
 TLS-konfiguration, se [TLS](/configuration/shared/tls/#inbound).
 
 EAP-TLS och PEAP använder samma servercertifikat som SSTP.
+
+När en `sstp-server`-slutpunkt läses in från en dynamisk [Leverantör](/configuration/provider/) (`remote` eller `local`) stöds inte inbäddade `tls.certificate_provider`-objekt; referera i stället till en delad `certificate_provider`-tagg (samma begränsning gäller `ikev2-server`).
 
 #### address
 
@@ -118,11 +123,47 @@ DNS-sökdomäner som skickas till klienter.
 
 IPv4-adresser till WINS-servrar (Windows Internet Name Service) som skickas till klienter.
 
+#### tcp_congestion_control
+
+Väljer trängselkontroll för den lokala sändaren i denna slutpunkts interna Go TCP-stack.
+
+Tillgängliga värden: `reno`, `cubic`, `bbr`. Om fältet utelämnas används standardvärdet BBR (i denna fork). Tomma värden och `none` stöds inte.
+
+Påverkar endast TCP-anslutningar som termineras eller initieras av denna slutpunkts interna Go TCP-stack. Det påverkar inte kärnans TCP, TCP som vidarebefordras på L3, UDP eller inre QUIC. Motparter kan välja olika algoritmer; konfigurera till exempel detta fält på servern för att styra TCP-nedladdningsdata som dess interna stack skickar till klienten.
+
+Tillåtet med både `system: false` och `system: true`, men gäller endast anslutningar som hanteras av den interna Go TCP-stacken. Att aktivera systemgränssnittet gör inte att denna inställning påverkar kärnans TCP.
+
+Att byta algoritm garanterar inte högre genomströmning; testa på den faktiska nätverksvägen.
+
 #### system
 
 Använd systemgränssnittet.
 
 Kräver behörighet och får inte krocka med befintliga systemgränssnitt.
+
+#### gso
+
+<Callout type="info">
+
+Stöds endast på Linux.
+
+</Callout>
+
+Försök att aktivera generell segmenteringsavlastning (GSO) för systemgränssnittet.
+
+Aktiverat som standard när `system` är `true`. Ange `false` för att inaktivera.
+
+Detta alternativ har ingen effekt när `system` är `false`.
+
+#### inner_domain_resolver
+
+Ange vilken DNS-resolver som används för måldomännamn när denna slutpunkt väljs som utgående. Gäller TCP och UDP.
+
+Den används också för att lösa oupplösta domänmål när denna slutpunkt väljs för L3-vidarebefordran.
+
+Detta alternativ använder samma format som [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+När det inte är angivet gäller befintliga DNS-routningsregler och standard-DNS. IP-mål kräver ingen domännamnsupplösning.
 
 #### name
 
@@ -139,3 +180,11 @@ Tunnelns MTU.
 ### UDP NAT-fält [#udp-nat-fields]
 
 Se [UDP NAT-fält](/configuration/shared/udp-nat/) för mer information.
+
+## Routning (`preferred_by`)
+
+När den refereras av en [`preferred_by`](/configuration/route/rule/#preferred_by)-routningsregel:
+
+- Matchar IP-adresser som för närvarande är tilldelade anslutna onlineklienter.
+- Rensar träffar när en klienttunnel stängs.
+- Matchar inte domännamn.

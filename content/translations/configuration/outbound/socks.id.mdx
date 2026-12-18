@@ -17,7 +17,8 @@ Outbound `socks` adalah klien SOCKS4/SOCKS4a/SOCKS5.
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // atau {}
 
   ... // Field Dial
 }
@@ -64,6 +65,20 @@ Keduanya diaktifkan secara default.
 Pengaturan protokol UDP over TCP.
 
 Lihat [UDP Over TCP](/configuration/shared/udp-over-tcp/) untuk detailnya.
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+Hanya efektif saat `version` bernilai `4`. SOCKS4 tidak mendukung transmisi nama domain, sehingga domain harus diresolusi secara lokal sebelum terhubung.
+
+</Callout>
+
+Atur resolver domain untuk meresolusi nama domain dari koneksi yang diteruskan melalui SOCKS4.
+
+Opsi ini menggunakan format yang sama dengan [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Saat tidak diatur, DNS default digunakan.
 
 ### Field Dial [#dial-fields]
 

@@ -12,6 +12,7 @@ title: ଶୁଣିବା ଫିଲ୍ଡଗୁଡ଼ିକ
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: ଶୁଣିବା ଫିଲ୍ଡଗୁଡ଼ିକ
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ TCP କିପ୍ ଆଲାଇଭ୍ ଅନ୍ତରାଳ।
 
 ଡିଫଲ୍ଟ ଭାବରେ `75s` ବ୍ୟବହୃତ ହେବ।
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="sing-box 1.13.0 ଠାରୁ" />
+
+TCP କିପ୍-ଆଲାଇଭ୍ ପ୍ରୋବ୍ ସଂଖ୍ୟା।
+
+ସେଟ୍ ନ ଥିଲେ କିମ୍ବା `0` ସେଟ୍ କରାଗଲେ ସିଷ୍ଟମ୍ ଡିଫଲ୍ଟ ବ୍ୟବହାର କରେ।
+
+#### udp_gso
+
+ଏହି ଇନବାଉଣ୍ଡରେ କ୍ଲାଏଣ୍ଟଗୁଡ଼ିକୁ UDP ପ୍ରତିକ୍ରିୟା ପାଇଁ ଜେନେରିକ୍ ସେଗମେଣ୍ଟେସନ୍ ଅଫଲୋଡ୍ ଅନୁମତି ଦିଅନ୍ତୁ, ଯେଉଁଥିରେ quic-go ଆଧାରିତ QUIC ଟ୍ରାନ୍ସପୋର୍ଟ ଅନ୍ତର୍ଭୁକ୍ତ।
+
+ଏହି ଫିଲ୍ଡ ଛାଡ଼ିଦେଲେ କିମ୍ବା ଏହାକୁ `true` ସେଟ୍ କଲେ ସ୍ୱୟଂଚାଳିତ ଚିହ୍ନଟ ବଜାୟ ରହେ। ଏହାକୁ `false` ସେଟ୍ କଲେ ସାଧାରଣ UDP ବ୍ୟାଚ୍ ପ୍ରେରଣ ଏବଂ ଗ୍ରହଣକୁ ବଜାୟ ରଖି ପ୍ରେରଣ ସେଗମେଣ୍ଟେସନ୍ ନିଷ୍କ୍ରିୟ ହୁଏ।
+ଏହା ଗ୍ରହଣ-ପାର୍ଶ୍ୱ GRO କିମ୍ବା TUN `gso` ବିକଳ୍ପକୁ ନିୟନ୍ତ୍ରଣ କରେ ନାହିଁ। ଅନ୍ୟ ନେଟୱର୍କିଂ ଇଞ୍ଜିନ୍ ବ୍ୟବହାର କରୁଥିବା ପ୍ରୋଟୋକଲ୍ ଗୁଡ଼ିକ ଏହି ବିକଳ୍ପ ଦ୍ୱାରା ନିୟନ୍ତ୍ରିତ ହୁଏ ନାହିଁ।
+
+ପ୍ରକ୍ରିୟା ଆରମ୍ଭ ସମୟରେ ପଢ଼ାଯାଉଥିବା `SING_BOX_DISABLE_GSO=true`, sing UDP, quic-go, WireGuard, Tailscale ଏବଂ NetBird ପାଇଁ GSO କୁ ସାମଗ୍ରିକ ଭାବରେ ନିଷ୍କ୍ରିୟ କରେ।
+`QUIC_GO_DISABLE_GSO=true` କେବଳ quic-go ରେ GSO କୁ ନିଷ୍କ୍ରିୟ କରିବା ଜାରି ରଖେ। `udp_gso: true` ଏହି ନିଷେଧାଜ୍ଞା କିମ୍ବା ପ୍ଲାଟଫର୍ମ ସୀମାବଦ୍ଧତାକୁ ଓଭରରାଇଡ୍ କରିପାରିବ ନାହିଁ।
+
 #### udp_fragment
 
 UDP ଫ୍ରାଗମେଣ୍ଟେସନ୍ ସକ୍ଷମ କରନ୍ତୁ।
@@ -222,3 +243,11 @@ UDP NAT ମିଆଦ ଶେଷ ସମୟ।
 
 ଏହି ବିକଳ୍ପ ସେହି କ୍ଲାଏଣ୍ଟଗୁଡ଼ିକ ସହ ସୁସଙ୍ଗତତା ପାଇଁ ବ୍ୟବହୃତ ହୁଏ ଯାହା
 ଡୋମେନ୍ ଠିକଣା ସହ UDP ପ୍ୟାକେଟ୍ ଗ୍ରହଣ କରିବାକୁ ସମର୍ଥନ କରେ ନାହିଁ, ଯେପରିକି Surge।
+
+#### proxy_protocol
+
+ସଂଯୋଗ ହେଡର୍ ରେ [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) ପାର୍ସ କରନ୍ତୁ।
+
+#### proxy_protocol_accept_no_header
+
+Proxy Protocol ହେଡର୍ ବିନା ସଂଯୋଗଗୁଡ଼ିକୁ ଗ୍ରହଣ କରନ୍ତୁ।

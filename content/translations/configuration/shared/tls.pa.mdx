@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ TLS ਸਮਰੱਥ ਕਰੋ।
 ਸਮਰਥਿਤ ਫ਼ੀਲਡ:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ TLS ਸਮਰੱਥ ਕਰੋ।
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 ਗ਼ੈਰ-ਸਮਰਥਿਤ ਫ਼ੀਲਡ:
@@ -277,9 +282,21 @@ ClientHello ਵਿੱਚ ਸਰਵਰ ਨਾਮ ਨਾ ਭੇਜੋ।
 
 #### server_name
 
-ਜਦੋਂ ਤੱਕ insecure ਨਾ ਦਿੱਤਾ ਜਾਵੇ ਵਾਪਸ ਆਏ ਸਰਟੀਫ਼ਿਕੇਟਾਂ 'ਤੇ ਹੋਸਟਨਾਮ ਦੀ ਪੁਸ਼ਟੀ ਕਰਨ ਲਈ ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ।
+ਵਾਪਸ ਕੀਤੇ ਸਰਟੀਫਿਕੇਟਾਂ 'ਤੇ ਹੋਸਟਨਾਮ ਦੀ ਤਸਦੀਕ ਕਰਨ ਲਈ ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ ਜਦੋਂ ਤੱਕ `certificate_server_name` ਜਾਂ `insecure` ਨਾ ਦਿੱਤਾ ਗਿਆ ਹੋਵੇ।
 
 ਜਦੋਂ ਤੱਕ ਇਹ IP ਪਤਾ ਨਾ ਹੋਵੇ, ਵਰਚੁਅਲ ਹੋਸਟਿੰਗ ਦਾ ਸਮਰਥਨ ਕਰਨ ਲਈ ਇਹ ਕਲਾਇੰਟ ਦੇ ਹੈਂਡਸ਼ੇਕ ਵਿੱਚ ਵੀ ਸ਼ਾਮਲ ਹੁੰਦਾ ਹੈ।
+
+#### certificate_server_name
+
+<Callout type="info" title="sing-box 1.14.0 ਤੋਂ" />
+
+**ਸਿਰਫ਼ ਕਲਾਇੰਟ**
+
+ਵਾਪਸ ਕੀਤੇ ਸਰਟੀਫਿਕੇਟਾਂ 'ਤੇ ਹੋਸਟਨਾਮ ਦੀ ਤਸਦੀਕ ਕਰਨ ਲਈ ਵਰਤੇ ਜਾਣ ਵਾਲੇ ਸਰਵਰ ਨਾਮ ਨੂੰ ਓਵਰਰਾਈਡ ਕਰਦਾ ਹੈ।
+
+`server_name` ਦੇ ਉਲਟ, ਇਹ ਵਿਕਲਪ ClientHello (SNI) ਵਿੱਚ ਸ਼ਾਮਲ ਸਰਵਰ ਨਾਮ ਨੂੰ ਪ੍ਰਭਾਵਿਤ ਨਹੀਂ ਕਰਦਾ।
+
+ਜੇਕਰ ਖਾਲੀ ਹੋਵੇ, ਤਾਂ ਸਰਟੀਫਿਕੇਟ ਹੋਸਟਨਾਮ ਤਸਦੀਕ ਲਈ `server_name` ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ।
 
 #### insecure
 
@@ -364,6 +381,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # ਰਿਮੋਟ ਸਰਵਰ ਤੋਂ ਮਿਲੇ ਸਰਟੀਫ਼ਿਕੇਟ ਲਈ
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**ਸਿਰਫ਼ ਕਲਾਇੰਟ**
+
+ਹੈਕਸਾਡੈਸੀਮਲ ਫਾਰਮੈਟ ਵਿੱਚ, ਪੂਰੇ DER-ਐਨਕੋਡ ਕੀਤੇ ਸਰਟੀਫਿਕੇਟ ਦਾ ਇੱਕਲਾ SHA-256 ਫਿੰਗਰਪ੍ਰਿੰਟ।
+ਵੱਡੇ ਅੱਖਰ, ਛੋਟੇ ਅੱਖਰ, ਕੋਲਨ ਵਿਭਾਜਕ ਅਤੇ ਆਲੇ-ਦੁਆਲੇ ਦੀ ਖਾਲੀ ਥਾਂ ਸਵੀਕਾਰ ਕੀਤੀ ਜਾਂਦੀ ਹੈ।
+
+ਇੱਕ ਮੇਲ ਖਾਂਦਾ ਲੀਫ ਸਰਟੀਫਿਕੇਟ ਇਸ ਦੇ ਹੋਸਟਨਾਮ, ਵੈਧਤਾ ਮਿਆਦ ਜਾਂ ਸਿਸਟਮ ਟਰੱਸਟ ਚੇਨ ਦੀ ਜਾਂਚ ਕੀਤੇ ਬਿਨਾਂ ਸਵੀਕਾਰ ਕੀਤਾ ਜਾਂਦਾ ਹੈ।
+ਚੇਨ ਵਿੱਚ ਇੱਕ ਮੇਲ ਖਾਂਦਾ CA ਸਰਟੀਫਿਕੇਟ ਟਰੱਸਟ ਐਂਕਰ ਵਜੋਂ ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ; ਫਿਰ ਲੀਫ ਦੀ ਚੇਨ, ਹੋਸਟਨਾਮ, ਵੈਧਤਾ ਮਿਆਦ ਅਤੇ ਸਰਵਰ-ਪ੍ਰਮਾਣੀਕਰਨ ਵਰਤੋਂ ਦੀ ਤਸਦੀਕ ਕੀਤੀ ਜਾਂਦੀ ਹੈ।
+ਪਿਨ ਕੀਤਾ CA ਇੰਜਣ ਦੁਆਰਾ ਪ੍ਰਾਪਤ ਕੀਤੀ ਚੇਨ ਵਿੱਚ ਦਿਖਾਈ ਦੇਣਾ ਚਾਹੀਦਾ ਹੈ; ਸਿਸਟਮ ਇੰਜਣ ਓਪਰੇਟਿੰਗ ਸਿਸਟਮ ਦੁਆਰਾ ਬਣਾਈ ਗਈ ਚੇਨ ਪ੍ਰਦਾਨ ਕਰ ਸਕਦੇ ਹਨ।
+
+`certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` ਅਤੇ ਸਮਰੱਥ `reality` ਨਾਲ ਇਕੱਠਾ ਨਹੀਂ ਵਰਤਿਆ ਜਾ ਸਕਦਾ; ਇਹਨਾਂ ਨੂੰ ਇਕੱਠਾ ਕੌਂਫਿਗਰ ਕਰਨਾ ਇੱਕ ਗ਼ਲਤੀ ਹੈ।
+`insecure: true` ਨਾਲ ਜੋੜਿਆ ਜਾ ਸਕਦਾ ਹੈ, ਜੋ ਪਿਨ ਤਸਦੀਕ ਨੂੰ ਬਾਈਪਾਸ ਨਹੀਂ ਕਰਦਾ।
+Go TLS, uTLS, Apple/Windows TLS ਅਤੇ Apple HTTP ਇੰਜਣ ਦੁਆਰਾ ਸਮਰਥਿਤ।
+Go TLS ਅਤੇ uTLS `disable_sni` ਦੀ ਵੀ ਇਜਾਜ਼ਤ ਦਿੰਦੇ ਹਨ; CA ਪਿਨ ਅਜੇ ਵੀ ਟੀਚਾ ਹੋਸਟਨਾਮ ਦੀ ਤਸਦੀਕ ਕਰਦੇ ਹਨ।
+
+ਇਸ ਨਾਲ ਫਿੰਗਰਪ੍ਰਿੰਟ ਤਿਆਰ ਕਰੋ:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

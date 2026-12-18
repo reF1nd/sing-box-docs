@@ -28,7 +28,8 @@ Ajánlott a [`preferred_by`](/configuration/route/rule/#preferred_by) használat
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -69,3 +70,12 @@ Csak Linux rendszeren támogatott.
 Linux iproute2 szabály kezdőindexe.
 
 Alapértelmezés szerint `100`.
+
+#### domain_resolver
+
+Beállítja a feloldatlan domain típusú célok feloldásához használt domainfeloldót, amikor ez
+a kimenő L3-továbbításra van kiválasztva.
+
+Ez az opció a [domain_resolver](/configuration/shared/dial/#domain_resolver) mezővel azonos formátumot használ.
+
+Ha nincs megadva, az alapértelmezett DNS kerül használatra.

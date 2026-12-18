@@ -20,7 +20,10 @@ title: OpenConnect klijent
   "type": "openconnect",
   "tag": "oc-client",
 
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // ili {}
   "name": "",
 
   ... // Polja za UDP NAT
@@ -130,11 +133,49 @@ Oznaku JSON polja [] možete izostaviti kada sadržaj ima samo jednu stavku.
 
 ### Polja
 
+#### tcp_congestion_control
+
+Odabire kontroler zagušenja za lokalnog pošiljatelja u internom Go TCP stogu ove krajnje točke.
+
+Dostupne vrijednosti: `reno`, `cubic`, `bbr`. Izostavljanjem polja koristi se zadana vrijednost, BBR (u ovom forku). Prazne vrijednosti i `none` nisu podržani.
+
+Utječe samo na TCP veze koje završava ili pokreće interni Go TCP stog ove krajnje točke. Ne utječe na TCP jezgre, TCP proslijeđen na razini L3, UDP ni unutarnji QUIC. Postavka utječe samo na podatke koje šalje ova krajnja točka, kao što je otprema podataka preko TCP veza koje pokreće kroz tunel. Brzinu podataka primljenih kroz tunel regulira udaljeni TCP pošiljatelj.
+
+Dopušteno i uz `system: false` i uz `system: true`, ali se primjenjuje samo na veze kojima upravlja interni Go TCP stog. Omogućivanje sučelja sustava ne uzrokuje da ova postavka utječe na TCP jezgre.
+
+Promjena algoritma ne jamči veću propusnost; testirajte na stvarnoj mrežnoj putanji.
+
 #### system
 
 Koristi sustavsko sučelje.
 
 Zahtijeva privilegije i ne smije biti u sukobu s postojećim sustavskim sučeljima.
+
+#### gso
+
+<Callout type="info">
+
+Podržano samo na Linuxu.
+
+</Callout>
+
+Pokušava omogućiti generičko rasterećenje segmentacije (GSO) za sučelje sustava.
+
+Omogućeno po zadanom kada je polje `system` postavljeno na `true`. Postavite na `false` za onemogućivanje.
+
+Ova opcija nema učinka kada je polje `system` postavljeno na `false`.
+
+#### inner_domain_resolver
+
+Postavlja DNS razrješivač koji se koristi za odredišne nazive domena kada je ova krajnja točka odabrana kao odlazna. Primjenjuje se na TCP i UDP.
+
+Također se koristi za razrješavanje nerazriješenih domenskih odredišta kada je ova krajnja točka odabrana za L3 prosljeđivanje.
+
+Ova opcija koristi isti format kao [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kada nije postavljeno, primjenjuju se postojeća pravila DNS usmjeravanja i zadani DNS. IP odredišta ne zahtijevaju razrješavanje domena.
+
+Ova opcija ne utječe na razrješavanje adrese VPN poslužitelja, za što se i dalje koristi `domain_resolver` iz polja za povezivanje.
 
 #### name
 
@@ -635,6 +676,8 @@ U sukobu s `form_entries.value`.
 <Callout type="info" title="Od verzije sing-box 1.15.0" />
 
 Dopušta prekid veze krajnje točke kada je potrebno.
+
+Aktivne odlazne veze i upiti u tijeku s [OpenConnect DNS poslužitelja](/configuration/dns/server/openconnect/) koji referencira ovu krajnju točku održavaju aktivnost na zahtjev i odgađaju obustavu do stanja mirovanja; ažuriranja pravila održavanja u stanju mirovanja (keep-idle) također se prenose na razrješivače povezanog DNS prijenosa.
 
 ### Polja za UDP NAT
 

@@ -16,6 +16,7 @@ Punkt końcowy `masque-server` to serwer proxy IP przez HTTP ([RFC 9484](https:/
   ... // Pola nasłuchiwania
 
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "",
@@ -28,7 +29,10 @@ Punkt końcowy `masque-server` to serwer proxy IP przez HTTP ([RFC 9484](https:/
   "path": "",
   "address": [],
   "advertise_routes": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // lub {}
   "name": "",
   "mtu": 1280,
 
@@ -59,6 +63,22 @@ Domyślnie obsługiwane są wszystkie wersje.
 
 Dla wersji `3` wymagany jest TLS.
 
+#### h3_congestion_control
+
+Wybiera algorytm kontroli przeciążenia lokalnego nadawcy dla połączeń HTTP/3. Dotyczy wyłącznie HTTP/3.
+
+Dostępne wartości: `new_reno`, `cubic`, `bbr`, `none`.
+
+Pominięcie pola powoduje domyślne użycie BBR zarówno po stronie klienta, jak i serwera (w tym forku). BBR korzysta z profilu Standard; parametry profilu i przepustowości nie są udostępniane. Ustawienie dotyczy wyłącznie wysyłania lokalnego, więc obaj partnerzy mogą wybrać różne algorytmy.
+
+Gdy pole jest skonfigurowane, `version` musi zawierać `3`. Domyślna lista wersji zawiera `3`. Kompilacje bez obsługi QUIC odrzucają to ustawienie.
+
+To pole nie zmienia zachowania przejścia na niższą wersję. Przejście na niższą wersję po stronie klienta pozostaje kontrolowane przez `disable_version_fallback`; ustawienie nie ma wpływu po przejściu na HTTP/1 lub HTTP/2.
+
+Wartość `none` pomija zewnętrzne okno przeciążenia i regulację tempa (pacing) wyłącznie dla pakietów QUIC DATAGRAM przenoszących ruch IP. Strumienie sterujące, uzgadnianie połączenia (handshake) oraz niezawodne kapsuły zachowują zwykłą kontrolę przeciążenia. Gdy DATAGRAM nie jest obsługiwany, przejście awaryjne na kapsuły pozostaje dostępne. Pakiety objęte wyjątkiem zachowują śledzenie ACK i utraty pakietów, limity MTU ścieżki i zasobów oraz używają znacznika Not-ECT.
+
+Przed użyciem wartości `none` upewnij się, że tunelowany ruch ma odpowiednią kontrolę przeciążenia lub że środowisko wdrożenia zapewnia właściwe zarządzanie ruchem. Samo użycie UDP lub KCP nie wystarcza do jej zapewnienia. Niższe opóźnienie nie jest gwarantowane. Skonfiguruj oba węzły, aby wykluczyć oba kierunki wysyłania.
+
 #### users
 
 Użytkownicy HTTP weryfikowani za pomocą nagłówka `Authorization`.
@@ -69,6 +89,62 @@ Jeśli puste, uwierzytelnianie nie jest wymagane.
 
 Lista prefiksów IP w obrębie [address](#address) zarezerwowanych dla użytkownika.
 
+Pole `users[].address` korzysta ze zunifikowanego schematu prefiksów CIDR `VPNServerUser` (akceptującego pojedynczy ciąg CIDR lub listę prefiksów CIDR). Użyj `/32` (IPv4) lub `/128` (IPv6), aby zarezerwować stały adres hosta, albo większego zamaskowanego prefiksu CIDR (takiego jak `/28`), aby zarezerwować dedykowaną pulę adresów dla użytkownika. Pominięcie `address` lub ustawienie `[]` powoduje użycie współdzielonej puli dynamicznej.
+
+- Ustawienie `users[].address` wymaga niepustej wartości `username`. Wiele wpisów współdzielących tę samą wartość `username` nie może definiować sprzecznych list `address`.
+- Każdy prefiks musi być prawidłowym, zamaskowanym prefiksem sieciowym (z wyzerowanymi bitami hosta) zawartym w skonfigurowanej puli `address` najwyższego poziomu tej samej rodziny IP i musi zawierać co najmniej jeden adres możliwy do przypisania (z wyłączeniem własnego adresu serwera, adresu sieci oraz adresu rozgłoszeniowego IPv4).
+- Zarezerwowane pule adresów użytkowników nie mogą się nakładać między użytkownikami.
+- Zarezerwowane prefiksy użytkowników są wykluczone ze współdzielonego dynamicznego alokatora i nie mogą zostać przejęte ani użyte jako adresy źródłowe przez inne sesje (również za pośrednictwem `advertise_routes`), nawet gdy właściciel jest offline.
+- Gdy użytkownik ma zarezerwowaną pulę dla danej rodziny IP, jego sesje przydzielają adresy wyłącznie z tej puli; jeśli w żadnej skonfigurowanej rodzinie nie ma dostępnego adresu (na przykład rezerwacja `/32` lub `/128` jest już zajęta przez aktywną sesję), nowa sesja jest odrzucana z kodem `503 Service Unavailable`. W konfiguracjach dual-stack rezerwacja prefiksów tylko dla jednej rodziny IP zachowuje współdzielone dynamiczne przydzielanie dla drugiej rodziny.
+- Gdy klient wyśle jawne żądanie RFC 9484 `ADDRESS_REQUEST` dla adresu IP hosta (`/32` lub `/128`), serwer przełącza sesję na ten adres, jeśli jest on możliwy do przypisania w pasującej puli, dozwolony dla użytkownika (w obrębie własnej puli użytkownika, jeśli jest skonfigurowana dla tej rodziny, albo poza wszystkimi zarezerwowanymi pulami innych użytkowników w przeciwnym razie) i nie jest obecnie zajęty przez inną sesję; w przeciwnym razie serwer odrzuca żądanie zgodnie z RFC 9484, zachowując istniejące przypisania. W przypadku sesji dynamicznych lub anonimowych adres IP zażądany przez klienta jest zwracany do puli po zamknięciu sesji, zamiast być trwale rezerwowanym.
+- Aktywne przydzielenia adresów pozostają powiązane z sesją właściciela i są zwalniane wyłącznie przez tę sesję przy zmianie adresu lub rozłączeniu.
+
+Przykład fragmentu pól (dodaj pola Listen i TLS, aby uzyskać działającą konfigurację):
+
+```json
+{
+  "type": "masque-server",
+  "address": [
+    "10.80.1.1/24",
+    "fd00::1/64"
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "password": "<password>",
+      "address": [
+        "10.80.1.8/32",
+        "fd00::8/128"
+      ]
+    },
+    {
+      "username": "bob",
+      "password": "<password>",
+      "address": [
+        "10.80.1.16/28"
+      ]
+    },
+    {
+      "username": "other",
+      "password": "<password>"
+    }
+  ]
+}
+```
+
+<Callout type="warn" title="Migracja z dawnych adresów IP bez maski">
+
+Ciągi znaków zawierające same adresy IP (bez maski) w `users[].address` nie są już akceptowane; zamień stałe rezerwacje hostów na prefiksy CIDR `/32` lub `/128`:
+
+| Stara wartość | Nowa wartość CIDR |
+|---|---|
+| `"10.80.1.8"` | `"10.80.1.8/32"` |
+| `"fd00::8"` | `"fd00::8/128"` |
+| `["10.80.1.8", "fd00::8"]` | `["10.80.1.8/32", "fd00::8/128"]` |
+| Pula wieloadresowa użytkownika | Prawidłowy, zamaskowany prefiks CIDR (na przykład `"10.80.1.16/28"`) |
+
+</Callout>
+
 #### users.allowed_routes
 
 Lista prefiksów IP, które użytkownik może rozgłaszać do serwera.
@@ -76,6 +152,8 @@ Lista prefiksów IP, które użytkownik może rozgłaszać do serwera.
 Rozgłaszane trasy są ograniczone do tych prefiksów, z wyłączeniem sieci tunelowej.
 
 Domyślnie żadne rozgłaszane trasy nie są akceptowane.
+
+Ustawienie `users[].allowed_routes` wymaga niepustej wartości `username`, a wiele wpisów współdzielących tę samą wartość `username` nie może definiować sprzecznych niepustych list `allowed_routes`. Każdy wpis musi być zamaskowanym prefiksem sieciowym, który nie zawiera się w całości w puli `address` serwera, a dozwolone trasy różnych użytkowników nie mogą się nakładać. Akceptowane są prefiksy nadrzędne (supernet) zawierające sieć tunelu, przy czym sieć tunelu jest odejmowana od efektywnego dozwolonego zestawu; trasy faktycznie akceptowane dla sesji stanowią część wspólną tras rozgłaszanych przez klienta i efektywnego dozwolonego zestawu użytkownika.
 
 #### tls
 
@@ -105,11 +183,51 @@ Ruch od klientów do innych celów jest odrzucany.
 
 Domyślnie rozgłaszane są wszystkie adresy.
 
+#### tcp_congestion_control
+
+Wybiera algorytm kontroli przeciążenia dla lokalnego nadawcy w wewnętrznym stosie Go TCP tego punktu końcowego.
+
+Dostępne wartości: `reno`, `cubic`, `bbr`. Pominięcie pola powoduje użycie wartości domyślnej BBR (w tym forku). Puste wartości oraz `none` nie są obsługiwane.
+
+Wpływa wyłącznie na połączenia TCP kończone lub inicjowane przez wewnętrzny stos Go TCP tego punktu końcowego. Nie wpływa na stos TCP jądra systemu, ruch TCP przekazywany w warstwie L3, UDP ani wewnętrzny QUIC. Węzły mogą wybierać różne algorytmy; na przykład skonfiguruj to pole na serwerze, aby kontrolować dane pobierania TCP wysyłane przez jego wewnętrzny stos do klienta.
+
+Dozwolone zarówno przy `system: false`, jak i `system: true`, ale ma zastosowanie wyłącznie do połączeń obsługiwanych przez wewnętrzny stos Go TCP. Włączenie interfejsu systemowego nie sprawia, że to ustawienie wpływa na stos TCP jądra systemu.
+
+Dotyczy HTTP/1, HTTP/2 i HTTP/3, również po przejściu na niższą wersję. Nie wymaga kompilacji z obsługą QUIC. To pole jest niezależne od `h3_congestion_control`, które kontroluje przeciążenie zewnętrznego HTTP/3, i może być łączone z jego wartością `none`.
+
+Zmiana algorytmu nie gwarantuje większej przepustowości; przetestuj ją na rzeczywistej ścieżce sieciowej.
+
 #### system
 
 Używa interfejsu systemowego.
 
 Wymaga uprawnień administratora i nie może kolidować z istniejącymi interfejsami systemowymi.
+
+#### gso
+
+<Callout type="info">
+
+Obsługiwane tylko w systemie Linux.
+
+</Callout>
+
+Próbuje włączyć generyczne odciążanie segmentacji (GSO) dla interfejsu systemowego.
+
+Domyślnie włączone, gdy `system` ma wartość `true`. Ustaw na `false`, aby wyłączyć.
+
+Ta opcja nie ma wpływu, gdy `system` ma wartość `false`.
+
+#### inner_domain_resolver
+
+Ustawia resolver DNS używany dla docelowych nazw domen, gdy ten punkt końcowy jest wybrany jako wychodzący. Dotyczy TCP i UDP.
+
+Jest również używany do rozwiązywania nierozwiązanych domen docelowych, gdy ten punkt końcowy jest wybrany do przekazywania w warstwie L3.
+
+Ta opcja używa tego samego formatu co [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Gdy opcja nie jest ustawiona, obowiązują istniejące reguły routingu DNS oraz domyślny DNS. Cele będące adresami IP nie wymagają rozwiązywania nazw domen.
+
+Ten resolver rozwiązuje również nazwy domen w parametrze `target` ścieżki żądania CONNECT-IP. Rozwiązane adresy nadal podlegają ustawieniu `advertise_routes`.
 
 #### name
 
@@ -138,3 +256,12 @@ Szczegóły znajdziesz w [Polach QUIC](/configuration/shared/quic/).
 ### Pola UDP NAT [#udp-nat-fields]
 
 Szczegóły znajdziesz w [Polach UDP NAT](/configuration/shared/udp-nat/).
+
+## Routing (`preferred_by`)
+
+Gdy punkt końcowy jest wskazany przez regułę routingu [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Aktywny dopiero po uruchomieniu punktu końcowego serwera.
+- Dopasowuje adresy IP aktualnie przypisane do sesji klientów online oraz aktywne trasy rozgłaszane przez połączonych klientów (respektując filtry protokołów TCP, UDP i ICMP; żądania z nieznaną lub nieokreśloną siecią pasują wyłącznie do tras z wieloznacznym protokołem).
+- Nie dopasowuje własnych adresów tunelowych serwera ani zarezerwowanych prefiksów `users[].address` użytkowników offline i usuwa dopasowania natychmiast po zamknięciu sesji klienta.
+- Nie dopasowuje nazw domen.

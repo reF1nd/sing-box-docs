@@ -100,6 +100,7 @@ title: Peraturan Penghalaan
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Peraturan Penghalaan
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Peraturan Penghalaan
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ Padankan domain menggunakan kata kunci.
 #### domain_regex
 
 Padankan domain menggunakan ungkapan biasa.
+
+#### domain_match_strategy
+
+Memilih nama hos yang dipadankan oleh syarat domain (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex`, dan padanan domain `preferred_by`) dalam peraturan ini. Peraturan logik meneruskan strateginya kepada peraturan anak yang tidak menetapkan strategi.
+
+Nilai yang tersedia:
+
+- `as_is` (lalai): Warisi [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (atau strategi peraturan logik induk).
+- `prefer_sniffhost`: Utamakan nama hos yang dikesan, kembali kepada domain destinasi asal.
+- `prefer_fqdn`: Utamakan domain destinasi asal, kembali kepada nama hos yang dikesan.
+- `fqdn_only`: Padankan domain destinasi asal sahaja.
+- `sniffhost_only`: Padankan nama hos yang dikesan sahaja.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Padankan mod Clash.
 
 <Callout type="info">
 
-Hanya disokong dalam klien grafik pada Android dan platform Apple.
+Hanya disokong dalam klien grafik pada platform Android dan Apple serta dalam teras Android.
 
 </Callout>
 

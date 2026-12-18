@@ -20,6 +20,8 @@ title: Direct
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // 다이얼 필드
 }
@@ -47,6 +49,20 @@ title: Direct
 
 연결 대상 포트를 재정의합니다.
 
+#### direct_domain_strategy
+
+사용 가능한 값: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only`(또는 주소를 그대로 유지하려면 비워 두거나 `as_is` 사용).
+
+이 `direct` 아웃바운드를 통해 다이얼링할 때 IP 주소 패밀리 정렬 또는 필터링을 제어합니다. 대상 주소가 아직 해석되지 않은 경우 먼저 `domain_resolver`(또는 기본 DNS)를 통해 도메인 대상을 해석합니다. `prefer_ipv4` / `prefer_ipv6`은 패밀리별로 주소를 안정적으로 재정렬하며, `ipv4_only` / `ipv6_only`는 주소를 필터링하고 일치하는 주소가 없으면 실패합니다.
+
+#### proxy_protocol
+
+연결 헤더에 [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt)을 작성합니다.
+
+프로토콜 값은 `1` 또는 `2`일 수 있습니다.
+
 ### 다이얼 필드
+
+`domain_resolver` 필드는 Direct가 L3 ICMP 포워딩용으로 선택될 때 해석되지 않은 도메인 대상을 해석하는 데에도 사용됩니다.
 
 자세한 내용은 [다이얼 필드](/configuration/shared/dial/)를 참조하세요.

@@ -18,8 +18,10 @@ Połączenie wychodzące `http` to klient proxy HTTP CONNECT.
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // Pola HTTP2 / Pola QUIC
@@ -77,11 +79,33 @@ Przy `3` [pola HTTP2](#http2-fields) są zastępowane [polami QUIC](#quic-fields
 
 Wyłącza automatyczny powrót do niższej wersji HTTP.
 
+#### h3_congestion_control
+
+Wybiera algorytm kontroli przeciążenia lokalnego nadawcy dla połączeń HTTP/3. Dotyczy wyłącznie HTTP/3.
+
+Dostępne wartości: `new_reno`, `cubic`, `bbr`. Serwery proxy HTTP odrzucają wartość `none` podczas uruchamiania.
+
+Pominięcie pola powoduje domyślne użycie BBR zarówno po stronie klienta, jak i serwera (w tym forku). BBR korzysta z profilu Standard; parametry profilu i przepustowości nie są udostępniane. Ustawienie dotyczy wyłącznie wysyłania lokalnego, więc obaj partnerzy mogą wybrać różne algorytmy.
+
+Gdy pole jest skonfigurowane, `version` musi jawnie mieć wartość `3`. Kompilacje bez obsługi QUIC odrzucają to ustawienie.
+
+To pole nie zmienia zachowania przejścia na niższą wersję. Przejście na niższą wersję po stronie klienta pozostaje kontrolowane przez `disable_version_fallback`; ustawienie nie ma wpływu po przejściu na HTTP/1 lub HTTP/2.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="Od sing-box 1.15.0" />
 
 Zobacz [Klient HTTP](/configuration/shared/http-client/#connection_rotation_interval), aby uzyskać informacje o rotacji połączeń HTTP/2 i HTTP/3.
+
+#### udp_fast_open
+
+Wysyła pakiety UDP przez `connect-udp` bez oczekiwania na odpowiedź serwera proxy. Domyślnie wyłączone.
+
+Tunel jest gotowy natychmiast po wysłaniu żądania; odpowiedź jest weryfikowana asynchronicznie w tle w ramach limitu czasu uzgadniania połączenia. Odrzucone lub przeterminowane żądanie (na przykład `407` lub `405`) zamyka strumień i jest zgłaszane jako błąd połączenia przy kolejnych operacjach odczytu lub zapisu zamiast błędu wybierania. Przejście na niższą wersję pozostaje bez zmian.
+
+W przypadku HTTP/3 klient nadal czeka na ramkę SETTINGS serwera, aby ustalić, czy można używać datagramów QUIC. Wczesne datagramy QUIC mogą zostać odrzucone przez serwery, które nie buforują datagramów dla strumieni żądań, których jeszcze nie zaakceptowały.
+
+Dotyczy wyłącznie `connect-udp`; TCP `CONNECT` zawsze czeka na odpowiedź.
 
 #### tls
 

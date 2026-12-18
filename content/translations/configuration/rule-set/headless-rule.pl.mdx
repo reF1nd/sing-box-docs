@@ -24,6 +24,12 @@ title: Reguła bez nagłówka
 
 </Callout>
 
+### domain_match_strategy
+
+Reguły domyślne i logiczne w formacie źródłowym obsługują `domain_match_strategy`. Reguły logiczne przekazują swoją strategię regułom podrzędnym, które jej nie określają; w przeciwnym razie obowiązuje wartość domyślna na poziomie routingu.
+
+Obecny binarny format zestawów reguł nie pozwala zachować jawnej strategii. Kompilacja takich reguł zwraca błąd; użyj formatu źródłowego. W systemie iOS te reguły źródłowe pozostają w pamięci zamiast być konwertowane do magazynu mmap.
+
 ### Struktura [#structure]
 
 ```json
@@ -252,7 +258,7 @@ Dopasowuje nazwę pakietu Android za pomocą wyrażenia regularnego.
 
 <Callout type="info">
 
-Obsługiwane wyłącznie w klientach graficznych na platformach Android i Apple.
+Obsługiwane tylko w klientach graficznych na platformach Android i Apple oraz w rdzeniu Android.
 
 </Callout>
 

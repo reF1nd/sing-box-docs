@@ -37,10 +37,12 @@ Vietoj jos naudokite `connection_receive_window`. Žr. [Perkėlimas](/migration/
 
 #### WireGuard partnerio `allowed_ips` parinktis [#wireguard-allowed_ips-peer-option]
 
-WireGuard galinių taškų partnerių `allowed_ips` parinktis yra nebenaudotina;
-žr. [Perkėlimas](/migration/#migrate-wireguard-allowed-ips).
+<Callout type="info" title="Išlaikyta reF1nd šakoje">
 
-Senasis laukas bus pašalintas sing-box 1.17.0 versijoje.
+Originali (upstream) sing-box 1.15.0 versija paskelbė `peers[].allowed_ips` WireGuard galiniuose taškuose nenaudotinu ir planuoja jį pašalinti 1.17.0 versijoje.
+reF1nd šaka visam laikui išlaiko `peers[].allowed_ips` (be jokio pasenimo įspėjimo) ir leidžia jį derinti su `peers[].tag`; žr. [WireGuard leidžiami IP ir mazgo pasirinkimas](/migration/#migrate-wireguard-allowed-ips).
+
+</Callout>
 
 ## 1.14.10
 

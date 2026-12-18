@@ -38,7 +38,10 @@ O ponto final `sstp-server` é um servidor [SSTP](https://learn.microsoft.com/en
   "dns": [],
   "search_domains": [],
   "wins": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // ou {}
   "name": "",
   "mtu": 1500,
 
@@ -61,6 +64,8 @@ Consulte [Campos de escuta](/configuration/shared/listen/) para obter mais detal
 Configuração de TLS; consulte [TLS](/configuration/shared/tls/#inbound).
 
 EAP-TLS e PEAP utilizam o mesmo certificado de servidor que o SSTP.
+
+Quando um ponto final `sstp-server` é carregado a partir de um [Fornecedor](/configuration/provider/) dinâmico (`remote` ou `local`), os objetos `tls.certificate_provider` inline não são suportados; em vez disso, referencie uma etiqueta `certificate_provider` partilhada (a mesma restrição aplica-se a `ikev2-server`).
 
 #### address
 
@@ -118,11 +123,47 @@ Domínios de pesquisa DNS a enviar aos clientes.
 
 Endereços IPv4 dos servidores do Serviço de Nomes Internet do Windows (WINS) a enviar aos clientes.
 
+#### tcp_congestion_control
+
+Seleciona o controlador de congestionamento para o emissor local na pilha TCP Go interna deste ponto final.
+
+Valores disponíveis: `reno`, `cubic`, `bbr`. Omitir o campo usa a predefinição, BBR (neste fork). Valores vazios e `none` não são suportados.
+
+Afeta apenas ligações TCP terminadas ou iniciadas pela pilha TCP Go interna deste ponto final. Não afeta o TCP do kernel, o TCP reencaminhado em L3, o UDP nem o QUIC interno. Os pares podem selecionar algoritmos diferentes; por exemplo, configure este campo no servidor para controlar os dados TCP de download enviados pela sua pilha interna para o cliente.
+
+Permitido tanto com `system: false` como com `system: true`, mas aplica-se apenas às ligações tratadas pela pilha TCP Go interna. Ativar a interface do sistema não faz com que esta definição afete o TCP do kernel.
+
+Alterar o algoritmo não garante uma maior taxa de transferência; teste no percurso de rede real.
+
 #### system
 
 Utiliza a interface do sistema.
 
 Requer privilégios e não pode entrar em conflito com as interfaces do sistema existentes.
+
+#### gso
+
+<Callout type="info">
+
+Suportado apenas em Linux.
+
+</Callout>
+
+Tenta ativar a descarga de segmentação genérica (GSO) para a interface do sistema.
+
+Ativado por predefinição quando `system` é `true`. Defina como `false` para desativar.
+
+Esta opção não tem efeito quando `system` é `false`.
+
+#### inner_domain_resolver
+
+Define o resolvedor de DNS utilizado para nomes de domínio de destino quando este ponto final é selecionado como saída. Aplica-se a TCP e UDP.
+
+Também é utilizado para resolver destinos de domínio não resolvidos quando este ponto final é selecionado para reencaminhamento L3.
+
+Esta opção utiliza o mesmo formato que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Quando não definida, aplicam-se as regras de encaminhamento DNS existentes e o DNS predefinido. Os destinos IP não requerem resolução de domínio.
 
 #### name
 
@@ -139,3 +180,11 @@ Por predefinição, é utilizado `1500`.
 ### Campos de UDP NAT
 
 Consulte [Campos de UDP NAT](/configuration/shared/udp-nat/) para obter mais detalhes.
+
+## Encaminhamento (`preferred_by`)
+
+Quando referenciado por uma regra de encaminhamento [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Corresponde aos endereços IP atualmente atribuídos a clientes ligados online.
+- Limpa as correspondências quando o túnel de um cliente fecha.
+- Não corresponde a nomes de domínio.

@@ -126,16 +126,19 @@ sing-box 1.15.0 ਤੋਂ, TLS ਫ਼੍ਰੈਗਮੈਂਟੇਸ਼ਨ ਦਾ
 - HTTP/2 ਲਈ, `stream_receive_window` ਦਾ ਮੁੱਲ `connection_receive_window` ਵਿੱਚ ਕਾਪੀ ਕਰੋ, ਫਿਰ `stream_receive_window` ਨੂੰ ਅੱਧਾ ਕਰੋ।
 - QUIC ਲਈ, `quic_session_receive_window` ਦਾ ਨਾਮ ਬਦਲ ਕੇ `connection_receive_window` ਕਰੋ।
 
-### WireGuard ਮਨਜ਼ੂਰਸ਼ੁਦਾ IP ਮਾਈਗ੍ਰੇਟ ਕਰੋ [#migrate-wireguard-allowed-ips]
+### WireGuard ਇਜਾਜ਼ਤਸ਼ੁਦਾ IP ਅਤੇ ਪੀਅਰ ਚੋਣ [#migrate-wireguard-allowed-ips]
 
-sing-box 1.15.0 ਤੋਂ, WireGuard ਪੀਅਰ `allowed_ips` ਦੀ ਬਜਾਏ
-[peer](/configuration/endpoint/wireguard/#peer) ਟੈਗ ਵਿਕਲਪ ਨਾਲ ਚੁਣੇ ਜਾਂਦੇ ਹਨ।
+ਅੱਪਸਟ੍ਰੀਮ sing-box 1.15.0 ਵਿੱਚ, WireGuard ਪੀਅਰ
+[peer](/configuration/endpoint/wireguard/#peer) ਟੈਗ ਵਿਕਲਪ 'ਤੇ ਸਵਿੱਚ ਕਰਦੇ ਹਨ ਅਤੇ `allowed_ips` ਨੂੰ ਬਰਤਰਫ਼ ਕਰਦੇ ਹਨ।
+reF1nd ਫੋਰਕ ਵਿੱਚ, **`peers[].allowed_ips` ਬਿਨਾਂ ਕਿਸੇ ਬਰਤਰਫ਼ੀ ਚੇਤਾਵਨੀ ਦੇ ਸਥਾਈ ਤੌਰ 'ਤੇ ਬਰਕਰਾਰ ਰੱਖਿਆ ਗਿਆ ਹੈ** ਅਤੇ ਇਸ ਨੂੰ ਉਸੇ ਐਂਡਪੁਆਇੰਟ ਵਿੱਚ `peers[].tag` ਨਾਲ ਜੋੜਿਆ ਜਾ ਸਕਦਾ ਹੈ:
 
-ਪੀਅਰਾਂ ਤੋਂ `allowed_ips` ਹਟਾਓ। ਪਹਿਲੇ ਤੋਂ ਇਲਾਵਾ ਹੋਰ ਪੀਅਰ ਵਰਤਣ ਲਈ,
-ਉਹਨਾਂ 'ਤੇ `tag` ਸੈੱਟ ਕਰੋ ਅਤੇ `peer` ਟੈਗ ਵਿਕਲਪ ਨਿਰਧਾਰਤ ਕਰੋ।
+- ਮੌਜੂਦਾ ਸਪੱਸ਼ਟ ਮਲਟੀ-ਪੀਅਰ `allowed_ips` ਸੰਰਚਨਾਵਾਂ ਬਿਨਾਂ ਮਾਈਗ੍ਰੇਸ਼ਨ ਦੇ ਕੰਮ ਕਰਨਾ ਜਾਰੀ ਰੱਖਦੀਆਂ ਹਨ।
+- ਸਾਰੇ ਪੀਅਰਾਂ 'ਤੇ `allowed_ips` ਛੱਡਣਾ ਅੱਪਸਟ੍ਰੀਮ sing-box 1.15.0 ਵਿਵਹਾਰ ਨਾਲ ਮੇਲ ਖਾਂਦਾ ਹੈ (ਪਹਿਲਾ ਪੀਅਰ `0.0.0.0/0` ਅਤੇ `::/0` ਪ੍ਰਾਪਤ ਕਰਦਾ ਹੈ; ਹੋਰ ਪੀਅਰ `tag` ਰਾਹੀਂ ਚੁਣੇ ਜਾਂਦੇ ਹਨ)।
+- ਮਲਟੀ-ਪੀਅਰ `system: true` L3 ਨੈੱਟਵਰਕਿੰਗ (ਜਿੱਥੇ ਕਈ ਪੀਅਰ ਆਪਣੇ ਅਸਲ ਟਨਲ ਸਰੋਤ IP ਨੂੰ ਸੁਰੱਖਿਅਤ ਰੱਖਦੇ ਹੋਏ WireGuard ਇੰਟਰਫੇਸ ਪਤੇ ਨਾਲ ਬੰਨ੍ਹੀਆਂ ਸੇਵਾਵਾਂ ਤੱਕ ਪਹੁੰਚਦੇ ਹਨ) ਲਈ, ਉਹਨਾਂ ਪੀਅਰਾਂ 'ਤੇ ਸਪੱਸ਼ਟ `allowed_ips` ਰੱਖੋ—ਅੱਪਸਟ੍ਰੀਮ ਸਾਰੇ-ਛੱਡੇ-ਹੋਏ ਟੈਗ ਮੋਡ 'ਤੇ ਮਾਈਗ੍ਰੇਟ ਕਰਨ ਨਾਲ ਗ਼ੈਰ-ਪਹਿਲੇ ਪੀਅਰਾਂ ਨੂੰ ਸਿਸਟਮ ਇੰਟਰਫੇਸ ਦੀ ਬਜਾਏ ਯੂਜ਼ਰਸਪੇਸ ਪੀਅਰ ਸਟੈਕਾਂ ਰਾਹੀਂ ਰੂਟ ਕੀਤਾ ਜਾਂਦਾ ਹੈ।
+- ਤੁਸੀਂ `allowed_ips` ਵਾਲੇ ਪੀਅਰਾਂ (ਜਿਨ੍ਹਾਂ ਦਾ ਯੂਜ਼ਰਸਪੇਸ ਪੀਅਰ ਸਟੈਕ ਸਿਰਫ਼ ਆਊਟਬਾਊਂਡ ਹੈ) ਵਿੱਚ ਸਿੱਧਾ `tag` ਸ਼ਾਮਲ ਕਰ ਸਕਦੇ ਹੋ ਅਤੇ/ਜਾਂ ਉਸੇ ਐਂਡਪੁਆਇੰਟ ਵਿੱਚ `allowed_ips` ਛੱਡਣ ਵਾਲੇ ਸ਼ੁੱਧ ਸਿਰਫ਼-ਟੈਗ ਐਗਜ਼ਿਟ ਪੀਅਰ ਸ਼ਾਮਲ ਕਰ ਸਕਦੇ ਹੋ।
 
-<Tabs items={["ਪੁਰਾਣਾ", "ਮਾਈਗ੍ਰੇਟ ਕੀਤਾ ਗਿਆ"]}>
-<Tab value="ਪੁਰਾਣਾ">
+<Tabs items={["ਸਪੱਸ਼ਟ ਰੂਟ", "ਅੱਪਸਟ੍ਰੀਮ-ਅਨੁਕੂਲ ਚੋਣ", "ਮਿਸ਼ਰਤ ਰੂਟਿੰਗ"]}>
+<Tab value="ਸਪੱਸ਼ਟ ਰੂਟ">
 
 ```json
 {
@@ -143,14 +146,16 @@ sing-box 1.15.0 ਤੋਂ, WireGuard ਪੀਅਰ `allowed_ips` ਦੀ ਬਜਾ
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -158,7 +163,7 @@ sing-box 1.15.0 ਤੋਂ, WireGuard ਪੀਅਰ `allowed_ips` ਦੀ ਬਜਾ
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -167,7 +172,7 @@ sing-box 1.15.0 ਤੋਂ, WireGuard ਪੀਅਰ `allowed_ips` ਦੀ ਬਜਾ
 ```
 
 </Tab>
-<Tab value="ਮਾਈਗ੍ਰੇਟ ਕੀਤਾ ਗਿਆ">
+<Tab value="ਅੱਪਸਟ੍ਰੀਮ-ਅਨੁਕੂਲ ਚੋਣ">
 
 ```json
 {
@@ -197,6 +202,60 @@ sing-box 1.15.0 ਤੋਂ, WireGuard ਪੀਅਰ `allowed_ips` ਦੀ ਬਜਾ
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="ਮਿਸ਼ਰਤ ਰੂਟਿੰਗ">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

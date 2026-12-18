@@ -56,6 +56,7 @@ Il set di regole remoto viene memorizzato nella cache se `experimental.cache_fil
   "type": "remote",
   "tag": "", // o []
   "format": "source", // o binary
+  "path": "",
   "url": "",
   "initial_path": "",
   "http_client": "", // o {}
@@ -113,11 +114,9 @@ Formato del file del set di regole: `source` o `binary`.
 
 Facoltativo quando `path` o `url` utilizza `json` o `srs` come estensione.
 
-### Campi locali [#local-fields]
-
 #### path
 
-**Obbligatorio**
+**Obbligatorio per i set di regole locali**
 
 <Callout type="info">
 
@@ -126,6 +125,10 @@ Viene ricaricato automaticamente se il file viene modificato.
 </Callout>
 
 Percorso del file del set di regole.
+
+Per i set di regole remoti, il contenuto scaricato viene memorizzato in questo percorso mentre i metadati della cache vengono memorizzati in `cache.db`. Quando è vuoto, il contenuto stesso viene memorizzato in `cache.db`.
+
+In conflitto con `initial_path` per i set di regole remoti.
 
 ### Campi remoti [#remote-fields]
 
@@ -141,7 +144,9 @@ URL di download del set di regole.
 
 Percorso del file del contenuto iniziale del set di regole.
 
-Usato all’avvio quando non è disponibile alcun set di regole nella cache.
+Richiede la memorizzazione nella cache dei set di regole in `cache.db`. Viene letto una sola volta all'avvio solo quando non è disponibile alcun set di regole nella cache, in modo che l'avvio non venga bloccato dal download iniziale. Il set di regole viene comunque aggiornato in background immediatamente dopo l'avvio.
+
+In conflitto con `path`.
 
 #### http_client
 

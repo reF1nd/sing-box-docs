@@ -123,16 +123,19 @@ sing-box 1.15.0 нұсқасынан бастап TLS фрагменттеу ә�
 - HTTP/2 үшін `stream_receive_window` мәнін `connection_receive_window` опциясына көшіріп, содан кейін `stream_receive_window` мәнін екі есе азайтыңыз.
 - QUIC үшін `quic_session_receive_window` атауын `connection_receive_window` деп өзгертіңіз.
 
-### WireGuard рұқсат етілген IP мекенжайларын көшіру [#migrate-wireguard-allowed-ips]
+### WireGuard рұқсат етілген IP мекенжайлары және тарапты таңдау [#migrate-wireguard-allowed-ips]
 
-sing-box 1.15.0 нұсқасынан бастап WireGuard пирлері `allowed_ips` орнына
-[peer](/configuration/endpoint/wireguard/#peer) тег параметрі арқылы таңдалады.
+Негізгі (upstream) sing-box 1.15.0 нұсқасында WireGuard тараптары
+[peer](/configuration/endpoint/wireguard/#peer) тег параметріне көшеді және `allowed_ips` ескіреді.
+reF1nd тармағында **`peers[].allowed_ips` ешқандай ескіру ескертуінсіз тұрақты түрде сақталады** және сол соңғы нүктеде `peers[].tag` өрісімен біріктіріле алады:
 
-Пирлерден `allowed_ips` өрісін алып тастаңыз. Біріншісінен басқа пирлерді пайдалану үшін
-оларға `tag` орнатып, `peer` тег параметрін көрсетіңіз.
+- Бұрыннан бар нақты көп тарапты `allowed_ips` конфигурациялары көшусіз жұмыс істей береді.
+- Барлық тараптарда `allowed_ips` өрісін көрсетпеу негізгі (upstream) sing-box 1.15.0 әрекетіне сәйкес келеді (бірінші тарап `0.0.0.0/0` және `::/0` алады; басқа тараптар `tag` арқылы таңдалады).
+- Көп тарапты `system: true` L3 желісі үшін (мұнда бірнеше тарап WireGuard интерфейс мекенжайына бекітілген қызметтерге нақты туннель бастапқы IP мекенжайын сақтай отырып қол жеткізеді) сол тараптарда нақты `allowed_ips` қалдырыңыз — негізгі жобаның барлығы көрсетілмеген тег режиміне көшу бірінші емес тараптарды жүйелік интерфейс орнына пайдаланушы кеңістігіндегі (userspace) тарап стектері арқылы бағыттайды.
+- Сол соңғы нүкте ішінде `allowed_ips` бар тараптарға тікелей `tag` қосуға (олардың пайдаланушы кеңістігіндегі тарап стегі тек шығыс бағытта болады) және/немесе `allowed_ips` көрсетілмеген тек тегтік шығу тараптарын қосуға болады.
 
-<Tabs items={["Ескірген", "Көшірілген"]}>
-<Tab value="Ескірген">
+<Tabs items={["Нақты маршруттар", "Негізгі нұсқамен үйлесімді таңдау", "Аралас бағыттау"]}>
+<Tab value="Нақты маршруттар">
 
 ```json
 {
@@ -140,14 +143,16 @@ sing-box 1.15.0 нұсқасынан бастап WireGuard пирлері `allo
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -155,7 +160,7 @@ sing-box 1.15.0 нұсқасынан бастап WireGuard пирлері `allo
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -164,7 +169,7 @@ sing-box 1.15.0 нұсқасынан бастап WireGuard пирлері `allo
 ```
 
 </Tab>
-<Tab value="Көшірілген">
+<Tab value="Негізгі нұсқамен үйлесімді таңдау">
 
 ```json
 {
@@ -194,6 +199,60 @@ sing-box 1.15.0 нұсқасынан бастап WireGuard пирлері `allo
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="Аралас бағыттау">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

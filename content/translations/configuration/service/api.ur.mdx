@@ -11,6 +11,10 @@ sing-box API سروس جاری sing-box انسٹنس کا مشاہدہ اور ک
 
 سرور [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md) درخواستیں بھی قبول کرتا ہے۔
 
+بنڈل کردہ `sing-box api` کلائنٹ اس سروس سے استفسار کر سکتا ہے۔ eBPF رن ٹائم تشخیص کے لیے، `sing-box api ebpf` استعمال کریں؛ زیرِ ملکیت پروگرامز اور میپس کے آن ڈیمانڈ معائنے کے لیے `--deep` شامل کریں۔ [eBPF مسائل کا حل](/manual/misc/ebpf-troubleshooting/) دیکھیں۔
+
+جب [تجرباتی مشاہداتی صلاحیت](/configuration/experimental/observability/) فعال ہو، تو مخصوص `/observability/v1` HTTP API بھی اس لسنر پر ماؤنٹ ہو جاتا ہے اور وہی `secret` اور TLS ترتیب استعمال کرتا ہے۔
+
 ### ساخت [#structure]
 
 ```json

@@ -15,6 +15,7 @@ title: Snell
 
   "version": 5,
   "psk": "password",
+  "multi_user_authentication": "userkey",
   "users": [
     {
       "name": "sekai",
@@ -35,7 +36,7 @@ title: Snell
   ... // Camps d'escolta
 
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "users": [
     {
       "name": "sekai",
@@ -56,30 +57,35 @@ Consulta [Camps d’escolta](/configuration/shared/listen/) per a més detalls.
 
 **Obligatori**
 
-La versió del protocol Snell, una de `5` `6`.
+La versió del protocol Snell, una d’entre `5` `6`.
 
-La versió `5` admet l’ofuscació HTTP (`obfs_mode`); la versió `6` la substitueix
-per la conformació del trànsit (`mode`) i requereix una `psk` de 12 a 255 bytes.
+La versió `5` admet ofuscació HTTP i QUIC Proxy Mode. La versió `6` substitueix
+l’ofuscació per conformació de trànsit i requereix PSK de 12 a 255 bytes.
 
-<Callout type="info">
-
-Com que intencionadament no admetem el mode de servidor intermediari QUIC de Snell v5, el protocol de xarxa de la v5
-és en la pràctica idèntic al de la v4, de manera que no es proporciona cap servidor v4 ni client v5 separat.
-
-</Callout>
+Per compatibilitat amb Surge, una entrada de versió `6` també escolta en UDP al port
+Snell i accepta el format de transmissió heretat v5 QUIC Proxy. El trànsit UDP v6 estàndard
+continua utilitzant UDP sobre TCP.
 
 #### psk
 
-**Obligatori**
-
-La clau precompartida.
+Obligatori en els modes d’usuari únic i multiusuari `userkey`. S’ha d’ometre en
+el mode multiusuari `psk`.
 
 #### users
 
-Usuaris de Snell.
+Usuaris Snell.
 
-Si es defineix, el servidor funciona en mode multiusuari: cada entrada té un `name` (opcional, s’utilitza als
-registres) i una `userkey` (la clau de l’usuari).
+Amb `multi_user_authentication: userkey`, cada usuari ha de contenir `userkey` i
+no pot contenir `psk`. Amb `multi_user_authentication: psk`, cada usuari ha de
+contenir una `psk` independent i no pot contenir `userkey`.
+
+#### multi_user_authentication
+
+Mode d’autenticació multiusuari, un d’entre `userkey` o `psk`. Per defecte és
+`userkey`. Aquesta opció només és vàlida quan `users` està configurat.
+
+El mode `psk` admet v5 i v6 `default` / `unshaped`. Es rebutja per a v6
+`unsafe-raw`, on el protocol no utilitza la PSK criptogràficament.
 
 #### obfs_mode
 
@@ -88,6 +94,9 @@ registres) i una `userkey` (la clau de l’usuari).
 Mode d’ofuscació HTTP, un de `none` `http`.
 
 Per defecte s’utilitza `none`.
+
+El simple-obfs TLS no és compatible intencionadament. Utilitza una entrada [ShadowTLS](/configuration/inbound/shadowtls/)
+davant de Snell quan calgui camuflatge TLS.
 
 #### mode
 

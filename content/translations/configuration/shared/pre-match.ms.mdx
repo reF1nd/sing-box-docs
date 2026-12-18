@@ -29,7 +29,7 @@ Apabila peraturan memadankan tindakan yang memerlukan lebih banyak data sambunga
 
 #### reject
 
-Tolak dengan TCP RST / ICMP tidak dapat dicapai.
+Tolak dengan TCP RST / ICMP tidak dapat dicapai. Peraturan `drop` TC statik yang dikompil oleh [eBPF inbound](/configuration/inbound/ebpf/#static-pre-match) menggugurkan paket secara senyap tanpa menjana TCP RST atau ralat ICMP.
 
 Lihat [reject](/configuration/route/rule_action/#reject) untuk butiran.
 
@@ -50,11 +50,10 @@ Sasaran yang disokong:
 - Sambungan ICMP: Outbound Direct dan Bridge serta titik akhir.
 - Sambungan TCP dan UDP: Outbound Bridge serta titik akhir.
 
-Pemajuan L3 juga terpakai apabila tiada peraturan yang sepadan dan outbound lalai ialah sasaran
-yang disokong; bagi kumpulan outbound, outbound yang sedang dipilih akan digunakan.
+Pemajuan L3 turut terpakai apabila tiada peraturan yang sepadan dan keluar lalai ialah sasaran
+yang disokong; bagi kumpulan keluar, keluar yang sedang dipilih akan digunakan.
 
-Destinasi FakeIP memerlukan tindakan `resolve` dilaksanakan dalam pra-padanan,
-jika tidak sambungan akan ditolak.
+Untuk destinasi domain yang belum diselesaikan yang dipulihkan daripada FakeIP atau digantikan oleh pengintipan protokol, penyelesai domain bagi outbound yang dipilih digunakan: WireGuard, Tailscale, OpenConnect, OpenVPN, MASQUE, IKEv2, dan SSTP menggunakan `inner_domain_resolver`, NetBird menggunakan carian aliran aslinya yang disokong oleh `inner_domain_resolver`, manakala Direct dan Bridge menggunakan `domain_resolver`. Tindakan `resolve` terdahulu tanpa `route_only` diutamakan dan boleh mengatasi kelakuan ini. Trafik yang menyasarkan alamat terowong setempat aktif milik titik akhir itu sendiri dikendalikan secara setempat dan bukannya digelung semula ke dalam pemajuan L3 (kecuali pemaju DNS NetBird, yang diteruskan melalui tindanan peranti NetBird).
 
 Lihat [route](/configuration/route/rule_action/#route) untuk butiran.
 
@@ -74,14 +73,13 @@ Lihat [sniff](/configuration/route/rule_action/#sniff) untuk butiran.
 
 <Callout type="info">
 
-Hanya disokong pada Linux dengan `auto_redirect` didayakan.
+Linux TUN menyokong pintasan kernel dengan `auto_redirect` didayakan. [eBPF inbound](/configuration/inbound/ebpf/) pada Linux dan Android juga boleh menggunakan set terhad peraturan pintasan statik sebelum pemintasan (dikompil semasa permulaan dan dikompil semula secara dinamik apabila peraturan atau set peraturan dikemas kini dalam cabang ini).
 
 </Callout>
 
 Pintas sing-box dan sambung terus pada peringkat kernel.
 
-Jika `outbound` tidak dinyatakan, peraturan hanya sepadan dalam pra-padanan daripada pengalihan automatik
-dan akan dilangkau dalam konteks lain.
+Tanpa `outbound`, peraturan hanya terpakai semasa prapadanan ubah hala automatik atau apabila eBPF inbound boleh memasangnya dalam kernel.
 
 Bagi semua konteks lain, `bypass` dengan `outbound` berkelakuan seperti tindakan `route`.
 

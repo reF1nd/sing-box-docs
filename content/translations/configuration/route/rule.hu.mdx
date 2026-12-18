@@ -100,6 +100,7 @@ title: Útválasztási szabály
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Útválasztási szabály
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Útválasztási szabály
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ Tartománynév illesztése kulcsszó alapján.
 #### domain_regex
 
 Tartománynév illesztése reguláris kifejezéssel.
+
+#### domain_match_strategy
+
+Kiválasztja, hogy melyik gazdanévvel egyezzenek a szabályban szereplő domainfeltételek (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` és `preferred_by` domainegyezés). A logikai szabályok továbbadják stratégiájukat azoknak a gyermekszabályoknak, amelyek nem adnak meg sajátot.
+
+Elérhető értékek:
+
+- `as_is` (alapértelmezett): Örökli a [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) beállítást (vagy a szülő logikai szabály stratégiáját).
+- `prefer_sniffhost`: Előnyben részesíti a felismert (sniffed) gazdanevet, és az eredeti céldomainre esik vissza.
+- `prefer_fqdn`: Előnyben részesíti az eredeti céldomaint, és a felismert (sniffed) gazdanévre esik vissza.
+- `fqdn_only`: Csak az eredeti céldomainnel egyezik.
+- `sniffhost_only`: Csak a felismert (sniffed) gazdanévvel egyezik.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Clash mód illesztése.
 
 <Callout type="info">
 
-Csak Android és Apple-platformok grafikus klienseiben támogatott.
+Csak az Android és Apple platformok grafikus klienseiben, valamint az Android-magban támogatott.
 
 </Callout>
 

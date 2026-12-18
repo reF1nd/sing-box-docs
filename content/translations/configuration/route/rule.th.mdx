@@ -100,6 +100,7 @@ title: กฎการกำหนดเส้นทาง
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: กฎการกำหนดเส้นทาง
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: กฎการกำหนดเส้นทาง
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ tag ของ[ขาเข้า](/configuration/inbound/)
 #### domain_regex
 
 จับคู่โดเมนด้วยนิพจน์ทั่วไป
+
+#### domain_match_strategy
+
+เลือกว่าเงื่อนไขโดเมน (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` และการจับคู่โดเมน `preferred_by`) ในกฎนี้จะจับคู่กับชื่อโฮสต์ใด กฎเชิงตรรกะจะส่งต่อกลยุทธ์ของตนไปยังกฎลูกที่ไม่ได้ระบุไว้
+
+ค่าที่รองรับ:
+
+- `as_is` (ค่าเริ่มต้น): สืบทอดค่าจาก [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (หรือกลยุทธ์ของกฎเชิงตรรกะชั้นนอก)
+- `prefer_sniffhost`: ให้ความสำคัญกับชื่อโฮสต์ที่ได้จากการตรวจสอบ (sniffed) ก่อน และถอยกลับไปใช้ชื่อโดเมนเป้าหมายเดิมหากไม่มี
+- `prefer_fqdn`: ให้ความสำคัญกับชื่อโดเมนเป้าหมายเดิมก่อน และถอยกลับไปใช้ชื่อโฮสต์ที่ได้จากการตรวจสอบหากไม่มี
+- `fqdn_only`: จับคู่เฉพาะชื่อโดเมนเป้าหมายเดิมเท่านั้น
+- `sniffhost_only`: จับคู่เฉพาะชื่อโฮสต์ที่ได้จากการตรวจสอบเท่านั้น
 
 #### geosite
 
@@ -433,7 +449,7 @@ GeoIP เลิกใช้แล้วและจะถูกลบออก�
 
 <Callout type="info">
 
-รองรับเฉพาะในไคลเอนต์แบบกราฟิกบนแพลตฟอร์ม Android และ Apple
+รองรับเฉพาะในไคลเอนต์แบบกราฟิกบนแพลตฟอร์ม Android และ Apple รวมถึงใน Android core เท่านั้น
 
 </Callout>
 

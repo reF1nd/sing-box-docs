@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ Hodnoty:
 Podporovaná pole:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ Podporovaná pole:
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 Nepodporovaná pole:
@@ -277,9 +282,21 @@ Neodesílá název serveru v ClientHello.
 
 #### server_name
 
-Slouží k ověření názvu hostitele ve vrácených certifikátech, pokud není zadáno insecure.
+Používá se k ověření názvu hostitele na vrácených certifikátech, pokud není zadáno `certificate_server_name` nebo `insecure`.
 
 Je také součástí handshaku klienta pro podporu virtuálního hostingu, pokud nejde o IP adresu.
+
+#### certificate_server_name
+
+<Callout type="info" title="Od sing-box 1.14.0" />
+
+**Pouze klient**
+
+Přepíše název serveru používaný k ověření názvu hostitele na vrácených certifikátech.
+
+Na rozdíl od `server_name` tato volba neovlivňuje název serveru uvedený v ClientHello (SNI).
+
+Pokud je prázdné, použije se k ověření názvu hostitele certifikátu `server_name`.
 
 #### insecure
 
@@ -364,6 +381,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # Pro certifikát ze vzdáleného serveru
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**Pouze klient**
+
+Jeden otisk SHA-256 celého certifikátu v kódování DER v hexadecimálním formátu.
+Přijímají se velká i malá písmena, oddělovače dvojtečkou a okolní mezery.
+
+Odpovídající koncový certifikát je přijat bez kontroly názvu hostitele, doby platnosti nebo systémového řetězce důvěry.
+Odpovídající certifikát CA v řetězci se použije jako kotevní bod důvěry; poté se ověří řetězec, název hostitele, doba platnosti a použití pro ověřování serveru u koncového certifikátu.
+Fixovaná CA se musí objevit v řetězci získaném enginem; systémové enginy mohou poskytovat řetězec sestavený operačním systémem.
+
+Vzájemně se vylučuje s `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` a povoleným `reality`; jejich společná konfigurace je chybou.
+Lze kombinovat s `insecure: true`, což ověření fixace (pin) neobchází.
+Podporováno enginy Go TLS, uTLS, Apple/Windows TLS a enginem Apple HTTP.
+Go TLS a uTLS povolují také `disable_sni`; fixace CA stále ověřují cílový název hostitele.
+
+Otisk vygenerujete příkazem:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

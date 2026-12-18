@@ -22,10 +22,13 @@ title: NetBird
   "relay_dialer": {},
   "wireguard_dialer": {},
   "listen_port": 0,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
   "name": "",
   "mtu": 1280,
   "on_demand": false,
+  "inner_domain_resolver": "", // hoặc {}
 
   ... // UDP NAT Fields
   ... // Dial Fields
@@ -91,6 +94,8 @@ Mặc định sử dụng nút thoát được máy chủ quản lý tự độn
 
 [Trường Dial](/configuration/shared/dial/) dùng cho các kết nối trực tiếp tới các peer khác.
 
+`wireguard_dialer.udp_gso` điều khiển UDP GSO cho các socket peer trực tiếp (và các socket UDP `wireguard_dialer.detour`), độc lập với các trường Dial cấp cao nhất.
+
 #### listen_port
 
 Cổng UDP để lắng nghe.
@@ -99,11 +104,39 @@ Một cổng được chọn tự động theo mặc định.
 
 Xung đột với `wireguard_dialer.detour`.
 
+#### tcp_congestion_control
+
+Chọn bộ điều khiển tắc nghẽn cho bên gửi cục bộ trong ngăn xếp Go TCP nội bộ của điểm cuối này (bao gồm các outbound `exit_node` được suy xuất).
+
+Các giá trị khả dụng: `reno`, `cubic`, `bbr`. Nếu bỏ qua trường này, giá trị mặc định là BBR (trong bản fork này). Các giá trị rỗng và `none` không được hỗ trợ.
+
+Chỉ ảnh hưởng đến các kết nối TCP được kết thúc hoặc khởi tạo bởi ngăn xếp Go TCP nội bộ của điểm cuối này. Không ảnh hưởng đến TCP của kernel, TCP được chuyển tiếp ở tầng L3, UDP, hoặc QUIC bên trong. Các peer có thể chọn thuật toán khác nhau.
+
+Được phép dùng với cả `system: false` hoặc `system: true`, nhưng chỉ áp dụng cho các kết nối được xử lý bởi ngăn xếp Go TCP nội bộ. Việc bật giao diện hệ thống không làm cài đặt này ảnh hưởng đến TCP của kernel.
+
 #### system
 
 Sử dụng giao diện hệ thống.
 
 Yêu cầu quyền nâng cao và không thể xung đột với các giao diện hệ thống hiện có.
+
+Lưu lượng nhắm tới địa chỉ đường hầm cục bộ đang hoạt động của chính điểm cuối được xử lý cục bộ (qua luồng loopback/host) thay vì gửi ngược qua đường hầm, và quyền sở hữu sẽ bị thu hồi khi ngoại tuyến hoặc tạm ngừng. Các địa chỉ và cổng TCP/UDP của trình chuyển tiếp DNS NetBird vẫn tiếp tục đi qua ngăn xếp thiết bị NetBird và không bị chặn bởi quyền tự truy cập cục bộ thông thường. Các liên kết UDP từ xa chưa kết nối không thể ghi ngược tới các địa chỉ đường hầm cục bộ thông thường (ngoại trừ trình chuyển tiếp DNS NetBird), và quyền tự truy cập cục bộ trực tiếp không giữ quyền thuê hoạt động từ xa khi nhàn rỗi.
+
+#### gso
+
+<Callout type="info">
+
+Chỉ được hỗ trợ trên Linux.
+
+</Callout>
+
+Thử bật generic segmentation offload cho giao diện hệ thống.
+
+Được bật theo mặc định khi `system` là `true`. Đặt thành `false` để tắt.
+
+Tùy chọn này không có tác dụng khi `system` là `false`.
+
+Tùy chọn này điều khiển giao diện hệ thống. Đối với các socket UDP dùng để kết nối tới peer, hãy xem `wireguard_dialer.udp_gso` ([Các trường Dial](/configuration/shared/dial/#udp_gso)).
 
 #### name
 
@@ -121,6 +154,20 @@ Mặc định sử dụng `1280`.
 
 Cho phép ngắt kết nối điểm cuối khi cần thiết.
 
+Các kết nối outbound đang hoạt động (bao gồm các outbound có tùy chọn thẻ `exit_node` được suy xuất), các truy vấn đang xử lý từ một [máy chủ DNS NetBird](/configuration/dns/server/netbird/) tham chiếu đến điểm cuối này, và lưu lượng gói tin đang hoạt động sẽ trì hoãn việc tạm ngừng cho đến khi nhàn rỗi; việc tạm dừng thiết bị không ép đánh thức.
+
+#### inner_domain_resolver
+
+Đặt bộ phân giải DNS dùng để phân giải tên miền đích của các kết nối đi qua đường hầm NetBird.
+
+Tùy chọn này cũng được tra cứu luồng gốc (native flow lookup) của NetBird sử dụng khi phân giải các đích tên miền chưa được phân giải cho việc chuyển tiếp L3 (hành động `resolve` trước đó không có `route_only` vẫn được ưu tiên).
+
+Tùy chọn này dùng cùng định dạng với [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Khi không được đặt, các quy tắc định tuyến DNS hiện có và DNS mặc định sẽ được áp dụng.
+
+Tùy chọn này không ảnh hưởng đến việc phân giải địa chỉ quản lý/mặt phẳng điều khiển (vốn tiếp tục sử dụng `domain_resolver` từ các trường dial) hoặc các yêu cầu DNS đến từ peer.
+
 ### Trường UDP NAT [#udp-nat-fields]
 
 Xem [Trường UDP NAT](/configuration/shared/udp-nat/) để biết chi tiết.
@@ -129,7 +176,7 @@ Xem [Trường UDP NAT](/configuration/shared/udp-nat/) để biết chi tiết.
 
 <Callout type="info">
 
-Trường Dial trong các điểm cuối NetBird chỉ kiểm soát cách kết nối tới mặt phẳng điều khiển.
+Các trường quay số (Dial Fields) trong endpoint NetBird kiểm soát cách kết nối tới mặt phẳng điều khiển, và `domain_resolver` ở cấp cao nhất cũng được `relay_dialer` và `wireguard_dialer` kế thừa trừ khi các trình quay số lồng nhau đó tự chỉ định `domain_resolver` riêng. Các kết nối UDP ngang hàng trực tiếp (bao gồm `udp_gso`) được cấu hình qua [wireguard_dialer](#wireguard_dialer), và các kết nối chuyển tiếp qua [relay_dialer](#relay_dialer). Các socket lớp nền được hỗ trợ sẽ tự động tham gia cơ chế tự bỏ qua eBPF.
 
 </Callout>
 

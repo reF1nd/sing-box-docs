@@ -18,7 +18,17 @@ title: AnyTLS
     }
   ],
   "padding_scheme": [],
-  "tls": {}
+  "tls": {},
+  "fallback": {
+    "server": "127.0.0.1",
+    "server_port": 8080
+  },
+  "fallback_for_alpn": {
+    "http/1.1": {
+      "server": "127.0.0.1",
+      "server_port": 8081
+    }
+  }
 }
 ```
 
@@ -57,3 +67,21 @@ Predvolená schéma výplne:
 #### tls
 
 Konfigurácia TLS, pozrite [TLS](/configuration/shared/tls/#inbound).
+
+#### fallback
+
+<Callout type="error">
+
+Neexistujú žiadne dôkazy o tom, že by GFW detegoval a blokoval servery AnyTLS na základe odpovedí HTTP, a otvorenie štandardného portu http/s na serveri predstavuje oveľa výraznejší príznak.
+
+</Callout>
+
+Konfigurácia záložného servera. Vypnuté, ak sú `fallback` a `fallback_for_alpn` prázdne.
+
+#### fallback_for_alpn
+
+Konfigurácia záložného servera pre zadané ALPN.
+
+Ak nie je prázdne, záložné požiadavky TLS s ALPN, ktoré nie je v tejto tabuľke, budú odmietnuté.
+
+Vyžaduje TLS. Ak sa nevyjedná žiadne ALPN, použije sa `fallback`; ak nie je nakonfigurovaný žiadny predvolený záložný server, pripojenie sa odmietne. Pôvodné dáta požiadavky sa prepošlú vybranému záložnému serveru.

@@ -100,6 +100,7 @@ title: כלל ניתוב
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: כלל ניתוב
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: כלל ניתוב
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ title: כלל ניתוב
 #### domain_regex
 
 התאמה לדומיין באמצעות ביטוי רגולרי.
+
+#### domain_match_strategy
+
+בוחר איזה שם מארח מותאם על ידי תנאי דומיין (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` והתאמת דומיין `preferred_by`) בכלל זה. כללים לוגיים מעבירים את האסטרטגיה שלהם לכללי משנה שאינם מציינים אסטרטגיה.
+
+ערכים זמינים:
+
+- `as_is` (ברירת מחדל): ירושה מ-[`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (או מהאסטרטגיה של כלל ההורה הלוגי).
+- `prefer_sniffhost`: העדפת שם המארח שזוהה (sniffed), עם נפילה בחזרה לדומיין היעד המקורי.
+- `prefer_fqdn`: העדפת דומיין היעד המקורי, עם נפילה בחזרה לשם המארח שזוהה.
+- `fqdn_only`: התאמה לדומיין היעד המקורי בלבד.
+- `sniffhost_only`: התאמה לשם המארח שזוהה בלבד.
 
 #### geosite
 
@@ -433,7 +449,7 @@ title: כלל ניתוב
 
 <Callout type="info">
 
-נתמך רק בלקוחות הגרפיים ל-Android ולפלטפורמות Apple.
+נתמך רק בלקוחות גרפיים בפלטפורמות Android ו-Apple ובליבת Android.
 
 </Callout>
 

@@ -21,7 +21,14 @@ title: Selector
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "default": "proxy-c",
+  "use_all_providers": false,
   "interrupt_exist_connections": false
 }
 ```
@@ -42,9 +49,23 @@ De selector kan momenteel alleen via de [Clash API](/configuration/experimental/
 
 </Callout>
 
-**Vereist**
-
 Lijst met outboundtags om uit te kiezen.
+
+#### providers
+
+Lijst met [Aanbieder](/configuration/provider/)-tags om te selecteren.
+
+#### use_all_providers
+
+Neem uitgaande instanties van alle aanbieders op. Standaard `false`.
+
+#### exclude
+
+Reguliere expressie voor uitsluiting om `providers`-nodes te filteren. De prioriteit van de uitsluitingsexpressie is hoger dan die van de insluitingsexpressie.
+
+#### include
+
+Reguliere expressie voor insluiting om `providers`-nodes te filteren.
 
 #### default
 
@@ -54,7 +75,11 @@ Lijst met outboundtags om uit te kiezen.
 
 </Callout>
 
-De standaardoutboundtag. Als dit leeg is, wordt de eerste outbound gebruikt.
+De uitgaande instantie die bij het opstarten wordt geselecteerd. Gebruik voor een lid van een aanbieder de volledige tag, zoals `provider-a/node-1`. De aanbieder moet tot de groep behoren en het lid moet door de filters `include` en `exclude` komen.
+
+Een lid dat via de API is geselecteerd of uit het [cachebestand](/configuration/experimental/cache-file/) is hersteld, heeft voorrang indien beschikbaar. Anders gebruikt de selector `default`, of het eerste lid als `default` leeg is. Als het geconfigureerde lid van de aanbieder nog steeds ontbreekt nadat alle aanbieders zijn geladen, logt de selector een waarschuwing en past dezelfde fallback toe. Een groep zonder beschikbare leden gebruikt `Compatible`.
+
+Na het opstarten behoudt een update van een aanbieder de huidige selectie zolang deze beschikbaar is. Een expliciete selectie wordt weer actief als het bijbehorende lid terugkeert.
 
 #### interrupt_exist_connections
 

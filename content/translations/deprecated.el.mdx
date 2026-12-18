@@ -31,9 +31,12 @@ title: Λίστα παρωχημένων λειτουργιών
 
 #### Επιλογή ομότιμου κόμβου WireGuard `allowed_ips` [#wireguard-allowed_ips-peer-option]
 
-Η επιλογή `allowed_ips` στους ομότιμους κόμβους των τελικών σημείων WireGuard είναι παρωχημένη· δείτε [Μετεγκατάσταση](/migration/#migrate-wireguard-allowed-ips).
+<Callout type="info" title="Διατηρείται στο fork reF1nd">
 
-Το παλιό πεδίο θα αφαιρεθεί στο sing-box 1.17.0.
+Το upstream sing-box 1.15.0 κατέστησε παρωχημένο το `peers[].allowed_ips` στα τελικά σημεία WireGuard για κατάργηση στο 1.17.0.
+Το fork reF1nd διατηρεί μόνιμα το `peers[].allowed_ips` (χωρίς προειδοποίηση παρωχημένης χρήσης) και επιτρέπει τον συνδυασμό του με το `peers[].tag`· ανατρέξτε στο [Επιτρεπόμενες IP WireGuard και επιλογή ομότιμου κόμβου](/migration/#migrate-wireguard-allowed-ips).
+
+</Callout>
 
 ## 1.14.10
 

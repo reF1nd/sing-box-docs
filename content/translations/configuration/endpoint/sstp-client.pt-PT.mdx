@@ -34,7 +34,10 @@ O ponto final `sstp-client` é um cliente [SSTP](https://learn.microsoft.com/en-
     "client_key_path": ""
   },
   "mppe": false,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // ou {}
   "name": "",
   "mtu": 1500,
   "on_demand": false,
@@ -101,6 +104,15 @@ Métodos de autenticação PPP por ordem de preferência.
 
 Configuração de TLS para EAP-TLS e PEAP.
 
+Quando `eap_tls` é omitido, o handshake TLS interno herda as definições de verificação de certificado aplicáveis da configuração `tls` externa (incluindo `disable_sni`, `certificate_server_name`, `insecure`, `certificate`, `certificate_path`, `certificate_sha256`, `certificate_public_key_sha256` e `certificate_pin_sha256`). Quando `eap_tls` é explicitamente definido, utiliza em vez disso uma configuração TLS interna independente.
+
+| Configuração | Comportamento TLS interno efetivo |
+|---|---|
+| `eap_tls` omitido | Herda as definições de verificação de certificado aplicáveis do `tls` externo |
+| `tls.certificate_server_name` externo definido, `eap_tls` omitido | Herdado pelo TLS interno |
+| `tls.certificate_pin_sha256` externo definido, `eap_tls` omitido | Herdado pelo TLS interno |
+| `eap_tls` explicitamente configurado | Utiliza definições `eap_tls` independentes sem herdar o `tls` externo |
+
 #### eap_tls.server_name
 
 Nome do servidor para verificar o certificado do servidor TLS interno.
@@ -143,11 +155,51 @@ O caminho da chave privada do cliente, no formato PEM.
 
 Solicita a encriptação ponto a ponto da Microsoft (MPPE) durante a negociação PPP.
 
+#### tcp_congestion_control
+
+Seleciona o controlador de congestionamento para o emissor local na pilha TCP Go interna deste ponto final.
+
+Valores disponíveis: `reno`, `cubic`, `bbr`. Omitir o campo usa a predefinição, BBR (neste fork). Valores vazios e `none` não são suportados.
+
+Afeta apenas ligações TCP terminadas ou iniciadas pela pilha TCP Go interna deste ponto final. Não afeta o TCP do kernel, o TCP reencaminhado em L3, o UDP nem o QUIC interno. Os pares podem selecionar algoritmos diferentes; por exemplo, configure este campo no servidor para controlar os dados TCP de download enviados pela sua pilha interna para o cliente.
+
+Permitido tanto com `system: false` como com `system: true`, mas aplica-se apenas às ligações tratadas pela pilha TCP Go interna. Ativar a interface do sistema não faz com que esta definição afete o TCP do kernel.
+
+Alterar o algoritmo não garante uma maior taxa de transferência; teste no percurso de rede real.
+
 #### system
 
 Utiliza a interface do sistema.
 
 Requer privilégios e não pode entrar em conflito com as interfaces do sistema existentes.
+
+O tráfego destinado ao próprio endereço de túnel local ativo do ponto final é tratado localmente (através do fluxo loopback/anfitrião) em vez de ser reenviado através do túnel, e os ciclos diretos de automarcação são rejeitados.
+
+#### gso
+
+<Callout type="info">
+
+Suportado apenas em Linux.
+
+</Callout>
+
+Tenta ativar a descarga de segmentação genérica (GSO) para a interface do sistema.
+
+Ativado por predefinição quando `system` é `true`. Defina como `false` para desativar.
+
+Esta opção não tem efeito quando `system` é `false`.
+
+#### inner_domain_resolver
+
+Define o resolvedor de DNS utilizado para nomes de domínio de destino quando este ponto final é selecionado como saída. Aplica-se a TCP e UDP.
+
+Também é utilizado para resolver destinos de domínio não resolvidos quando este ponto final é selecionado para reencaminhamento L3.
+
+Esta opção utiliza o mesmo formato que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Quando não definida, aplicam-se as regras de encaminhamento DNS existentes e o DNS predefinido. Os destinos IP não requerem resolução de domínio.
+
+Esta opção não afeta a resolução do endereço do servidor SSTP, que continua a utilizar `domain_resolver` a partir dos campos de marcação.
 
 #### name
 
@@ -165,6 +217,11 @@ Por predefinição, é utilizado `1500`.
 
 Permite que o ponto final seja desligado quando necessário.
 
+- A marcação de saída em arranque a frio (e o tráfego não local encaminhado) desperta e estabelece automaticamente o túnel SSTP antes da marcação; as sondagens de capacidade com destino vazio não despertam um ponto final suspenso.
+- As ligações TCP e UDP ativas através do ponto final mantêm a atividade sob pedido e adiam a suspensão até fecharem e o ponto final ficar inativo.
+- Vários [servidores DNS SSTP](/configuration/dns/server/sstp/) que referenciem o mesmo ponto final mantêm a atividade de forma independente enquanto existem consultas DNS em curso, e as atualizações da política keep-idle propagam-se a todos os transportes DNS associados.
+- O autoacesso destinado ao próprio endereço de túnel local ativo do ponto final é tratado localmente sem manter o túnel remoto desperto.
+
 ### Campos de UDP NAT
 
 Consulte [Campos de UDP NAT](/configuration/shared/udp-nat/) para obter mais detalhes.
@@ -172,3 +229,15 @@ Consulte [Campos de UDP NAT](/configuration/shared/udp-nat/) para obter mais det
 ### Campos de marcação
 
 Consulte [Campos de marcação](/configuration/shared/dial/) para obter mais detalhes.
+
+## Encaminhamento (`preferred_by`)
+
+Quando referenciado por uma regra de encaminhamento [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Corresponde às rotas de túnel negociadas, endereços de par, endereços de servidores DNS anunciados e domínios de pesquisa anunciados assim que configurado.
+- Exclui explicitamente o endereço IP resolvido do servidor VPN subjacente para evitar ciclos de encaminhamento.
+- Limpa todas as correspondências quando o túnel fecha.
+
+## Suporte a fornecedores
+
+Quando carregado a partir de um [Fornecedor](/configuration/provider/), `sstp-client` suporta [`override_dialer`](/configuration/provider/override_dialer/) e [`override_endpoint.on_demand`](/configuration/provider/override_endpoint/).

@@ -4,6 +4,7 @@ title: Tun
 
 <Callout type="info" title="sing-box 1.15.0 нұсқасындағы өзгерістер">
 
+- ➕ [auto_redirect_disable_mark_mode](#auto_redirect_disable_mark_mode)
 - ➕ [multi_queue](#multi_queue)
 - ⏳ [stack](#stack)
 
@@ -114,6 +115,7 @@ title: Tun
   "iproute2_table_index": 2022,
   "iproute2_rule_index": 9000,
   "auto_redirect": true,
+  "auto_redirect_disable_mark_mode": false,
   "auto_redirect_input_mark": "0x2023",
   "auto_redirect_output_mark": "0x2024",
   "auto_redirect_reset_mark": "0x2025",
@@ -378,6 +380,20 @@ Linux жүйесінде `auto_redirect` әрқашан ұсынылады: ол
 `auto_redirect` сондай-ақ OpenWrt fw4 кестесіне үйлесімділік ережелерін автоматты түрде енгізеді, яғни маршрутизаторларда қосымша баптаусыз жұмыс істейді.
 
 `route.default_mark` және `[dialOptions].routing_mark` өрістерімен үйлеспейді.
+
+#### auto_redirect_disable_mark_mode
+
+<Callout type="info" title="sing-box 1.15.0 нұсқасынан бастап" />
+
+<Callout type="info">
+
+Тек Linux жүйесінде `auto_route` және `auto_redirect` қосылғанда қолдау көрсетіледі.
+
+</Callout>
+
+`auto_redirect` үшін қосылым белгісіне (connection mark) негізделген бағыттауды өшіру.
+
+`route_address_set` және `route_exclude_address_set` өрістерімен үйлеспейді.
 
 #### auto_redirect_input_mark
 

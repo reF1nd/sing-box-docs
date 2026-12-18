@@ -22,10 +22,13 @@ title: NetBird
   "relay_dialer": {},
   "wireguard_dialer": {},
   "listen_port": 0,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
   "name": "",
   "mtu": 1280,
   "on_demand": false,
+  "inner_domain_resolver": "", // or {}
 
   ... // UDP NAT Fields
   ... // Dial Fields
@@ -91,6 +94,8 @@ The exit node automatically applied by the management server is used by default.
 
 [Dial Fields](/configuration/shared/dial/) used for direct connections to other peers.
 
+`wireguard_dialer.udp_gso` controls UDP GSO for direct peer sockets (and `wireguard_dialer.detour` UDP sockets), independent of top-level Dial Fields.
+
 #### listen_port
 
 The UDP port to listen on.
@@ -99,11 +104,39 @@ A port is automatically selected by default.
 
 Conflict with `wireguard_dialer.detour`.
 
+#### tcp_congestion_control
+
+Selects the congestion controller for the local sender in this endpoint's internal Go TCP stack (including derived `exit_node` outbounds).
+
+Available values: `reno`, `cubic`, `bbr`. Omitting the field uses the default, BBR (in this fork). Empty values and `none` are not supported.
+
+Only affects TCP connections terminated or initiated by this endpoint's internal Go TCP stack. It does not affect kernel TCP, TCP forwarded at L3, UDP, or inner QUIC. Peers may select different algorithms.
+
+Allowed with either `system: false` or `system: true`, but only applies to connections handled by the internal Go TCP stack. Enabling the system interface does not make this setting affect kernel TCP.
+
 #### system
 
 Use system interface.
 
 Requires privilege and cannot conflict with existing system interfaces.
+
+Traffic targeting the endpoint's own active local tunnel address is handled locally (via loopback/host flow) rather than being sent back through the tunnel, and ownership is revoked when offline or suspended. NetBird's DNS forwarder TCP/UDP addresses and ports continue through the NetBird device stack and are not hijacked by ordinary local self-access. Remote unconnected UDP associations cannot write back to ordinary local tunnel addresses (except the NetBird DNS forwarder), and direct local self-access does not hold idle remote activity leases.
+
+#### gso
+
+<Callout type="info">
+
+Only supported on Linux.
+
+</Callout>
+
+Attempt to enable generic segmentation offload for the system interface.
+
+Enabled by default when `system` is `true`. Set to `false` to disable.
+
+This option has no effect when `system` is `false`.
+
+This controls the system interface. For the UDP sockets used to reach peers, see `wireguard_dialer.udp_gso` ([Dial Fields](/configuration/shared/dial/#udp_gso)).
 
 #### name
 
@@ -121,6 +154,20 @@ Tunnel MTU.
 
 Allow the endpoint to be disconnected when necessary.
 
+Active outbound connections (including derived `exit_node` tag-option outbounds), in-flight queries from a [NetBird DNS server](/configuration/dns/server/netbird/) referencing this endpoint, and active packet traffic defer suspension until idle; device pause does not force wake.
+
+#### inner_domain_resolver
+
+Set the DNS resolver used for resolving destination domain names of connections passing through the NetBird tunnel.
+
+It is also used by NetBird's native flow lookup when resolving unresolved domain destinations for L3 forwarding (an earlier `resolve` action without `route_only` still takes precedence).
+
+This option uses the same format as [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+When unset, existing DNS routing rules and the default DNS apply.
+
+This option does not affect management/control-plane address resolution (which continues to use `domain_resolver` from the dial fields) or DNS requests arriving from peers.
+
 ### UDP NAT Fields
 
 See [UDP NAT Fields](/configuration/shared/udp-nat/) for details.
@@ -129,7 +176,7 @@ See [UDP NAT Fields](/configuration/shared/udp-nat/) for details.
 
 <Callout type="info">
 
-Dial Fields in NetBird endpoints only control how it connects to the control plane.
+Dial Fields in NetBird endpoints control how it connects to the control plane, and its top-level `domain_resolver` is also inherited by `relay_dialer` and `wireguard_dialer` unless those nested dialers specify their own `domain_resolver`. Direct peer UDP connections (including `udp_gso`) are configured via [wireguard_dialer](#wireguard_dialer), and relay connections via [relay_dialer](#relay_dialer). Supported underlay sockets automatically participate in eBPF self-bypass.
 
 </Callout>
 

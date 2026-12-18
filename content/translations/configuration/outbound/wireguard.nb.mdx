@@ -2,9 +2,9 @@
 title: WireGuard
 ---
 
-<Callout type="error" title="Avviklet i sing-box 1.11.0">
+<Callout type="error" title="Fjernet i sing-box 1.13.0">
 
-WireGuard-outbound er avviklet og fjernes i sing-box 1.13.0, se [Migrering](/migration/#migrate-wireguard-outbound-to-endpoint).
+WireGuard utgående ble avviklet i sing-box 1.11.0 og fjernet i sing-box 1.13.0. Bruk [WireGuard Endepunkt](/configuration/endpoint/wireguard/) i stedet (der alternativer som `gso` støttes), og se [Migrering](/migration/#migrate-wireguard-outbound-to-endpoint).
 
 </Callout>
 
@@ -90,7 +90,7 @@ Tilpasset grensesnittnavn for systemgrensesnittet.
 
 <Callout type="error" title="Avviklet i sing-box 1.11.0">
 
-GSO aktiveres automatisk når det er tilgjengelig.
+GSO aktiveres automatisk når det er tilgjengelig. WireGuard utgående ble fjernet i sing-box 1.13.0; konfigurer `gso` på [WireGuard Endepunkt](/configuration/endpoint/wireguard/) i stedet.
 
 </Callout>
 

@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ title: URLTest
 
 </Callout>
 
-**Obvezno**
-
 Seznam oznak odhodnih povezav za preizkus.
+
+#### providers
+
+Seznam oznak [Ponudnika](/configuration/provider/) za preizkušanje.
+
+#### exclude
+
+Regularni izraz za izključitev pri filtriranju vozlišč `providers`.
+
+#### include
+
+Regularni izraz za vključitev pri filtriranju vozlišč `providers`.
 
 #### url
 
@@ -57,6 +78,26 @@ Toleranca preizkusa v milisekundah. Če je prazno, se uporabi `50`.
 #### idle_timeout
 
 Časovna omejitev nedejavnosti. Če je prazno, se uporabi `30m`.
+
+#### use_all_providers
+
+Ali naj se za preizkušanje uporabijo vsi ponudniki. Če je prazno, se uporabi `false`.
+
+#### fallback
+
+Konfiguracija nadomestne izbire.
+
+Ko je omogočeno, se po vrstnem redu konfiguracije izbere prvi razpoložljivi odhodni vnos namesto odhodnega vnosa z najnižjo zakasnitvijo.
+
+##### fallback.enabled
+
+Omogoči nadomestno izbiro.
+
+##### fallback.max_delay
+
+Največja sprejemljiva zakasnitev (trajanje, na primer `"1s"` ali `"500ms"`).
+
+Odhodni vnos, katerega zakasnitev presega to vrednost, se preskoči. Če to vrednost presega vsak razpoložljivi odhodni vnos, se izbere preskočeni odhodni vnos z najnižjo zakasnitvijo.
 
 #### interrupt_exist_connections
 

@@ -31,9 +31,12 @@ Eski biçimler sing-box 1.17.0 sürümünde kaldırılacak.
 
 #### WireGuard eş `allowed_ips` seçeneği [#wireguard-allowed_ips-peer-option]
 
-WireGuard uç nokta eşlerindeki `allowed_ips` seçeneği kullanımdan kaldırıldı, [Geçiş](/migration/#migrate-wireguard-allowed-ips) bölümüne bakın.
+<Callout type="info" title="reF1nd fork sürümünde korunmaktadır">
 
-Eski alan sing-box 1.17.0 sürümünde kaldırılacak.
+Üst akış sing-box 1.15.0 sürümü, WireGuard uç noktalarındaki `peers[].allowed_ips` alanını 1.17.0 sürümünde kaldırılmak üzere kullanımdan kaldırdı.
+reF1nd fork, `peers[].allowed_ips` alanını kalıcı olarak korur (kullanımdan kaldırma uyarısı olmadan) ve `peers[].tag` ile karma kullanımına izin verir; bkz. [WireGuard izin verilen IP adresleri ve eş seçimi](/migration/#migrate-wireguard-allowed-ips).
+
+</Callout>
 
 ## 1.14.10
 

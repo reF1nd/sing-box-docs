@@ -16,6 +16,7 @@ title: Máy chủ MASQUE
   ... // Trường Listen
 
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "",
@@ -28,7 +29,10 @@ title: Máy chủ MASQUE
   "path": "",
   "address": [],
   "advertise_routes": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // hoặc {}
   "name": "",
   "mtu": 1280,
 
@@ -59,6 +63,22 @@ Mặc định sử dụng tất cả các phiên bản.
 
 Bắt buộc có TLS cho `3`.
 
+#### h3_congestion_control
+
+Chọn thuật toán kiểm soát tắc nghẽn cho phía gửi cục bộ đối với các kết nối HTTP/3. Chỉ áp dụng cho HTTP/3.
+
+Các giá trị khả dụng: `new_reno`, `cubic`, `bbr`, `none`.
+
+Nếu bỏ qua trường này, giá trị mặc định là BBR trên cả máy khách và máy chủ (trong bản fork này). BBR sử dụng cấu hình Standard; các tham số về cấu hình và băng thông không được hiển thị. Thiết lập này chỉ ảnh hưởng đến việc gửi cục bộ, vì vậy hai peer có thể chọn các thuật toán khác nhau.
+
+Khi được cấu hình, `version` phải bao gồm `3`. Danh sách phiên bản mặc định bao gồm `3`. Các bản dựng không có hỗ trợ QUIC sẽ từ chối cài đặt này.
+
+Trường này không thay đổi cơ chế hạ phiên bản dự phòng. Việc hạ phiên bản dự phòng ở máy khách vẫn do `disable_version_fallback` kiểm soát; cài đặt này không có tác dụng sau khi chuyển về HTTP/1 hoặc HTTP/2.
+
+`none` chỉ bỏ qua cửa sổ tắc nghẽn bên ngoài và điều tốc (pacing) đối với các gói QUIC DATAGRAM mang lưu lượng IP. Các luồng điều khiển, quá trình bắt tay và các capsule tin cậy vẫn giữ kiểm soát tắc nghẽn thông thường. Cơ chế dự phòng bằng Capsule vẫn khả dụng khi DATAGRAM không được hỗ trợ. Các gói được miễn trừ vẫn giữ theo dõi ACK/mất gói, giới hạn MTU đường dẫn và tài nguyên, đồng thời sử dụng Not-ECT.
+
+Trước khi sử dụng `none`, hãy đảm bảo lưu lượng trong đường hầm có kiểm soát tắc nghẽn phù hợp hoặc môi trường triển khai có cơ chế quản lý lưu lượng thích hợp. Chỉ riêng UDP hoặc KCP không đủ để đảm bảo điều này. Độ trễ thấp hơn không được đảm bảo. Hãy cấu hình cả hai bên để miễn trừ cả hai chiều gửi.
+
 #### users
 
 Người dùng HTTP, được xác minh bằng tiêu đề `Authorization`.
@@ -69,6 +89,62 @@ Không yêu cầu xác thực nếu để trống.
 
 Danh sách các tiền tố IP trong [address](#address) được dành riêng cho người dùng.
 
+`users[].address` sử dụng lược đồ tiền tố CIDR `VPNServerUser` thống nhất (chấp nhận một chuỗi CIDR đơn lẻ hoặc danh sách các tiền tố CIDR). Dùng `/32` (IPv4) hoặc `/128` (IPv6) để đặt trước một địa chỉ host cố định, hoặc một tiền tố CIDR đã che mặt nạ lớn hơn (chẳng hạn `/28`) để đặt trước một nhóm địa chỉ riêng cho từng người dùng. Bỏ qua `address` hoặc đặt thành `[]` sẽ sử dụng nhóm động dùng chung.
+
+- Thiết lập `users[].address` yêu cầu `username` không được để trống. Nhiều mục có cùng `username` không thể định nghĩa các danh sách `address` xung đột nhau.
+- Mọi tiền tố phải là tiền tố mạng hợp lệ đã che mặt nạ (các bit host đều bằng 0) nằm trong nhóm `address` cấp cao nhất đã cấu hình cùng họ IP, và phải chứa ít nhất một địa chỉ có thể cấp phát (không tính địa chỉ riêng của máy chủ, địa chỉ mạng và địa chỉ quảng bá IPv4).
+- Các nhóm địa chỉ người dùng đặt trước không được chồng chéo giữa các người dùng khác nhau.
+- Các tiền tố người dùng đặt trước bị loại khỏi bộ cấp phát động dùng chung và không thể bị các phiên khác chiếm giữ hoặc dùng làm địa chỉ nguồn (kể cả thông qua `advertise_routes`), ngay cả khi người dùng sở hữu đang ngoại tuyến.
+- Khi người dùng có nhóm đặt trước cho một họ IP, các phiên của người dùng đó chỉ cấp phát từ nhóm của riêng họ; nếu không còn địa chỉ khả dụng nào trên mọi họ đã cấu hình (ví dụ: bản đặt trước `/32` hoặc `/128` đang bị một phiên hoạt động chiếm giữ), phiên mới sẽ bị từ chối với lỗi `503 Service Unavailable`. Trong cấu hình hai ngăn xếp, việc chỉ đặt trước tiền tố cho một họ IP vẫn giữ nguyên cơ chế cấp phát động dùng chung cho họ còn lại.
+- Khi máy khách gửi một `ADDRESS_REQUEST` RFC 9484 tường minh cho một IP host (`/32` hoặc `/128`), máy chủ sẽ chuyển phiên sang IP đó nếu nó có thể cấp phát trong nhóm tương ứng, được phép cho người dùng (nằm trong nhóm riêng của người dùng khi đã cấu hình cho họ đó, hoặc nằm ngoài mọi nhóm đặt trước của người dùng khác nếu không), và hiện chưa bị phiên khác chiếm giữ; nếu không, máy chủ sẽ từ chối yêu cầu theo RFC 9484 trong khi giữ nguyên các địa chỉ đã cấp phát hiện tại. Đối với các phiên động hoặc ẩn danh, IP do máy khách yêu cầu sẽ được giải phóng về lại nhóm khi phiên đóng thay vì bị đặt trước vĩnh viễn.
+- Các địa chỉ được cấp phát đang hoạt động vẫn gắn với phiên sở hữu chúng và chỉ được giải phóng bởi phiên đó khi đổi địa chỉ hoặc ngắt kết nối.
+
+Ví dụ đoạn cấu hình trường (thêm các trường Listen và TLS để có cấu hình chạy được):
+
+```json
+{
+  "type": "masque-server",
+  "address": [
+    "10.80.1.1/24",
+    "fd00::1/64"
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "password": "<password>",
+      "address": [
+        "10.80.1.8/32",
+        "fd00::8/128"
+      ]
+    },
+    {
+      "username": "bob",
+      "password": "<password>",
+      "address": [
+        "10.80.1.16/28"
+      ]
+    },
+    {
+      "username": "other",
+      "password": "<password>"
+    }
+  ]
+}
+```
+
+<Callout type="warn" title="Di chuyển từ địa chỉ IP trần cũ">
+
+Chuỗi IP trần trong `users[].address` không còn được chấp nhận; hãy chuyển đổi các bản đặt trước host cố định sang tiền tố CIDR `/32` hoặc `/128`:
+
+| Giá trị cũ | Giá trị CIDR mới |
+|---|---|
+| `"10.80.1.8"` | `"10.80.1.8/32"` |
+| `"fd00::8"` | `"fd00::8/128"` |
+| `["10.80.1.8", "fd00::8"]` | `["10.80.1.8/32", "fd00::8/128"]` |
+| Nhóm địa chỉ người dùng gồm nhiều địa chỉ | Tiền tố CIDR hợp lệ đã che mặt nạ (ví dụ `"10.80.1.16/28"`) |
+
+</Callout>
+
 #### users.allowed_routes
 
 Danh sách các tiền tố IP mà người dùng được phép quảng bá tới máy chủ.
@@ -76,6 +152,8 @@ Danh sách các tiền tố IP mà người dùng được phép quảng bá t�
 Các tuyến được quảng bá bị giới hạn trong các tiền tố này, không bao gồm mạng đường hầm.
 
 Theo mặc định, không có tuyến được quảng bá nào được chấp nhận.
+
+Thiết lập `users[].allowed_routes` yêu cầu `username` không được để trống, và nhiều mục có cùng `username` không thể định nghĩa các danh sách `allowed_routes` không rỗng xung đột nhau. Mỗi mục phải là một tiền tố mạng đã che mặt nạ không nằm hoàn toàn bên trong nhóm `address` của máy chủ, và các tuyến được phép không được chồng chéo giữa các người dùng khác nhau. Các tiền tố siêu mạng (supernet) chứa mạng đường hầm vẫn được chấp nhận, trong đó mạng đường hầm sẽ bị trừ khỏi tập được phép có hiệu lực; các tuyến thực tế được chấp nhận cho một phiên là giao giữa các tuyến do máy khách quảng bá và tập được phép có hiệu lực của người dùng.
 
 #### tls
 
@@ -105,11 +183,51 @@ Lưu lượng từ ứng dụng khách tới các đích khác sẽ bị từ ch
 
 Mặc định quảng bá tất cả các địa chỉ.
 
+#### tcp_congestion_control
+
+Chọn thuật toán kiểm soát tắc nghẽn cho phía gửi cục bộ trong ngăn xếp Go TCP nội bộ của điểm cuối này.
+
+Các giá trị khả dụng: `reno`, `cubic`, `bbr`. Nếu bỏ qua trường này, giá trị mặc định là BBR (trong bản fork này). Các giá trị rỗng và `none` không được hỗ trợ.
+
+Chỉ ảnh hưởng đến các kết nối TCP được kết thúc hoặc khởi tạo bởi ngăn xếp Go TCP nội bộ của điểm cuối này. Không ảnh hưởng đến TCP của nhân hệ điều hành, TCP chuyển tiếp ở tầng L3, UDP hoặc QUIC bên trong. Hai bên có thể chọn thuật toán khác nhau; ví dụ, cấu hình trường này trên máy chủ để kiểm soát dữ liệu tải xuống TCP do ngăn xếp nội bộ của máy chủ gửi tới máy khách.
+
+Được phép sử dụng với cả `system: false` và `system: true`, nhưng chỉ áp dụng cho các kết nối do ngăn xếp Go TCP nội bộ xử lý. Bật giao diện hệ thống không khiến cài đặt này ảnh hưởng đến TCP của nhân hệ điều hành.
+
+Áp dụng cho HTTP/1, HTTP/2 và HTTP/3, kể cả sau khi hạ phiên bản dự phòng. Không yêu cầu bản dựng có hỗ trợ QUIC. Trường này độc lập với `h3_congestion_control` (kiểm soát tắc nghẽn HTTP/3 bên ngoài) và có thể kết hợp với giá trị `none` của trường đó.
+
+Thay đổi thuật toán không đảm bảo tăng thông lượng; hãy kiểm thử trên đường truyền mạng thực tế.
+
 #### system
 
 Sử dụng giao diện hệ thống.
 
 Yêu cầu quyền nâng cao và không thể xung đột với các giao diện hệ thống hiện có.
+
+#### gso
+
+<Callout type="info">
+
+Chỉ hỗ trợ trên Linux.
+
+</Callout>
+
+Cố gắng bật giảm tải phân đoạn chung (generic segmentation offload) cho giao diện hệ thống.
+
+Mặc định được bật khi `system` là `true`. Đặt thành `false` để tắt.
+
+Tùy chọn này không có tác dụng khi `system` là `false`.
+
+#### inner_domain_resolver
+
+Đặt trình phân giải DNS được sử dụng cho các tên miền đích khi điểm cuối này được chọn làm đầu ra. Áp dụng cho TCP và UDP.
+
+Tùy chọn này cũng được sử dụng để phân giải các đích tên miền chưa được phân giải khi điểm cuối này được chọn cho chuyển tiếp L3.
+
+Tùy chọn này sử dụng cùng định dạng với [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Khi chưa được thiết lập, các quy tắc định tuyến DNS hiện có và DNS mặc định sẽ được áp dụng. Các đích IP không cần phân giải tên miền.
+
+Trình phân giải này cũng phân giải các tên miền trong `target` của đường dẫn yêu cầu CONNECT-IP. Các địa chỉ đã phân giải vẫn phải tuân theo `advertise_routes`.
 
 #### name
 
@@ -138,3 +256,12 @@ Xem [Trường QUIC](/configuration/shared/quic/) để biết chi tiết.
 ### Trường UDP NAT [#udp-nat-fields]
 
 Xem [Trường UDP NAT](/configuration/shared/udp-nat/) để biết chi tiết.
+
+## Định tuyến (`preferred_by`)
+
+Khi được tham chiếu bởi quy tắc định tuyến [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Chỉ hoạt động sau khi điểm cuối máy chủ đã khởi động.
+- Khớp các địa chỉ IP hiện đang được cấp phát cho các phiên máy khách trực tuyến và các tuyến đang hoạt động được quảng bá bởi các máy khách đã kết nối (tuân thủ bộ lọc giao thức TCP, UDP và ICMP; các yêu cầu có loại mạng không xác định hoặc không chỉ định chỉ khớp các tuyến giao thức ký tự đại diện).
+- Không khớp các địa chỉ đường hầm của riêng máy chủ hoặc các tiền tố `users[].address` đã đặt trước của người dùng ngoại tuyến, và xóa các mục khớp ngay khi phiên máy khách đóng.
+- Không khớp tên miền.

@@ -55,6 +55,12 @@ beállításával a felhasználók egyéni értéket adhatnak meg.
 Mivel a nyílt forráskódú szervermegvalósítás nem használja ezt az információt, és
 nincs jogos felhasználási célja, ez nem minősül kompatibilitástörő változtatásnak.
 
+### 2026-08-05
+
+Kompatibilitási okokból mostantól a beépített kliens-metaadatok kerülnek használatra, ha
+a `client_metadata` el van hagyva. A kifejezetten üres karakterlánc továbbra is üres
+értéket küld.
+
 ## Ajánlások [#recommendations]
 
 Javasoljuk, hogy az AnyTLS protokoll távolítsa el a kliens metaadatokat, vagy váltsa fel

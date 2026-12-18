@@ -18,8 +18,10 @@ Outbound `http` ialah klien proksi HTTP CONNECT.
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // Medan HTTP2 / Medan QUIC
@@ -77,11 +79,33 @@ Apabila `3`, [Medan HTTP2](#http2-fields) digantikan dengan [Medan QUIC](#quic-f
 
 Nyahaktifkan sandaran automatik kepada versi HTTP yang lebih rendah.
 
+#### h3_congestion_control
+
+Memilih pengawal kesesakan penghantar setempat bagi sambungan HTTP/3. Terpakai pada HTTP/3 sahaja.
+
+Nilai yang tersedia: `new_reno`, `cubic`, `bbr`. Proksi HTTP menolak `none` semasa permulaan.
+
+Mengabaikan medan ini akan menetapkannya kepada BBR secara lalai pada kedua-dua klien dan pelayan (dalam fork ini). BBR menggunakan profil Standard; parameter profil dan lebar jalur tidak didedahkan. Tetapan ini hanya mempengaruhi penghantaran setempat, jadi kedua-dua rakan boleh memilih algoritma yang berbeza.
+
+Apabila dikonfigurasikan, `version` mestilah `3` secara eksplisit. Binaan tanpa sokongan QUIC akan menolak tetapan ini.
+
+Medan ini tidak mengubah fallback versi. Fallback klien kekal dikawal oleh `disable_version_fallback`; tetapan ini tidak memberi kesan selepas fallback ke HTTP/1 atau HTTP/2.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="Sejak sing-box 1.15.0" />
 
 Lihat [Klien HTTP](/configuration/shared/http-client/#connection_rotation_interval) untuk penggiliran sambungan HTTP/2 dan HTTP/3.
+
+#### udp_fast_open
+
+Hantar paket UDP melalui `connect-udp` tanpa menunggu respons proksi. Dilumpuhkan secara lalai.
+
+Terowong sedia digunakan sebaik sahaja permintaan dihantar; respons disahkan secara tak segerak di latar belakang di bawah tamat masa jabat tangan. Permintaan yang ditolak atau tamat masa (contohnya `407` atau `405`) menutup strim dan dilaporkan sebagai ralat sambungan pada bacaan atau tulisan seterusnya dan bukannya ralat dail. Fallback versi tidak terjejas.
+
+Bagi HTTP/3, klien masih menunggu SETTINGS pelayan supaya mengetahui sama ada datagram QUIC boleh digunakan. Datagram QUIC awal mungkin digugurkan oleh pelayan yang tidak menimbal datagram bagi strim permintaan yang belum diterimanya.
+
+Hanya `connect-udp` terjejas; TCP `CONNECT` sentiasa menunggu respons.
 
 #### tls
 

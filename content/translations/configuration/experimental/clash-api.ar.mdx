@@ -4,7 +4,15 @@ title: Clash API
 
 <Callout type="info" title="التغييرات في sing-box 1.15.0">
 
+- ➕ [external_ui_update_interval](#external_ui_update_interval)
 - ⚠️ [external_ui_download_detour](#external_ui_download_detour)
+
+</Callout>
+
+<Callout type="info" title="التغييرات في sing-box 1.14.0">
+
+- ➕ [external_ui_http_client](#external_ui_http_client)
+- ⏳ [external_ui_download_detour](#external_ui_download_detour)
 
 </Callout>
 
@@ -35,7 +43,8 @@ title: Clash API
   "external_controller": "127.0.0.1:9090",
   "external_ui": "",
   "external_ui_download_url": "",
-  "external_ui_download_detour": "", // أو {}
+  "external_ui_http_client": "", // أو {}
+  "external_ui_update_interval": "",
   "secret": "",
   "default_mode": "",
   "access_control_allow_origin": [],
@@ -43,6 +52,7 @@ title: Clash API
 
   // مهمل
 
+  "external_ui_download_detour": "", // أو {}
   "store_mode": false,
   "store_selected": false,
   "store_fakeip": false,
@@ -70,9 +80,10 @@ title: Clash API
 
 ```json
 {
-  "external_controller": "0.0.0.0:9090",
-  "external_ui": "dashboard"
-  // "external_ui_download_detour": "direct"
+  "external_controller": "127.0.0.1:9090",
+  "external_ui": "dashboard",
+  "external_ui_http_client": "my-http-client",
+  "secret": "replace-with-a-long-secret"
 }
 ```
 
@@ -82,6 +93,14 @@ title: Clash API
 <Callout type="info">
 
 يمكنك حذف وسم مصفوفة JSON ‏[] عندما يحتوي المحتوى على عنصر واحد فقط
+
+</Callout>
+
+<Callout type="info" title="واجهة برمجة تطبيقات قابلية المراقبة">
+
+عند تفعيل [قابلية المراقبة التجريبية](/configuration/experimental/observability/)، تُثبَّت
+واجهة برمجة تطبيقات HTTP المخصَّصة `/observability/v1` على وحدة التحكم هذه وتُحمى
+باستخدام قيمة `secret` نفسها.
 
 </Callout>
 
@@ -103,7 +122,34 @@ title: Clash API
 
 سيُستخدم `https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip` إذا كان فارغًا.
 
+#### external_ui_http_client
+
+<Callout type="info" title="منذ sing-box 1.14.0" />
+
+عميل HTTP لتنزيل واجهة المستخدم الخارجية.
+
+راجع [حقول عميل HTTP](/configuration/shared/http-client/) للتفاصيل.
+
+إذا كان فارغًا، يُستخدم عميل HTTP الافتراضي: وهو العميل المحدَّد بواسطة
+[`route.default_http_client`](/configuration/route/#default_http_client)، أو أول إدخال في `http_clients` على المستوى الأعلى إذا لم يُحدَّد وسم افتراضي.
+
+عند تفعيل تنزيل واجهة المستخدم الخارجية، يُتحقَّق من إعداد العميل عند بدء التشغيل، حتى إذا كانت ملفات الواجهة موجودةً بالفعل.
+لا يمكن الجمع بين هذا الحقل و`external_ui_download_detour`.
+
+<Callout type="error" title="الإعداد الافتراضي الضمني مُهمَل في sing-box 1.14.0">
+
+إذا لم يُضبط عميل ولا تحويل مسار التنزيل القديم (detour)، تتراجع التنزيلات إلى عميل HTTP الضمني باستخدام الصادر الافتراضي.
+هذا التراجع مُهمَل في sing-box 1.14.0 وسيُزال في sing-box 1.16.0. عرِّف `http_clients` أو اضبط هذا الحقل صراحةً.
+
+</Callout>
+
 #### external_ui_download_detour
+
+<Callout type="error" title="مُهمَل في sing-box 1.14.0">
+
+الخيار `external_ui_download_detour` مُهمَل في sing-box 1.14.0 وسيُزال في sing-box 1.16.0؛ استخدم `external_ui_http_client` بدلًا منه.
+
+</Callout>
 
 <Callout type="info" title="التغييرات في sing-box 1.15.0">
 
@@ -113,7 +159,15 @@ title: Clash API
 
 وسم الصادر المستخدم لتنزيل الواجهة الخارجية.
 
-سيُستخدم الصادر الافتراضي إذا كان فارغًا.
+#### external_ui_update_interval
+
+<Callout type="info" title="منذ sing-box 1.15.0" />
+
+الفاصل الزمني لتحديث واجهة المستخدم الخارجية. مُعطَّل افتراضيًا (احذف هذا الحقل أو اضبطه على `0` / `0s` لتعطيل التحديثات التلقائية).
+
+الحد الأدنى للفاصل الزمني هو ساعة واحدة.
+
+عند تفعيل `cache_file.enabled`، يؤدي تغيير `external_ui_download_url` إلى إعادة تنزيل واجهة المستخدم الخارجية.
 
 #### secret
 

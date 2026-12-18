@@ -12,6 +12,7 @@ title: HTTP
   ... // Listen-mezők
   
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "admin",
@@ -42,6 +43,18 @@ Elérhető értékek: `1`, `2`, `3`.
 Alapértelmezés szerint `1` és `2`.
 
 A `3` használatához TLS szükséges.
+
+#### h3_congestion_control
+
+Kiválasztja a helyi küldő torlódásvezérlő algoritmusát a HTTP/3-kapcsolatokhoz. Kizárólag a HTTP/3-ra vonatkozik.
+
+Elérhető értékek: `new_reno`, `cubic`, `bbr`. A HTTP-proxyk indításkor elutasítják a `none` értéket.
+
+A mező elhagyása esetén az alapértelmezett érték BBR mind a kliensen, mind a szerveren (ebben a forkban). A BBR a Standard profilt használja; a profil- és sávszélesség-paraméterek nincsenek kitéve. A beállítás csak a helyi küldést érinti, így a két társ különböző algoritmusokat választhat.
+
+A beállítás megadásakor a `version` mezőnek tartalmaznia kell a `3` értéket. Az alapértelmezett verziólista nem tartalmazza a `3` értéket; kifejezetten engedélyezze azt. A QUIC-támogatás nélküli buildek elutasítják ezt a beállítást.
+
+Ez a mező nem módosítja a verzióvisszalépést. A kliens visszalépését továbbra is a `disable_version_fallback` szabályozza; HTTP/1-re vagy HTTP/2-re történő visszalépés után a beállítás nincs hatással.
 
 #### tls
 

@@ -21,14 +21,24 @@ Endepunktet `masque-client` er en klient for IP-proxy over HTTP ([RFC 9484](http
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
   "http2_connect_mode": "extended",
   "disable_capsule_context_id": false,
   "tls": {},
   "address": [],
+  // "address_mode": "static",
   "advertise_routes": [],
+  "warp": {
+    "enabled": false,
+    "private_key": "",
+    "peer_public_key": ""
+  },
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // eller {}
   "name": "",
   "mtu": 1280,
   "on_demand": false,
@@ -97,6 +107,24 @@ Når verdien er `2`, erstattes [QUIC-felt](#quic-fields) av [HTTP2-felt](#http2-
 
 Deaktiver automatisk tilbakefall til en lavere HTTP-versjon.
 
+Når versjonstilbakefall er aktivert, beregner HTTP/3 én enkelt tidsfrist for åpning av strøm per forsøk på å åpne tunnelen (begrenset av `TCPConnectTimeout` og halvparten av eventuell gjenværende tidsfrist fra kalleren). Tillatte gjentatte interne forsøk innenfor dette åpningsforsøket deler denne tidsfristen i stedet for å tilbakestille hele det ytre tidsavbruddet; dette budsjettet gjelder bare for åpning av HTTP/3-tunnelstrømmen, ikke for levetiden til en etablert økt eller lesing av svar. Hvis HTTP/3 er utilgjengelig (inkludert når QUIC-banen ikke kan bære lenkens minimums-MTU på 1280 byte), eller hvis en etablert økt feiler med en feil om at HTTP/3 er utilgjengelig utenom tilsiktede avslutninger og nettverksendringer, faller neste tilkoblingsforsøk tilbake til en lavere HTTP-versjon.
+
+#### h3_congestion_control
+
+Velger overbelastningskontrollalgoritme for lokal sending på HTTP/3-tilkoblinger. Gjelder bare for HTTP/3.
+
+Tilgjengelige verdier: `new_reno`, `cubic`, `bbr`, `none`.
+
+Hvis feltet utelates, brukes BBR som standard på både klient og server (i denne forken). BBR bruker Standard-profilen; profil- og båndbreddeparametere er ikke eksponert. Innstillingen påvirker bare lokal sending, så de to nodene kan velge ulike algoritmer.
+
+Når feltet er konfigurert, må `version` være `3` eller utelatt; `0` løses til standardversjonen `3`. Bygg uten QUIC-støtte avviser denne innstillingen.
+
+Dette feltet endrer ikke versjonstilbakefall. Klientens tilbakefall styres fortsatt av `disable_version_fallback`; innstillingen har ingen effekt etter tilbakefall til HTTP/1 eller HTTP/2.
+
+`none` omgår det ytre overbelastningsvinduet og pacing bare for QUIC DATAGRAM-pakker som bærer IP-trafikk. Kontrollstrømmer, håndtrykket og pålitelige kapsler beholder normal overbelastningskontroll. Kapseltilbakefall forblir tilgjengelig når DATAGRAM ikke støttes. Unntatte pakker beholder ACK-/tapssporing, bane-MTU og ressursgrenser, og bruker Not-ECT.
+
+Før du bruker `none`, må du sikre at tunnelert trafikk har egnet overbelastningskontroll, eller at utrullingen gir tilfredsstillende trafikkstyring. UDP eller KCP alene er ikke tilstrekkelig til å slå fast dette. Lavere forsinkelse er ikke garantert. Konfigurer begge motpartene for å unnta begge senderetninger.
+
 #### connection_rotation_interval
 
 Se [HTTP-klient](/configuration/shared/http-client/#connection_rotation_interval) for tilkoblingsrotasjon for HTTP/2 og HTTP/3.
@@ -122,7 +150,37 @@ Påkrevd for HTTP/3.
 
 Liste over IP-prefikser som tilordnes grensesnittet.
 
-Hvis feltet er tomt, hentes de fra serveren.
+Hvis feltet er tomt, ber klienten om adresser fra serveren via standard `ADDRESS_REQUEST`-forhandling med jokertegn (og mottar dynamiske eller serverreserverte vertsadresser), starter den lokale tunnelenheten så snart adresser er tildelt, og oppdaterer tunnelkonfigurasjonen dynamisk når tildelinger endres.
+Når det er konfigurert i `static`-modus (standard når `address_mode` utelates) eller Cloudflare WARP-modus (`warp.enabled` er `true`), initialiseres og startes den lokale tunnelenheten med disse adressene under oppstart av endepunktet (slik at lokale innkommende kan binde seg til disse adressene når `system` er `true`, før tunnelen kobler til).
+Når `address_mode` er `request`, utsettes oppstarten av enheten til den innledende adresseforhandlingen har landet på gjeldende adresse(r). Automatisk genererte grensesnittnavn forblir reservert på tvers av rekonfigurering av tunnelen og gjenoppbygging av enheten.
+
+Hvordan konfigurerte adresser brukes på standardtilkoblinger, styres av [address_mode](#address_mode) (standard `static` når det utelates, i tråd med oppstrøms virkemåte).
+I Cloudflare WARP-modus (`warp.enabled` er `true`) er `address` alltid rent statisk: når WARP-tunnelen er etablert, bruker klienten disse adressene for tunneltrafikk, hopper over `ADDRESS_REQUEST` og ignorerer adressekapsler fra serveren.
+
+#### address_mode
+
+Velger hvordan konfigurerte [address](#address)-oppføringer håndteres på standardtilkoblinger (ikke-WARP). Krever at `address` ikke er tom, og kan ikke settes når `warp.enabled` er `true`.
+
+Tilgjengelige verdier:
+
+- `static` (standard når feltet utelates): streng modus for faste adresser som samsvarer med offisiell sing-box-virkemåte. Bruker de konfigurerte prefiksene direkte på hver tilkobling, hopper over `ADDRESS_REQUEST`, ignorerer `ADDRESS_ASSIGN` fra serveren, godtar pakker adressert til disse prefiksene i tillegg til [advertise_routes](#advertise_routes), tillater flere prefikser per IP-familie og forhåndsstarter den lokale tunnelenheten under oppstart av endepunktet slik at lokale innkommende kan binde seg til disse adressene før tunnelen kobler til. Bruk `static` (sammen med en tilsvarende serverreservasjon eller statisk serveroppsett) når klienten aldri skal godta en alternativ adresse.
+- `request`: RFC 9484-forhandling av foretrukket adresse med tilbakefall (høyst ett IPv4- og ett IPv6-prefiks, ingen IPv4-tilordnede IPv6-adresser). Bare IP-familiene som finnes i `address`, forespørres og aktiveres lokalt (adresser, ruter og pakker fra ukonfigurerte familier filtreres ut). Den lokale tunnelenheten startes ikke før den innledende forhandlingen har landet på minst én gjeldende adresse. Hvis serveren bekrefter den forespurte verts-IP-en, beholder klienten den konfigurerte prefikslengden for grensesnittet (for eksempel `10.80.1.8/24`); hvis serveren tildeler en alternativ IP eller et annet nettverksprefiks (for eksempel når den forespurte IP-en er opptatt, kontoen har en annen reservasjon på serveren, eller motparten er en offisiell server som ignorerer eksplisitte forespørsler), logger klienten en advarsel og tar strengt i bruk adressen og prefikslengden som serveren tildelte. Hvis en forespurt familie eksplisitt avvises uten en brukbar tilbakefallstildeling, prøver klienten denne familien på nytt én gang med en `ADDRESS_REQUEST` med jokertegn (`0.0.0.0/32` eller `::/128`). Konfigurasjoner med dobbel stakk blir klare med en advarsel dersom minst én konfigurert familie mottar en gyldig adresse; ved tidsavbrudd under forhandling faller klienten tilbake til en eventuell gyldig servertildelt adresse som allerede er mottatt, og kobler bare fra for å prøve på nytt dersom ingen er tilgjengelig. Når økten er aktiv, bruker påfølgende `ADDRESS_ASSIGN`-oppdateringer adresseendringer dynamisk eller setter klarstatus på pause ved full tilbaketrekking uten å rive ned økten.
+
+Eksempler:
+
+```json
+{
+  "address": ["10.80.1.8/24"],
+  "address_mode": "static"
+}
+```
+
+```json
+{
+  "address": ["10.80.1.8/24", "fd80::8/64"],
+  "address_mode": "request"
+}
+```
 
 #### advertise_routes
 
@@ -132,11 +190,119 @@ Serveren ruter trafikk for godtatte prefikser til dette endepunktet, der den hå
 
 sing-box-servere godtar bare prefikser som er tillatt av [users.allowed_routes](/configuration/endpoint/masque-server/#usersallowed_routes).
 
+I `address_mode: "request"` annonseres ruter etter at den innledende adresseforhandlingen lykkes, og filtreres til de IP-familiene som er aktive for øyeblikket (oppdateres eller trekkes tilbake automatisk hvis aktive familier endres eller alle adresser trekkes tilbake).
+I Cloudflare WARP-modus avvises `advertise_routes` når `version` eksplisitt er satt til `2`. Når `version` utelates/`0` eller er `3`, annonseres ruter på HTTP/3-økter og hoppes over med en advarsel dersom økten faller tilbake til (eller starter uten QUIC på) WARP HTTP/2.
+
+#### warp
+
+Cloudflare WARP MASQUE-kompatibilitetsmodus (`cf-connect-ip` over HTTP/3 eller HTTP/2).
+
+Når `warp.enabled` er `true`:
+
+- `address` og `warp.private_key` er påkrevd. `warp.peer_public_key` er påkrevd med mindre `tls.insecure` er `true`, eller `tls.certificate_public_key_sha256` / `tls.certificate_sha256` er konfigurert.
+- Bare `version` `0` (utelatt, standard er `3`), `3` og `2` støttes; WARP faller aldri tilbake til HTTP/1 eller standard RFC 9484 HTTP/2.
+- Når `version` utelates/`0` eller er `3` og `disable_version_fallback` er `false` (standard), faller utilgjengelig HTTP/3 tilbake til WARP HTTP/2 på samme endepunkt (`server`/`server_port` må godta både QUIC/UDP og WARP HTTP/2/TCP, for eksempel Cloudflares `.2:443`-endepunkter med dobbel protokoll). Aktive HTTP/2-økter forblir etablert og prøver HTTP/3 på nytt ved neste gjenoppkobling etter at backoff-perioden utløper eller ved nettverksendring. Sett `disable_version_fallback` til `true` for å låse til bare HTTP/3; eksplisitt `version: 2` er låst til bare WARP HTTP/2.
+- I bygg uten QUIC-støtte (`!with_quic`) bruker utelatt `version` (eller `0`) automatisk WARP HTTP/2 uavhengig av `disable_version_fallback`, mens eksplisitt `version: 3` feiler med feil om at QUIC ikke er inkludert.
+- TLS aktiveres automatisk med standard SNI `consumer-masque.cloudflareclient.com` (overstyr via `tls.server_name`, for eksempel `zt-masque.cloudflareclient.com` for Zero Trust). Standard HTTP-authority er `cloudflareaccess.com` (`cloudflareaccess.com:443` for HTTP/2), og standard HTTP/3-bane er `/`.
+- `username`, `password`, `protocol`, `http2_connect_mode`, `disable_capsule_context_id`, `address_mode`, system-TLS-motorer (`apple` / `windows`), `tls.reality`, `tls.utls` når `version` utelates/`0` eller er `3`, og `advertise_routes` med eksplisitt `version: 2` støttes ikke.
+
+#### warp.enabled
+
+Aktiver Cloudflare WARP MASQUE-kompatibilitetsmodus.
+
+#### warp.private_key
+
+Registrert privat ECDSA P-256-klientnøkkel (base64 SEC1/PKCS#8 DER eller PEM).
+
+Et midlertidig selvsignert klientsertifikat genereres ved behov og roteres automatisk før det utløper. Er i konflikt med statisk `tls.client_certificate` / `tls.client_key`.
+
+#### warp.peer_public_key
+
+Offentlig nøkkel for Cloudflare WARP-endepunktet til festing av offentlig sertifikatnøkkel (PEM `PUBLIC KEY` eller base64 PKIX SPKI DER). Er i konflikt med egendefinert `tls.certificate` eller andre alternativer for sertifikatfesting.
+
+#### Generere en WARP MASQUE-konfigurasjon
+
+Du kan registrere en enhet og skrive ut et ferdig `masque-client`-endepunkt som JSON-utdrag via CLI:
+
+```bash
+sing-box generate warp-masque --accept-tos
+```
+
+For HTTP/2 (`--version 2`), ytre IPv6-endepunkt (`--ipv6`), WARP+-lisens (`--license <key>`) eller Cloudflare Zero Trust (`--jwt <token>`, gjensidig utelukkende med `--license`):
+
+```bash
+sing-box generate warp-masque --version 2 --accept-tos
+sing-box generate warp-masque --license <warp-plus-license> --accept-tos
+sing-box generate warp-masque --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Som standard er registreringen tilstandsløs. Send inn `--account-file <path>` (lagret med rettighetene `0600` på Unix og en beskyttet DACL som bare gir tilgang til eieren på Windows) for å lagre `device_id`, administrasjons-`token` og privat klientnøkkel, slik at du kan bruke enheten på nytt senere uten å opprette en ny registrering:
+
+```bash
+# Registrer og lagre påloggingsinformasjon
+sing-box generate warp-masque --account-file warp.json --accept-tos
+
+# Bruk lagret konto på nytt for å bytte til HTTP/2, IPv6, knytte/endre WARP+-lisens eller gi nytt navn
+sing-box generate warp-masque --account-file warp.json --version 2
+sing-box generate warp-masque --account-file warp.json --ipv6
+sing-box generate warp-masque --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Roter enhetsnøkkel (eller bytt en eksisterende WireGuard-kontofil til MASQUE)
+sing-box generate warp-masque --account-file warp.json --re-enroll
+
+# Avregistrer enheten hos Cloudflare og slett den lokale kontofilen
+sing-box generate warp-masque --account-file warp.json --delete
+```
+
+`stdout` skriver ut endepunktkonfigurasjonen som inneholder den private klientnøkkelen; den valgfrie `--account-file` lagrer i tillegg bærertokenet for Cloudflare-administrasjon – hold begge konfidensielle. Hvis en ny registrering feiler under MASQUE-registrering etter at den opprinnelige enheten er opprettet, beholder den lagrede kontofilen det gyldige opprinnelige WireGuard-sjekkpunktet og kan fullføres med `sing-box generate warp-masque --account-file <path> --re-enroll`.
+
+Genererte `--version 3`-konfigurasjoner skriver eksplisitt ut `"version": 3` og HTTP/3-endepunktet fra registrerings-API-et (vanligvis `.1`). For å aktivere HTTP/3 → HTTP/2-tilbakefall på samme endepunkt setter du `server` og `server_port` til et endepunkt som støtter både QUIC/UDP og WARP HTTP/2/TCP (for eksempel `162.159.198.2` / `443` for Consumer eller `162.159.197.2` / `443` for Zero Trust, skrevet ut til `stderr`); for også å la bygg uten QUIC-støtte kjøre på WARP HTTP/2 kan du utelate `version` eller sette den til `0`.
+
+#### tcp_congestion_control
+
+Velger overbelastningskontrollalgoritme for den lokale avsenderen i dette endepunktets interne Go TCP-stakk.
+
+Tilgjengelige verdier: `reno`, `cubic`, `bbr`. Hvis feltet utelates, brukes standardverdien BBR (i denne forken). Tomme verdier og `none` støttes ikke.
+
+Påvirker bare TCP-tilkoblinger som termineres eller initieres av dette endepunktets interne Go TCP-stakk. Det påvirker ikke kjerne-TCP, TCP som videresendes på L3, UDP eller indre QUIC. Motparter kan velge ulike algoritmer; konfigurer for eksempel dette feltet på serveren for å styre TCP-nedlastingsdata som sendes av den interne stakken til klienten.
+
+Tillatt med både `system: false` og `system: true`, men gjelder bare for tilkoblinger som håndteres av den interne Go TCP-stakken. Aktivering av systemgrensesnittet gjør ikke at denne innstillingen påvirker kjerne-TCP.
+
+Gjelder for HTTP/1, HTTP/2 og HTTP/3, også etter versjonstilbakefall. Krever ikke et bygg med QUIC-støtte. Dette feltet er uavhengig av `h3_congestion_control`, som styrer ytre HTTP/3-overbelastning, og kan kombineres med verdien `none`.
+
+Å bytte algoritme garanterer ikke høyere gjennomstrømming; test på den faktiske nettverksbanen.
+
 #### system
 
 Bruk systemgrensesnittet.
 
 Krever rettigheter og kan ikke komme i konflikt med eksisterende systemgrensesnitt.
+
+#### gso
+
+<Callout type="info">
+
+Støttes bare på Linux.
+
+</Callout>
+
+Forsøk å aktivere generisk segmenteringsavlastning for systemgrensesnittet.
+
+Aktivert som standard når `system` er `true`. Sett til `false` for å deaktivere.
+
+Dette alternativet har ingen effekt når `system` er `false`.
+
+#### inner_domain_resolver
+
+Angi DNS-resolveren som brukes for måldomenenavn når dette endepunktet velges som utgående. Gjelder for TCP og UDP.
+
+Den brukes også til å løse domenemål som ikke allerede er løst, når dette endepunktet velges for L3-videresending.
+
+Dette alternativet bruker samme format som [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Når det ikke er satt, gjelder eksisterende DNS-rutingsregler og standard DNS. IP-mål krever ikke domeneoppslag.
+
+Dette alternativet påvirker ikke oppslag av MASQUE-serveradressen, som fortsatt bruker `domain_resolver` fra dial-feltene.
 
 #### name
 
@@ -173,3 +339,11 @@ Se [UDP NAT-felt](/configuration/shared/udp-nat/) for mer informasjon.
 ### Dial-felt [#dial-fields]
 
 Se [Dial-felt](/configuration/shared/dial/) for detaljer.
+
+## Ruting (`preferred_by`)
+
+Når det refereres til av en [`preferred_by`](/configuration/route/rule/#preferred_by)-rutingsregel:
+
+- Matcher serverannonserte ruter bare når klienten er konfigurert og klar (gir ingen treff før tilkoblingsoppsett eller mens den er suspendert).
+- Respekterer protokollbegrensninger på annonserte ruteområder for TCP, UDP og ICMP (ICMP-kontrolltrafikk matcher protokollbegrensede ruter; forespørsler med ukjent eller uspesifisert nettverk matcher bare ruter med jokertegnprotokoll).
+- Matcher ikke domenenavn.

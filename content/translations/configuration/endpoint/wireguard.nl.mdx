@@ -5,7 +5,7 @@ title: WireGuard
 <Callout type="info" title="Wijzigingen in sing-box 1.15.0">
 
 - ➕ [peers.tag](#peerstag)
-- ⏳ [peers.allowed_ips](#peersallowed_ips)
+- ➕ [peers.allowed_ips](#peersallowed_ips) (behouden in reF1nd-fork met gemengde ondersteuning voor peertags)
 - ➕ [on_demand](#on_demand)
 - ➕ [Tagopties](#tag-options)
 
@@ -26,24 +26,24 @@ title: WireGuard
   "type": "wireguard",
   "tag": "wg-ep",
   
+  // "tcp_congestion_control": "bbr",
   "system": false,
   "name": "",
+  "gso": false,
   "mtu": 1408,
   "address": [],
   "private_key": "",
   "listen_port": 10000,
   "peers": [
     {
-      "tag": "",
+      "tag": "peer-a",
       "address": "127.0.0.1",
       "port": 10001,
       "public_key": "",
       "pre_shared_key": "",
+      "allowed_ips": ["10.1.0.0/16"],
       "persistent_keepalive_interval": 0,
-      "reserved": [0, 0, 0],
-
-      // Verouderd
-      "allowed_ips": []
+      "reserved": [0, 0, 0]
     }
   ],
 
@@ -51,6 +51,7 @@ title: WireGuard
 
   "workers": 0,
   "on_demand": false,
+  "inner_domain_resolver": "", // of {}
  
   ... // Verbindingsvelden
 }
@@ -64,15 +65,45 @@ Je kunt de haken [] van de JSON-array weglaten als de inhoud uit één item best
 
 ### Velden [#fields]
 
+#### tcp_congestion_control
+
+Selecteert de congestiecontroller voor de lokale zender in de interne Go TCP-stack van dit eindpunt.
+
+Beschikbare waarden: `reno`, `cubic`, `bbr`. Als het veld wordt weggelaten, wordt de standaardwaarde BBR gebruikt (in deze fork). Lege waarden en `none` worden niet ondersteund.
+
+Heeft alleen invloed op TCP-verbindingen die worden getermineerd of geïnitieerd door de interne Go TCP-stack van dit eindpunt. Dit heeft geen invloed op kernel-TCP, TCP dat op L3 wordt doorgestuurd, UDP of intern QUIC. Peers kunnen verschillende algoritmen kiezen. Deze instelling heeft alleen invloed op gegevens die door dit eindpunt worden verzonden: uploads via TCP-verbindingen die het via de tunnel initieert en, wanneer peers verkeer via dit eindpunt routeren, TCP-gegevens die de interne stack terugstuurt naar die peers.
+
+Toegestaan met zowel `system: false` als `system: true`, maar alleen van toepassing op verbindingen die door de interne Go TCP-stack worden afgehandeld. Het inschakelen van de systeeminterface zorgt er niet voor dat deze instelling invloed heeft op kernel-TCP.
+
+Het wisselen van algoritme garandeert geen hogere doorvoer; test dit op het daadwerkelijke netwerkpad.
+
 #### system
 
 Gebruik een systeeminterface.
 
 Vereist rechten en mag niet conflicteren met bestaande systeeminterfaces.
 
+Voor L3-netwerken met meerdere peers waarbij peers rechtstreeks services bereiken die aan de WireGuard-interfaceadressen van dit eindpunt zijn gekoppeld (met behoud van het echte bron-IP-adres in de tunnel van elke peer), configureert u expliciete `peers[].allowed_ips` voor die peers, zodat overeenkomende inkomende pakketten rechtstreeks aan de systeeminterface worden afgeleverd in plaats van te worden omgeleid naar een peerstack in userspace.
+
 #### name
 
 Aangepaste naam voor de systeeminterface.
+
+#### gso
+
+<Callout type="info">
+
+Alleen ondersteund op Linux.
+
+</Callout>
+
+Probeer generic segmentation offload in te schakelen voor de systeeminterface.
+
+Standaard ingeschakeld wanneer `system` `true` is. Stel in op `false` om dit uit te schakelen.
+
+Deze optie heeft geen effect wanneer `system` `false` is.
+
+Dit regelt de systeeminterface. Zie voor de UDP-socket die wordt gebruikt om peers te bereiken `udp_gso` in [Verbindingsvelden](/configuration/shared/dial/#udp_gso).
 
 #### mtu
 
@@ -109,9 +140,9 @@ Lijst met WireGuard-peers.
 
 <Callout type="info" title="Sinds sing-box 1.15.0" />
 
-De tag van de peer.
+De tag van de peer, gebruikt door [Tagopties](#tag-options) (`peer`) om een peer expliciet te selecteren in uitgaande verwijzingen.
 
-Conflicteert met `allowed_ips`.
+Moet niet-leeg zijn indien opgegeven en uniek zijn binnen het eindpunt. Kan samen met [peers.allowed_ips](#peersallowed_ips) worden geconfigureerd. In de expliciete routeringsmodus (wanneer een peer `allowed_ips` opgeeft) moeten peers die `allowed_ips` weglaten een niet-lege `tag` configureren.
 
 #### peers.address
 
@@ -133,14 +164,17 @@ Vooraf gedeelde sleutel van de WireGuard-peer.
 
 #### peers.allowed_ips
 
-<Callout type="error" title="Verouderd in sing-box 1.15.0">
+<Callout type="info" title="Behouden in reF1nd-fork">
 
-`allowed_ips` is verouderd en wordt verwijderd in sing-box 1.17.0,
-zie [Migratie](/migration/#migrate-wireguard-allowed-ips).
+In tegenstelling tot upstream sing-box 1.15.0 (dat `allowed_ips` als verouderd markeert om in 1.17.0 te worden verwijderd), behoudt de reF1nd-fork `peers[].allowed_ips` permanent zonder waarschuwing voor veroudering en ondersteunt het combineren met [peers.tag](#peerstag) binnen hetzelfde eindpunt. Zie [WireGuard toegestane IP-adressen en peerselectie](/migration/#migrate-wireguard-allowed-ips).
 
 </Callout>
 
-Toegestane IP's van WireGuard.
+Lijst met IP-prefixen die naar deze peer worden gerouteerd en van deze peer worden geaccepteerd (CryptoKey Routing, overeenkomst op langste prefix).
+
+- **Alle peers laten `allowed_ips` weg** (upstream-compatibele modus): de eerste peer ontvangt automatisch `0.0.0.0/0` en `::/0`, en volgende peers gebruiken onafhankelijke peerstacks in userspace.
+- **Een of meer peers geven niet-lege `allowed_ips` op** (expliciete / gemengde routeringsmodus): de eerste peer ontvangt niet langer impliciete standaardroutes. Peers met `allowed_ips` nemen deel aan de primaire tunnelrouteringstabel (inclusief aflevering op de interface bij `system: true` en overeenkomst met `preferred_by`); peers die `allowed_ips` weglaten moeten een niet-lege `tag` instellen en fungeren als uitgaande peers die uitsluitend via hun tag worden geselecteerd.
+- Een peer mag zowel `allowed_ips` als `tag` opgeven. Expliciet lege arrays (`allowed_ips: []`) of `null` worden geweigerd.
 
 #### peers.persistent_keepalive_interval
 
@@ -163,6 +197,18 @@ Standaard wordt het aantal CPU's gebruikt.
 <Callout type="info" title="Sinds sing-box 1.15.0" />
 
 Sta toe dat het eindpunt wordt losgekoppeld als dat nodig is.
+
+#### inner_domain_resolver
+
+Stel de DNS-resolver in voor het oplossen van bestemmingsdomeinnamen van verbindingen die door de WireGuard-tunnel gaan.
+
+Deze wordt ook gebruikt om nog niet opgeloste domeinbestemmingen op te lossen wanneer dit eindpunt wordt geselecteerd voor L3-doorsturing.
+
+Deze optie gebruikt hetzelfde formaat als [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Wanneer dit niet is ingesteld, gelden de bestaande DNS-routeringsregels en de standaard-DNS.
+
+Deze optie heeft geen invloed op het oplossen van het WireGuard-peeradres; hiervoor wordt nog steeds `domain_resolver` uit de verbindingsvelden gebruikt.
 
 ### UDP-NAT-velden [#udp-nat-fields]
 
@@ -188,4 +234,44 @@ Zie [Tagopties](/configuration/shared/tag-options/) voor het gebruik.
 
 De tag van de peer die moet worden gebruikt.
 
-Standaard wordt de eerste peer gebruikt.
+Wanneer alle peers `allowed_ips` weglaten, wordt bij het weglaten van `peer` standaard via de eerste peer gerouteerd. Wanneer expliciete `allowed_ips` zijn geconfigureerd, routeren gewone uitgaande verwijzingen via de expliciete `allowed_ips`-tabel van het eindpunt, terwijl het opgeven van `peer` niet-lokale bestemmingen dynamisch per opgelost bestemmings-IP routeert (verkeer gericht op de eigen actieve tunneladressen van dit eindpunt wordt nog steeds eerst lokaal afgehandeld):
+
+- Bestemmingen die in de `allowed_ips`-tabel van het eindpunt (op basis van langste prefix) aan de geselecteerde peer toebehoren, gebruiken het primaire tunnelapparaat (inclusief `system: true`).
+- Andere externe bestemmingen (zonder overeenkomst of toebehorend aan een andere peer) gebruiken de onafhankelijke userspace-stack van die peer.
+- Voor peers die zowel `allowed_ips` als `tag` configureren, is hun onafhankelijke userspace-stack beperkt tot **alleen uitgaand** (pas bij gebruik aangemaakt; ongevraagde inkomende verbindingen van bron-IP-adressen buiten `allowed_ips` worden verworpen). Peers die `allowed_ips` weglaten behouden het bidirectionele peerstackgedrag van upstream.
+- Niet-verbonden UDP-associaties routeren elk extern datagram per bestemming over het primaire apparaat en de peer-sockets (bronpoorten kunnen per stack of IP-familie verschillen); schrijven naar de eigen lokale tunneladressen van dit eindpunt via een tot stand gebrachte externe UDP-associatie wordt geweigerd.
+
+### Een Cloudflare WARP WireGuard-configuratie genereren
+
+U kunt een Cloudflare WARP-apparaat registreren en een gebruiksklaar JSON-fragment voor het `wireguard`-eindpunt afdrukken via de CLI (waarbij expliciet `mtu: 1280` en standaard peerpoort `2408` worden ingesteld, `allowed_ips` wordt weggelaten om de standaardrouteringsmodus te gebruiken, en `reserved`-bytes uit `client_id` worden gedecodeerd indien aanwezig):
+
+```bash
+sing-box generate warp-wireguard --accept-tos
+```
+
+Voor een IPv6-buiteneindpunt (`-6`/`--ipv6`), een WARP+-licentie (`--license <key>`) of Cloudflare Zero Trust (`--jwt <token>`, wederzijds uitsluitend met `--license`):
+
+```bash
+sing-box generate warp-wireguard -6 --accept-tos
+sing-box generate warp-wireguard --license <warp-plus-license> --accept-tos
+sing-box generate warp-wireguard --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Standaard is de registratie stateless. Geef `--account-file <path>` op (rechten `0600` op Unix en een beveiligde DACL uitsluitend voor de eigenaar op Windows) om toegangsgegevens op te slaan voor latere configuratievernieuwing, licentiekoppeling, sleutelrotatie/tunnelwissel (`--re-enroll`) of het afmelden van het apparaat in de cloud (`--delete`):
+
+```bash
+# Registreren en toegangsgegevens opslaan
+sing-box generate warp-wireguard --account-file warp.json --accept-tos
+
+# Opgeslagen account hergebruiken om van adresfamilie van het buiteneindpunt te wisselen, WARP+ te koppelen of te hernoemen
+sing-box generate warp-wireguard --account-file warp.json -6
+sing-box generate warp-wireguard --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# WireGuard-sleutel roteren (of een bestaand MASQUE-accountbestand overschakelen naar WireGuard)
+sing-box generate warp-wireguard --account-file warp.json --re-enroll
+
+# Het apparaat afmelden bij Cloudflare en het lokale accountbestand verwijderen
+sing-box generate warp-wireguard --account-file warp.json --delete
+```
+
+`stdout` bevat de privésleutel van het eindpunt en `--account-file` bevat bovendien het Cloudflare-bearertoken voor beheer — houd beide vertrouwelijk. Wanneer Cloudflare alleen IPv4- of alleen IPv6-lokale adressen toewijst, meldt het verbinden naar de niet-toegewezen adresfamilie op de userspace-stack een ontbrekend lokaal adres.

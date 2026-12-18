@@ -18,8 +18,10 @@ title: HTTP
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // HTTP2-fält / QUIC-fält
@@ -77,11 +79,33 @@ När värdet är `3` ersätts [HTTP2-fält](#http2-fields) med [QUIC-fält](#qui
 
 Inaktivera automatisk återgång till en lägre HTTP-version.
 
+#### h3_congestion_control
+
+Väljer trängselkontroll för den lokala sändaren i HTTP/3-anslutningar. Gäller endast HTTP/3.
+
+Tillgängliga värden: `new_reno`, `cubic`, `bbr`. HTTP-proxyer avvisar `none` vid uppstart.
+
+Om fältet utelämnas används BBR som standard på både klient och server (i denna fork). BBR använder profilen Standard; profil- och bandbreddsparametrar exponeras inte. Inställningen påverkar endast lokal sändning, så de två parterna kan välja olika algoritmer.
+
+När fältet konfigureras måste `version` uttryckligen vara `3`. Byggen utan QUIC-stöd avvisar denna inställning.
+
+Detta fält ändrar inte versionsfallback. Klientens fallback styrs fortfarande av `disable_version_fallback`; inställningen har ingen effekt efter fallback till HTTP/1 eller HTTP/2.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="Sedan sing-box 1.15.0" />
 
 Se [HTTP-klient](/configuration/shared/http-client/#connection_rotation_interval) för anslutningsrotation för HTTP/2 och HTTP/3.
+
+#### udp_fast_open
+
+Skicka UDP-paket över `connect-udp` utan att vänta på proxyns svar. Inaktiverat som standard.
+
+Tunneln är redo så snart förfrågan har skickats; svaret verifieras asynkront i bakgrunden inom handskakningstimeouten. En avvisad förfrågan eller timeout (till exempel `407` eller `405`) stänger strömmen och rapporteras som ett anslutningsfel vid efterföljande läsningar eller skrivningar i stället för ett uppringningsfel. Versionsfallback påverkas inte.
+
+För HTTP/3 väntar klienten fortfarande på serverns SETTINGS så att den vet om QUIC-datagram kan användas. Tidiga QUIC-datagram kan kasseras av servrar som inte buffrar datagram för förfrågningsströmmar som de ännu inte har accepterat.
+
+Endast `connect-udp` påverkas; TCP `CONNECT` väntar alltid på svaret.
 
 #### tls
 

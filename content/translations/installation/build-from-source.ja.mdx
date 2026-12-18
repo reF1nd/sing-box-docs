@@ -49,6 +49,8 @@ TAGS="tag_a tag_b" make
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+Windows では、`make` および `make install` を実行すると、対応する `wintun.dll` が `sing-box.exe` の横に自動的に配置されます。`go build` を直接実行して Windows TUN を有効にする場合は、ターゲットアーキテクチャ（`amd64`、`arm64`、または `386`）用の `wintun.dll` を `sing-box.exe` と同じディレクトリに配置してください（例: `go run ./cmd/internal/stage_wintun <arch> <output_dir>`）。
+
 ## ビルドタグ
 
 | ビルドタグ | デフォルトで有効 | 説明 |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api` | ✅ | Clash APIサポートを含めてビルドします。[Clash API](/configuration/experimental/clash-api/)を参照してください。 |
 | `with_v2ray_api` | ❌ | V2Ray APIサポートを含めてビルドします。[V2Ray API](/configuration/experimental/v2ray-api/)を参照してください。 |
 | `with_gvisor` | ❌ | gVisorサポートを含めてビルドします。非推奨の`gvisor` / `mixed` [Tunスタック](/configuration/inbound/tun/#stack)に必要です。 |
+| `with_ebpf`                        | ❌     | LinuxまたはAndroidで、実験的機能であるeBPFインバウンド向けの純粋なGoランタイムをビルドします。[eBPFインバウンド](/configuration/inbound/ebpf/) を参照してください。 |
 | `with_tailscale` | ✅ | Tailscaleサポートを含めてビルドします。[Tailscaleエンドポイント](/configuration/endpoint/tailscale/)、[Tailscale DNSサーバ](/configuration/dns/server/tailscale/)、[Tailscale証明書プロバイダ](/configuration/shared/certificate-provider/tailscale/)、[Tailcatインバウンド](/configuration/inbound/tailcat/)、[Tailcatアウトバウンド](/configuration/outbound/tailcat/)、および[DERPサービス](/configuration/service/derp/)を参照してください。 |
 | `with_netbird` | ✅ | NetBirdサポートを含めてビルドします。[NetBirdエンドポイント](/configuration/endpoint/netbird/)と[NetBird DNSサーバ](/configuration/dns/server/netbird/)を参照してください。 |
 | `with_naive_outbound` | ✅ | NaiveProxyアウトバウンドのサポートを含めてビルドします。[NaiveProxyアウトバウンド](/configuration/outbound/naive/)を参照してください。 |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0` | ✅ | ビルドで`-checklinkname=0`リンカフラグを使用することを示します。`badlinkname`と併せて指定する必要があります。 |
 
 追加するものを本当に理解している場合を除き、デフォルトのビルドタグリストを変更することは推奨されません。
+
+### eBPF
+
+`with_ebpf` ビルドタグは、LinuxおよびAndroidでeBPFインバウンドを有効にします。
+組み込みオブジェクトはsing-ebpfによって提供されるため、通常のビルドではcgo、
+Android NDK、clang、およびlibbpfは不要です。
+SFLデスクトップLinuxのパッケージングビルドでは、`cmd/internal/build_boxdd` 経由で `with_ebpf` が自動的に追加されます。
+
+ネイティブソース、オブジェクト生成、およびABI保守は
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md) で管理されています。
+デプロイ要件については [カーネル要件](/manual/misc/ebpf-kernel-requirements/) を参照してください。
 
 ## リンカフラグ
 
@@ -91,7 +105,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | ファイル | 説明 |
 |------|-------------|
 | `release/DEFAULT_BUILD_TAGS` | Linux（一般的なアーキテクチャ）、Darwin、およびAndroid向けのデフォルト。 |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Windows向けのデフォルト（`with_purego`を含む）。 |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Windows `amd64` および `arm64` のデフォルトです（`with_purego` を含みます）。通常の Windows `386` および Windows 7 レガシービルドには `with_naive_outbound`/`with_purego` は含まれず、`release/DEFAULT_BUILD_TAGS_OTHERS` を使用します（Windows 7 ではさらに `with_usbip` も除外されます）。 |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | その他のプラットフォーム向けのデフォルト（`with_naive_outbound`を含まない）。 |
 | `release/LDFLAGS` | 必要なリンカフラグ（上記を参照）。 |
 

@@ -20,6 +20,8 @@ title: Direct
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // ฟิลด์ Dial
 }
@@ -47,6 +49,21 @@ title: Direct
 
 กำหนดทับพอร์ตปลายทางของการเชื่อมต่อ
 
+#### direct_domain_strategy
+
+ค่าที่รองรับ: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (หรือเว้นว่าง / `as_is` เพื่อคงที่อยู่ไว้ตามเดิม)
+
+ควบคุมการจัดลำดับหรือการกรองตระกูลที่อยู่ IP เมื่อเชื่อมต่อผ่านขาออก `direct` นี้ หากที่อยู่เป้าหมายยังไม่ได้รับการแปลง เป้าหมายที่เป็นโดเมนจะถูกแปลงผ่าน `domain_resolver` (หรือ DNS ค่าเริ่มต้น) ก่อน โดย `prefer_ipv4` / `prefer_ipv6` จะจัดเรียงลำดับที่อยู่ใหม่อย่างคงที่ตามตระกูล ขณะที่ `ipv4_only` / `ipv6_only` จะกรองที่อยู่และล้มเหลวหากไม่มีรายการที่ตรงกัน
+
+#### proxy_protocol
+
+เขียน [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) ลงในส่วนหัวของการเชื่อมต่อ
+
+ค่าโปรโตคอลสามารถเป็น `1` หรือ `2`
+
 ### ฟิลด์ Dial [#dial-fields]
+
+ฟิลด์ `domain_resolver` ยังใช้สำหรับแปลงชื่อโดเมนเป้าหมายที่ยังไม่ได้รับการแปลงด้วย
+เมื่อเลือก Direct สำหรับการส่งต่อ L3 ICMP
 
 ดูรายละเอียดที่[ฟิลด์ Dial](/configuration/shared/dial/)

@@ -37,10 +37,12 @@ TUN `stack` ਵਿਕਲਪ ਬੰਦ ਕੀਤੇ ਜਾਣ ਲਈ ਚਿੰਨ
 
 #### WireGuard `allowed_ips` ਪੀਅਰ ਵਿਕਲਪ [#wireguard-allowed_ips-peer-option]
 
-WireGuard ਐਂਡਪੁਆਇੰਟ ਪੀਅਰਾਂ ਵਿੱਚ `allowed_ips` ਵਿਕਲਪ ਬੰਦ ਕੀਤੇ ਜਾਣ ਲਈ ਚਿੰਨ੍ਹਿਤ ਕੀਤਾ ਗਿਆ ਹੈ,
-[ਮਾਈਗ੍ਰੇਸ਼ਨ](/migration/#migrate-wireguard-allowed-ips) ਦੇਖੋ।
+<Callout type="info" title="reF1nd ਫੋਰਕ ਵਿੱਚ ਬਰਕਰਾਰ">
 
-ਪੁਰਾਣਾ ਫ਼ੀਲਡ sing-box 1.17.0 ਵਿੱਚ ਹਟਾ ਦਿੱਤਾ ਜਾਵੇਗਾ।
+ਅੱਪਸਟ੍ਰੀਮ sing-box 1.15.0 ਨੇ 1.17.0 ਵਿੱਚ ਹਟਾਉਣ ਲਈ WireGuard ਐਂਡਪੁਆਇੰਟਾਂ ਵਿੱਚ `peers[].allowed_ips` ਨੂੰ ਬਰਤਰਫ਼ ਕਰ ਦਿੱਤਾ ਹੈ।
+reF1nd ਫੋਰਕ `peers[].allowed_ips` ਨੂੰ ਸਥਾਈ ਤੌਰ 'ਤੇ ਬਰਕਰਾਰ ਰੱਖਦਾ ਹੈ (ਬਿਨਾਂ ਕਿਸੇ ਬਰਤਰਫ਼ੀ ਚੇਤਾਵਨੀ ਦੇ) ਅਤੇ ਇਸ ਨੂੰ `peers[].tag` ਨਾਲ ਮਿਲਾ ਕੇ ਵਰਤਣ ਦੀ ਇਜਾਜ਼ਤ ਦਿੰਦਾ ਹੈ; [WireGuard ਇਜਾਜ਼ਤਸ਼ੁਦਾ IP ਅਤੇ ਪੀਅਰ ਚੋਣ](/migration/#migrate-wireguard-allowed-ips) ਵੇਖੋ।
+
+</Callout>
 
 ## 1.14.10
 

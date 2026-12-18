@@ -34,10 +34,12 @@ TUN `stack` ಆಯ್ಕೆಯನ್ನು ಅಸಮ್ಮತಗೊಳಿಸಲ�
 
 #### WireGuard `allowed_ips` ಪೀರ್ ಆಯ್ಕೆ [#wireguard-allowed_ips-peer-option]
 
-WireGuard ಎಂಡ್‌ಪಾಯಿಂಟ್ ಪೀರ್‌ಗಳಲ್ಲಿನ `allowed_ips` ಆಯ್ಕೆಯನ್ನು ಅಸಮ್ಮತಗೊಳಿಸಲಾಗಿದೆ,
-[ವಲಸೆ](/migration/#migrate-wireguard-allowed-ips) ನೋಡಿ.
+<Callout type="info" title="reF1nd ಫೋರ್ಕ್‌ನಲ್ಲಿ ಉಳಿಸಿಕೊಳ್ಳಲಾಗಿದೆ">
 
-ಹಳೆಯ ಕ್ಷೇತ್ರವನ್ನು sing-box 1.17.0 ನಲ್ಲಿ ತೆಗೆದುಹಾಕಲಾಗುತ್ತದೆ.
+ಅಪ್‌ಸ್ಟ್ರೀಮ್ sing-box 1.15.0 WireGuard ಎಂಡ್‌ಪಾಯಿಂಟ್‌ಗಳಲ್ಲಿನ `peers[].allowed_ips` ಅನ್ನು 1.17.0 ನಲ್ಲಿ ತೆಗೆದುಹಾಕಲು ಅಸಮ್ಮತಗೊಳಿಸಿದೆ.
+reF1nd ಫೋರ್ಕ್ `peers[].allowed_ips` ಅನ್ನು ಶಾಶ್ವತವಾಗಿ ಉಳಿಸಿಕೊಳ್ಳುತ್ತದೆ (ಯಾವುದೇ ಅಸಮ್ಮತಿ ಎಚ್ಚರಿಕೆ ಇಲ್ಲದೆ) ಮತ್ತು ಅದನ್ನು `peers[].tag` ನೊಂದಿಗೆ ಮಿಶ್ರಣ ಮಾಡಲು ಅನುಮತಿಸುತ್ತದೆ; [WireGuard ಅನುಮತಿಸಿದ IP ಗಳು ಮತ್ತು ಪೀರ್ ಆಯ್ಕೆ](/migration/#migrate-wireguard-allowed-ips) ನೋಡಿ.
+
+</Callout>
 
 ## 1.14.10
 

@@ -49,6 +49,8 @@ hoặc
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+Trên Windows, `make` và `make install` sẽ tự động đặt `wintun.dll` tương ứng cạnh `sing-box.exe`. Nếu bạn chạy trực tiếp `go build` và bật Windows TUN, hãy đặt `wintun.dll` cho kiến trúc mục tiêu của bạn (`amd64`, `arm64`, hoặc `386`) vào cùng thư mục với `sing-box.exe` (ví dụ thông qua `go run ./cmd/internal/stage_wintun <arch> <output_dir>`).
+
 ## Thẻ biên dịch [#build-tags]
 
 | Thẻ biên dịch                          | Bật mặc định         | Mô tả                                                                                                                                                                                                                                                                                                                    |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api`                   | ✅     | Biên dịch với hỗ trợ Clash API, xem [Clash API](/configuration/experimental/clash-api/).                                                                                                                                                                                                                                         |
 | `with_v2ray_api`                   | ❌    | Biên dịch với hỗ trợ V2Ray API, xem [V2Ray API](/configuration/experimental/v2ray-api/).                                                                                                                                                                                                                                         |
 | `with_gvisor`                      | ❌     | Biên dịch với hỗ trợ gVisor, cần thiết cho các [stack Tun](/configuration/inbound/tun/#stack) `gvisor` / `mixed` đã ngừng khuyến nghị.                                                                                                                                                                   |
+| `with_ebpf`                        | ❌     | Xây dựng thời gian chạy thuần Go cho đầu vào eBPF thử nghiệm trên Linux hoặc Android. Xem [đầu vào eBPF](/configuration/inbound/ebpf/). |
 | `with_tailscale`                   | ✅     | Biên dịch với hỗ trợ Tailscale, xem [Điểm cuối Tailscale](/configuration/endpoint/tailscale/), [Máy chủ DNS Tailscale](/configuration/dns/server/tailscale/), [Nhà cung cấp chứng chỉ Tailscale](/configuration/shared/certificate-provider/tailscale/), [Inbound Tailcat](/configuration/inbound/tailcat/), [Outbound Tailcat](/configuration/outbound/tailcat/) và [Dịch vụ DERP](/configuration/service/derp/). |
 | `with_netbird`                     | ✅     | Biên dịch với hỗ trợ NetBird, xem [Điểm cuối NetBird](/configuration/endpoint/netbird/) và [Máy chủ DNS NetBird](/configuration/dns/server/netbird/).                                                                                                                                                                            |
 | `with_naive_outbound`              | ✅     | Biên dịch với hỗ trợ outbound NaiveProxy, xem [outbound NaiveProxy](/configuration/outbound/naive/).                                                                                                                                                                                                                             |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0`             | ✅     | Cho biết bản dựng sử dụng cờ linker `-checklinkname=0`. Bắt buộc dùng cùng với `badlinkname`.                                                                                                                                                                                                                            |
 
 Không khuyến nghị thay đổi danh sách thẻ biên dịch mặc định trừ khi bạn thực sự biết mình đang thêm gì.
+
+### eBPF
+
+Thẻ biên dịch `with_ebpf` bật đầu vào eBPF trên Linux và Android.
+Các đối tượng nhúng được cung cấp bởi sing-ebpf; các bản dựng thông thường không yêu cầu cgo,
+Android NDK, clang hoặc libbpf.
+Các bản dựng đóng gói desktop Linux của SFL tự động thêm `with_ebpf` qua `cmd/internal/build_boxdd`.
+
+Mã nguồn gốc, quá trình tạo đối tượng và bảo trì ABI thuộc về
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md).
+Xem [Yêu cầu nhân hệ điều hành](/manual/misc/ebpf-kernel-requirements/) để triển khai.
 
 ## Cờ linker [#linker-flags]
 
@@ -91,7 +105,7 @@ Danh sách thẻ biên dịch mặc định và cờ linker có sẵn dưới d�
 | Tệp | Mô tả |
 |------|-------------|
 | `release/DEFAULT_BUILD_TAGS` | Mặc định cho Linux (các kiến trúc phổ biến), Darwin và Android. |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Mặc định cho Windows (bao gồm `with_purego`). |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Mặc định cho Windows `amd64` và `arm64` (bao gồm `with_purego`). Các bản dựng thông thường cho Windows `386` và bản dựng cũ cho Windows 7 không bao gồm `with_naive_outbound`/`with_purego` và sử dụng `release/DEFAULT_BUILD_TAGS_OTHERS` (Windows 7 còn loại bỏ thêm `with_usbip`). |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | Mặc định cho các nền tảng khác (không có `with_naive_outbound`). |
 | `release/LDFLAGS` | Các cờ linker bắt buộc (xem ở trên). |
 

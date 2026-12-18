@@ -18,8 +18,10 @@ Outbound `http` adalah klien proxy HTTP CONNECT.
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // Field HTTP2 / Field QUIC
@@ -77,11 +79,33 @@ Jika `3`, [Field HTTP2](#http2-fields) digantikan oleh [Field QUIC](#quic-fields
 
 Menonaktifkan fallback otomatis ke versi HTTP yang lebih rendah.
 
+#### h3_congestion_control
+
+Memilih pengendali kongesti pengirim lokal untuk koneksi HTTP/3. Hanya berlaku untuk HTTP/3.
+
+Nilai yang tersedia: `new_reno`, `cubic`, `bbr`. Proxy HTTP menolak `none` saat startup.
+
+Mengabaikan bidang ini menggunakan BBR secara default baik di klien maupun server (di fork ini). BBR menggunakan profil Standard; parameter profil dan bandwidth tidak diekspos. Pengaturan ini hanya memengaruhi pengiriman lokal, sehingga kedua peer dapat memilih algoritma yang berbeda.
+
+Saat dikonfigurasi, `version` harus secara eksplisit bernilai `3`. Build tanpa dukungan QUIC menolak pengaturan ini.
+
+Field ini tidak mengubah fallback versi. Fallback klien tetap dikontrol oleh `disable_version_fallback`; pengaturan ini tidak berpengaruh setelah fallback ke HTTP/1 atau HTTP/2.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="Sejak sing-box 1.15.0" />
 
 Lihat [Klien HTTP](/configuration/shared/http-client/#connection_rotation_interval) untuk rotasi koneksi HTTP/2 dan HTTP/3.
+
+#### udp_fast_open
+
+Kirim paket UDP melalui `connect-udp` tanpa menunggu respons proxy. Dinonaktifkan secara default.
+
+Tunnel siap segera setelah permintaan dikirim; respons diverifikasi secara asinkron di latar belakang dalam batas waktu handshake. Permintaan yang ditolak atau habis batas waktunya (misalnya `407` atau `405`) menutup stream dan dilaporkan sebagai error koneksi pada operasi baca atau tulis berikutnya alih-alih error dial. Fallback versi tidak terpengaruh.
+
+Untuk HTTP/3, klien tetap menunggu SETTINGS server agar mengetahui apakah datagram QUIC dapat digunakan. Datagram QUIC awal dapat dijatuhkan oleh server yang tidak melakukan buffer datagram untuk stream permintaan yang belum diterimanya.
+
+Hanya `connect-udp` yang terpengaruh; TCP `CONNECT` selalu menunggu respons.
 
 #### tls
 

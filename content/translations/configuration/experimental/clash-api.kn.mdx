@@ -4,7 +4,15 @@ title: Clash API
 
 <Callout type="info" title="sing-box 1.15.0 ನಲ್ಲಿ ಬದಲಾವಣೆಗಳು">
 
+- ➕ [external_ui_update_interval](#external_ui_update_interval)
 - ⚠️ [external_ui_download_detour](#external_ui_download_detour)
+
+</Callout>
+
+<Callout type="info" title="sing-box 1.14.0 ನಲ್ಲಿ ಬದಲಾವಣೆಗಳು">
+
+- ➕ [external_ui_http_client](#external_ui_http_client)
+- ⏳ [external_ui_download_detour](#external_ui_download_detour)
 
 </Callout>
 
@@ -35,7 +43,8 @@ title: Clash API
   "external_controller": "127.0.0.1:9090",
   "external_ui": "",
   "external_ui_download_url": "",
-  "external_ui_download_detour": "", // ಅಥವಾ {}
+  "external_ui_http_client": "", // ಅಥವಾ {}
+  "external_ui_update_interval": "",
   "secret": "",
   "default_mode": "",
   "access_control_allow_origin": [],
@@ -43,6 +52,7 @@ title: Clash API
 
   // ಬಳಕೆಯಲ್ಲಿಲ್ಲ
 
+  "external_ui_download_detour": "", // ಅಥವಾ {}
   "store_mode": false,
   "store_selected": false,
   "store_fakeip": false,
@@ -70,9 +80,10 @@ title: Clash API
 
 ```json
 {
-  "external_controller": "0.0.0.0:9090",
-  "external_ui": "dashboard"
-  // "external_ui_download_detour": "direct"
+  "external_controller": "127.0.0.1:9090",
+  "external_ui": "dashboard",
+  "external_ui_http_client": "my-http-client",
+  "secret": "replace-with-a-long-secret"
 }
 ```
 
@@ -82,6 +93,14 @@ title: Clash API
 <Callout type="info">
 
 ವಿಷಯವು ಕೇವಲ ಒಂದು ಐಟಂ ಆಗಿದ್ದಾಗ ನೀವು JSON Array [] ಟ್ಯಾಗ್ ಅನ್ನು ನಿರ್ಲಕ್ಷಿಸಬಹುದು
+
+</Callout>
+
+<Callout type="info" title="ವೀಕ್ಷಣೀಯತೆ API">
+
+[ಪ್ರಾಯೋಗಿಕ ವೀಕ್ಷಣೀಯತೆ](/configuration/experimental/observability/) ಅನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಿದಾಗ, ಅದರ ಮೀಸಲಾದ
+`/observability/v1` HTTP API ಅನ್ನು ಈ ಕಂಟ್ರೋಲರ್‌ನಲ್ಲಿ ಮೌಂಟ್ ಮಾಡಲಾಗುತ್ತದೆ ಮತ್ತು
+ಅದೇ `secret` ಮೂಲಕ ರಕ್ಷಿಸಲಾಗುತ್ತದೆ.
 
 </Callout>
 
@@ -101,7 +120,34 @@ RESTful ವೆಬ್ API ಲಿಸನಿಂಗ್ ವಿಳಾಸ. ಖಾಲಿ�
 
 ಖಾಲಿಯಾಗಿದ್ದರೆ `https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip` ಬಳಸಲಾಗುತ್ತದೆ.
 
+#### external_ui_http_client
+
+<Callout type="info" title="sing-box 1.14.0 ರಿಂದ" />
+
+ಬಾಹ್ಯ UI ಡೌನ್‌ಲೋಡ್ ಮಾಡಲು HTTP ಕ್ಲೈಂಟ್.
+
+ವಿವರಗಳಿಗಾಗಿ [HTTP ಕ್ಲೈಂಟ್ ಕ್ಷೇತ್ರಗಳು](/configuration/shared/http-client/) ನೋಡಿ.
+
+ಖಾಲಿಯಾಗಿದ್ದರೆ, ಪೂರ್ವನಿಯೋಜಿತ HTTP ಕ್ಲೈಂಟ್ ಅನ್ನು ಬಳಸಲಾಗುತ್ತದೆ:
+[`route.default_http_client`](/configuration/route/#default_http_client) ಮೂಲಕ ಆಯ್ಕೆಮಾಡಿದ ಕ್ಲೈಂಟ್, ಅಥವಾ ಯಾವುದೇ ಪೂರ್ವನಿಯೋಜಿತ ಟ್ಯಾಗ್ ನಿರ್ದಿಷ್ಟಪಡಿಸದಿದ್ದರೆ ಮೊದಲ ಉನ್ನತ-ಮಟ್ಟದ `http_clients` ನಮೂದು.
+
+ಬಾಹ್ಯ UI ಡೌನ್‌ಲೋಡ್ ಮಾಡುವಿಕೆಯನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಿದಾಗ, UI ಫೈಲ್‌ಗಳು ಈಗಾಗಲೇ ಅಸ್ತಿತ್ವದಲ್ಲಿದ್ದರೂ ಸಹ ಪ್ರಾರಂಭದಲ್ಲಿ ಕ್ಲೈಂಟ್ ಕಾನ್ಫಿಗರೇಶನ್ ಅನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತದೆ.
+ಈ ಕ್ಷೇತ್ರವನ್ನು `external_ui_download_detour` ನೊಂದಿಗೆ ಸಂಯೋಜಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.
+
+<Callout type="error" title="sing-box 1.14.0 ನಲ್ಲಿ ಅಂತರ್ಗತ ಪೂರ್ವನಿಯೋಜಿತವನ್ನು ಅಸಮ್ಮತಗೊಳಿಸಲಾಗಿದೆ">
+
+ಕ್ಲೈಂಟ್ ಅಥವಾ ಹಳೆಯ ಡೌನ್‌ಲೋಡ್ detour ಎರಡನ್ನೂ ಕಾನ್ಫಿಗರ್ ಮಾಡದಿದ್ದರೆ, ಡೌನ್‌ಲೋಡ್‌ಗಳು ಪೂರ್ವನಿಯೋಜಿತ ಔಟ್‌ಬೌಂಡ್ ಬಳಸುವ ಅಂತರ್ಗತ HTTP ಕ್ಲೈಂಟ್‌ಗೆ ಫಾಲ್‌ಬ್ಯಾಕ್ ಆಗುತ್ತವೆ.
+ಈ ಫಾಲ್‌ಬ್ಯಾಕ್ ಅನ್ನು sing-box 1.14.0 ನಲ್ಲಿ ಅಸಮ್ಮತಗೊಳಿಸಲಾಗಿದೆ ಮತ್ತು sing-box 1.16.0 ನಲ್ಲಿ ತೆಗೆದುಹಾಕಲಾಗುತ್ತದೆ. `http_clients` ಅನ್ನು ವ್ಯಾಖ್ಯಾನಿಸಿ ಅಥವಾ ಈ ಕ್ಷೇತ್ರವನ್ನು ಸ್ಪಷ್ಟವಾಗಿ ಕಾನ್ಫಿಗರ್ ಮಾಡಿ.
+
+</Callout>
+
 #### external_ui_download_detour
+
+<Callout type="error" title="sing-box 1.14.0 ನಲ್ಲಿ ಅಸಮ್ಮತಗೊಳಿಸಲಾಗಿದೆ">
+
+`external_ui_download_detour` ಅನ್ನು sing-box 1.14.0 ನಲ್ಲಿ ಅಸಮ್ಮತಗೊಳಿಸಲಾಗಿದೆ ಮತ್ತು sing-box 1.16.0 ನಲ್ಲಿ ತೆಗೆದುಹಾಕಲಾಗುತ್ತದೆ, ಬದಲಿಗೆ `external_ui_http_client` ಅನ್ನು ಬಳಸಿ.
+
+</Callout>
 
 <Callout type="info" title="sing-box 1.15.0 ನಲ್ಲಿ ಬದಲಾವಣೆಗಳು">
 
@@ -111,7 +157,15 @@ RESTful ವೆಬ್ API ಲಿಸನಿಂಗ್ ವಿಳಾಸ. ಖಾಲಿ�
 
 ಬಾಹ್ಯ UI ಅನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಲು ಔಟ್‌ಬೌಂಡ್‌ನ ಟ್ಯಾಗ್.
 
-ಖಾಲಿಯಾಗಿದ್ದರೆ ಡೀಫಾಲ್ಟ್ ಔಟ್‌ಬೌಂಡ್ ಬಳಸಲಾಗುತ್ತದೆ.
+#### external_ui_update_interval
+
+<Callout type="info" title="sing-box 1.15.0 ರಿಂದ" />
+
+ಬಾಹ್ಯ UI ಗಾಗಿ ನವೀಕರಣ ಮಧ್ಯಂತರ. ಪೂರ್ವನಿಯೋಜಿತವಾಗಿ ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ (ಸ್ವಯಂಚಾಲಿತ ನವೀಕರಣಗಳನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲು ಈ ಕ್ಷೇತ್ರವನ್ನು ಬಿಡಿ ಅಥವಾ `0` / `0s` ಗೆ ಹೊಂದಿಸಿ).
+
+ಕನಿಷ್ಠ ಮಧ್ಯಂತರವು ಒಂದು ಗಂಟೆ.
+
+`cache_file.enabled` ಸಕ್ರಿಯಗೊಂಡಿರುವಾಗ, `external_ui_download_url` ಅನ್ನು ಬದಲಾಯಿಸುವುದರಿಂದ ಬಾಹ್ಯ UI ಅನ್ನು ಮತ್ತೆ ಡೌನ್‌ಲೋಡ್ ಮಾಡಲಾಗುತ್ತದೆ.
 
 #### secret
 

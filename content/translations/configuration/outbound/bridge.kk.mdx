@@ -28,7 +28,8 @@ title: Көпір
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -69,3 +70,11 @@ Linux iproute2 кесте индексі.
 Linux iproute2 ережелерінің бастапқы индексі.
 
 Әдепкі бойынша `100` қолданылады.
+
+#### domain_resolver
+
+Бұл шығыс L3 бағыттауы үшін таңдалған кезде анықталмаған домендік мақсаттарды шешу үшін қолданылатын домен анықтауышын орнатады.
+
+Бұл параметр [domain_resolver](/configuration/shared/dial/#domain_resolver) параметрімен бірдей пішімді қолданады.
+
+Орнатылмаған кезде әдепкі DNS қолданылады.

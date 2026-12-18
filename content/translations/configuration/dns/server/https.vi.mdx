@@ -16,6 +16,7 @@ title: DNS over HTTPS (DoH)
         "server_port": 443,
         
         "path": "",
+        "method": "",
         "headers": {},
         
         "tls": {},
@@ -55,6 +56,14 @@ Mặc định sử dụng `443`.
 Đường dẫn của máy chủ DNS.
 
 Mặc định sử dụng `/dns-query`.
+
+#### method
+
+Phương thức HTTP của máy chủ DNS.
+
+Chỉ hỗ trợ `GET` và `POST`.
+
+Mặc định sẽ sử dụng `POST`.
 
 #### headers
 

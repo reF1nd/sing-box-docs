@@ -4,6 +4,7 @@ title: Tun
 
 <Callout type="info" title="Αλλαγές στο sing-box 1.15.0">
 
+- ➕ [auto_redirect_disable_mark_mode](#auto_redirect_disable_mark_mode)
 - ➕ [multi_queue](#multi_queue)
 - ⏳ [stack](#stack)
 
@@ -114,6 +115,7 @@ title: Tun
   "iproute2_table_index": 2022,
   "iproute2_rule_index": 9000,
   "auto_redirect": true,
+  "auto_redirect_disable_mark_mode": false,
   "auto_redirect_input_mark": "0x2023",
   "auto_redirect_output_mark": "0x2024",
   "auto_redirect_reset_mark": "0x2025",
@@ -378,6 +380,20 @@ title: Tun
 Το `auto_redirect` εισάγει επίσης αυτόματα κανόνες συμβατότητας στον πίνακα fw4 του OpenWrt, δηλαδή θα λειτουργεί σε δρομολογητές χωρίς καμία επιπλέον διαμόρφωση.
 
 Έρχεται σε διένεξη με τα `route.default_mark` και `[dialOptions].routing_mark`.
+
+#### auto_redirect_disable_mark_mode
+
+<Callout type="info" title="Από το sing-box 1.15.0" />
+
+<Callout type="info">
+
+Υποστηρίζεται μόνο σε Linux με ενεργοποιημένα τα `auto_route` και `auto_redirect`.
+
+</Callout>
+
+Απενεργοποιεί τη δρομολόγηση βάσει σήμανσης σύνδεσης (connection mark) για το `auto_redirect`.
+
+Συγκρούεται με τα `route_address_set` και `route_exclude_address_set`.
 
 #### auto_redirect_input_mark
 

@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // Field Dial
@@ -58,6 +59,12 @@ Dalam pemeriksaan, setidaknya `n` sesi diam pertama tetap dibuka. Nilai default:
 
 Lihat [Metadata klien AnyTLS](/manual/misc/anytls-client-metadata/).
 
+Saat tidak disertakan, mengirim `sing-anytls/0.0.13 sing-box/<version>` untuk kompatibilitas. Ini adalah identitas lama, bukan versi pustaka yang ditulis ulang. String kosong eksplisit mengirim pengaturan `client=` kosong tanpa identifikasi klien.
+
+#### disable_reuse
+
+Nonaktifkan penggunaan ulang koneksi TLS. Default: false.
+
 #### tls
 
 **Wajib**
@@ -67,3 +74,5 @@ Konfigurasi TLS, lihat [TLS](/configuration/shared/tls/#outbound).
 ### Field Dial [#dial-fields]
 
 Lihat [Field Dial](/configuration/shared/dial/) untuk detailnya.
+
+`tcp_fast_open` didukung.

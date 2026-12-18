@@ -56,6 +56,7 @@ Un ensemble de règles distant est mis en cache si `experimental.cache_file.enab
   "type": "remote",
   "tag": "", // ou []
   "format": "source", // ou binary
+  "path": "",
   "url": "",
   "initial_path": "",
   "http_client": "", // ou {}
@@ -113,11 +114,9 @@ Format du fichier d’ensemble de règles, `source` ou `binary`.
 
 Facultatif lorsque `path` ou `url` a pour extension `json` ou `srs`.
 
-### Champs locaux [#local-fields]
-
 #### path
 
-**Obligatoire**
+**Requis pour les ensembles de règles locaux**
 
 <Callout type="info">
 
@@ -126,6 +125,10 @@ Le fichier est rechargé automatiquement s’il est modifié.
 </Callout>
 
 Chemin du fichier d’ensemble de règles.
+
+Pour les ensembles de règles distants, le contenu téléchargé est stocké à ce chemin tandis que les métadonnées de cache sont stockées dans `cache.db`. Lorsqu'il est vide, le contenu lui-même est stocké dans `cache.db`.
+
+Est incompatible avec `initial_path` pour les ensembles de règles distants.
 
 ### Champs distants [#remote-fields]
 
@@ -141,7 +144,9 @@ URL de téléchargement de l’ensemble de règles.
 
 Chemin du fichier contenant le contenu initial de l’ensemble de règles.
 
-Utilisé au démarrage lorsqu’aucun ensemble de règles en cache n’est disponible.
+Nécessite la mise en cache des ensembles de règles dans `cache.db`. Il n'est lu qu'une seule fois au démarrage lorsqu'aucun ensemble de règles en cache n'est disponible, afin que le démarrage ne soit pas bloqué par le téléchargement initial. L'ensemble de règles est tout de même mis à jour en arrière-plan immédiatement après le démarrage.
+
+Est incompatible avec `path`.
 
 #### http_client
 

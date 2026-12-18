@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ title: Shadowsocks
 #### multiplex
 
 விவரங்களுக்கு [மல்டிபிளெக்ஸ்](/configuration/shared/multiplex/#inbound) ஐப் பார்க்கவும்.
+
+#### obfs_mode
+
+TCP இணைப்புகளுக்கான Simple-obfs மறைப்பு (obfuscation) பயன்முறை. இயல்பான UDP பாக்கெட்டுகள் மறைக்கப்படாது.
+
+`http` `tls` இவற்றில் ஒன்று, அல்லது முடக்க காலியாக விடவும்.
+
+#### obfs_host
+
+கட்டமைப்பு இணக்கத்தன்மைக்காக ஏற்கப்படுகிறது; இந்த உள்வரும் இணைப்பில் இந்தப் புலத்திற்கு எந்தத் தாக்கமும் இல்லை.
+
+மறைப்பு ஹோஸ்ட்பெயர் (camouflage hostname) கிளையன்ட்டால் அமைக்கப்படுகிறது. சேவையகம் HTTP Host அல்லது TLS SNI ஐச் சரிபார்க்காது.

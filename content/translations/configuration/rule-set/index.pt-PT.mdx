@@ -56,6 +56,7 @@ O conjunto de regras remoto é colocado em cache se `experimental.cache_file.ena
   "type": "remote",
   "tag": "", // ou []
   "format": "source", // ou binary
+  "path": "",
   "url": "",
   "initial_path": "",
   "http_client": "", // ou {}
@@ -113,11 +114,9 @@ Formato do ficheiro do conjunto de regras, `source` ou `binary`.
 
 Opcional quando `path` ou `url` utiliza `json` ou `srs` como extensão.
 
-### Campos locais
-
 #### path
 
-**Obrigatório**
+**Obrigatório para conjuntos de regras locais**
 
 <Callout type="info">
 
@@ -126,6 +125,10 @@ Opcional quando `path` ou `url` utiliza `json` ou `srs` como extensão.
 </Callout>
 
 Caminho do ficheiro do conjunto de regras.
+
+Para conjuntos de regras remotos, o conteúdo transferido é armazenado neste caminho enquanto os metadados da cache são armazenados em `cache.db`. Quando vazio, o próprio conteúdo é armazenado em `cache.db`.
+
+Entra em conflito com `initial_path` para conjuntos de regras remotos.
 
 ### Campos remotos
 
@@ -141,7 +144,9 @@ URL de transferência do conjunto de regras.
 
 Caminho do ficheiro com o conteúdo inicial do conjunto de regras.
 
-Utilizado no arranque quando não existe nenhum conjunto de regras em cache disponível.
+Requer colocação em cache do conjunto de regras em `cache.db`. É lido uma vez no arranque apenas quando não está disponível nenhum conjunto de regras em cache, para que o arranque não fique bloqueado pela transferência inicial. O conjunto de regras continua a ser atualizado em segundo plano imediatamente após o arranque.
+
+Entra em conflito com `path`.
 
 #### http_client
 

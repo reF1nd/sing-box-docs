@@ -49,6 +49,8 @@ TAGS="tag_a tag_b" make
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+Windows-இல், `make` மற்றும் `make install` ஆகியவை பொருத்தமான `wintun.dll`-ஐ தானாகவே `sing-box.exe`-க்கு அருகில் வைக்கின்றன. நீங்கள் நேரடியாக `go build`-ஐ இயக்கி Windows TUN-ஐ இயக்கினால், உங்கள் இலக்குக் கட்டமைப்பிற்கான (`amd64`, `arm64`, அல்லது `386`) `wintun.dll`-ஐ `sing-box.exe` உள்ள அதே கோப்பகத்தில் வைக்கவும் (எடுத்துக்காட்டாக `go run ./cmd/internal/stage_wintun <arch> <output_dir>` மூலம்).
+
 ## உருவாக்கக் குறிச்சொற்கள் [#build-tags]
 
 | உருவாக்கக் குறிச்சொல்                | இயல்புநிலையாக இயக்கம் | விளக்கம்                                                                                                                                                                                                                                                                                                                                |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api`                     | ✅                   | Clash API ஆதரவுடன் உருவாக்கு; [Clash API](/configuration/experimental/clash-api/) ஐப் பார்க்கவும்.                                                                                                                                                                                                                                       |
 | `with_v2ray_api`                     | ❌                   | V2Ray API ஆதரவுடன் உருவாக்கு; [V2Ray API](/configuration/experimental/v2ray-api/) ஐப் பார்க்கவும்.                                                                                                                                                                                                                                       |
 | `with_gvisor`                        | ❌                   | gVisor ஆதரவுடன் உருவாக்கு; வழக்கொழிந்த `gvisor` / `mixed` [Tun அடுக்குகளுக்கு](/configuration/inbound/tun/#stack) அவசியம்.                                                                                                                                                                                                               |
+| `with_ebpf`                        | ❌     | Linux அல்லது Android இல் சோதனை eBPF உள்வரும் இணைப்பிற்கான தூய-Go இயக்க நேரத்தை உருவாக்கவும். [eBPF உள்வரும்](/configuration/inbound/ebpf/) பகுதியைப் பார்க்கவும். |
 | `with_tailscale`                     | ✅                   | Tailscale ஆதரவுடன் உருவாக்கு; [Tailscale எண்ட்பாயின்ட்](/configuration/endpoint/tailscale/), [Tailscale DNS சர்வர்](/configuration/dns/server/tailscale/), [Tailscale சான்றிதழ் வழங்குநர்](/configuration/shared/certificate-provider/tailscale/), [Tailcat உள்வரும்](/configuration/inbound/tailcat/), [Tailcat வெளிச்செல்லும்](/configuration/outbound/tailcat/) மற்றும் [DERP சேவை](/configuration/service/derp/) ஐப் பார்க்கவும். |
 | `with_netbird`                       | ✅                   | NetBird ஆதரவுடன் உருவாக்கு; [NetBird எண்ட்பாயின்ட்](/configuration/endpoint/netbird/) மற்றும் [NetBird DNS சர்வர்](/configuration/dns/server/netbird/) ஐப் பார்க்கவும். |
 | `with_naive_outbound`                | ✅                   | NaiveProxy வெளிச்செல்லும் ஆதரவுடன் உருவாக்கு; [NaiveProxy வெளிச்செல்லும்](/configuration/outbound/naive/) ஐப் பார்க்கவும்.                                                                                                                                                                                                                 |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0`               | ✅                   | உருவாக்கம் `-checklinkname=0` இணைப்பி கொடியைப் பயன்படுத்துகிறது என்பதைக் குறிக்கிறது. `badlinkname` உடன் சேர்த்து அவசியம்.                                                                                                                                                                                                                  |
 
 நீங்கள் எதைச் சேர்க்கிறீர்கள் என்பதை முழுமையாக அறியாதவரை இயல்புநிலை உருவாக்கக் குறிச்சொல் பட்டியலை மாற்றுவது பரிந்துரைக்கப்படவில்லை.
+
+### eBPF
+
+`with_ebpf` பில்ட் டேக் Linux மற்றும் Android இல் eBPF உள்வரும் இணைப்பை இயக்குகிறது.
+உட்பொதிக்கப்பட்ட பொருள்கள் sing-ebpf ஆல் வழங்கப்படுகின்றன; சாதாரண பில்ட்களுக்கு cgo,
+Android NDK, clang அல்லது libbpf தேவையில்லை.
+SFL டெஸ்க்டாப் Linux பேக்கேஜிங் பில்ட்கள் `cmd/internal/build_boxdd` வழியாக `with_ebpf` ஐத் தானாகச் சேர்க்கின்றன.
+
+நேட்டிவ் மூலங்கள், பொருள் உருவாக்கம் மற்றும் ABI பராமரிப்பு ஆகியவை
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md) க்குச் சொந்தமானவை.
+பயன்பாட்டுத் தேவைகளுக்கு [கர்னல் தேவைகள்](/manual/misc/ebpf-kernel-requirements/) பகுதியைப் பார்க்கவும்.
 
 ## இணைப்பி கொடிகள் (Linker Flags) [#linker-flags]
 
@@ -91,7 +105,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | கோப்பு                               | விளக்கம்                                                               |
 |--------------------------------------|-----------------------------------------------------------------------|
 | `release/DEFAULT_BUILD_TAGS`         | Linux (பொது கட்டமைப்புகள்), Darwin மற்றும் Android க்கான இயல்புநிலை.    |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Windows க்கான இயல்புநிலை (`with_purego` உள்ளடக்கப்பட்டுள்ளது).          |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Windows `amd64` மற்றும் `arm64`-க்கான இயல்புநிலை (`with_purego` உள்ளடங்கும்). சாதாரண Windows `386` மற்றும் Windows 7 legacy builds-இல் `with_naive_outbound`/`with_purego` சேர்க்கப்படாது, மேலும் அவை `release/DEFAULT_BUILD_TAGS_OTHERS`-ஐப் பயன்படுத்துகின்றன (Windows 7 கூடுதலாக `with_usbip`-ஐயும் நீக்குகிறது). |
 | `release/DEFAULT_BUILD_TAGS_OTHERS`  | பிற இயங்குதளங்களுக்கான இயல்புநிலை (`with_naive_outbound` இல்லை).        |
 | `release/LDFLAGS`                    | தேவையான இணைப்பி கொடிகள் (மேலே பார்க்கவும்).                             |
 

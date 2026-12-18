@@ -4,6 +4,7 @@ title: Tun
 
 <Callout type="info" title="sing-box 1.15.0-এ পরিবর্তন">
 
+- ➕ [auto_redirect_disable_mark_mode](#auto_redirect_disable_mark_mode)
 - ➕ [multi_queue](#multi_queue)
 - ⏳ [stack](#stack)
 
@@ -114,6 +115,7 @@ title: Tun
   "iproute2_table_index": 2022,
   "iproute2_rule_index": 9000,
   "auto_redirect": true,
+  "auto_redirect_disable_mark_mode": false,
   "auto_redirect_input_mark": "0x2023",
   "auto_redirect_output_mark": "0x2024",
   "auto_redirect_reset_mark": "0x2025",
@@ -390,6 +392,20 @@ Android-এ `auto_redirect` সম্পূর্ণ সমর্থিত।
 কোনো অতিরিক্ত কনফিগারেশন ছাড়াই এটি রাউটারে কাজ করবে।
 
 `route.default_mark` ও `[dialOptions].routing_mark`-এর সাথে সাংঘর্ষিক।
+
+#### auto_redirect_disable_mark_mode
+
+<Callout type="info" title="sing-box 1.15.0 থেকে" />
+
+<Callout type="info">
+
+শুধুমাত্র Linux-এ `auto_route` এবং `auto_redirect` সক্রিয় থাকলে সমর্থিত।
+
+</Callout>
+
+`auto_redirect`-এর জন্য সংযোগ মার্ক-ভিত্তিক রাউটিং নিষ্ক্রিয় করুন।
+
+`route_address_set` এবং `route_exclude_address_set`-এর সাথে সাংঘর্ষিক।
 
 #### auto_redirect_input_mark
 

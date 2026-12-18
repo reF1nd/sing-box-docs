@@ -126,16 +126,19 @@ title: Миграция
 - За HTTP/2 копирайте стойността на `stream_receive_window` в `connection_receive_window`, след което намалете `stream_receive_window` наполовина.
 - За QUIC преименувайте `quic_session_receive_window` на `connection_receive_window`.
 
-### Мигриране на разрешените IP адреси на WireGuard [#migrate-wireguard-allowed-ips]
+### Разрешени IP адреси и избор на пиър в WireGuard [#migrate-wireguard-allowed-ips]
 
-От версия sing-box 1.15.0 пиърите на WireGuard се избират чрез
-опцията на етикета [peer](/configuration/endpoint/wireguard/#peer) вместо чрез `allowed_ips`.
+В оригиналния sing-box 1.15.0 пиърите на WireGuard преминават към опцията за етикет
+[peer](/configuration/endpoint/wireguard/#peer) и отбелязват `allowed_ips` като остаряло.
+В разклонението reF1nd **`peers[].allowed_ips` е запазено за постоянно без предупреждение за остаряване** и може да се комбинира с `peers[].tag` в същата крайна точка:
 
-Премахнете `allowed_ips` от пиърите. За да използвате пиъри, различни от първия,
-задайте им `tag` и посочете опцията на етикета `peer`.
+- Съществуващите конфигурации с изрично `allowed_ips` за множество пиъри продължават да работят без миграция.
+- Пропускането на `allowed_ips` за всички пиъри съответства на поведението на оригиналния sing-box 1.15.0 (първият пиър получава `0.0.0.0/0` и `::/0`; останалите пиъри се избират чрез `tag`).
+- При L3 мрежи с множество пиъри и `system: true` (където множество пиъри достигат до услуги, обвързани с адреса на WireGuard интерфейса, със запазен истински изходен тунелен IP адрес) запазете изричното `allowed_ips` за тези пиъри — миграцията към режима с етикети и пропуснато `allowed_ips` от оригиналния sing-box насочва пиърите след първия през потребителски стекове вместо през системния интерфейс.
+- Можете да добавите `tag` директно към пиъри с `allowed_ips` (чийто потребителски стек е само за изходящ трафик) и/или да добавите чисти изходни пиъри само с `tag`, пропускащи `allowed_ips`, в същата крайна точка.
 
-<Tabs items={["Отхвърлено", "Мигрирано"]}>
-<Tab value="Отхвърлено">
+<Tabs items={["Изрични маршрути", "Избор, съвместим с upstream", "Смесена маршрутизация"]}>
+<Tab value="Изрични маршрути">
 
 ```json
 {
@@ -143,14 +146,16 @@ title: Миграция
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -158,7 +163,7 @@ title: Миграция
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -167,7 +172,7 @@ title: Миграция
 ```
 
 </Tab>
-<Tab value="Мигрирано">
+<Tab value="Избор, съвместим с upstream">
 
 ```json
 {
@@ -197,6 +202,60 @@ title: Миграция
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="Смесена маршрутизация">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

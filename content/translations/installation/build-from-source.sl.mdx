@@ -49,6 +49,8 @@ ali
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+V sistemu Windows ukaza `make` in `make install` samodejno pripravita ustrezen `wintun.dll` poleg `sing-box.exe`. Če neposredno zaženete `go build` in omogočite Windows TUN, namestite `wintun.dll` za vašo ciljno arhitekturo (`amd64`, `arm64` ali `386`) v isti imenik kot `sing-box.exe` (na primer z `go run ./cmd/internal/stage_wintun <arch> <output_dir>`).
+
 ## Oznake gradnje [#build-tags]
 
 | Oznaka gradnje                     | Privzeto omogočeno   | Opis                                                                                                                                                                                                                                                                                                                           |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api`                   | ✅     | Gradnja s podporo za Clash API; glejte [Clash API](/configuration/experimental/clash-api/).                                                                                                                                                                                                                                    |
 | `with_v2ray_api`                   | ❌    | Gradnja s podporo za V2Ray API; glejte [V2Ray API](/configuration/experimental/v2ray-api/).                                                                                                                                                                                                                                    |
 | `with_gvisor`                      | ❌    | Gradnja s podporo za gVisor, potrebna za opuščena [sklada TUN](/configuration/inbound/tun/#stack) `gvisor` / `mixed`.                                                                                                                                                                                                          |
+| `with_ebpf`                        | ❌     | Zgradi čisto izvajalno okolje Go za preizkusni dohodni vnos eBPF v sistemu Linux ali Android. Glejte [dohodni vnos eBPF](/configuration/inbound/ebpf/). |
 | `with_tailscale`                   | ✅     | Gradnja s podporo za Tailscale; glejte [končno točko Tailscale](/configuration/endpoint/tailscale/), [strežnik DNS Tailscale](/configuration/dns/server/tailscale/), [ponudnika potrdil Tailscale](/configuration/shared/certificate-provider/tailscale/), [dohodno povezavo Tailcat](/configuration/inbound/tailcat/), [odhodno povezavo Tailcat](/configuration/outbound/tailcat/) in [storitev DERP](/configuration/service/derp/). |
 | `with_netbird`                     | ✅     | Gradnja s podporo za NetBird; glejte [končno točko NetBird](/configuration/endpoint/netbird/) in [strežnik DNS NetBird](/configuration/dns/server/netbird/).                                                                                                                                                                   |
 | `with_naive_outbound`              | ✅     | Gradnja s podporo za odhodno povezavo NaiveProxy; glejte [odhodno povezavo NaiveProxy](/configuration/outbound/naive/).                                                                                                                                                                                                        |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0`             | ✅     | Označuje, da gradnja uporablja zastavico povezovalnika `-checklinkname=0`. Obvezno skupaj z `badlinkname`.                                                                                                                                                                                                                     |
 
 Spreminjanje privzetega seznama oznak gradnje ni priporočeno, razen če natančno veste, kaj dodajate.
+
+### eBPF
+
+Oznaka gradnje `with_ebpf` omogoča dohodni vnos eBPF v sistemih Linux in Android.
+Vdelane objekte zagotavlja sing-ebpf; običajne gradnje ne potrebujejo cgo,
+Android NDK, clang ali libbpf.
+Gradnje paketov SFL za namizni Linux samodejno dodajo `with_ebpf` prek `cmd/internal/build_boxdd`.
+
+Domorodna izvorna koda, ustvarjanje objektov in vzdrževanje ABI spadajo v
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md).
+Za namestitev glejte [Zahteve jedra](/manual/misc/ebpf-kernel-requirements/).
 
 ## Zastavice povezovalnika [#linker-flags]
 
@@ -91,7 +105,7 @@ Privzeti seznami oznak gradnje in zastavice povezovalnika so v skladišču na vo
 | Datoteka | Opis |
 |----------|------|
 | `release/DEFAULT_BUILD_TAGS` | Privzeto za Linux (običajne arhitekture), Darwin in Android. |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Privzeto za Windows (vključuje `with_purego`). |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | Privzeto za Windows `amd64` in `arm64` (vključuje `with_purego`). Običajne gradnje za Windows `386` in starejše gradnje za Windows 7 ne vključujejo `with_naive_outbound`/`with_purego` in uporabljajo `release/DEFAULT_BUILD_TAGS_OTHERS` (Windows 7 dodatno izpusti `with_usbip`). |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | Privzeto za druge platforme (brez `with_naive_outbound`). |
 | `release/LDFLAGS` | Zahtevane zastavice povezovalnika (glejte zgoraj). |
 

@@ -31,13 +31,15 @@ title: NetBird
 
 Oznaka [NetBird krajnje točke](/configuration/endpoint/netbird/).
 
+Aktivni upiti u tijeku s ovog DNS poslužitelja drže zakup aktivnosti `on_demand` na referenciranoj krajnjoj točki, budeći je po potrebi (osim ako je uređaj pauziran) i odgađajući obustavu dok aktivni upiti ne završe.
+
 #### accept_default_resolvers
 
 Koristi poslužitelje naziva bez domena za podudaranje za ostale upite.
 
 #### accept_search_domain
 
-Pri razrješavanju naziva s jednom oznakom redom isprobava svaku domenu pretraživanja.
+Isprobaj svaku domenu za pretraživanje redom pri razrješavanju naziva s jednom oznakom, prateći aktivni lanac domena za pretraživanje koji oglašava NetBird.
 
 ### Primjer [#example]
 

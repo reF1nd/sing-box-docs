@@ -22,6 +22,7 @@ title: Trường Dial
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ➕ [tcp_keep_alive](#tcp_keep_alive)
 - ➕ [tcp_keep_alive_interval](#tcp_keep_alive_interval)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 - ➕ [bind_address_no_port](#bind_address_no_port)
 
 </Callout>
@@ -61,6 +62,8 @@ title: Trường Dial
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
 
   "domain_resolver": "", // hoặc {}
@@ -93,7 +96,7 @@ Bạn có thể bỏ qua dấu mảng JSON `[]` khi nội dung chỉ có một m
 
 Tag của outbound upstream.
 
-Nếu bật, tất cả các trường khác sẽ bị bỏ qua.
+Nếu được bật, các trường dial socket khác sẽ bị bỏ qua. `udp_gso` vẫn áp dụng cho giao vận quic-go riêng của outbound này, các detour UDP `wireguard_dialer` của Tailscale và NetBird, và các socket UDP của Tailcat.
 
 #### bind_interface
 
@@ -204,6 +207,22 @@ Mặc định sử dụng `5m`.
 Khoảng thời gian TCP keep alive.
 
 Mặc định sử dụng `75s`.
+
+#### tcp_keep_alive_count
+
+Số lần thăm dò TCP keep-alive.
+
+Sử dụng giá trị mặc định của hệ thống nếu chưa được thiết lập hoặc đặt thành `0`.
+
+#### udp_gso
+
+Cho phép Generic Segmentation Offload cho các gói UDP gửi đi tới máy chủ từ xa trên outbound này, bao gồm các giao vận QUIC dựa trên quic-go, điểm cuối WireGuard, các socket `wireguard_dialer` của Tailscale và NetBird, và các socket UDP của Tailcat.
+
+Bỏ qua trường này hoặc đặt thành `true` sẽ giữ nguyên chế độ tự động phát hiện. Đặt thành `false` sẽ tắt phân mảnh khi gửi trong khi vẫn giữ việc gửi và nhận UDP theo lô thông thường. Tùy chọn này không điều khiển GRO phía nhận hoặc tùy chọn `gso` của TUN. Các giao thức sử dụng công cụ mạng khác không chịu sự điều khiển của tùy chọn này.
+
+`SING_BOX_DISABLE_GSO=true`, được đọc khi khởi động tiến trình, sẽ tắt GSO trên toàn cục cho sing UDP, quic-go, WireGuard, Tailscale và NetBird. `QUIC_GO_DISABLE_GSO=true` tiếp tục chỉ tắt GSO trong quic-go. `udp_gso: true` không thể ghi đè các lệnh cấm này hoặc các giới hạn của nền tảng.
+
+Khi dùng `detour`, outbound phía trên tạo ra socket UDP thực tế sẽ kiểm soát chính sách GSO của socket đó. Tùy chọn này vẫn có thể tắt giao vận quic-go riêng của outbound hiện tại hoặc detour UDP `wireguard_dialer` của Tailscale/NetBird. Đối với các điểm cuối Tailscale và NetBird, UDP GSO cho kết nối peer trực tiếp chỉ được điều khiển bởi `wireguard_dialer.udp_gso` (không phải các trường Dial cấp cao nhất); Tailcat luôn tạo trực tiếp các socket UDP của mình, nên `udp_gso` cấp cao nhất của nó luôn được áp dụng bất kể `detour`.
 
 #### udp_fragment
 

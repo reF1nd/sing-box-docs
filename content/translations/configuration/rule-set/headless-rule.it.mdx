@@ -24,6 +24,12 @@ title: Regola headless
 
 </Callout>
 
+### domain_match_strategy
+
+Le regole predefinite e logiche in formato sorgente supportano `domain_match_strategy`. Le regole logiche trasmettono la loro strategia alle figlie che non ne specificano una; altrimenti si applica il valore predefinito a livello di route.
+
+Il formato binario attuale dei set di regole non può preservare una strategia esplicita. La compilazione di tali regole restituisce un errore; utilizzare il formato sorgente. Su iOS, queste regole sorgente rimangono in memoria anziché essere convertite in archiviazione mmap.
+
 ### Struttura [#structure]
 
 ```json
@@ -252,7 +258,7 @@ Corrisponde al nome del pacchetto Android tramite espressione regolare.
 
 <Callout type="info">
 
-Supportato solo nei client grafici su Android e piattaforme Apple.
+Supportato solo nei client grafici su piattaforme Android e Apple e nel core Android.
 
 </Callout>
 

@@ -2,9 +2,9 @@
 title: WireGuard
 ---
 
-<Callout type="error" title="Zastarjelo u verziji sing-box 1.11.0">
+<Callout type="error" title="Uklonjeno u verziji sing-box 1.13.0">
 
-Odlazna veza WireGuard je zastarjela i bit će uklonjena u verziji sing-box 1.13.0; provjerite [Migracija](/migration/#migrate-wireguard-outbound-to-endpoint).
+Odlazna konfiguracija WireGuard zastarjela je u verziji sing-box 1.11.0 i uklonjena u verziji sing-box 1.13.0. Umjesto toga koristite [WireGuard krajnju točku](/configuration/endpoint/wireguard/) (gdje su podržane opcije poput `gso`) i provjerite [Migracija](/migration/#migrate-wireguard-outbound-to-endpoint).
 
 </Callout>
 
@@ -90,7 +90,7 @@ Prilagođeni naziv sistemskog sučelja.
 
 <Callout type="error" title="Zastarjelo u verziji sing-box 1.11.0">
 
-GSO se automatski omogućuje kada je dostupan.
+GSO se automatski omogućuje kada je dostupan. Odlazna konfiguracija WireGuard uklonjena je u verziji sing-box 1.13.0; umjesto toga konfigurirajte `gso` na [WireGuard krajnjoj točki](/configuration/endpoint/wireguard/).
 
 </Callout>
 

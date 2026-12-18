@@ -53,6 +53,8 @@ Primjer:
 
 Unaprijed definirani hostovi.
 
+Svaki unos preslikava naziv domene na jednu ili više IP adresa ili na drugi naziv domene (alias).
+
 Primjer:
 
 ```json
@@ -62,7 +64,8 @@ Primjer:
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

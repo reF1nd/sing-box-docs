@@ -15,6 +15,7 @@ title: Snell
 
   "version": 5,
   "psk": "password",
+  "multi_user_authentication": "userkey",
   "users": [
     {
       "name": "sekai",
@@ -35,7 +36,7 @@ title: Snell
   ... // Pole naslouchání
 
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "users": [
     {
       "name": "sekai",
@@ -56,30 +57,35 @@ Podrobnosti viz [Pole naslouchání](/configuration/shared/listen/).
 
 **Povinné**
 
-Verze protokolu Snell, jedna z `5` `6`.
+Verze protokolu Snell, jedna z hodnot `5` `6`.
 
-Verze `5` podporuje obfuskaci HTTP (`obfs_mode`); verze `6` ji nahrazuje
-tvarováním provozu (`mode`) a vyžaduje `psk` o délce 12 až 255 bajtů.
+Verze `5` podporuje obfuskaci HTTP a režim QUIC Proxy Mode. Verze `6` nahrazuje
+obfuskaci tvarováním provozu a vyžaduje klíče PSK o délce 12 až 255 bajtů.
 
-<Callout type="info">
-
-Protože záměrně nepodporujeme režim proxy QUIC ve Snell v5, je drátový protokol v5
-fakticky shodný s v4, a proto není k dispozici samostatný server v4 ani klient v5.
-
-</Callout>
+Pro kompatibilitu se Surge naslouchá příchozí verze `6` také na UDP na portu Snell
+a přijímá starší přenosový formát v5 QUIC Proxy. Standardní provoz UDP verze v6
+nadále používá UDP over TCP.
 
 #### psk
 
-**Povinné**
-
-Předsdílený klíč.
+Povinné v režimu jednoho uživatele a v režimu více uživatelů `userkey`. Musí být vynecháno v
+režimu více uživatelů `psk`.
 
 #### users
 
 Uživatelé Snell.
 
-Pokud je nastaveno, server běží v režimu více uživatelů: každá položka má `name` (volitelné, používá se
-v protokolech) a `userkey` (klíč uživatele).
+S `multi_user_authentication: userkey` musí každý uživatel obsahovat `userkey` a
+nesmí obsahovat `psk`. S `multi_user_authentication: psk` musí každý uživatel
+obsahovat nezávislé `psk` a nesmí obsahovat `userkey`.
+
+#### multi_user_authentication
+
+Režim ověřování více uživatelů, jedna z hodnot `userkey` nebo `psk`. Výchozí hodnota je
+`userkey`. Tato volba je platná pouze tehdy, když je nakonfigurováno `users`.
+
+Režim `psk` podporuje v5 a v6 `default` / `unshaped`. Pro v6 `unsafe-raw` je odmítnut,
+protože protokol tam PSK kryptograficky nepoužívá.
 
 #### obfs_mode
 
@@ -88,6 +94,9 @@ v protokolech) a `userkey` (klíč uživatele).
 Režim obfuskace HTTP, jeden z `none` `http`.
 
 Ve výchozím stavu se používá `none`.
+
+TLS simple-obfs není záměrně podporováno. Pokud je vyžadováno maskování TLS, použijte
+příchozí [ShadowTLS](/configuration/inbound/shadowtls/) před Snellem.
 
 #### mode
 

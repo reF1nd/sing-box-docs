@@ -22,6 +22,7 @@ title: Field Dial
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ➕ [tcp_keep_alive](#tcp_keep_alive)
 - ➕ [tcp_keep_alive_interval](#tcp_keep_alive_interval)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 - ➕ [bind_address_no_port](#bind_address_no_port)
 
 </Callout>
@@ -61,6 +62,8 @@ title: Field Dial
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
 
   "domain_resolver": "", // atau {}
@@ -93,7 +96,7 @@ Anda dapat mengabaikan tanda JSON Array `[]` apabila isinya hanya satu item.
 
 Tag outbound upstream.
 
-Jika diaktifkan, semua field lainnya akan diabaikan.
+Jika diaktifkan, dial field soket lainnya diabaikan. `udp_gso` tetap berlaku untuk transport quic-go milik outbound ini sendiri, detour UDP `wireguard_dialer` Tailscale dan NetBird, serta soket UDP Tailcat.
 
 #### bind_interface
 
@@ -204,6 +207,22 @@ Periode awal TCP keep-alive.
 Interval TCP keep-alive.
 
 `75s` akan digunakan secara default.
+
+#### tcp_keep_alive_count
+
+Jumlah probe keep-alive TCP.
+
+Menggunakan default sistem jika tidak diatur atau diatur ke `0`.
+
+#### udp_gso
+
+Izinkan Generic Segmentation Offload untuk pengiriman UDP ke remote pada outbound ini, termasuk transport QUIC berbasis quic-go, endpoint WireGuard, soket `wireguard_dialer` Tailscale dan NetBird, serta soket UDP Tailcat.
+
+Mengabaikan field ini atau mengaturnya ke `true` mempertahankan deteksi otomatis. Mengaturnya ke `false` menonaktifkan segmentasi pengiriman sambil tetap mempertahankan pengiriman dan penerimaan batch UDP biasa. Ini tidak mengontrol GRO di sisi penerima atau opsi `gso` TUN. Protokol yang menggunakan mesin jaringan lain tidak dikontrol oleh opsi ini.
+
+`SING_BOX_DISABLE_GSO=true`, yang dibaca saat proses dimulai, menonaktifkan GSO secara global untuk sing UDP, quic-go, WireGuard, Tailscale, dan NetBird. `QUIC_GO_DISABLE_GSO=true` tetap menonaktifkan GSO hanya di quic-go. `udp_gso: true` tidak dapat menimpa larangan ini atau batasan platform.
+
+Dengan `detour`, outbound upstream yang membuat soket UDP sebenarnya mengontrol kebijakan GSO-nya. Opsi ini tetap dapat menonaktifkan transport quic-go milik outbound saat ini sendiri atau detour UDP `wireguard_dialer` Tailscale/NetBird. Untuk endpoint Tailscale dan NetBird, UDP GSO peer langsung dikontrol sepenuhnya oleh `wireguard_dialer.udp_gso` (bukan Dial Fields tingkat atas); Tailcat selalu membuat soket UDP-nya secara langsung, sehingga `udp_gso` tingkat atasnya berlaku terlepas dari `detour`.
 
 #### udp_fragment
 

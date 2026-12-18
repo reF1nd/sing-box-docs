@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ Alapértelmezés szerint `false`. Engedélyezze ezt, ha az inboundot az [SSM API
 #### multiplex
 
 Részletekért lásd: [Multiplex](/configuration/shared/multiplex/#inbound).
+
+#### obfs_mode
+
+Simple-obfs obfuszkációs mód TCP-kapcsolatokhoz. A natív UDP-csomagok nincsenek obfuszkálva.
+
+A `http` vagy `tls` értékek egyike, illetve üres a letiltáshoz.
+
+#### obfs_host
+
+Konfigurációs kompatibilitási okokból elfogadott; ennek a mezőnek nincs hatása a bejövőre.
+
+Az álcázó gazdanevet a kliens állítja be. A szerver nem ellenőrzi a HTTP Host vagy a TLS SNI értékét.

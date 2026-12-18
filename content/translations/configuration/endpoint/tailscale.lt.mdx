@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // arba {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // arba {}
 
   ... // Dial laukai
 }
@@ -204,6 +207,10 @@ Ignoruoti koordinavimo serverio pateikiamus DERP regionus.
 
 [Dial laukai](/configuration/shared/dial/), naudojami tiesioginiams ryšiams su kitais mazgais.
 
+`wireguard_dialer.udp_gso` valdo UDP GSO tiesioginių mazgų lizdams (ir `wireguard_dialer.detour` UDP lizdams), nepriklausomai nuo aukščiausio lygio Dial laukų.
+
+`wireguard_dialer.detour` nesuderinamas su `listen_port` ir `relay_server_port`.
+
 #### listen_port
 
 <Callout type="info" title="Nuo sing-box 1.14.0" />
@@ -220,6 +227,18 @@ Prievadas, skirtas klausytis gaunamų perdavimo (relay) ryšių iš kitų Tailsc
 
 Statiniai galiniai taškai, skelbiami perdavimo serveriui.
 
+#### tcp_congestion_control
+
+Pasirenka šio galinio taško vidinio Go TCP steko vietinio siuntėjo perkrovos valdiklį.
+
+Galimos reikšmės: `reno`, `cubic`, `bbr`. Praleidus šį lauką naudojama numatytoji reikšmė – BBR (šiame šakojime). Tuščios reikšmės ir `none` nepalaikomi.
+
+Turi įtakos tik TCP ryšiams, kuriuos užbaigia arba inicijuoja šio galinio taško vidinis Go TCP stekas. Tai neturi įtakos branduolio TCP, L3 lygmenyje persiunčiamam TCP, UDP ar vidiniam QUIC. Abu mazgai gali pasirinkti skirtingus algoritmus. Nustatymas veikia tik šio galinio taško siunčiamus duomenis; pavyzdžiui, kai šis galinis taškas veikia kaip išėjimo mazgas (exit node) arba potinklio maršrutizatorius, jis valdo TCP duomenis, kuriuos jo vidinis stekas siunčia atgal į tailnet mazgus.
+
+Leidžiama naudoti tiek su `system_interface: false`, tiek su `system_interface: true`, tačiau taikoma tik ryšiams, kuriuos apdoroja vidinis Go TCP stekas. Įjungus sistemos sąsają, šis nustatymas nepradeda veikti branduolio TCP.
+
+Algoritmo keitimas negarantuoja didesnio pralaidumo; išbandykite realiame tinklo kelyje.
+
 #### system_interface
 
 Sukurti sistemos TUN sąsają, skirtą Tailscale.
@@ -227,6 +246,22 @@ Sukurti sistemos TUN sąsają, skirtą Tailscale.
 #### system_interface_name
 
 Pasirinktinis TUN sąsajos pavadinimas. Pagal numatytuosius nustatymus naudojama `tailscale` (arba `utun` macOS sistemoje).
+
+#### system_interface_gso
+
+<Callout type="info">
+
+Palaikoma tik Linux sistemoje.
+
+</Callout>
+
+Bando įjungti bendrąjį segmentavimo iškrovimą (GSO) sistemos sąsajai.
+
+Pagal numatytuosius nustatymus įjungta, kai `system_interface` yra `true`. Nustatykite `false`, kad išjungtumėte.
+
+Ši parinktis neturi jokio poveikio, kai `system_interface` yra `false`.
+
+Tai valdo sistemos sąsają. Apie UDP lizdus, naudojamus mazgams pasiekti, žr. `wireguard_dialer.udp_gso` ([Dial laukai](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ Numatytoji reikšmė – `Taildrop`.
 
 Leisti prireikus atjungti galinį tašką.
 
+Aktyvūs išeinantys ryšiai (įskaitant išvestinius `exit_node` žymos parinkties išeinančius ryšius), vykdomos užklausos iš šį galinį tašką nurodančio [Tailscale DNS serverio](/configuration/dns/server/tailscale/) ir vykdomos užklausos iš [Tailscale sertifikatų tiekėjo](/configuration/shared/certificate-provider/tailscale/) palaiko aktyvumą pagal poreikį (`on_demand`) ir atideda pristabdymą, kol galinis taškas tampa neveiklus. `ssh_server` ir `taildrop_directory` būdami neveiklūs nelaiko nuolatinių nuomų (leases).
+
+#### inner_domain_resolver
+
+Nustato DNS sprendiklį, naudojamą per Tailscale tunelį einančių ryšių paskirties domenų vardams spręsti.
+
+Jis taip pat naudojamas dar neišspręstų paskirties domenų vardams nustatyti, kai šis galinis taškas pasirenkamas L3 persiuntimui.
+
+Ši parinktis naudoja tą patį formatą kaip [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kai nenustatyta, taikomos esamos DNS maršrutizavimo taisyklės ir numatytasis DNS.
+
+Ši parinktis neturi įtakos valdymo plokštumos adreso sprendimui – jam toliau naudojamas `domain_resolver` iš Dial laukų.
+
 ### Dial laukai [#dial-fields]
 
 <Callout type="info">
 
-Tailscale galinių taškų Dial laukai valdo tik tai, kaip jungiamasi prie valdymo plokštumos (control plane), ir neturi nieko bendro su faktiniais ryšiais.
+Dial laukai Tailscale galiniuose taškuose valdo tik tai, kaip jungiamasi prie valdymo plokštumos, ir neturi nieko bendro su tikraisiais ryšiais. Tiesioginiai mazgų UDP ryšiai (įskaitant `udp_gso`) konfigūruojami per [wireguard_dialer](#wireguard_dialer).
 
 </Callout>
 

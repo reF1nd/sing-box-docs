@@ -4,7 +4,15 @@ title: Clash API
 
 <Callout type="info" title="Thay đổi trong sing-box 1.15.0">
 
+- ➕ [external_ui_update_interval](#external_ui_update_interval)
 - ⚠️ [external_ui_download_detour](#external_ui_download_detour)
+
+</Callout>
+
+<Callout type="info" title="Thay đổi trong sing-box 1.14.0">
+
+- ➕ [external_ui_http_client](#external_ui_http_client)
+- ⏳ [external_ui_download_detour](#external_ui_download_detour)
 
 </Callout>
 
@@ -35,7 +43,8 @@ title: Clash API
   "external_controller": "127.0.0.1:9090",
   "external_ui": "",
   "external_ui_download_url": "",
-  "external_ui_download_detour": "", // hoặc {}
+  "external_ui_http_client": "", // hoặc {}
+  "external_ui_update_interval": "",
   "secret": "",
   "default_mode": "",
   "access_control_allow_origin": [],
@@ -43,6 +52,7 @@ title: Clash API
 
   // Không còn khuyến nghị sử dụng
 
+  "external_ui_download_detour": "", // hoặc {}
   "store_mode": false,
   "store_selected": false,
   "store_fakeip": false,
@@ -70,9 +80,10 @@ title: Clash API
 
 ```json
 {
-  "external_controller": "0.0.0.0:9090",
-  "external_ui": "dashboard"
-  // "external_ui_download_detour": "direct"
+  "external_controller": "127.0.0.1:9090",
+  "external_ui": "dashboard",
+  "external_ui_http_client": "my-http-client",
+  "secret": "replace-with-a-long-secret"
 }
 ```
 
@@ -82,6 +93,14 @@ title: Clash API
 <Callout type="info">
 
 Bạn có thể bỏ qua dấu mảng JSON `[]` khi nội dung chỉ có một mục.
+
+</Callout>
+
+<Callout type="info" title="API khả năng quan sát">
+
+Khi [khả năng quan sát thử nghiệm](/configuration/experimental/observability/) được bật, HTTP API
+`/observability/v1` chuyên dụng của nó sẽ được gắn vào trình điều khiển này và được bảo vệ bằng
+cùng một `secret`.
 
 </Callout>
 
@@ -103,7 +122,34 @@ URL tải xuống tệp ZIP cho giao diện người dùng bên ngoài, sẽ đ�
 
 Mặc định sử dụng `https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip` nếu để trống.
 
+#### external_ui_http_client
+
+<Callout type="info" title="Kể từ sing-box 1.14.0" />
+
+Máy khách HTTP để tải xuống giao diện người dùng bên ngoài.
+
+Xem [Trường máy khách HTTP](/configuration/shared/http-client/) để biết chi tiết.
+
+Nếu để trống, máy khách HTTP mặc định sẽ được sử dụng: máy khách được chọn bởi
+[`route.default_http_client`](/configuration/route/#default_http_client), hoặc mục `http_clients` cấp cao nhất đầu tiên nếu không chỉ định thẻ mặc định.
+
+Khi bật tải xuống giao diện người dùng bên ngoài, cấu hình máy khách sẽ được xác thực khi khởi động, ngay cả khi các tệp giao diện đã tồn tại.
+Trường này không thể kết hợp với `external_ui_download_detour`.
+
+<Callout type="error" title="Mặc định ngầm định ngừng hỗ trợ trong sing-box 1.14.0">
+
+Nếu không cấu hình cả máy khách lẫn detour tải xuống cũ, việc tải xuống sẽ chuyển về máy khách HTTP ngầm định sử dụng đầu ra mặc định.
+Cơ chế dự phòng này ngừng hỗ trợ trong sing-box 1.14.0 và sẽ bị xóa trong sing-box 1.16.0. Hãy định nghĩa `http_clients` hoặc cấu hình trường này tường minh.
+
+</Callout>
+
 #### external_ui_download_detour
+
+<Callout type="error" title="Ngừng hỗ trợ trong sing-box 1.14.0">
+
+`external_ui_download_detour` ngừng hỗ trợ trong sing-box 1.14.0 và sẽ bị xóa trong sing-box 1.16.0; hãy sử dụng `external_ui_http_client` thay thế.
+
+</Callout>
 
 <Callout type="info" title="Thay đổi trong sing-box 1.15.0">
 
@@ -113,7 +159,15 @@ Mặc định sử dụng `https://github.com/MetaCubeX/Yacd-meta/archive/gh-pag
 
 Tag của outbound dùng để tải xuống giao diện người dùng bên ngoài.
 
-Outbound mặc định sẽ được sử dụng nếu để trống.
+#### external_ui_update_interval
+
+<Callout type="info" title="Kể từ sing-box 1.15.0" />
+
+Khoảng thời gian cập nhật cho giao diện người dùng bên ngoài. Mặc định bị tắt (bỏ qua trường này hoặc đặt thành `0` / `0s` để tắt tự động cập nhật).
+
+Khoảng thời gian tối thiểu là một giờ.
+
+Khi `cache_file.enabled` được bật, việc thay đổi `external_ui_download_url` sẽ khiến giao diện người dùng bên ngoài được tải xuống lại.
 
 #### secret
 

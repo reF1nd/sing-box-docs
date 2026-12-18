@@ -29,7 +29,7 @@ When a rule matches an action that requires more connection data than available,
 
 #### reject
 
-Reject with TCP RST / ICMP unreachable.
+Reject with TCP RST / ICMP unreachable. Static TC `drop` rules compiled by the [eBPF inbound](/configuration/inbound/ebpf/#static-pre-match) drop packets silently without generating TCP RST or ICMP errors.
 
 See [reject](/configuration/route/rule_action/#reject) for details.
 
@@ -53,8 +53,13 @@ Supported targets:
 L3 forwarding also applies when no rule matches and the default outbound is a supported
 target; for outbound groups, the currently selected outbound is used.
 
-FakeIP destinations require a `resolve` action performed in pre-match,
-otherwise connections will be rejected.
+For unresolved domain destinations restored from FakeIP or overridden by
+protocol sniffing, the selected outbound's domain resolver is used: WireGuard,
+Tailscale, OpenConnect, OpenVPN, MASQUE, IKEv2, and SSTP use `inner_domain_resolver`,
+NetBird uses its native flow lookup backed by `inner_domain_resolver`, while Direct and Bridge use
+`domain_resolver`. An earlier `resolve` action without `route_only` takes precedence and can override
+this behavior. Traffic targeting an endpoint's own active local tunnel address is handled locally
+rather than looped back into L3 forwarding (except NetBird's DNS forwarder, which continues through the NetBird device stack).
 
 See [route](/configuration/route/rule_action/#route) for details.
 
@@ -74,14 +79,16 @@ See [sniff](/configuration/route/rule_action/#sniff) for details.
 
 <Callout type="info">
 
-Only supported on Linux with `auto_redirect` enabled.
+Linux TUN supports kernel bypass with `auto_redirect` enabled.
+The [eBPF inbound](/configuration/inbound/ebpf/) on Linux and Android can
+also apply a limited set of static bypass rules before interception (compiled at startup and recompiled dynamically on rule or rule-set updates in this fork).
 
 </Callout>
 
 Bypass sing-box and connect directly at kernel level.
 
-If `outbound` is not specified, the rule only matches in pre-match from auto redirect,
-and will be skipped in other contexts.
+Without `outbound`, a rule applies only during auto redirect pre-match or
+when the eBPF inbound can install it in the kernel.
 
 For all other contexts, bypass with `outbound` behaves like `route` action.
 

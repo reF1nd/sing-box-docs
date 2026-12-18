@@ -31,13 +31,15 @@ title: NetBird
 
 [NetBird endpoint’inin](/configuration/endpoint/netbird/) etiketi.
 
+Bu DNS sunucusundan gelen işlenmekte olan sorgular, başvurulan uç noktada bir `on_demand` etkinlik kirası (lease) tutar; gerektiğinde uç noktayı uyandırır (cihaz duraklatılmamışsa) ve etkin sorgular bitene kadar askıya almayı erteler.
+
 #### accept_default_resolvers
 
 Diğer sorgular için eşleşme alan adı bulunmayan ad sunucularını kullanır.
 
 #### accept_search_domain
 
-Tek etiketli bir adı çözümlerken arama alan adlarını sırayla dener.
+Tek etiketli bir adı çözümlerken, NetBird tarafından duyurulan etkin arama alan adı zincirini izleyerek her arama alan adını sırayla deneyin.
 
 ### Örnek [#example]
 

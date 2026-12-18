@@ -4,6 +4,7 @@ title: Tun
 
 <Callout type="info" title="Thay đổi trong sing-box 1.15.0">
 
+- ➕ [auto_redirect_disable_mark_mode](#auto_redirect_disable_mark_mode)
 - ➕ [multi_queue](#multi_queue)
 - ⏳ [stack](#stack)
 
@@ -114,6 +115,7 @@ Chỉ hỗ trợ trên Linux, Windows và macOS.
   "iproute2_table_index": 2022,
   "iproute2_rule_index": 9000,
   "auto_redirect": true,
+  "auto_redirect_disable_mark_mode": false,
   "auto_redirect_input_mark": "0x2023",
   "auto_redirect_output_mark": "0x2024",
   "auto_redirect_reset_mark": "0x2025",
@@ -395,6 +397,20 @@ vào bảng fw4 của OpenWrt, nghĩa là
 nó sẽ hoạt động trên bộ định tuyến mà không cần thêm cấu hình nào.
 
 Xung đột với `route.default_mark` và `[dialOptions].routing_mark`.
+
+#### auto_redirect_disable_mark_mode
+
+<Callout type="info" title="Kể từ sing-box 1.15.0" />
+
+<Callout type="info">
+
+Chỉ hỗ trợ trên Linux khi đã bật `auto_route` và `auto_redirect`.
+
+</Callout>
+
+Tắt định tuyến dựa trên dấu kết nối (connection mark) cho `auto_redirect`.
+
+Xung đột với `route_address_set` và `route_exclude_address_set`.
 
 #### auto_redirect_input_mark
 

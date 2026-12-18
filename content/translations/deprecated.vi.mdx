@@ -37,10 +37,12 @@ Hãy dùng `connection_receive_window` thay thế, xem [Di chuyển](/migration/
 
 #### Tùy chọn `allowed_ips` của peer WireGuard
 
-Tùy chọn `allowed_ips` trong các peer của điểm cuối WireGuard đã ngừng hỗ trợ,
-xem [Di chuyển](/migration/#migrate-wireguard-allowed-ips).
+<Callout type="info" title="Được giữ lại trong nhánh reF1nd">
 
-Trường cũ sẽ bị xóa trong sing-box 1.17.0.
+sing-box 1.15.0 ở nhánh gốc đã ngừng hỗ trợ `peers[].allowed_ips` trong các điểm cuối WireGuard để xóa bỏ trong 1.17.0.
+Nhánh reF1nd giữ lại vĩnh viễn `peers[].allowed_ips` (mà không có cảnh báo ngừng hỗ trợ) và cho phép kết hợp nó với `peers[].tag`; xem [Địa chỉ IP được phép của WireGuard và lựa chọn nút ngang hàng](/migration/#migrate-wireguard-allowed-ips).
+
+</Callout>
 
 ## 1.14.10
 

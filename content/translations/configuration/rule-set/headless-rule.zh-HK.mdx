@@ -24,6 +24,12 @@ title: 無頭規則
 
 </Callout>
 
+### domain_match_strategy
+
+來源格式的預設規則與邏輯規則支援 `domain_match_strategy`。邏輯規則會將其策略傳遞給未指定策略的子規則；否則套用路由層級的預設值。
+
+目前的二進位規則集格式無法保留顯式策略。編譯此類規則會傳回錯誤；請改用來源格式。在 iOS 上，這些來源規則會保留在記憶體中，而不會轉換為 mmap 儲存空間。
+
 ### 結構
 
 ```json
@@ -246,7 +252,7 @@ DNS 查詢類型。值可以是整數或類型名稱字串。
 
 <Callout type="info">
 
-只支援 Android 與 Apple 平台上的圖形用戶端。
+僅於 Android 及 Apple 平台的圖形用戶端和 Android 核心中支援。
 
 </Callout>
 

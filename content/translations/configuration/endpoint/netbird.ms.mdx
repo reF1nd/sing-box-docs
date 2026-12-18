@@ -22,10 +22,13 @@ title: NetBird
   "relay_dialer": {},
   "wireguard_dialer": {},
   "listen_port": 0,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
   "name": "",
   "mtu": 1280,
   "on_demand": false,
+  "inner_domain_resolver": "", // atau {}
 
   ... // UDP NAT Fields
   ... // Dial Fields
@@ -91,6 +94,8 @@ Nod keluar yang digunakan secara automatik oleh pelayan pengurusan ialah pilihan
 
 [Medan Dail](/configuration/shared/dial/) yang digunakan untuk sambungan terus ke rakan lain.
 
+`wireguard_dialer.udp_gso` mengawal UDP GSO untuk soket rakan terus (dan soket UDP `wireguard_dialer.detour`), bebas daripada Dial Fields peringkat atas.
+
 #### listen_port
 
 Port UDP untuk didengar.
@@ -99,11 +104,39 @@ Port dipilih secara automatik secara lalai.
 
 Bercanggah dengan `wireguard_dialer.detour`.
 
+#### tcp_congestion_control
+
+Memilih pengawal kesesakan bagi penghantar setempat dalam tindanan Go TCP dalaman titik akhir ini (termasuk outbound terbitan `exit_node`).
+
+Nilai tersedia: `reno`, `cubic`, `bbr`. Mengabaikan medan ini akan menggunakan lalai, iaitu BBR (dalam fork ini). Nilai kosong dan `none` tidak disokong.
+
+Hanya menjejaskan sambungan TCP yang ditamatkan atau dimulakan oleh tindanan Go TCP dalaman titik akhir ini. Ia tidak menjejaskan TCP kernel, TCP yang dimajukan pada L3, UDP, atau QUIC dalaman. Rakan kongsi boleh memilih algoritma yang berbeza.
+
+Dibenarkan dengan sama ada `system: false` atau `system: true`, tetapi hanya terpakai kepada sambungan yang dikendalikan oleh tindanan Go TCP dalaman. Mendayakan antara muka sistem tidak menjadikan tetapan ini menjejaskan TCP kernel.
+
 #### system
 
 Gunakan antara muka sistem.
 
 Memerlukan keistimewaan dan tidak boleh bercanggah dengan antara muka sistem sedia ada.
+
+Trafik yang menyasarkan alamat terowong setempat aktif milik titik akhir itu sendiri dikendalikan secara setempat (melalui aliran gelung balik/hos) dan bukannya dihantar semula melalui terowong, serta pemilikan dibatalkan apabila luar talian atau digantung. Alamat dan port TCP/UDP pemaju DNS NetBird diteruskan melalui tindanan peranti NetBird dan tidak dirampas oleh akses kendiri setempat biasa. Perkaitan UDP tidak bersambung jauh tidak boleh menulis semula ke alamat terowong setempat biasa (kecuali pemaju DNS NetBird), dan akses kendiri setempat terus tidak memegang pajakan aktiviti jauh yang melahu.
+
+#### gso
+
+<Callout type="info">
+
+Hanya disokong pada Linux.
+
+</Callout>
+
+Cuba mendayakan pemunggahan segmentasi generik untuk antara muka sistem.
+
+Didayakan secara lalai apabila `system` ialah `true`. Tetapkan kepada `false` untuk melumpuhkan.
+
+Pilihan ini tidak mempunyai kesan apabila `system` ialah `false`.
+
+Ini mengawal antara muka sistem. Untuk soket UDP yang digunakan bagi mencapai rakan kongsi, lihat `wireguard_dialer.udp_gso` ([Dial Fields](/configuration/shared/dial/#udp_gso)).
 
 #### name
 
@@ -121,6 +154,20 @@ MTU terowong.
 
 Benarkan titik akhir diputuskan sambungannya apabila perlu.
 
+Sambungan outbound aktif (termasuk outbound pilihan tag `exit_node` terbitan), pertanyaan dalam penerbangan daripada [pelayan DNS NetBird](/configuration/dns/server/netbird/) yang merujuk titik akhir ini, dan trafik paket aktif menangguhkan penggantungan sehingga melahu; jeda peranti tidak memaksa bangun.
+
+#### inner_domain_resolver
+
+Tetapkan penyelesai DNS yang digunakan untuk menyelesaikan nama domain destinasi bagi sambungan yang melalui terowong NetBird.
+
+Ia juga digunakan oleh carian aliran asli NetBird apabila menyelesaikan destinasi domain yang belum diselesaikan untuk pemajuan L3 (tindakan `resolve` terdahulu tanpa `route_only` masih diutamakan).
+
+Pilihan ini menggunakan format yang sama seperti [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Apabila tidak ditetapkan, peraturan penghalaan DNS sedia ada dan DNS lalai terpakai.
+
+Pilihan ini tidak menjejaskan penyelesaian alamat pengurusan/satah kawalan (yang terus menggunakan `domain_resolver` daripada medan dail) atau permintaan DNS yang tiba daripada rakan kongsi.
+
 ### Medan UDP NAT [#udp-nat-fields]
 
 Lihat [Medan UDP NAT](/configuration/shared/udp-nat/) untuk butiran.
@@ -129,7 +176,7 @@ Lihat [Medan UDP NAT](/configuration/shared/udp-nat/) untuk butiran.
 
 <Callout type="info">
 
-Medan Dail dalam titik akhir NetBird hanya mengawal cara ia menyambung ke satah kawalan.
+Medan Dail (Dial Fields) dalam titik hujung NetBird mengawal cara ia bersambung ke satah kawalan, dan `domain_resolver` peringkat atasnya turut diwarisi oleh `relay_dialer` dan `wireguard_dialer` melainkan pendail bersarang tersebut menetapkan `domain_resolver` mereka sendiri. Sambungan UDP rakan terus (termasuk `udp_gso`) dikonfigurasikan melalui [wireguard_dialer](#wireguard_dialer), dan sambungan geganti melalui [relay_dialer](#relay_dialer). Soket lapisan bawah yang disokong secara automatik menyertai pintasan kendiri eBPF.
 
 </Callout>
 

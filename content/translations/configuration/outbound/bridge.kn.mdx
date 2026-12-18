@@ -28,7 +28,8 @@ title: Bridge
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -69,3 +70,11 @@ Linux ನಲ್ಲಿ ಮಾತ್ರ ಬೆಂಬಲಿತವಾಗಿದೆ.
 Linux iproute2 ನಿಯಮ ಪ್ರಾರಂಭ ಸೂಚ್ಯಂಕ.
 
 ಡೀಫಾಲ್ಟ್ ಆಗಿ `100` ಬಳಸಲಾಗುತ್ತದೆ.
+
+#### domain_resolver
+
+ಈ ಔಟ್‌ಬೌಂಡ್ ಅನ್ನು L3 ಫಾರ್ವರ್ಡಿಂಗ್‌ಗಾಗಿ ಆಯ್ಕೆಮಾಡಿದಾಗ ಇನ್ನೂ ರಿಸಾಲ್ವ್ ಆಗದ ಡೊಮೇನ್ ಗಮ್ಯಸ್ಥಾನಗಳನ್ನು ರಿಸಾಲ್ವ್ ಮಾಡಲು ಬಳಸುವ ಡೊಮೇನ್ ರಿಸಾಲ್ವರ್ ಅನ್ನು ಹೊಂದಿಸಿ.
+
+ಈ ಆಯ್ಕೆಯು [domain_resolver](/configuration/shared/dial/#domain_resolver) ನಂತೆಯೇ ಅದೇ ಸ್ವರೂಪವನ್ನು ಬಳಸುತ್ತದೆ.
+
+ಹೊಂದಿಸದಿದ್ದಾಗ, ಪೂರ್ವನಿಯೋಜಿತ DNS ಅನ್ನು ಬಳಸಲಾಗುತ್ತದೆ.

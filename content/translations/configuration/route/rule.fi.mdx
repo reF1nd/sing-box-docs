@@ -100,6 +100,7 @@ title: Reitityssääntö
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Reitityssääntö
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Reitityssääntö
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ Täsmää verkkotunnukseen avainsanan avulla.
 #### domain_regex
 
 Täsmää verkkotunnukseen säännöllisen lausekkeen avulla.
+
+#### domain_match_strategy
+
+Valitsee, mihin isäntänimeen tämän säännön verkkotunnusehdot (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` ja `preferred_by`-verkkotunnustäsmäys) täsmäävät. Loogiset säännöt välittävät strategiansa alisäännöille, jotka eivät määritä omaa strategiaa.
+
+Käytettävissä olevat arvot:
+
+- `as_is` (oletus): peri [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (tai ylemmän loogisen säännön strategia).
+- `prefer_sniffhost`: suosi tunnistettua (sniffattua) isäntänimeä ja palaa alkuperäiseen kohdeverkkotunnukseen.
+- `prefer_fqdn`: suosi alkuperäistä kohdeverkkotunnusta ja palaa tunnistettuun (sniffattuun) isäntänimeen.
+- `fqdn_only`: täsmää vain alkuperäiseen kohdeverkkotunnukseen.
+- `sniffhost_only`: täsmää vain tunnistettuun (sniffattuun) isäntänimeen.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Täsmää Clash-tilaan.
 
 <Callout type="info">
 
-Tuettu vain Androidin ja Apple-alustojen graafisissa asiakasohjelmissa.
+Tuettu vain Android- ja Apple-alustojen graafisissa asiakasohjelmissa sekä Android-ytimessä.
 
 </Callout>
 

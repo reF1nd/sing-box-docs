@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // eller {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // eller {}
 
   ... // Dial-felter
 }
@@ -204,6 +207,10 @@ Ignorer de DERP-regioner, som koordineringsserveren leverer.
 
 [Dial-felter](/configuration/shared/dial/), der bruges til direkte forbindelser til andre noder.
 
+`wireguard_dialer.udp_gso` styrer UDP GSO for direkte peer-sockets (og `wireguard_dialer.detour` UDP-sockets), uafhængigt af Dial-felter på øverste niveau.
+
+`wireguard_dialer.detour` er i konflikt med `listen_port` og `relay_server_port`.
+
 #### listen_port
 
 <Callout type="info" title="Siden sing-box 1.14.0" />
@@ -220,6 +227,18 @@ Porten, der lyttes på til indgående relæforbindelser fra andre Tailscale-node
 
 Statiske slutpunkter, som skal annonceres for relæserveren.
 
+#### tcp_congestion_control
+
+Vælger overbelastningskontrol for den lokale afsender i dette slutpunkts interne Go TCP-stak.
+
+Tilgængelige værdier: `reno`, `cubic`, `bbr`. Hvis feltet udelades, bruges standardværdien BBR (i denne fork). Tomme værdier og `none` understøttes ikke.
+
+Påvirker kun TCP-forbindelser, der termineres eller initieres af dette slutpunkts interne Go TCP-stak. Det påvirker ikke kerne-TCP, TCP videresendt på L3, UDP eller indre QUIC. Peers kan vælge forskellige algoritmer. Indstillingen påvirker kun data, der sendes af dette slutpunkt; når dette slutpunkt f.eks. fungerer som en exit node eller subnet-router, styrer den TCP-data, der sendes af dets interne stak tilbage til tailnet-peers.
+
+Tilladt med både `system_interface: false` og `system_interface: true`, men gælder kun for forbindelser, der håndteres af den interne Go TCP-stak. Aktivering af systemgrænsefladen får ikke denne indstilling til at påvirke kerne-TCP.
+
+Ændring af algoritme garanterer ikke højere gennemstrømning; test på den faktiske netværkssti.
+
 #### system_interface
 
 Opret en TUN-systemgrænseflade til Tailscale.
@@ -227,6 +246,22 @@ Opret en TUN-systemgrænseflade til Tailscale.
 #### system_interface_name
 
 Tilpasset TUN-grænsefladenavn. Som standard bruges `tailscale` (eller `utun` på macOS).
+
+#### system_interface_gso
+
+<Callout type="info">
+
+Understøttes kun på Linux.
+
+</Callout>
+
+Forsøg at aktivere generisk segmenteringsaflastning (generic segmentation offload) for systemgrænsefladen.
+
+Aktiveret som standard, når `system_interface` er `true`. Sæt til `false` for at deaktivere.
+
+Denne indstilling har ingen effekt, når `system_interface` er `false`.
+
+Dette styrer systemgrænsefladen. For de UDP-sockets, der bruges til at nå peers, se `wireguard_dialer.udp_gso` ([Dial-felter](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ Relative stier opløses i forhold til arbejdsmappen ligesom [state_directory](#s
 
 Tillad, at slutpunktet afbrydes, når det er nødvendigt.
 
+Aktive udgående forbindelser (herunder afledte udgående via tag-indstillingen `exit_node`), igangværende forespørgsler fra en [Tailscale DNS-server](/configuration/dns/server/tailscale/), der refererer til dette slutpunkt, og igangværende anmodninger fra en [Tailscale-certifikatudbyder](/configuration/shared/certificate-provider/tailscale/) holder on-demand-aktiviteten i gang og udskyder suspendering, indtil slutpunktet er inaktivt. `ssh_server` og `taildrop_directory` holder ikke permanente leases, mens de er inaktive.
+
+#### inner_domain_resolver
+
+Angiv den DNS-resolver, der bruges til at opslå destinationsdomænenavne for forbindelser, der passerer gennem Tailscale-tunnelen.
+
+Den bruges også til at opslå ikke-opslåede domænedestinationer, når dette slutpunkt vælges til L3-videresendelse.
+
+Denne indstilling bruger samme format som [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Når den ikke er angivet, gælder de eksisterende DNS-routingregler og standard-DNS.
+
+Denne indstilling påvirker ikke opslag af kontrolplanets adresse, som fortsat bruger `domain_resolver` fra dial-felterne.
+
 ### Dial-felter [#dial-fields]
 
 <Callout type="info">
 
-Dial-felter i Tailscale-slutpunkter styrer kun, hvordan der oprettes forbindelse til kontrolplanet, og har intet med de faktiske forbindelser at gøre.
+Dial-felter i Tailscale-slutpunkter styrer kun, hvordan de forbinder til kontrolplanet, og har intet at gøre med faktiske forbindelser. Direkte UDP-forbindelser til peers (herunder `udp_gso`) konfigureres via [wireguard_dialer](#wireguard_dialer).
 
 </Callout>
 

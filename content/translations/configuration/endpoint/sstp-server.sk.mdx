@@ -38,7 +38,10 @@ Koncový bod `sstp-server` je server [SSTP](https://learn.microsoft.com/en-us/op
   "dns": [],
   "search_domains": [],
   "wins": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // alebo {}
   "name": "",
   "mtu": 1500,
 
@@ -61,6 +64,8 @@ Podrobnosti pozrite v [Poliach počúvania](/configuration/shared/listen/).
 Konfigurácia TLS, pozrite [TLS](/configuration/shared/tls/#inbound).
 
 EAP-TLS a PEAP používajú rovnaký serverový certifikát ako SSTP.
+
+Keď sa koncový bod `sstp-server` načíta z dynamického [Poskytovateľa](/configuration/provider/) (`remote` alebo `local`), vložené objekty `tls.certificate_provider` nie sú podporované; namiesto toho uveďte značku zdieľaného `certificate_provider` (rovnaké obmedzenie platí aj pre `ikev2-server`).
 
 #### address
 
@@ -118,11 +123,47 @@ Vyhľadávacie domény DNS poskytované klientom.
 
 Adresy IPv4 serverov služby Windows Internet Name Service (WINS) poskytované klientom.
 
+#### tcp_congestion_control
+
+Vyberie algoritmus riadenia preťaženia pre lokálneho odosielateľa v internom Go TCP zásobníku tohto koncového bodu.
+
+Dostupné hodnoty: `reno`, `cubic`, `bbr`. Vynechanie poľa použije predvolenú hodnotu BBR (v tomto forku). Prázdne hodnoty a `none` nie sú podporované.
+
+Ovplyvňuje iba pripojenia TCP ukončené alebo iniciované interným Go TCP zásobníkom tohto koncového bodu. Neovplyvňuje TCP jadra, TCP preposielaný na vrstve L3, UDP ani vnútorný QUIC. Náprotivky môžu zvoliť rôzne algoritmy; napríklad na riadenie sťahovaných dát TCP, ktoré jeho interný zásobník odosiela klientovi, nakonfigurujte toto pole na serveri.
+
+Povolené pre `system: false` aj `system: true`, no vzťahuje sa iba na pripojenia spracúvané interným Go TCP zásobníkom. Zapnutie systémového rozhrania nespôsobí, že by toto nastavenie ovplyvňovalo TCP jadra.
+
+Zmena algoritmu nezaručuje vyššiu priepustnosť; otestujte to na skutočnej sieťovej trase.
+
 #### system
 
 Použije systémové rozhranie.
 
 Vyžaduje oprávnenia a nesmie kolidovať s existujúcimi systémovými rozhraniami.
+
+#### gso
+
+<Callout type="info">
+
+Podporované iba v Linuxe.
+
+</Callout>
+
+Pokúsi sa zapnúť generické odľahčenie segmentácie (generic segmentation offload) pre systémové rozhranie.
+
+Predvolene zapnuté, keď je `system` nastavené na `true`. Nastavením na `false` sa vypne.
+
+Táto možnosť nemá žiadny účinok, keď je `system` nastavené na `false`.
+
+#### inner_domain_resolver
+
+Nastaví DNS resolver používaný pre cieľové názvy domén, keď je tento koncový bod vybraný ako odchádzajúce pripojenie. Vzťahuje sa na TCP a UDP.
+
+Používa sa tiež na preklad nepreložených doménových cieľov, keď je tento koncový bod vybraný na preposielanie na vrstve L3.
+
+Táto možnosť používa rovnaký formát ako [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Ak nie je nastavená, použijú sa existujúce pravidlá smerovania DNS a predvolené DNS. Cieľové IP adresy nevyžadujú preklad domén.
 
 #### name
 
@@ -139,3 +180,11 @@ Predvolene sa používa `1500`.
 ### Polia UDP NAT [#udp-nat-fields]
 
 Podrobnosti pozrite v [Poliach UDP NAT](/configuration/shared/udp-nat/).
+
+## Smerovanie (`preferred_by`)
+
+Keď naň odkazuje pravidlo smerovania [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Zhoduje sa s IP adresami aktuálne pridelenými pripojeným online klientom.
+- Po zatvorení tunela klienta zhody vymaže.
+- Nezhoduje sa s názvami domén.

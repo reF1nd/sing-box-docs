@@ -12,6 +12,7 @@ title: Field Listen
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Field Listen
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ Interval TCP keep-alive.
 
 `75s` akan digunakan secara default.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="Sejak sing-box 1.13.0" />
+
+Jumlah probe keep-alive TCP.
+
+Menggunakan default sistem jika tidak diatur atau diatur ke `0`.
+
+#### udp_gso
+
+Izinkan Generic Segmentation Offload untuk balasan UDP ke klien pada masuk ini, termasuk transport QUIC berbasis quic-go.
+
+Tidak menyertakan field ini atau mengaturnya ke `true` akan mempertahankan deteksi otomatis. Mengaturnya ke `false` menonaktifkan segmentasi pengiriman sambil mempertahankan pengiriman dan penerimaan batch UDP biasa.
+Opsi ini tidak mengontrol GRO di sisi penerima atau opsi `gso` TUN. Protokol yang menggunakan mesin jaringan lain tidak dikontrol oleh opsi ini.
+
+`SING_BOX_DISABLE_GSO=true`, yang dibaca saat proses dimulai, menonaktifkan GSO secara global untuk sing UDP, quic-go, WireGuard, Tailscale, dan NetBird.
+`QUIC_GO_DISABLE_GSO=true` tetap menonaktifkan GSO hanya di quic-go. `udp_gso: true` tidak dapat mengesampingkan larangan ini atau batasan platform.
+
 #### udp_fragment
 
 Mengaktifkan fragmentasi UDP.
@@ -222,3 +243,11 @@ alamat paket asli akan dikirim dalam respons alih-alih domain yang dipetakan.
 
 Opsi ini digunakan untuk kompatibilitas dengan klien yang
 tidak mendukung penerimaan paket UDP dengan alamat domain, seperti Surge.
+
+#### proxy_protocol
+
+Urai [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) di header koneksi.
+
+#### proxy_protocol_accept_no_header
+
+Terima koneksi tanpa header Proxy Protocol.

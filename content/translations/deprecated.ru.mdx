@@ -37,10 +37,12 @@ title: Список устаревших функций
 
 #### Параметр узлов WireGuard `allowed_ips` [#wireguard-allowed_ips-peer-option]
 
-Параметр `allowed_ips` в узлах конечной точки WireGuard устарел,
-см. [Миграция](/migration/#migrate-wireguard-allowed-ips).
+<Callout type="info" title="Сохранено в форке reF1nd">
 
-Старое поле будет удалено в sing-box 1.17.0.
+В upstream sing-box 1.15.0 параметр `peers[].allowed_ips` в конечных точках WireGuard объявлен устаревшим и запланирован к удалению в 1.17.0.
+Форк reF1nd постоянно сохраняет `peers[].allowed_ips` (без предупреждения об устаревании) и позволяет сочетать его с `peers[].tag`; см. [Разрешённые IP-адреса WireGuard и выбор пира](/migration/#migrate-wireguard-allowed-ips).
+
+</Callout>
 
 ## 1.14.10
 

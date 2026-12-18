@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // Поля підключення
@@ -58,6 +59,12 @@ title: AnyTLS
 
 Див. розділ [Метадані клієнта AnyTLS](/manual/misc/anytls-client-metadata/).
 
+Якщо не вказано, надсилає `sing-anytls/0.0.13 sing-box/<version>` для сумісності. Це застарілий ідентифікатор, а не версія переписаної бібліотеки. Явний порожній рядок надсилає порожнє поле `client=` без ідентифікації клієнта.
+
+#### disable_reuse
+
+Вимкнути повторне використання TLS-з'єднань. Типово: false.
+
 #### tls
 
 **Обов’язково**
@@ -67,3 +74,5 @@ title: AnyTLS
 ### Поля підключення
 
 Докладніше див. у розділі [Поля підключення](/configuration/shared/dial/).
+
+Підтримується `tcp_fast_open`.

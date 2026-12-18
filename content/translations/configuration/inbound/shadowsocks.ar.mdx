@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ title: Shadowsocks
 #### multiplex
 
 راجع [Multiplex](/configuration/shared/multiplex/#inbound) للتفاصيل.
+
+#### obfs_mode
+
+وضع التعتيم Simple-obfs لاتصالات TCP. لا تُعتَّم حزم UDP الأصلية.
+
+إحدى القيمتَين `http` أو `tls`، أو يُترك فارغًا للتعطيل.
+
+#### obfs_host
+
+مقبول لأغراض التوافق في الإعدادات؛ ليس لهذا الحقل أي تأثير على الوارد.
+
+يحدد العميل اسم مضيف التمويه. لا يتحقق الخادم من ترويسة HTTP Host أو TLS SNI.

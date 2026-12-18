@@ -12,6 +12,7 @@ title: Listen Alanları
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Listen Alanları
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ TCP canlı tutma aralığı.
 
 Varsayılan olarak `75s` kullanılır.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="sing-box 1.13.0 sürümünden itibaren" />
+
+TCP canlı tutma (keep-alive) yoklama sayısı.
+
+Ayarlanmazsa veya `0` olarak ayarlanırsa sistem varsayılanı kullanılır.
+
+#### udp_gso
+
+quic-go tabanlı QUIC aktarımları dahil olmak üzere bu gelenden istemcilere yapılan UDP yanıtları için Genel Segmentasyon Boşaltma (Generic Segmentation Offload) kullanımına izin verir.
+
+Bu alanın belirtilmemesi veya `true` olarak ayarlanması otomatik algılamayı korur. `false` olarak ayarlanması, olağan UDP toplu gönderim ve alımlarını korurken gönderim segmentasyonunu devre dışı bırakır.
+Bu ayar alım tarafındaki GRO’yu veya TUN `gso` seçeneğini denetlemez. Diğer ağ motorlarını kullanan protokoller bu seçenek tarafından denetlenmez.
+
+İşlem başlangıcında okunan `SING_BOX_DISABLE_GSO=true`, GSO özelliğini sing UDP, quic-go, WireGuard, Tailscale ve NetBird için genel olarak devre dışı bırakır.
+`QUIC_GO_DISABLE_GSO=true` yalnızca quic-go içinde GSO’yu devre dışı bırakmaya devam eder. `udp_gso: true` bu yasakları veya platform sınırlamalarını geçersiz kılamaz.
+
 #### udp_fragment
 
 UDP parçalamayı etkinleştirir.
@@ -220,3 +241,11 @@ Gelen bağlantı alanları kullanımdan kaldırıldı ve sing-box 1.13.0 sürüm
 Etkinleştirilirse bir alan adına yöneltilen UDP proxy istekleri için yanıtta eşlenen alan adı yerine özgün paket adresi gönderilir.
 
 Bu seçenek, Surge gibi alan adı adresli UDP paketlerini almayı desteklemeyen istemcilerle uyumluluk için kullanılır.
+
+#### proxy_protocol
+
+Bağlantı başlığındaki [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) verisini ayrıştırır.
+
+#### proxy_protocol_accept_no_header
+
+Proxy Protocol başlığı olmayan bağlantıları kabul eder.

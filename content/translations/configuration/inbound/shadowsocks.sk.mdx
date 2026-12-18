@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ Predvolene `false`. Zapnite, ak prichádzajúce spojenie spravuje [SSM API](/con
 #### multiplex
 
 Podrobnosti sú uvedené v časti [Multiplex](/configuration/shared/multiplex/#inbound).
+
+#### obfs_mode
+
+Režim maskovania simple-obfs pre pripojenia TCP. Natívne pakety UDP sa nemaskujú.
+
+Jedna z hodnôt `http` `tls`, alebo prázdna hodnota na vypnutie.
+
+#### obfs_host
+
+Akceptované z dôvodu kompatibility konfigurácie; toto pole nemá na prichádzajúce pripojenie žiadny účinok.
+
+Maskovací názov hostiteľa nastavuje klient. Server neoveruje HTTP Host ani TLS SNI.

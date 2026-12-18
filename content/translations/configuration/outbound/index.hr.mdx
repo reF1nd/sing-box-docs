@@ -42,6 +42,7 @@ title: Odlazno
 | `selector` | [Selector](/configuration/outbound/selector/) |
 | `urltest` | [URLTest](/configuration/outbound/urltest/) |
 | `naive` | [NaiveProxy](/configuration/outbound/naive/) |
+| `loadbalance`  | [LoadBalance](/configuration/outbound/loadbalance/)   |
 
 #### tag
 
@@ -51,4 +52,4 @@ Oznaka odlazne veze.
 
 #### Odlazne veze koje podržavaju IP povezivanje [#outbounds-that-support-ip-connection]
 
-* `WireGuard`
+* `WireGuard` (zastarjelo u verziji sing-box 1.11.0 i uklonjeno u verziji sing-box 1.13.0; umjesto toga koristite [WireGuard krajnju točku](/configuration/endpoint/wireguard/))

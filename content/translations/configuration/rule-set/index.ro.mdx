@@ -56,6 +56,7 @@ Setul de reguli la distanță va fi stocat în cache dacă este activat `experim
   "type": "remote",
   "tag": "", // sau []
   "format": "source", // sau binary
+  "path": "",
   "url": "",
   "initial_path": "",
   "http_client": "", // sau {}
@@ -113,11 +114,9 @@ Formatul fișierului setului de reguli: `source` sau `binary`.
 
 Opțional atunci când `path` sau `url` folosește extensia `json` ori `srs`.
 
-### Câmpuri locale [#local-fields]
-
 #### path
 
-**Obligatoriu**
+**Obligatoriu pentru seturile de reguli locale**
 
 <Callout type="info">
 
@@ -126,6 +125,10 @@ Se reîncarcă automat dacă fișierul este modificat.
 </Callout>
 
 Calea fișierului setului de reguli.
+
+Pentru seturile de reguli la distanță, conținutul descărcat este stocat la această cale, în timp ce metadatele cache sunt stocate în `cache.db`. Când este gol, conținutul însuși este stocat în `cache.db`.
+
+Intră în conflict cu `initial_path` pentru seturile de reguli la distanță.
 
 ### Câmpuri la distanță [#remote-fields]
 
@@ -141,7 +144,9 @@ URL-ul de descărcare al setului de reguli.
 
 Calea fișierului cu conținutul inițial al setului de reguli.
 
-Se folosește la pornire atunci când nu este disponibil un set de reguli în cache.
+Necesită stocarea în cache a setului de reguli în `cache.db`. Este citit o singură dată la pornire, numai atunci când nu este disponibil niciun set de reguli în cache, astfel încât pornirea să nu fie blocată de descărcarea inițială. Setul de reguli este totuși actualizat în fundal imediat după pornire.
+
+Intră în conflict cu `path`.
 
 #### http_client
 

@@ -53,6 +53,8 @@ Eksempel:
 
 Foruddefinerede værter.
 
+Hver post knytter et domænenavn til enten én eller flere IP-adresser eller et andet domænenavn (alias).
+
 Eksempel:
 
 ```json
@@ -62,7 +64,8 @@ Eksempel:
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

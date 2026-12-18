@@ -20,7 +20,10 @@ title: OpenConnect 用戶端
   "type": "openconnect",
   "tag": "oc-client",
 
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // 或 {}
   "name": "",
 
   ... // UDP NAT 欄位
@@ -130,11 +133,49 @@ title: OpenConnect 用戶端
 
 ### 欄位
 
+#### tcp_congestion_control
+
+選擇此端點內部 Go TCP 堆疊中本端傳送方的擁塞控制演算法。
+
+可用值：`reno`、`cubic`、`bbr`。省略此欄位將使用預設值 BBR（於此分支版本中）。不支援空值及 `none`。
+
+僅影響由此端點內部 Go TCP 堆疊終結或發起的 TCP 連線，不會影響核心 TCP、在 L3 轉發的 TCP、UDP 或內層 QUIC。此設定僅影響此端點傳送的資料，例如經隧道發起的 TCP 連線中的上載資料。經隧道接收的資料由遠端 TCP 傳送方控制。
+
+無論是 `system: false` 還是 `system: true` 皆可設定，但僅適用於由內部 Go TCP 堆疊處理的連線。啟用系統介面不會使此設定影響核心 TCP。
+
+更換演算法不保證能提高吞吐量；請在實際網絡路徑上進行測試。
+
 #### system
 
 使用系統介面。
 
 需要特權，且不能與現有的系統介面衝突。
+
+#### gso
+
+<Callout type="info">
+
+僅支援 Linux。
+
+</Callout>
+
+嘗試為系統介面啟用通用分段卸載（GSO）。
+
+當 `system` 為 `true` 時，預設啟用。設為 `false` 可停用。
+
+當 `system` 為 `false` 時，此選項不生效。
+
+#### inner_domain_resolver
+
+設定將此端點選作出站時，用於解析目標域名的 DNS 解析器。適用於 TCP 與 UDP。
+
+當此端點被選作 L3 轉發時，亦會用於解析尚未解析的域名目標。
+
+此選項使用與 [domain_resolver](/configuration/shared/dial/#domain_resolver) 相同的格式。
+
+未設定時，將套用現有的 DNS 路由規則與預設 DNS。IP 目標無需進行域名解析。
+
+此選項不影響 VPN 伺服器位址的解析，伺服器位址會繼續使用撥號欄位中的 `domain_resolver`。
 
 #### name
 
@@ -635,6 +676,8 @@ MCA 證書及私鑰必須同時設定或同時留空。
 <Callout type="info" title="自 sing-box 1.15.0 起" />
 
 允許端點在必要時中斷連線。
+
+活躍的出站連線以及引用此端點的 [OpenConnect DNS 伺服器](/configuration/dns/server/openconnect/) 中進行中的查詢會保持按需活躍狀態並延後掛起，直至閒置；閒置保活策略的更新亦會傳播至所關聯 DNS 傳輸的解析器。
 
 ### UDP NAT 欄位
 

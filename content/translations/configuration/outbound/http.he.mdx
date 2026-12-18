@@ -18,8 +18,10 @@ title: HTTP
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // שדות HTTP2 / שדות QUIC
@@ -77,11 +79,33 @@ title: HTTP
 
 השבתת נסיגה אוטומטית לגרסת HTTP נמוכה יותר.
 
+#### h3_congestion_control
+
+בוחר את בקר הגודש של השולח המקומי עבור חיבורי HTTP/3. חל רק על HTTP/3.
+
+ערכים זמינים: `new_reno`, `cubic`, `bbr`. פרוקסי HTTP דוחים את `none` בעת ההפעלה.
+
+השמטת השדה קובעת את ברירת המחדל ל-BBR הן בלקוח והן בשרת (בפורק זה). BBR משתמש בפרופיל Standard; פרמטרי הפרופיל ורוחב הפס אינם חשופים. ההגדרה משפיעה רק על השידור המקומי, כך ששני העמיתים עשויים לבחור אלגוריתמים שונים.
+
+כאשר שדה זה מוגדר, `version` חייב להיות `3` במפורש. בניות ללא תמיכה ב-QUIC דוחות הגדרה זו.
+
+שדה זה אינו משנה את הנפילה לגרסה קודמת (version fallback). נפילת הגרסה בלקוח נשארת בשליטת `disable_version_fallback`; להגדרה אין השפעה לאחר נפילה ל-HTTP/1 או HTTP/2.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="החל מ-sing-box 1.15.0" />
 
 לרוטציית חיבורי HTTP/2 ו-HTTP/3 ראו [לקוח HTTP](/configuration/shared/http-client/#connection_rotation_interval).
+
+#### udp_fast_open
+
+שליחת מנות UDP דרך `connect-udp` ללא המתנה לתשובת הפרוקסי. מושבת כברירת מחדל.
+
+המנהרה מוכנה ברגע שהבקשה נשלחת; התשובה מאומתת באופן א-סינכרוני ברקע תחת פסק הזמן של לחיצת היד. בקשה שנדחתה או שזמנה פקע (לדוגמה `407` או `405`) סוגרת את הזרם ומדווחת כשגיאת חיבור בקריאות או כתיבות עוקבות במקום שגיאת חיוג. נפילה לגרסה קודמת (version fallback) אינה מושפעת.
+
+עבור HTTP/3, הלקוח עדיין ממתין ל-SETTINGS של השרת כדי לדעת אם ניתן להשתמש ב-QUIC datagrams. דאטאגרמים מוקדמים של QUIC עלולים להיזרק על ידי שרתים שאינם אוגרים דאטאגרמים עבור זרמי בקשה שטרם אישרו.
+
+רק `connect-udp` מושפע; TCP `CONNECT` תמיד ממתין לתשובה.
 
 #### tls
 

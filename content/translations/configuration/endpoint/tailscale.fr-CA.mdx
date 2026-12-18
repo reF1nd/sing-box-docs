@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // ou {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // ou {}
 
   ... // Champs de connexion
 }
@@ -205,6 +208,10 @@ Ignore les régions DERP fournies par le serveur de coordination.
 
 [Champs de connexion](/configuration/shared/dial/) utilisés pour les connexions directes vers les autres nœuds.
 
+`wireguard_dialer.udp_gso` contrôle le GSO UDP pour les sockets de pairs directs (et les sockets UDP de `wireguard_dialer.detour`), indépendamment des champs de connexion de premier niveau.
+
+`wireguard_dialer.detour` entre en conflit avec `listen_port` et `relay_server_port`.
+
 #### listen_port
 
 <Callout type="info" title="Depuis sing-box 1.14.0" />
@@ -221,6 +228,18 @@ Le port d’écoute des connexions de relais entrantes provenant d’autres nœu
 
 Points de terminaison statiques à annoncer pour le serveur de relais.
 
+#### tcp_congestion_control
+
+Sélectionne l’algorithme de contrôle de congestion pour l’émetteur local dans la pile TCP Go interne de ce point de terminaison.
+
+Valeurs disponibles : `reno`, `cubic`, `bbr`. Omettre le champ utilise la valeur par défaut, BBR (dans cet embranchement). Les valeurs vides et `none` ne sont pas prises en charge.
+
+Ne s’applique qu’aux connexions TCP terminées ou initiées par la pile TCP Go interne de ce point de terminaison. Cela n’a aucune incidence sur le TCP du noyau, le TCP transféré à la couche 3 (L3), l’UDP ou le QUIC interne. Les pairs peuvent choisir des algorithmes différents. Ce paramètre ne s’applique qu’aux données envoyées par ce point de terminaison; par exemple, lorsque ce point de terminaison sert de nœud de sortie ou de routeur de sous-réseau, il contrôle les données TCP renvoyées par sa pile interne aux pairs du tailnet.
+
+Autorisé avec `system_interface: false` ou `system_interface: true`, mais s’applique uniquement aux connexions traitées par la pile TCP Go interne. L’activation de l’interface système ne fait pas en sorte que ce paramètre s’applique au TCP du noyau.
+
+Changer d’algorithme ne garantit pas un débit supérieur; testez sur le chemin réseau réel.
+
 #### system_interface
 
 Crée une interface TUN système pour Tailscale.
@@ -228,6 +247,22 @@ Crée une interface TUN système pour Tailscale.
 #### system_interface_name
 
 Nom personnalisé de l’interface TUN. Par défaut, `tailscale` (ou `utun` sur macOS) est utilisé.
+
+#### system_interface_gso
+
+<Callout type="info">
+
+Pris en charge uniquement sur Linux.
+
+</Callout>
+
+Tente d’activer le délestage de segmentation générique (GSO) pour l’interface système.
+
+Activé par défaut lorsque `system_interface` vaut `true`. Définir à `false` pour désactiver.
+
+Cette option n’a aucun effet lorsque `system_interface` vaut `false`.
+
+Cela contrôle l’interface système. Pour les sockets UDP utilisés pour joindre les pairs, consultez `wireguard_dialer.udp_gso` ([Champs de connexion](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -299,11 +334,25 @@ Les chemins relatifs sont résolus par rapport au répertoire de travail, comme 
 
 Autorise la déconnexion du point de terminaison lorsque c’est nécessaire.
 
+Les connexions sortantes actives (y compris les sortants dérivés de l’option d’étiquette `exit_node`), les requêtes en cours d’un [serveur DNS Tailscale](/configuration/dns/server/tailscale/) référençant ce point de terminaison et les requêtes en cours d’un [fournisseur de certificats Tailscale](/configuration/shared/certificate-provider/tailscale/) maintiennent l’activité à la demande et reportent la suspension jusqu’à l’inactivité. `ssh_server` et `taildrop_directory` ne conservent pas de baux permanents en période d’inactivité.
+
+#### inner_domain_resolver
+
+Définit le résolveur DNS utilisé pour résoudre les noms de domaine de destination des connexions passant par le tunnel Tailscale.
+
+Il est également utilisé pour résoudre les destinations de domaine non résolues lorsque ce point de terminaison est sélectionné pour le transfert de couche 3 (L3).
+
+Cette option utilise le même format que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Lorsqu’elle n’est pas définie, les règles de routage DNS existantes et le DNS par défaut s’appliquent.
+
+Cette option n’a aucune incidence sur la résolution de l’adresse du plan de contrôle, qui continue d’utiliser `domain_resolver` des champs de connexion.
+
 ### Champs de connexion [#dial-fields]
 
 <Callout type="info">
 
-Dans les points de terminaison Tailscale, les champs de connexion contrôlent uniquement la manière de se connecter au plan de contrôle et n’ont aucun lien avec les connexions réelles.
+Les champs de connexion des points de terminaison Tailscale contrôlent uniquement la façon dont ceux-ci se connectent au plan de contrôle et n’ont aucun lien avec les connexions réelles. Les connexions UDP directes avec les pairs (y compris `udp_gso`) sont configurées au moyen de [wireguard_dialer](#wireguard_dialer).
 
 </Callout>
 

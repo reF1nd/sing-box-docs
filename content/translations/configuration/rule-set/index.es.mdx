@@ -56,6 +56,7 @@ El conjunto de reglas remoto se almacena en caché si `experimental.cache_file.e
   "type": "remote",
   "tag": "", // o []
   "format": "source", // o binary
+  "path": "",
   "url": "",
   "initial_path": "",
   "http_client": "", // o {}
@@ -113,11 +114,9 @@ Formato del archivo del conjunto de reglas, `source` o `binary`.
 
 Opcional cuando `path` o `url` usa `json` o `srs` como extensión.
 
-### Campos locales
-
 #### path
 
-**Obligatorio**
+**Obligatorio para conjuntos de reglas locales**
 
 <Callout type="info">
 
@@ -126,6 +125,10 @@ Se recarga automáticamente si se modifica el archivo.
 </Callout>
 
 Ruta del archivo del conjunto de reglas.
+
+Para conjuntos de reglas remotos, el contenido descargado se almacena en esta ruta mientras que los metadatos de caché se almacenan en `cache.db`. Cuando está vacío, el propio contenido se almacena en `cache.db`.
+
+Entra en conflicto con `initial_path` para conjuntos de reglas remotos.
 
 ### Campos remotos
 
@@ -141,7 +144,9 @@ URL de descarga del conjunto de reglas.
 
 Ruta del archivo con el contenido inicial del conjunto de reglas.
 
-Se usa al iniciar cuando no hay ningún conjunto de reglas en caché disponible.
+Requiere el almacenamiento en caché del conjunto de reglas en `cache.db`. Se lee una sola vez al iniciar únicamente cuando no hay ningún conjunto de reglas en caché disponible, de modo que el inicio no queda bloqueado por la descarga inicial. El conjunto de reglas se sigue actualizando en segundo plano inmediatamente después del inicio.
+
+Entra en conflicto con `path`.
 
 #### http_client
 

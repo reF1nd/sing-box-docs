@@ -21,7 +21,14 @@ title: Selector
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "default": "proxy-c",
+  "use_all_providers": false,
   "interrupt_exist_connections": false
 }
 ```
@@ -42,9 +49,23 @@ Se admiten [Opciones de etiqueta](/configuration/shared/tag-options/).
 
 </Callout>
 
-**Obligatorio**
-
 Lista de etiquetas de salientes entre las que elegir.
+
+#### providers
+
+Lista de etiquetas de [Proveedor](/configuration/provider/) para seleccionar.
+
+#### use_all_providers
+
+Incluye los salientes de todos los proveedores. Predeterminado en `false`.
+
+#### exclude
+
+Expresión regular de exclusión para filtrar nodos de `providers`. La prioridad de la expresión de exclusión es mayor que la de la expresión de inclusión.
+
+#### include
+
+Expresión regular de inclusión para filtrar nodos de `providers`.
 
 #### default
 
@@ -54,7 +75,11 @@ Se admiten [Opciones de etiqueta](/configuration/shared/tag-options/).
 
 </Callout>
 
-La etiqueta del saliente predeterminado. Si está vacía, se usa el primer saliente.
+El saliente que se seleccionará al iniciar. Para un miembro de proveedor, usa su etiqueta completa, como `provider-a/node-1`. El proveedor debe pertenecer al grupo y el miembro debe pasar los filtros `include` y `exclude`.
+
+Un miembro seleccionado mediante la API o restaurado desde el [archivo de caché](/configuration/experimental/cache-file/) tiene prioridad cuando está disponible. De lo contrario, el selector usa `default`, o el primer miembro si `default` está vacío. Si el miembro de proveedor configurado sigue sin encontrarse después de que se carguen todos los proveedores, el selector registra una advertencia y aplica el mismo respaldo. Un grupo sin miembros disponibles utiliza `Compatible`.
+
+Después del inicio, una actualización de proveedor conserva la selección actual mientras siga disponible. Una selección explícita vuelve a surtir efecto si su miembro reaparece.
 
 #### interrupt_exist_connections
 

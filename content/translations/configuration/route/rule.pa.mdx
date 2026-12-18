@@ -100,6 +100,7 @@ title: ਰੂਟ ਨਿਯਮ
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: ਰੂਟ ਨਿਯਮ
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: ਰੂਟ ਨਿਯਮ
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ title: ਰੂਟ ਨਿਯਮ
 #### domain_regex
 
 ਰੈਗੂਲਰ ਐਕਸਪ੍ਰੈਸ਼ਨ ਵਰਤ ਕੇ ਡੋਮੇਨ ਨਾਲ ਮੇਲ ਕਰੋ।
+
+#### domain_match_strategy
+
+ਚੁਣਦਾ ਹੈ ਕਿ ਇਸ ਨਿਯਮ ਵਿੱਚ ਡੋਮੇਨ ਸ਼ਰਤਾਂ (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex`, ਅਤੇ `preferred_by` ਡੋਮੇਨ ਮੈਚਿੰਗ) ਦੁਆਰਾ ਕਿਹੜਾ ਹੋਸਟਨਾਮ ਮੇਲ ਖਾਂਦਾ ਹੈ। ਲਾਜੀਕਲ ਨਿਯਮ ਆਪਣੀ ਰਣਨੀਤੀ ਉਹਨਾਂ ਚਾਈਲਡ ਨਿਯਮਾਂ ਨੂੰ ਪਾਸ ਕਰਦੇ ਹਨ ਜੋ ਕੋਈ ਰਣਨੀਤੀ ਨਿਰਧਾਰਤ ਨਹੀਂ ਕਰਦੇ।
+
+ਉਪਲਬਧ ਮੁੱਲ:
+
+- `as_is` (ਡਿਫਾਲਟ): [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (ਜਾਂ ਪੇਰੈਂਟ ਲਾਜੀਕਲ ਨਿਯਮ ਦੀ ਰਣਨੀਤੀ) ਨੂੰ ਵਿਰਾਸਤ ਵਿੱਚ ਲਓ।
+- `prefer_sniffhost`: ਸਨਿਫ ਕੀਤੇ ਹੋਸਟਨਾਮ ਨੂੰ ਤਰਜੀਹ ਦਿਓ, ਮੂਲ ਮੰਜ਼ਿਲ ਡੋਮੇਨ 'ਤੇ ਫਾਲਬੈਕ ਕਰਦੇ ਹੋਏ।
+- `prefer_fqdn`: ਮੂਲ ਮੰਜ਼ਿਲ ਡੋਮੇਨ ਨੂੰ ਤਰਜੀਹ ਦਿਓ, ਸਨਿਫ ਕੀਤੇ ਹੋਸਟਨਾਮ 'ਤੇ ਫਾਲਬੈਕ ਕਰਦੇ ਹੋਏ।
+- `fqdn_only`: ਸਿਰਫ਼ ਮੂਲ ਮੰਜ਼ਿਲ ਡੋਮੇਨ ਨਾਲ ਮੇਲ ਕਰੋ।
+- `sniffhost_only`: ਸਿਰਫ਼ ਸਨਿਫ ਕੀਤੇ ਹੋਸਟਨਾਮ ਨਾਲ ਮੇਲ ਕਰੋ।
 
 #### geosite
 
@@ -433,7 +449,7 @@ Clash ਮੋਡ ਨਾਲ ਮੇਲ ਕਰੋ।
 
 <Callout type="info">
 
-ਸਿਰਫ਼ Android ਅਤੇ Apple ਪਲੇਟਫ਼ਾਰਮਾਂ 'ਤੇ ਗ੍ਰਾਫ਼ਿਕਲ ਕਲਾਇੰਟਾਂ ਵਿੱਚ ਸਮਰਥਿਤ।
+ਸਿਰਫ਼ Android ਅਤੇ Apple ਪਲੇਟਫਾਰਮਾਂ ਦੇ ਗ੍ਰਾਫੀਕਲ ਕਲਾਇੰਟਾਂ ਅਤੇ Android ਕੋਰ ਵਿੱਚ ਸਮਰਥਿਤ।
 
 </Callout>
 

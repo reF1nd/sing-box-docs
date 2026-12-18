@@ -12,6 +12,14 @@ title: sing-box API
 
 השרת מקבל גם בקשות [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md).
 
+הלקוח המצורף `sing-box api` יכול לשלוח שאילתות לשירות זה. לצורך אבחון זמן ריצה של eBPF,
+השתמשו ב-`sing-box api ebpf`; הוסיפו `--deep` לבדיקה לפי דרישה של
+תוכניות ומפות בבעלות השירות. ראו [פתרון בעיות eBPF](/manual/misc/ebpf-troubleshooting/).
+
+כאשר [נצפות ניסיונית](/configuration/experimental/observability/) מופעלת,
+ה-HTTP API הייעודי `/observability/v1` מוצב גם הוא על מאזין זה ומשתמש באותם
+`secret` ותצורת TLS.
+
 ### מבנה [#structure]
 
 ```json

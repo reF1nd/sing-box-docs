@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // alebo {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // Zastarané
@@ -93,11 +97,35 @@ Voľba `independent_cache` je zastaraná a bude odstránená v sing-box 1.16.0, 
 
 Zabezpečí, aby bola vyrovnávacia pamäť každého servera DNS nezávislá na špeciálne účely. Zapnutie mierne zníži výkon.
 
+#### round_robin_cache
+
+Zabezpečí cyklické striedanie poradia adries odpovedí vo vyrovnávacej pamäti spôsobom round robin.
+
 #### cache_capacity
 
 Kapacita vyrovnávacej pamäte LRU.
 
 Hodnota menšia ako 1024 sa ignoruje.
+
+#### min_cache_ttl
+
+Minimálne TTL vyrovnávacej pamäte DNS v sekundách.
+
+Hodnoty TTL nižšie ako táto hodnota sa pred uložením do vyrovnávacej pamäte a vrátením odpovede zvýšia.
+
+`0` vypne limit minimálneho TTL.
+
+#### max_cache_ttl
+
+Maximálne TTL vyrovnávacej pamäte DNS v sekundách.
+
+Hodnoty TTL vyššie ako táto hodnota sa pred uložením do vyrovnávacej pamäte a vrátením odpovede znížia.
+
+`0` vypne limit maximálneho TTL. Ak obe možnosti zostanú nenastavené, zachová sa TTL odvodené z odpovede DNS.
+
+Ak je `min_cache_ttl` väčšie ako nenulové `max_cache_ttl`, ako oba limity sa použije `min_cache_ttl`.
+
+Akcia `rewrite_ttl` na úrovni pravidla sa uplatní až po týchto limitoch a má pred nimi prednosť.
 
 #### optimistic
 
@@ -143,6 +171,14 @@ Ukladá reverzné mapovanie IP adries po odpovedi na dopyt DNS, aby bolo možné
 
 Keďže tento proces sa spolieha na to, že aplikácia preloží názvy domén pred odoslaním požiadavky, môže byť
 problematický v prostrediach, ako je macOS, kde systém DNS sprostredkúva a ukladá do vyrovnávacej pamäte.
+
+#### allow_resolver_discovery
+
+Umožní, aby sa dotazy na zisťovanie resolvera riadili bežnými pravidlami DNS a výberom servera.
+
+Predvolene vypnuté. Keď je táto možnosť vypnutá, dotazy SVCB, ktorých názvy sa začínajú na `_dns.` (bez rozlišovania veľkosti písmen), napríklad `_dns.resolver.arpa.`, dostanú prázdnu úspešnú odpoveď (`NOERROR`) ešte pred vyhodnotením pravidiel DNS alebo kontaktovaním nadradených serverov.
+
+Nastavením na `true` sa toto vstavané odmietnutie odstráni. Pravidlá DNS môžu tieto dotazy naďalej odmietať. Ostatné typy dotazov a názvy nie sú ovplyvnené.
 
 #### client_subnet
 

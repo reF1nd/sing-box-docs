@@ -20,6 +20,8 @@ title: Direct
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // 撥號欄位
 }
@@ -47,6 +49,20 @@ title: Direct
 
 覆寫連線的目的地連接埠。
 
+#### direct_domain_strategy
+
+可用值：`prefer_ipv4`、`prefer_ipv6`、`ipv4_only`、`ipv6_only`（或留空／設為 `as_is` 以保持位址原樣）。
+
+控制透過此 `direct` 出站撥號時的 IP 位址族排序或過濾。若目標位址尚未解析，會先透過 `domain_resolver`（或預設 DNS）解析域名目標；`prefer_ipv4`／`prefer_ipv6` 會按位址族穩定重新排序位址，而 `ipv4_only`／`ipv6_only` 則會過濾位址，且在沒有符合項目時失敗。
+
+#### proxy_protocol
+
+在連線標頭中寫入 [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt)。
+
+通訊協定值可為 `1` 或 `2`。
+
 ### 撥號欄位
+
+當 Direct 被選作 L3 ICMP 轉發時，`domain_resolver` 欄位亦會用於解析尚未解析的域名目標。
 
 參閱[撥號欄位](/configuration/shared/dial/)了解詳情。

@@ -4,6 +4,7 @@ title: Tun
 
 <Callout type="info" title="Зміни в sing-box 1.15.0">
 
+- ➕ [auto_redirect_disable_mark_mode](#auto_redirect_disable_mark_mode)
 - ➕ [multi_queue](#multi_queue)
 - ⏳ [stack](#stack)
 
@@ -114,6 +115,7 @@ title: Tun
   "iproute2_table_index": 2022,
   "iproute2_rule_index": 9000,
   "auto_redirect": true,
+  "auto_redirect_disable_mark_mode": false,
   "auto_redirect_input_mark": "0x2023",
   "auto_redirect_output_mark": "0x2024",
   "auto_redirect_reset_mark": "0x2025",
@@ -395,6 +397,20 @@ GSO не дає переваг у сценаріях прозорого прок
 він працює на маршрутизаторах без додаткового налаштування.
 
 Конфліктує з `route.default_mark` і `[dialOptions].routing_mark`.
+
+#### auto_redirect_disable_mark_mode
+
+<Callout type="info" title="Починаючи з sing-box 1.15.0" />
+
+<Callout type="info">
+
+Підтримується лише в Linux з увімкненими `auto_route` і `auto_redirect`.
+
+</Callout>
+
+Вимкнути маршрутизацію на основі міток з'єднання для `auto_redirect`.
+
+Конфліктує з `route_address_set` і `route_exclude_address_set`.
 
 #### auto_redirect_input_mark
 

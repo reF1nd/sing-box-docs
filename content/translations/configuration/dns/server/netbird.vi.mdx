@@ -31,13 +31,15 @@ title: NetBird
 
 Tag của [Điểm cuối NetBird](/configuration/endpoint/netbird/).
 
+Các truy vấn đang xử lý từ máy chủ DNS này giữ một quyền thuê hoạt động (activity lease) `on_demand` trên điểm cuối được tham chiếu, đánh thức điểm cuối khi cần (trừ khi thiết bị đang tạm dừng) và trì hoãn việc tạm ngừng cho đến khi các truy vấn đang hoạt động hoàn tất.
+
 #### accept_default_resolvers
 
 Sử dụng các máy chủ tên không có tên miền khớp cho các truy vấn khác.
 
 #### accept_search_domain
 
-Thử lần lượt từng tên miền tìm kiếm khi phân giải tên một nhãn.
+Thử lần lượt từng tên miền tìm kiếm khi phân giải tên một nhãn (single-label name), theo chuỗi tên miền tìm kiếm đang hoạt động do NetBird quảng bá.
 
 ### Ví dụ [#example]
 

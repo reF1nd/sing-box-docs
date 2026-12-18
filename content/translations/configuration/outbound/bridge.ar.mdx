@@ -36,7 +36,8 @@ Helper Service؛ وعلى Android، يتطلب صلاحية root؛ وعلى iOS�
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -77,3 +78,12 @@ Helper Service؛ وعلى Android، يتطلب صلاحية root؛ وعلى iOS�
 فهرس بداية قواعد iproute2 في Linux.
 
 يُستخدم `100` افتراضيًا.
+
+#### domain_resolver
+
+يحدد محلل النطاقات المستخدم لحلّ وجهات النطاقات غير المحلولة عند اختيار هذا
+الصادر لإعادة التوجيه في الطبقة L3.
+
+يستخدم هذا الخيار التنسيق نفسه المستخدم في [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+عند عدم ضبطه، يُستخدم DNS الافتراضي.

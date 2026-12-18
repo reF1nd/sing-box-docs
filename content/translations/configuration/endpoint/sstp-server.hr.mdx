@@ -38,7 +38,10 @@ Krajnja točka `sstp-server` je [SSTP](https://learn.microsoft.com/en-us/openspe
   "dns": [],
   "search_domains": [],
   "wins": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // ili {}
   "name": "",
   "mtu": 1500,
 
@@ -61,6 +64,8 @@ Pojedinosti potražite u [Polja za osluškivanje](/configuration/shared/listen/)
 TLS konfiguracija, pogledajte [TLS](/configuration/shared/tls/#inbound).
 
 EAP-TLS i PEAP koriste isti certifikat poslužitelja kao SSTP.
+
+Kada se krajnja točka `sstp-server` učitava iz dinamičkog [Pružatelja](/configuration/provider/) (`remote` ili `local`), ugrađeni objekti `tls.certificate_provider` nisu podržani; umjesto toga referencirajte dijeljenu oznaku `certificate_provider` (isto ograničenje vrijedi i za `ikev2-server`).
 
 #### address
 
@@ -118,11 +123,47 @@ Domene za DNS pretraživanje koje se šalju klijentima.
 
 IPv4 adrese poslužitelja usluge Windows Internet Name Service (WINS) koje se šalju klijentima.
 
+#### tcp_congestion_control
+
+Odabire kontroler zagušenja za lokalnog pošiljatelja u internom Go TCP stogu ove krajnje točke.
+
+Dostupne vrijednosti: `reno`, `cubic`, `bbr`. Izostavljanjem polja koristi se zadana vrijednost, BBR (u ovom forku). Prazne vrijednosti i `none` nisu podržani.
+
+Utječe samo na TCP veze koje završava ili pokreće interni Go TCP stog ove krajnje točke. Ne utječe na TCP jezgre, TCP proslijeđen na razini L3, UDP ni unutarnji QUIC. Druge strane mogu odabrati različite algoritme; primjerice, konfigurirajte ovo polje na poslužitelju kako biste kontrolirali TCP podatke preuzimanja koje njegov interni stog šalje klijentu.
+
+Dopušteno i uz `system: false` i uz `system: true`, ali se primjenjuje samo na veze kojima upravlja interni Go TCP stog. Omogućivanje sučelja sustava ne uzrokuje da ova postavka utječe na TCP jezgre.
+
+Promjena algoritma ne jamči veću propusnost; testirajte na stvarnoj mrežnoj putanji.
+
 #### system
 
 Koristi sustavsko sučelje.
 
 Zahtijeva privilegije i ne smije biti u sukobu s postojećim sustavskim sučeljima.
+
+#### gso
+
+<Callout type="info">
+
+Podržano samo na Linuxu.
+
+</Callout>
+
+Pokušava omogućiti generičko rasterećenje segmentacije (GSO) za sučelje sustava.
+
+Omogućeno po zadanom kada je polje `system` postavljeno na `true`. Postavite na `false` za onemogućivanje.
+
+Ova opcija nema učinka kada je polje `system` postavljeno na `false`.
+
+#### inner_domain_resolver
+
+Postavlja DNS razrješivač koji se koristi za odredišne nazive domena kada je ova krajnja točka odabrana kao odlazna. Primjenjuje se na TCP i UDP.
+
+Također se koristi za razrješavanje nerazriješenih domenskih odredišta kada je ova krajnja točka odabrana za L3 prosljeđivanje.
+
+Ova opcija koristi isti format kao [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kada nije postavljeno, primjenjuju se postojeća pravila DNS usmjeravanja i zadani DNS. IP odredišta ne zahtijevaju razrješavanje domena.
 
 #### name
 
@@ -139,3 +180,11 @@ Zadano se koristi `1500`.
 ### Polja za UDP NAT [#udp-nat-fields]
 
 Pojedinosti potražite u [Polja za UDP NAT](/configuration/shared/udp-nat/).
+
+## Usmjeravanje (`preferred_by`)
+
+Kada se na nju referencira pravilo usmjeravanja [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Podudara se s IP adresama trenutačno dodijeljenima povezanim klijentima na mreži.
+- Briše podudaranja kada se klijentski tunel zatvori.
+- Ne podudara se s nazivima domena.

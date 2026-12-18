@@ -38,7 +38,10 @@ L’endpoint `sstp-server` è un server [SSTP](https://learn.microsoft.com/en-us
   "dns": [],
   "search_domains": [],
   "wins": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // oppure {}
   "name": "",
   "mtu": 1500,
 
@@ -61,6 +64,8 @@ Consulta [Campi di ascolto](/configuration/shared/listen/) per i dettagli.
 Configurazione TLS, vedi [TLS](/configuration/shared/tls/#inbound).
 
 EAP-TLS e PEAP usano lo stesso certificato server di SSTP.
+
+Quando un endpoint `sstp-server` viene caricato da un [Fornitore](/configuration/provider/) dinamico (`remote` o `local`), gli oggetti `tls.certificate_provider` inline non sono supportati; fare riferimento invece a un tag `certificate_provider` condiviso (la stessa restrizione si applica a `ikev2-server`).
 
 #### address
 
@@ -118,11 +123,47 @@ Domini di ricerca DNS da inviare ai client.
 
 Indirizzi IPv4 dei server Windows Internet Name Service (WINS) da inviare ai client.
 
+#### tcp_congestion_control
+
+Seleziona l'algoritmo di controllo della congestione per il mittente locale nello stack TCP Go interno di questo endpoint.
+
+Valori disponibili: `reno`, `cubic`, `bbr`. Omettendo il campo viene utilizzato il valore predefinito, BBR (in questo fork). I valori vuoti e `none` non sono supportati.
+
+Influisce solo sulle connessioni TCP terminate o avviate dallo stack TCP Go interno di questo endpoint. Non influisce sul TCP del kernel, sul TCP inoltrato a livello L3, su UDP o sul QUIC interno. I peer possono selezionare algoritmi diversi; ad esempio, configurare questo campo sul server per controllare i dati TCP in download inviati dal suo stack interno al client.
+
+Consentito sia con `system: false` sia con `system: true`, ma si applica solo alle connessioni gestite dallo stack TCP Go interno. L'abilitazione dell'interfaccia di sistema non fa sì che questa impostazione influisca sul TCP del kernel.
+
+Cambiare algoritmo non garantisce un throughput più elevato; eseguire test sul percorso di rete effettivo.
+
 #### system
 
 Usa un’interfaccia di sistema.
 
 Richiede privilegi e non deve entrare in conflitto con le interfacce di sistema esistenti.
+
+#### gso
+
+<Callout type="info">
+
+Supportato solo su Linux.
+
+</Callout>
+
+Tenta di abilitare il generic segmentation offload per l'interfaccia di sistema.
+
+Abilitato per impostazione predefinita quando `system` è `true`. Impostare su `false` per disabilitare.
+
+Questa opzione non ha effetto quando `system` è `false`.
+
+#### inner_domain_resolver
+
+Imposta il risolutore DNS utilizzato per i nomi di dominio di destinazione quando questo endpoint viene selezionato in uscita. Si applica a TCP e UDP.
+
+Viene utilizzato anche per risolvere le destinazioni di dominio non risolte quando questo endpoint viene selezionato per l'inoltro a livello L3.
+
+Questa opzione utilizza lo stesso formato di [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Quando non è impostata, si applicano le regole di routing DNS esistenti e il DNS predefinito. Le destinazioni IP non richiedono la risoluzione dei domini.
 
 #### name
 
@@ -139,3 +180,11 @@ Per impostazione predefinita viene usato `1500`.
 ### Campi NAT UDP [#udp-nat-fields]
 
 Consulta [Campi NAT UDP](/configuration/shared/udp-nat/) per i dettagli.
+
+## Routing (`preferred_by`)
+
+Quando viene referenziato da una regola di routing [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Corrisponde agli indirizzi IP attualmente assegnati ai client connessi online.
+- Cancella le corrispondenze quando un tunnel client si chiude.
+- Non corrisponde ai nomi di dominio.

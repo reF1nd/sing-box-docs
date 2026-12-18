@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ title: Shadowsocks
 #### multiplex
 
 تفصیلات کے لیے [ملٹی پلیکس](/configuration/shared/multiplex/#inbound) دیکھیں۔
+
+#### obfs_mode
+
+TCP کنکشنز کے لیے Simple-obfs اوبفسکیشن موڈ۔ مقامی UDP پیکٹس کو اوبفسکیٹ نہیں کیا جاتا۔
+
+`http` `tls` میں سے ایک، یا غیر فعال کرنے کے لیے خالی رکھیں۔
+
+#### obfs_host
+
+ترتیب کی مطابقت کے لیے قبول کیا جاتا ہے؛ اس فیلڈ کا ان باؤنڈ پر کوئی اثر نہیں ہوتا۔
+
+کیموفلاج ہوسٹ نام کلائنٹ سیٹ کرتا ہے۔ سرور HTTP Host یا TLS SNI کی توثیق نہیں کرتا۔

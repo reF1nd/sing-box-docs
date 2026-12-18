@@ -4,6 +4,7 @@ title: Tun
 
 <Callout type="info" title="שינויים ב-sing-box 1.15.0">
 
+- ➕ [auto_redirect_disable_mark_mode](#auto_redirect_disable_mark_mode)
 - ➕ [multi_queue](#multi_queue)
 - ⏳ [stack](#stack)
 
@@ -114,6 +115,7 @@ title: Tun
   "iproute2_table_index": 2022,
   "iproute2_rule_index": 9000,
   "auto_redirect": true,
+  "auto_redirect_disable_mark_mode": false,
   "auto_redirect_input_mark": "0x2023",
   "auto_redirect_output_mark": "0x2024",
   "auto_redirect_reset_mark": "0x2025",
@@ -395,6 +397,20 @@ title: Tun
 הוא יעבוד בנתבים ללא כל תצורה נוספת.
 
 מתנגש עם `route.default_mark` ועם `[dialOptions].routing_mark`.
+
+#### auto_redirect_disable_mark_mode
+
+<Callout type="info" title="החל מ-sing-box 1.15.0" />
+
+<Callout type="info">
+
+נתמך רק ב-Linux כאשר `auto_route` ו-`auto_redirect` מופעלים.
+
+</Callout>
+
+משבית ניתוב מבוסס סימון חיבור (connection mark) עבור `auto_redirect`.
+
+מתנגש עם `route_address_set` ו-`route_exclude_address_set`.
 
 #### auto_redirect_input_mark
 

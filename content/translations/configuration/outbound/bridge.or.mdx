@@ -29,7 +29,8 @@ title: Bridge
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -70,3 +71,12 @@ Linux iproute2 ଟେବୁଲ୍ ଇଣ୍ଡେକ୍ସ।
 Linux iproute2 ନିୟମ ଆରମ୍ଭ ଇଣ୍ଡେକ୍ସ।
 
 ଡିଫଲ୍ଟ ଭାବରେ `100` ବ୍ୟବହୃତ ହୁଏ।
+
+#### domain_resolver
+
+ଏହି ଆଉଟବାଉଣ୍ଡକୁ L3 ଫରୱାର୍ଡିଂ ପାଇଁ ଚୟନ କରାଗଲେ ରିଜଲ୍ଭ ହୋଇନଥିବା ଡୋମେନ୍ ଗନ୍ତବ୍ୟଗୁଡ଼ିକୁ ରିଜଲ୍ଭ କରିବା ପାଇଁ
+ବ୍ୟବହୃତ ଡୋମେନ୍ ରିଜଲ୍ଭର୍ ସେଟ୍ କରନ୍ତୁ।
+
+ଏହି ବିକଳ୍ପ [domain_resolver](/configuration/shared/dial/#domain_resolver) ସହିତ ସମାନ ଫର୍ମାଟ୍ ବ୍ୟବହାର କରେ।
+
+ସେଟ୍ ନ ଥିବାବେଳେ, ଡିଫଲ୍ଟ DNS ବ୍ୟବହୃତ ହୁଏ।

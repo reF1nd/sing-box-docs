@@ -48,7 +48,10 @@ Endepunktet `ikev2-server` er en IKEv2/IPsec-server ([RFC 7296](https://datatrac
   "advertise_routes": [],
   "dns": [],
   "split_dns_domains": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // eller {}
   "name": "",
   "mtu": 0,
 
@@ -126,6 +129,12 @@ Som streng: taggen til en delt [sertifikatleverandør](/configuration/shared/cer
 Som objekt: en innebygd sertifikatleverandør. Se [Sertifikatleverandør](/configuration/shared/certificate-provider/) for tilgjengelige typer og felt.
 
 I konflikt med `certificate`, `certificate_path`, `key` og `key_path`.
+
+Sertifikatet forespørres med domenenavnidentiteten som klienten ber om (klientens `remote_id`), som servernavn.
+Når klienten ikke ber om noen identitet eller ber om en identitet som ikke er et domene, er servernavnet tomt,
+så leverandøren må kunne levere et sertifikat uten servernavn, for eksempel [default_server_name](/configuration/shared/certificate-provider/acme/#default_server_name) hos ACME-leverandøren.
+
+Når et `ikev2-server`-endepunkt lastes inn fra en dynamisk [Leverandør](/configuration/provider/) (`remote` eller `local`), støttes ikke innebygde `certificate_provider`-objekter; referer til en delt `certificate_provider`-tagg i stedet.
 
 #### pre_shared_key
 
@@ -240,11 +249,47 @@ Navn under disse domenene slås opp med de sendte DNS-serverne.
 
 Krever `dns`.
 
+#### tcp_congestion_control
+
+Velger overbelastningskontrollalgoritme for den lokale avsenderen i dette endepunktets interne Go TCP-stakk.
+
+Tilgjengelige verdier: `reno`, `cubic`, `bbr`. Hvis feltet utelates, brukes standardverdien BBR (i denne forken). Tomme verdier og `none` støttes ikke.
+
+Påvirker bare TCP-tilkoblinger som termineres eller initieres av dette endepunktets interne Go TCP-stakk. Det påvirker ikke kjerne-TCP, TCP som videresendes på L3, UDP eller indre QUIC. Motparter kan velge ulike algoritmer; konfigurer for eksempel dette feltet på serveren for å styre TCP-nedlastingsdata som sendes av den interne stakken til klienten.
+
+Tillatt med både `system: false` og `system: true`, men gjelder bare for tilkoblinger som håndteres av den interne Go TCP-stakken. Aktivering av systemgrensesnittet gjør ikke at denne innstillingen påvirker kjerne-TCP.
+
+Å bytte algoritme garanterer ikke høyere gjennomstrømming; test på den faktiske nettverksbanen.
+
 #### system
 
 Bruk systemgrensesnittet.
 
 Krever rettigheter og kan ikke komme i konflikt med eksisterende systemgrensesnitt.
+
+#### gso
+
+<Callout type="info">
+
+Støttes bare på Linux.
+
+</Callout>
+
+Forsøk å aktivere generisk segmenteringsavlastning for systemgrensesnittet.
+
+Aktivert som standard når `system` er `true`. Sett til `false` for å deaktivere.
+
+Dette alternativet har ingen effekt når `system` er `false`.
+
+#### inner_domain_resolver
+
+Angi DNS-resolveren som brukes for måldomenenavn når dette endepunktet velges som utgående. Gjelder for TCP og UDP.
+
+Den brukes også til å løse domenemål som ikke allerede er løst, når dette endepunktet velges for L3-videresending.
+
+Dette alternativet bruker samme format som [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Når det ikke er satt, gjelder eksisterende DNS-rutingsregler og standard DNS. IP-mål krever ikke domeneoppslag.
 
 #### name
 

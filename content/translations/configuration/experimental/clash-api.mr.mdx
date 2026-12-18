@@ -4,7 +4,15 @@ title: Clash API
 
 <Callout type="info" title="sing-box 1.15.0 मधील बदल">
 
+- ➕ [external_ui_update_interval](#external_ui_update_interval)
 - ⚠️ [external_ui_download_detour](#external_ui_download_detour)
+
+</Callout>
+
+<Callout type="info" title="sing-box 1.14.0 मधील बदल">
+
+- ➕ [external_ui_http_client](#external_ui_http_client)
+- ⏳ [external_ui_download_detour](#external_ui_download_detour)
 
 </Callout>
 
@@ -35,7 +43,8 @@ title: Clash API
   "external_controller": "127.0.0.1:9090",
   "external_ui": "",
   "external_ui_download_url": "",
-  "external_ui_download_detour": "", // किंवा {}
+  "external_ui_http_client": "", // किंवा {}
+  "external_ui_update_interval": "",
   "secret": "",
   "default_mode": "",
   "access_control_allow_origin": [],
@@ -43,6 +52,7 @@ title: Clash API
 
   // कालबाह्य
 
+  "external_ui_download_detour": "", // किंवा {}
   "store_mode": false,
   "store_selected": false,
   "store_fakeip": false,
@@ -70,9 +80,10 @@ title: Clash API
 
 ```json
 {
-  "external_controller": "0.0.0.0:9090",
-  "external_ui": "dashboard"
-  // "external_ui_download_detour": "direct"
+  "external_controller": "127.0.0.1:9090",
+  "external_ui": "dashboard",
+  "external_ui_http_client": "my-http-client",
+  "secret": "replace-with-a-long-secret"
 }
 ```
 
@@ -82,6 +93,14 @@ title: Clash API
 <Callout type="info">
 
 मजकुरात फक्त एकच आयटम असल्यास तुम्ही JSON Array [] टॅग वगळू शकता
+
+</Callout>
+
+<Callout type="info" title="निरीक्षणक्षमता API">
+
+जेव्हा [प्रायोगिक निरीक्षणक्षमता](/configuration/experimental/observability/) सक्षम केली जाते, तेव्हा तिचे समर्पित
+`/observability/v1` HTTP API या कंट्रोलरवर माउंट केले जाते आणि त्याच `secret` द्वारे
+संरक्षित केले जाते.
 
 </Callout>
 
@@ -103,7 +122,34 @@ RESTful वेब API लिसनिंग ॲड्रेस. रिकाम�
 
 रिकामी असल्यास `https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip` वापरली जाईल.
 
+#### external_ui_http_client
+
+<Callout type="info" title="sing-box 1.14.0 पासून" />
+
+बाह्य UI डाउनलोड करण्यासाठी HTTP क्लायंट.
+
+तपशिलांसाठी [HTTP क्लायंट फील्ड](/configuration/shared/http-client/) पहा.
+
+रिकामे असल्यास, डीफॉल्ट HTTP क्लायंट वापरला जातो: [`route.default_http_client`](/configuration/route/#default_http_client) द्वारे
+निवडलेला क्लायंट, किंवा कोणताही डीफॉल्ट टॅग निर्दिष्ट केला नसल्यास पहिली टॉप-लेव्हल `http_clients` नोंद.
+
+बाह्य UI डाउनलोडिंग सक्षम असताना, UI फाइल्स आधीच अस्तित्वात असल्या तरीही स्टार्टअपवेळी क्लायंट कॉन्फिगरेशनची पडताळणी केली जाते.
+हे फील्ड `external_ui_download_detour` सोबत एकत्र वापरता येत नाही.
+
+<Callout type="error" title="sing-box 1.14.0 मध्ये अंतर्निहित डीफॉल्ट कालबाह्य">
+
+जर क्लायंट किंवा जुना डाउनलोड detour दोन्हीपैकी काहीही कॉन्फिगर केलेले नसेल, तर डाउनलोड डीफॉल्ट आउटबाउंड वापरणाऱ्या अंतर्निहित HTTP क्लायंटकडे फॉलबॅक होतात.
+हा फॉलबॅक sing-box 1.14.0 मध्ये कालबाह्य झाला आहे आणि sing-box 1.16.0 मध्ये काढला जाईल. `http_clients` परिभाषित करा किंवा हे फील्ड स्पष्टपणे कॉन्फिगर करा.
+
+</Callout>
+
 #### external_ui_download_detour
+
+<Callout type="error" title="sing-box 1.14.0 मध्ये कालबाह्य">
+
+`external_ui_download_detour` हे sing-box 1.14.0 मध्ये कालबाह्य झाले आहे आणि sing-box 1.16.0 मध्ये काढले जाईल, त्याऐवजी `external_ui_http_client` वापरा.
+
+</Callout>
 
 <Callout type="info" title="sing-box 1.15.0 मधील बदल">
 
@@ -113,7 +159,15 @@ RESTful वेब API लिसनिंग ॲड्रेस. रिकाम�
 
 बाह्य UI डाउनलोड करण्यासाठी आउटबाउंडचा टॅग.
 
-रिकामा असल्यास डिफॉल्ट आउटबाउंड वापरला जाईल.
+#### external_ui_update_interval
+
+<Callout type="info" title="sing-box 1.15.0 पासून" />
+
+बाह्य UI साठी अपडेट मध्यांतर. डीफॉल्टनुसार बंद (आपोआप अपडेट बंद करण्यासाठी हे फील्ड वगळा किंवा `0` / `0s` सेट करा).
+
+किमान मध्यांतर एक तास आहे.
+
+`cache_file.enabled` सक्षम असताना, `external_ui_download_url` बदलल्याने बाह्य UI पुन्हा डाउनलोड केले जाते.
 
 #### secret
 

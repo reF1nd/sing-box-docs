@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ title: Shadowsocks
 #### multiplex
 
 לפרטים ראו [Multiplex](/configuration/shared/multiplex/#inbound).
+
+#### obfs_mode
+
+מצב ערפול Simple-obfs עבור חיבורי TCP. מנות UDP מקוריות אינן מעורפלות.
+
+אחד מבין `http` `tls`, או ריק להשבתה.
+
+#### obfs_host
+
+מתקבל לצורך תאימות תצורה; לשדה זה אין השפעה על הנכנס.
+
+שם המארח להסוואה מוגדר על ידי הלקוח. השרת אינו מאמת HTTP Host או TLS SNI.

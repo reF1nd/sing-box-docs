@@ -49,6 +49,8 @@ TAGS="tag_a tag_b" make
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+Под Windows командите `make` и `make install` автоматично поставят съответния `wintun.dll` до `sing-box.exe`. Ако изпълнявате `go build` директно и активирате Windows TUN, поставете `wintun.dll` за вашата целева архитектура (`amd64`, `arm64` или `386`) в същата директория като `sing-box.exe` (например чрез `go run ./cmd/internal/stage_wintun <arch> <output_dir>`).
+
 ## Етикети за компилация [#build-tags]
 
 | Етикет за компилация               | Активиран по подразбиране | Описание                                                                                                                                                                                                                                                                                                                       |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api`                   | ✅     | Компилация с поддръжка на Clash API; вижте [Clash API](/configuration/experimental/clash-api/).                                                                                                                                                                                                                                |
 | `with_v2ray_api`                   | ❌    | Компилация с поддръжка на V2Ray API; вижте [V2Ray API](/configuration/experimental/v2ray-api/).                                                                                                                                                                                                                                |
 | `with_gvisor`                      | ❌    | Компилация с поддръжка на gVisor, необходима за отхвърлените [TUN стекове](/configuration/inbound/tun/#stack) `gvisor` / `mixed`.                                                                                                                                                                                              |
+| `with_ebpf`                        | ❌     | Компилира чистата Go среда за изпълнение за експерименталните eBPF входящи в Linux или Android. Вижте [eBPF входящи](/configuration/inbound/ebpf/). |
 | `with_tailscale`                   | ✅     | Компилация с поддръжка на Tailscale; вижте [крайната точка Tailscale](/configuration/endpoint/tailscale/), [DNS сървъра Tailscale](/configuration/dns/server/tailscale/), [доставчика на сертификати Tailscale](/configuration/shared/certificate-provider/tailscale/), [входящата връзка Tailcat](/configuration/inbound/tailcat/), [изходящата връзка Tailcat](/configuration/outbound/tailcat/) и [услугата DERP](/configuration/service/derp/). |
 | `with_netbird`                     | ✅     | Компилация с поддръжка на NetBird; вижте [крайната точка NetBird](/configuration/endpoint/netbird/) и [DNS сървъра NetBird](/configuration/dns/server/netbird/).                                                                                                                                                                 |
 | `with_naive_outbound`              | ✅     | Компилация с поддръжка на изходящата връзка NaiveProxy; вижте [изходящата връзка NaiveProxy](/configuration/outbound/naive/).                                                                                                                                                                                                  |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0`             | ✅     | Показва, че компилацията използва флага на линкера `-checklinkname=0`. Задължително заедно с `badlinkname`.                                                                                                                                                                                                                    |
 
 Не се препоръчва да променяте списъка с етикети за компилация по подразбиране, освен ако не знаете точно какво добавяте.
+
+### eBPF
+
+Компилационният етикет `with_ebpf` активира eBPF входящите в Linux и Android.
+Вградените обекти се предоставят от sing-ebpf; обикновените компилации не изискват cgo,
+Android NDK, clang или libbpf.
+SFL компилациите за пакетиране за Linux десктоп автоматично добавят `with_ebpf` чрез `cmd/internal/build_boxdd`.
+
+Нативните изходни кодове, генерирането на обекти и поддръжката на ABI принадлежат към
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md).
+Вижте [Изисквания към ядрото](/manual/misc/ebpf-kernel-requirements/) за внедряване.
 
 ## Флагове на линкера [#linker-flags]
 
@@ -91,7 +105,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | Файл | Описание |
 |------|----------|
 | `release/DEFAULT_BUILD_TAGS` | По подразбиране за Linux (основни архитектури), Darwin и Android. |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | По подразбиране за Windows (включва `with_purego`). |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | По подразбиране за Windows `amd64` и `arm64` (включва `with_purego`). Стандартните компилации за Windows `386` и наследените за Windows 7 не включват `with_naive_outbound`/`with_purego` и използват `release/DEFAULT_BUILD_TAGS_OTHERS` (Windows 7 допълнително премахва `with_usbip`). |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | По подразбиране за други платформи (без `with_naive_outbound`). |
 | `release/LDFLAGS` | Задължителни флагове на линкера (вижте по-горе). |
 

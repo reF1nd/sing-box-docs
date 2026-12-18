@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // Dial-mezők
@@ -58,6 +59,12 @@ Az ellenőrzés során legalább az első `n` tétlen munkamenet nyitva marad. A
 
 Lásd: [AnyTLS kliens metaadatok](/manual/misc/anytls-client-metadata/).
 
+Elhagyás esetén kompatibilitási okokból a `sing-anytls/0.0.13 sing-box/<version>` értéket küldi. Ez egy örökölt azonosító, nem az újraírt könyvtár verziója. A kifejezetten üres karakterlánc üres `client=` beállítást küld kliensazonosítás nélkül.
+
+#### disable_reuse
+
+Letiltja a TLS-kapcsolatok újrafelhasználását. Alapértelmezett: false.
+
 #### tls
 
 **Kötelező**
@@ -67,3 +74,5 @@ TLS-konfiguráció, lásd: [TLS](/configuration/shared/tls/#outbound).
 ### Dial-mezők [#dial-fields]
 
 Részletekért lásd: [Dial-mezők](/configuration/shared/dial/).
+
+A `tcp_fast_open` támogatott.

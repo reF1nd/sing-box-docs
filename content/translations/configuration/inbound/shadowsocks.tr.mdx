@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ Varsayılan olarak `false` değerindedir. Gelen bağlantı dinamik kullanıcıla
 #### multiplex
 
 Ayrıntılar için [Multiplex](/configuration/shared/multiplex/#inbound) bölümüne bakın.
+
+#### obfs_mode
+
+TCP bağlantıları için Simple-obfs karartma (obfuscation) modu. Doğal UDP paketleri karartılmaz.
+
+`http` `tls` değerlerinden biri veya devre dışı bırakmak için boş.
+
+#### obfs_host
+
+Yapılandırma uyumluluğu için kabul edilir; bu alanın gelen üzerinde hiçbir etkisi yoktur.
+
+Kamufle edilmiş ana makine adı istemci tarafından ayarlanır. Sunucu HTTP Host veya TLS SNI doğrulamaz.

@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ Privzeto je `false`. Omogočite to, kadar dohodno povezavo upravlja [SSM API](/c
 #### multiplex
 
 Podrobnosti so v [Multiplex](/configuration/shared/multiplex/#inbound).
+
+#### obfs_mode
+
+Način prikrivanja Simple-obfs za povezave TCP. Izvorni paketi UDP se ne prikrivajo.
+
+Ena od možnosti `http` `tls` ali prazno za onemogočitev.
+
+#### obfs_host
+
+Sprejeto zaradi združljivosti konfiguracije; to polje nima učinka na dohodni vnos.
+
+Ime gostitelja za prikrivanje nastavi odjemalec. Strežnik ne preverja HTTP Host ali TLS SNI.

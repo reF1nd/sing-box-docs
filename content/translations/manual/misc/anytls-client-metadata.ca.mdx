@@ -56,6 +56,12 @@ permet definir un valor personalitzat.
 Com que la implementació de servidor de codi obert no utilitza aquesta informació i
 no té cap ús legítim, això no es considera un canvi incompatible.
 
+### 2026-08-05
+
+Per compatibilitat, ara s’utilitzen les metadades de client integrades quan
+s’omet `client_metadata`. Una cadena buida explícita continua enviant un
+valor buit.
+
 ## Recomanacions [#recommendations]
 
 Recomanem que el protocol AnyTLS elimini les metadades de client o les substitueixi

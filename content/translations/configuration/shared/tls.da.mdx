@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ Værdier:
 Understøttede felter:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ Understøttede felter:
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 Ikke-understøttede felter:
@@ -277,9 +282,21 @@ Send ikke servernavnet i ClientHello.
 
 #### server_name
 
-Bruges til at verificere værtsnavnet i de returnerede certifikater, medmindre insecure er angivet.
+Bruges til at verificere værtsnavnet på de returnerede certifikater, medmindre `certificate_server_name` eller `insecure` er angivet.
 
 Det medtages også i klientens handshake for at understøtte virtuel hosting, medmindre det er en IP-adresse.
+
+#### certificate_server_name
+
+<Callout type="info" title="Siden sing-box 1.14.0" />
+
+**Kun klient**
+
+Tilsidesætter det servernavn, der bruges til at verificere værtsnavnet på de returnerede certifikater.
+
+I modsætning til `server_name` påvirker denne indstilling ikke det servernavn, der inkluderes i ClientHello (SNI).
+
+Hvis feltet er tomt, bruges `server_name` til verificering af certifikatets værtsnavn.
 
 #### insecure
 
@@ -364,6 +381,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # For et certifikat fra en fjernserver
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**Kun klient**
+
+Et enkelt SHA-256-fingeraftryk af hele det DER-kodede certifikat i hexadecimalt format.
+Store bogstaver, små bogstaver, kolonseparatorer og omgivende mellemrum accepteres.
+
+Et matchende leaf-certifikat accepteres uden at kontrollere dets værtsnavn, gyldighedsperiode eller systemets tillidskæde.
+Et matchende CA-certifikat i kæden bruges som tillidsanker; leaf-certifikatets kæde, værtsnavn, gyldighedsperiode og servergodkendelsesanvendelse verificeres derefter.
+Det fastgjorte CA-certifikat skal fremgå af den kæde, motoren indhenter; systemmotorer kan levere en kæde opbygget af operativsystemet.
+
+Gensidigt udelukkende med `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` og aktiveret `reality`; at konfigurere dem sammen er en fejl.
+Kan kombineres med `insecure: true`, som ikke omgår pin-verificering.
+Understøttes af Go TLS, uTLS, Apple/Windows TLS og Apple HTTP-motoren.
+Go TLS og uTLS tillader også `disable_sni`; CA-pins verificerer stadig målværtsnavnet.
+
+Generer fingeraftrykket med:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

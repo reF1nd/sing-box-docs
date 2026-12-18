@@ -58,6 +58,7 @@ title: Routing
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // lub {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ Włącza wyszukiwanie ścieżki procesu na potrzeby dziennika.
 
 Wyszukiwanie ścieżki procesu jest włączane automatycznie, gdy istnieją reguły `process_name`, `process_path` lub `process_path_regex`.
 
+W Android CLI identyfikatory UID gniazd najpierw identyfikują pakiety aplikacji. Rejestrowanie zdarzeń oraz reguły pakietów/użytkowników
+korzystają z tej tożsamości bez wymuszania skanowania deskryptorów plików procfs dla zidentyfikowanych aplikacji;
+ścieżki plików wykonywalnych mogą być nieobecne. Reguły używające `process_name`, `process_path` lub `process_path_regex`
+nadal rozwiązują pełne ścieżki, gdy jest to potrzebne do dopasowania. Procesy natywne bez mapowania pakietu
+korzystają z krótkotrwałych migawek dla przybliżonych informacji o ścieżce.
+
 #### find_neighbor
 
 <Callout type="info" title="Od sing-box 1.14.0" />
@@ -187,7 +194,7 @@ Jeśli puste, są wykrywane automatycznie z popularnych serwerów DHCP (dnsmasq,
 
 <Callout type="info" title="Od sing-box 1.14.0" />
 
-Tag domyślnego [klienta HTTP](/configuration/shared/http-client/) używanego przez zdalne zestawy reguł.
+Tag domyślnego [Klienta HTTP](/configuration/shared/http-client/) używanego do pobierania zasobów.
 
 Jeśli puste, a zdefiniowano `http_clients`, używany jest pierwszy klient HTTP.
 
@@ -196,6 +203,17 @@ Jeśli puste, a zdefiniowano `http_clients`, używany jest pierwszy klient HTTP.
 Szczegóły zobacz w [Polach wybierania](/configuration/shared/dial/#domain_resolver).
 
 Może zostać nadpisane przez `outbound.domain_resolver`.
+
+#### default_domain_match_strategy
+
+Domyślna strategia wyboru nazwy hosta dopasowywanej przez domenowe reguły routingu (oraz źródłowe zestawy reguł), gdy reguła nie ustawia [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy).
+
+Dostępne wartości:
+
+- `as_is` / `prefer_sniffhost` (domyślnie): preferuj rozpoznaną (sniffed) nazwę hosta, w przeciwnym razie użyj oryginalnej domeny docelowej.
+- `prefer_fqdn`: preferuj oryginalną domenę docelową, w przeciwnym razie użyj rozpoznanej nazwy hosta.
+
+Wartości `fqdn_only` i `sniffhost_only` są dozwolone wyłącznie w pojedynczych regułach i nie mogą być używane jako `default_domain_match_strategy`.
 
 #### default_network_strategy
 

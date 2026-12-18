@@ -12,6 +12,7 @@ title: Listen-kentät
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Listen-kentät
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ TCP keep alive -toiminnon väli.
 
 Oletuksena käytetään arvoa `75s`.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="sing-box 1.13.0:sta alkaen" />
+
+TCP keep-alive -tunnustelujen määrä.
+
+Käyttää järjestelmän oletusta, jos arvoa ei ole asetettu tai se on `0`.
+
+#### udp_gso
+
+Sallii yleisen segmentoinnin purun (Generic Segmentation Offload) tämän saapuvan asiakkaille lähetettäville UDP-vastauksille, mukaan lukien quic-go-pohjaiset QUIC-siirtotiet.
+
+Kentän jättäminen pois tai asettaminen arvoon `true` säilyttää automaattisen tunnistuksen. Asettaminen arvoon `false` poistaa lähetyksen segmentoinnin käytöstä säilyttäen tavalliset UDP-erälähetykset ja -vastaanotot.
+Tämä ei ohjaa vastaanottopuolen GRO:ta eikä TUN:n `gso`-asetusta. Tämä asetus ei ohjaa muita verkkomoottoreita käyttäviä protokollia.
+
+`SING_BOX_DISABLE_GSO=true`, joka luetaan prosessin käynnistyessä, poistaa GSO-toiminnon käytöstä globaalisti kohteille sing UDP, quic-go, WireGuard, Tailscale ja NetBird.
+`QUIC_GO_DISABLE_GSO=true` poistaa GSO:n käytöstä edelleen vain quic-go:ssa. `udp_gso: true` ei voi ohittaa näitä kieltoja tai alustan rajoituksia.
+
 #### udp_fragment
 
 Ota UDP-pirstoutus käyttöön.
@@ -222,3 +243,11 @@ vastauksessa lähetetään alkuperäinen paketin osoite yhdistetyn verkkotunnuks
 
 Tätä asetusta käytetään yhteensopivuuteen sellaisten asiakkaiden kanssa, jotka
 eivät tue verkkotunnusosoitteellisten UDP-pakettien vastaanottamista, kuten Surge.
+
+#### proxy_protocol
+
+Jäsentää yhteyden otsikossa olevan [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) -tietueen.
+
+#### proxy_protocol_accept_no_header
+
+Hyväksy yhteydet ilman Proxy Protocol -otsikkoa.

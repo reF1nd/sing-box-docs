@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ title: URLTest
 
 </Callout>
 
-**Erforderlich**
-
 Liste der zu testenden Outbound-Tags.
+
+#### providers
+
+Liste der zu testenden [Anbieter](/configuration/provider/)-Tags.
+
+#### exclude
+
+Regulärer Ausschlussausdruck zum Filtern von `providers`-Knoten.
+
+#### include
+
+Regulärer Einschlussausdruck zum Filtern von `providers`-Knoten.
 
 #### url
 
@@ -57,6 +78,26 @@ Die Testtoleranz in Millisekunden. Wenn leer, wird `50` verwendet.
 #### idle_timeout
 
 Das Leerlauf-Zeitlimit. Wenn leer, wird `30m` verwendet.
+
+#### use_all_providers
+
+Ob alle Anbieter zum Testen verwendet werden sollen. Wenn leer, wird `false` verwendet.
+
+#### fallback
+
+Konfiguration der Fallback-Auswahl.
+
+Wenn aktiviert, wird das erste verfügbare Ausgehend in Konfigurationsreihenfolge ausgewählt statt des Ausgehend mit der niedrigsten Verzögerung.
+
+##### fallback.enabled
+
+Fallback-Auswahl aktivieren.
+
+##### fallback.max_delay
+
+Maximal akzeptable Verzögerung (Zeitdauer, etwa `"1s"` oder `"500ms"`).
+
+Ein Ausgehend, dessen Verzögerung diesen Wert überschreitet, wird übersprungen. Überschreitet jedes verfügbare Ausgehend diesen Wert, wird das übersprungene Ausgehend mit der niedrigsten Verzögerung ausgewählt.
 
 #### interrupt_exist_connections
 

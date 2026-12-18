@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ title: URLTest
 
 </Callout>
 
-**Pakollinen**
-
 Luettelo testattavista outbound-tunnisteista.
+
+#### providers
+
+Luettelo testattavista [palveluntarjoajan](/configuration/provider/) tunnisteista.
+
+#### exclude
+
+Säännöllinen lauseke, jolla suodatetaan `providers`-solmuja pois.
+
+#### include
+
+Säännöllinen lauseke, jolla sisällytetään `providers`-solmuja.
 
 #### url
 
@@ -57,6 +78,26 @@ Testitoleranssi millisekunteina. Jos kenttä on tyhjä, käytetään arvoa `50`.
 #### idle_timeout
 
 Toimettomuuden aikakatkaisu. Jos kenttä on tyhjä, käytetään arvoa `30m`.
+
+#### use_all_providers
+
+Käytetäänkö kaikkia palveluntarjoajia testaukseen. Tyhjänä käytetään arvoa `false`.
+
+#### fallback
+
+Varavalinnan (fallback) määritys.
+
+Kun asetus on käytössä, valitaan ensimmäinen käytettävissä oleva lähtevä määritysjärjestyksessä pienimmän viiveen lähtevän sijaan.
+
+##### fallback.enabled
+
+Ota varavalinta käyttöön.
+
+##### fallback.max_delay
+
+Suurin hyväksyttävä viive (kesto, kuten `"1s"` tai `"500ms"`).
+
+Lähtevä, jonka viive ylittää tämän arvon, ohitetaan. Jos jokainen käytettävissä oleva lähtevä ylittää arvon, valitaan ohitetuista lähtevistä se, jolla on pienin viive.
 
 #### interrupt_exist_connections
 

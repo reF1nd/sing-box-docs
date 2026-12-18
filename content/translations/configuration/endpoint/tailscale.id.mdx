@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // atau {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // atau {}
 
   ... // Field Dial
 }
@@ -205,6 +208,10 @@ Abaikan wilayah DERP yang disediakan oleh server koordinasi.
 
 [Field Dial](/configuration/shared/dial/) yang digunakan untuk koneksi langsung ke node lain.
 
+`wireguard_dialer.udp_gso` mengontrol UDP GSO untuk socket peer langsung (dan socket UDP `wireguard_dialer.detour`), terpisah dari Field Dial tingkat atas.
+
+`wireguard_dialer.detour` bertentangan dengan `listen_port` dan `relay_server_port`.
+
 #### listen_port
 
 <Callout type="info" title="Sejak sing-box 1.14.0" />
@@ -221,6 +228,18 @@ Port yang didengarkan untuk koneksi relay masuk dari node Tailscale lain.
 
 Endpoint statis yang diiklankan untuk server relay.
 
+#### tcp_congestion_control
+
+Memilih pengendali kongesti untuk pengirim lokal di stack TCP Go internal endpoint ini.
+
+Nilai yang tersedia: `reno`, `cubic`, `bbr`. Mengabaikan bidang ini menggunakan nilai default, BBR (di fork ini). Nilai kosong dan `none` tidak didukung.
+
+Hanya memengaruhi koneksi TCP yang diterminasi atau diinisiasi oleh stack TCP Go internal endpoint ini. Tidak memengaruhi TCP kernel, TCP yang diteruskan pada L3, UDP, atau QUIC bagian dalam. Peer dapat memilih algoritma yang berbeda. Pengaturan ini hanya memengaruhi data yang dikirim oleh endpoint ini; misalnya, saat endpoint ini berfungsi sebagai exit node atau router subnet, pengaturan ini mengontrol data TCP yang dikirim oleh stack internalnya kembali ke peer tailnet.
+
+Diizinkan baik dengan `system_interface: false` maupun `system_interface: true`, tetapi hanya berlaku untuk koneksi yang ditangani oleh stack TCP Go internal. Mengaktifkan antarmuka sistem tidak membuat pengaturan ini memengaruhi TCP kernel.
+
+Mengubah algoritma tidak menjamin throughput yang lebih tinggi; uji pada jalur jaringan yang sebenarnya.
+
 #### system_interface
 
 Membuat antarmuka TUN sistem untuk Tailscale.
@@ -228,6 +247,22 @@ Membuat antarmuka TUN sistem untuk Tailscale.
 #### system_interface_name
 
 Nama antarmuka TUN kustom. Secara default, `tailscale` (atau `utun` di macOS) akan digunakan.
+
+#### system_interface_gso
+
+<Callout type="info">
+
+Hanya didukung di Linux.
+
+</Callout>
+
+Mencoba mengaktifkan generic segmentation offload untuk antarmuka sistem.
+
+Diaktifkan secara default saat `system_interface` bernilai `true`. Atur ke `false` untuk menonaktifkan.
+
+Opsi ini tidak berpengaruh saat `system_interface` bernilai `false`.
+
+Opsi ini mengontrol antarmuka sistem. Untuk socket UDP yang digunakan untuk menjangkau peer, lihat `wireguard_dialer.udp_gso` ([Field Dial](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -299,11 +334,25 @@ Jalur relatif di-resolve terhadap direktori kerja, seperti halnya [state_directo
 
 Mengizinkan endpoint diputus koneksinya saat diperlukan.
 
+Koneksi keluar aktif (termasuk keluar opsi tag `exit_node` turunan), kueri yang sedang berlangsung dari [server DNS Tailscale](/configuration/dns/server/tailscale/) yang mereferensikan endpoint ini, dan permintaan yang sedang berlangsung dari [penyedia sertifikat Tailscale](/configuration/shared/certificate-provider/tailscale/) menahan aktivitas on-demand dan menunda penangguhan hingga idle. `ssh_server` dan `taildrop_directory` tidak menahan sewa permanen saat idle.
+
+#### inner_domain_resolver
+
+Atur resolver DNS yang digunakan untuk meresolusi nama domain tujuan dari koneksi yang melewati tunnel Tailscale.
+
+Opsi ini juga digunakan untuk meresolusi tujuan domain yang belum diresolusi saat endpoint ini dipilih untuk penerusan L3.
+
+Opsi ini menggunakan format yang sama dengan [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Jika tidak diatur, aturan perutean DNS yang ada dan DNS default akan berlaku.
+
+Opsi ini tidak memengaruhi resolusi alamat control plane, yang tetap menggunakan `domain_resolver` dari Field Dial.
+
 ### Field Dial [#dial-fields]
 
 <Callout type="info">
 
-Field Dial pada endpoint Tailscale hanya mengendalikan cara koneksi ke bidang kontrol (control plane) dan tidak berkaitan dengan koneksi aktual.
+Field Dial pada endpoint Tailscale hanya mengontrol cara ia terhubung ke control plane dan tidak ada hubungannya dengan koneksi sebenarnya. Koneksi UDP peer langsung (termasuk `udp_gso`) dikonfigurasi melalui [wireguard_dialer](#wireguard_dialer).
 
 </Callout>
 

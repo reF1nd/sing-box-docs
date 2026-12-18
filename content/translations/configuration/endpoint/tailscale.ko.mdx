@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // 또는 {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // 또는 {}
 
   ... // 다이얼 필드
 }
@@ -204,6 +207,10 @@ DERP 서버에 연결하는 데 사용하는 [다이얼 필드](/configuration/s
 
 다른 노드와의 직접 연결에 사용하는 [다이얼 필드](/configuration/shared/dial/)입니다.
 
+`wireguard_dialer.udp_gso`는 최상위 다이얼 필드와 독립적으로 직접 피어 소켓(및 `wireguard_dialer.detour` UDP 소켓)의 UDP GSO를 제어합니다.
+
+`wireguard_dialer.detour`는 `listen_port` 및 `relay_server_port`와 충돌합니다.
+
 #### listen_port
 
 <Callout type="info" title="sing-box 1.14.0부터" />
@@ -220,6 +227,18 @@ WireGuard 및 피어 간 트래픽을 수신 대기할 UDP 포트입니다.
 
 릴레이 서버에 대해 알릴 정적 엔드포인트입니다.
 
+#### tcp_congestion_control
+
+이 엔드포인트의 내부 Go TCP 스택에서 로컬 송신 측에 사용할 혼잡 제어 알고리즘을 선택합니다.
+
+사용 가능한 값: `reno`, `cubic`, `bbr`. 필드를 생략하면 기본값인 BBR이 사용됩니다(이 포크 기준). 빈 값과 `none`은 지원되지 않습니다.
+
+이 엔드포인트의 내부 Go TCP 스택에서 종료되거나 시작되는 TCP 연결에만 영향을 미칩니다. 커널 TCP, L3에서 포워딩되는 TCP, UDP 또는 내부 QUIC에는 영향을 미치지 않습니다. 피어마다 서로 다른 알고리즘을 선택할 수 있습니다. 이 설정은 이 엔드포인트가 보내는 데이터에만 영향을 미칩니다. 예를 들어 이 엔드포인트가 출구 노드나 서브넷 라우터로 동작할 때, 내부 스택이 tailnet 피어로 다시 보내는 TCP 데이터를 제어합니다.
+
+`system_interface: false`와 `system_interface: true` 모두에서 허용되지만, 내부 Go TCP 스택이 처리하는 연결에만 적용됩니다. 시스템 인터페이스를 활성화하더라도 이 설정이 커널 TCP에 영향을 미치지는 않습니다.
+
+알고리즘을 변경한다고 해서 더 높은 처리량이 보장되지는 않습니다. 실제 네트워크 경로에서 테스트하세요.
+
 #### system_interface
 
 Tailscale용 시스템 TUN 인터페이스를 생성합니다.
@@ -227,6 +246,22 @@ Tailscale용 시스템 TUN 인터페이스를 생성합니다.
 #### system_interface_name
 
 사용자 지정 TUN 인터페이스 이름입니다. 기본적으로 `tailscale`(macOS에서는 `utun`)이 사용됩니다.
+
+#### system_interface_gso
+
+<Callout type="info">
+
+Linux에서만 지원됩니다.
+
+</Callout>
+
+시스템 인터페이스에 대해 일반 세그멘테이션 오프로드(GSO) 활성화를 시도합니다.
+
+`system_interface`가 `true`일 때 기본적으로 활성화됩니다. 비활성화하려면 `false`로 설정하세요.
+
+`system_interface`가 `false`일 때는 이 옵션이 적용되지 않습니다.
+
+이 옵션은 시스템 인터페이스를 제어합니다. 피어에 연결하는 데 사용되는 UDP 소켓은 `wireguard_dialer.udp_gso`([다이얼 필드](/configuration/shared/dial/#udp_gso))를 참조하세요.
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ tailnet 피어에서 받은 파일을 저장하는 디렉터리입니다.
 
 필요할 때 엔드포인트의 연결 해제를 허용합니다.
 
+활성 아웃바운드 연결(`exit_node` 태그 옵션으로 파생된 아웃바운드 포함), 이 엔드포인트를 참조하는 [Tailscale DNS 서버](/configuration/dns/server/tailscale/)의 진행 중인 쿼리, 그리고 [Tailscale 인증서 프로바이더](/configuration/shared/certificate-provider/tailscale/)의 진행 중인 요청은 온디맨드 활성 상태를 유지하고 유휴 상태가 될 때까지 일시 중지를 지연시킵니다. `ssh_server`와 `taildrop_directory`는 유휴 상태에서 영구 임대를 유지하지 않습니다.
+
+#### inner_domain_resolver
+
+Tailscale 터널을 통과하는 연결의 대상 도메인 이름을 해석하는 데 사용할 DNS 리졸버를 설정합니다.
+
+이 엔드포인트가 L3 포워딩용으로 선택될 때 해석되지 않은 도메인 대상을 해석하는 데에도 사용됩니다.
+
+이 옵션은 [domain_resolver](/configuration/shared/dial/#domain_resolver)와 동일한 형식을 사용합니다.
+
+설정하지 않으면 기존 DNS 라우팅 규칙과 기본 DNS가 적용됩니다.
+
+이 옵션은 컨트롤 플레인 주소 해석에는 영향을 미치지 않으며, 컨트롤 플레인 주소는 계속 다이얼 필드의 `domain_resolver`를 사용합니다.
+
 ### 다이얼 필드
 
 <Callout type="info">
 
-Tailscale 엔드포인트의 다이얼 필드는 컨트롤 플레인에 연결하는 방식만 제어하며 실제 연결과는 관계가 없습니다.
+Tailscale 엔드포인트의 다이얼 필드는 컨트롤 플레인에 연결하는 방식만 제어하며 실제 연결과는 관련이 없습니다. 직접 피어 UDP 연결(`udp_gso` 포함)은 [wireguard_dialer](#wireguard_dialer)를 통해 구성합니다.
 
 </Callout>
 

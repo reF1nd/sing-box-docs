@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ title: Shadowsocks
 #### multiplex
 
 Докладніше див. у розділі [Мультиплексування](/configuration/shared/multiplex/#inbound).
+
+#### obfs_mode
+
+Режим обфускації Simple-obfs для TCP-з'єднань. Нативні пакети UDP не обфускуються.
+
+Одне зі значень `http` `tls`, або порожнє значення для вимкнення.
+
+#### obfs_host
+
+Приймається для сумісності конфігурації; це поле не впливає на вхідні підключення.
+
+Ім'я хоста для маскування задається клієнтом. Сервер не перевіряє HTTP Host або TLS SNI.

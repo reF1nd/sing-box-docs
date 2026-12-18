@@ -37,10 +37,12 @@ TUNの`stack`オプションは非推奨となり、sing-box 1.17.0で削除さ�
 
 #### WireGuardピアの`allowed_ips`オプション
 
-WireGuardエンドポイントのピアの`allowed_ips`オプションは非推奨となりました。
-[移行](/migration/#migrate-wireguard-allowed-ips)を参照してください。
+<Callout type="info" title="reF1ndフォークで保持">
 
-古いフィールドはsing-box 1.17.0で削除される予定です。
+上流のsing-box 1.15.0では、1.17.0での削除に向けてWireGuardエンドポイントの `peers[].allowed_ips` が非推奨となりました。
+reF1ndフォークでは非推奨警告なしで `peers[].allowed_ips` を恒久的に保持し、`peers[].tag` との混在を許可します。[WireGuardの許可IPとピア選択](/migration/#migrate-wireguard-allowed-ips) を参照してください。
+
+</Callout>
 
 ## 1.14.10
 

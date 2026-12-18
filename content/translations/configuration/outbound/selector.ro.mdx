@@ -21,7 +21,14 @@ title: Selector
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "default": "proxy-c",
+  "use_all_providers": false,
   "interrupt_exist_connections": false
 }
 ```
@@ -42,9 +49,23 @@ Sunt acceptate [Opțiuni de etichetă](/configuration/shared/tag-options/).
 
 </Callout>
 
-**Obligatoriu**
-
 Lista etichetelor de ieșire din care se poate selecta.
+
+#### providers
+
+Listă de etichete [Furnizor](/configuration/provider/) de selectat.
+
+#### use_all_providers
+
+Include ieșiri de la toți furnizorii. Implicit `false`.
+
+#### exclude
+
+Expresie regulată de excludere pentru a filtra nodurile din `providers`. Prioritatea expresiei de excludere este mai mare decât cea a expresiei de includere.
+
+#### include
+
+Expresie regulată de includere pentru a filtra nodurile din `providers`.
 
 #### default
 
@@ -54,7 +75,11 @@ Sunt acceptate [Opțiuni de etichetă](/configuration/shared/tag-options/).
 
 </Callout>
 
-Eticheta de ieșire implicită. Dacă este gol, se va folosi prima ieșire.
+Ieșirea de selectat la pornire. Pentru un membru al unui furnizor, utilizați eticheta sa completă, cum ar fi `provider-a/node-1`. Furnizorul trebuie să aparțină grupului, iar membrul trebuie să treacă de filtrele `include` și `exclude`.
+
+Un membru selectat prin API sau restaurat din [fișierul cache](/configuration/experimental/cache-file/) are prioritate atunci când este disponibil. În caz contrar, selectorul utilizează `default`, sau primul membru dacă `default` este gol. Dacă membrul furnizorului configurat lipsește în continuare după încărcarea tuturor furnizorilor, selectorul înregistrează un avertisment și aplică aceeași soluție de rezervă. Un grup fără membri disponibili utilizează `Compatible`.
+
+După pornire, o actualizare a furnizorului păstrează selecția curentă cât timp este disponibilă. O selecție explicită intră din nou în vigoare dacă membrul său revine.
 
 #### interrupt_exist_connections
 

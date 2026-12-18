@@ -12,6 +12,7 @@ title: لسن فیلڈز
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: لسن فیلڈز
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ TCP کیپ الائیو وقفہ۔
 
 ڈیفالٹ طور پر `75s` استعمال ہوگا۔
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="sing-box 1.13.0 سے" />
+
+TCP keep-alive پروبز کی تعداد۔
+
+اگر سیٹ نہ ہو یا `0` پر سیٹ ہو تو سسٹم کی پہلے سے طے شدہ قدر استعمال ہوتی ہے۔
+
+#### udp_gso
+
+اس ان باؤنڈ پر کلائنٹس کی جانب UDP جوابات کے لیے جنرک سیگمنٹیشن آف لوڈ (GSO) کی اجازت دیں، بشمول quic-go پر مبنی QUIC ٹرانسپورٹس۔
+
+اس فیلڈ کو چھوڑنے یا اسے `true` پر سیٹ کرنے پر خودکار شناخت برقرار رہتی ہے۔ اسے `false` پر سیٹ کرنے سے عام UDP بیچ ارسال اور وصولی برقرار رکھتے ہوئے ارسال سیگمنٹیشن غیر فعال ہو جاتی ہے۔
+یہ وصول کنندہ سائیڈ کے GRO یا TUN کے `gso` اختیار کو کنٹرول نہیں کرتا۔ دیگر نیٹ ورکنگ انجن استعمال کرنے والے پروٹوکولز اس اختیار سے کنٹرول نہیں ہوتے۔
+
+`SING_BOX_DISABLE_GSO=true`، جو پراسیس شروع ہونے پر پڑھا جاتا ہے، sing UDP، quic-go، WireGuard، Tailscale اور NetBird کے لیے عالمی سطح پر GSO کو غیر فعال کر دیتا ہے۔
+`QUIC_GO_DISABLE_GSO=true` بدستور صرف quic-go میں GSO غیر فعال کرتا ہے۔ `udp_gso: true` ان ممانعتوں یا پلیٹ فارم کی حدود پر غالب نہیں آ سکتا۔
+
 #### udp_fragment
 
 UDP فریگمنٹیشن فعال کریں۔
@@ -222,3 +243,11 @@ UDP NAT کی میعاد ختم ہونے کا وقت۔
 
 یہ اختیار ان کلائنٹس کے ساتھ مطابقت کے لیے استعمال ہوتا ہے 
 جو ڈومین پتوں والے UDP پیکٹس وصول کرنے کی حمایت نہیں کرتے، جیسے Surge۔
+
+#### proxy_protocol
+
+کنکشن ہیڈر میں [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) کا تجزیہ کریں۔
+
+#### proxy_protocol_accept_no_header
+
+Proxy Protocol ہیڈر کے بغیر کنکشنز قبول کریں۔

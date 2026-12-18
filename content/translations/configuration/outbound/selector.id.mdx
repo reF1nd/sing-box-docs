@@ -21,7 +21,14 @@ title: Selector
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "default": "proxy-c",
+  "use_all_providers": false,
   "interrupt_exist_connections": false
 }
 ```
@@ -42,9 +49,23 @@ Saat ini selector hanya dapat dikendalikan melalui [Clash API](/configuration/ex
 
 </Callout>
 
-**Wajib**
-
 Daftar tag outbound untuk dipilih.
+
+#### providers
+
+Daftar tag [Penyedia](/configuration/provider/) yang akan dipilih.
+
+#### use_all_providers
+
+Sertakan keluar dari semua penyedia. Default ke `false`.
+
+#### exclude
+
+Ekspresi reguler pengecualian untuk memfilter node `providers`. Prioritas ekspresi pengecualian lebih tinggi daripada ekspresi penyertaan.
+
+#### include
+
+Ekspresi reguler penyertaan untuk memfilter node `providers`.
 
 #### default
 
@@ -54,7 +75,11 @@ Daftar tag outbound untuk dipilih.
 
 </Callout>
 
-Tag outbound default. Outbound pertama akan digunakan jika kosong.
+Keluar yang dipilih saat startup. Untuk anggota penyedia, gunakan tag lengkapnya, seperti `provider-a/node-1`. Penyedia harus tergabung dalam grup dan anggota harus lolos filter `include` dan `exclude`.
+
+Anggota yang dipilih melalui API atau dipulihkan dari [file cache](/configuration/experimental/cache-file/) akan diprioritaskan jika tersedia. Jika tidak, pemilih menggunakan `default`, atau anggota pertama jika `default` kosong. Jika anggota penyedia yang dikonfigurasi masih belum ditemukan setelah semua penyedia dimuat, pemilih mencatat peringatan dan menerapkan fallback yang sama. Grup tanpa anggota yang tersedia menggunakan `Compatible`.
+
+Setelah startup, pembaruan penyedia mempertahankan pilihan saat ini selama masih tersedia. Pilihan eksplisit akan berlaku kembali jika anggotanya muncul kembali.
 
 #### interrupt_exist_connections
 

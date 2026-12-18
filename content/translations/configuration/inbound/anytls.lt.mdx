@@ -18,7 +18,17 @@ title: AnyTLS
     }
   ],
   "padding_scheme": [],
-  "tls": {}
+  "tls": {},
+  "fallback": {
+    "server": "127.0.0.1",
+    "server_port": 8080
+  },
+  "fallback_for_alpn": {
+    "http/1.1": {
+      "server": "127.0.0.1",
+      "server_port": 8081
+    }
+  }
 }
 ```
 
@@ -57,3 +67,23 @@ Numatytoji užpildymo schema:
 #### tls
 
 TLS konfigūracija; žr. [TLS](/configuration/shared/tls/#inbound).
+
+#### fallback
+
+<Callout type="error">
+
+Nėra įrodymų, kad GFW aptinka ir blokuoja AnyTLS serverius pagal HTTP atsakymus, o standartinio http/s prievado atidarymas serveryje yra daug didesnis požymis.
+
+</Callout>
+
+Atsarginio serverio konfigūracija. Išjungta, jei `fallback` ir `fallback_for_alpn` yra tušti.
+
+#### fallback_for_alpn
+
+Atsarginio serverio konfigūracija nurodytam ALPN.
+
+Jei netuščia, TLS atsarginės užklausos su ALPN, kurių nėra šioje lentelėje, bus atmestos.
+
+Reikalingas TLS. Jei ALPN nesuderinamas, naudojamas `fallback`; ryšys atmetamas,
+kai nesukonfigūruotas numatytasis atsarginis serveris. Originalūs užklausos duomenys
+persiunčiami pasirinktam atsarginiam serveriui.

@@ -22,10 +22,13 @@ title: NetBird
   "relay_dialer": {},
   "wireguard_dialer": {},
   "listen_port": 0,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
   "name": "",
   "mtu": 1280,
   "on_demand": false,
+  "inner_domain_resolver": "", // arba {}
 
   ... // UDP NAT laukai
   ... // Dial laukai
@@ -91,6 +94,8 @@ Pagal numatytuosius nustatymus naudojamas valdymo serverio automatiškai pritaik
 
 [Dial laukai](/configuration/shared/dial/), naudojami tiesioginiams ryšiams su kitais partneriais.
 
+`wireguard_dialer.udp_gso` valdo UDP GSO tiesioginiams lygiaverčių mazgų lizdams (ir `wireguard_dialer.detour` UDP lizdams), nepriklausomai nuo aukščiausio lygio Dial Fields.
+
 #### listen_port
 
 UDP prievadas, kurio klausomasi.
@@ -99,11 +104,39 @@ Pagal numatytuosius nustatymus prievadas parenkamas automatiškai.
 
 Nesuderinama su `wireguard_dialer.detour`.
 
+#### tcp_congestion_control
+
+Pasirenka spūsčių valdymo algoritmą vietiniam siuntėjui šio galinio taško vidiniame Go TCP steke (įskaitant išvestinius `exit_node` išeinančius ryšius).
+
+Galimos reikšmės: `reno`, `cubic`, `bbr`. Praleidus šį lauką naudojama numatytoji reikšmė – BBR (šiame šakojime). Tuščios reikšmės ir `none` nepalaikomi.
+
+Taikoma tik TCP ryšiams, kuriuos užbaigia arba inicijuoja šio galinio taško vidinis Go TCP stekas. Tai neturi įtakos branduolio TCP, L3 lygiu persiunčiamam TCP, UDP ar vidiniam QUIC. Lygiaverčiai mazgai gali pasirinkti skirtingus algoritmus.
+
+Leidžiama tiek su `system: false`, tiek su `system: true`, tačiau taikoma tik ryšiams, kuriuos apdoroja vidinis Go TCP stekas. Sistemos sąsajos įjungimas nepriverčia šio nustatymo veikti branduolio TCP.
+
 #### system
 
 Naudoti sistemos sąsają.
 
 Reikia privilegijų, be to, ji negali konfliktuoti su esamomis sistemos sąsajomis.
+
+Srautas, nukreiptas į paties galinio taško aktyvų vietinį tunelio adresą, apdorojamas lokaliai (per loopback / pagrindinio kompiuterio srautą), o ne siunčiamas atgal per tunelį, o nuosavybė atšaukiama atsijungus arba pristabdžius veikimą. NetBird DNS persiuntėjo TCP/UDP adresai ir prievadai toliau keliauja per NetBird įrenginio steką ir nėra perimami įprastos vietinės saviprieigos. Nuotolinės nesujungtos UDP asociacijos negali rašyti atgal į įprastus vietinius tunelio adresus (išskyrus NetBird DNS persiuntėją), o tiesioginė vietinė saviprieiga nelaiko neaktyvių nuotolinės veiklos nuomų.
+
+#### gso
+
+<Callout type="info">
+
+Palaikoma tik Linux sistemoje.
+
+</Callout>
+
+Bando įjungti bendrąjį segmentavimo iškrovimą sistemos sąsajai.
+
+Įjungta pagal numatytuosius nustatymus, kai `system` yra `true`. Nustatykite `false`, kad išjungtumėte.
+
+Ši parinktis neturi jokio poveikio, kai `system` yra `false`.
+
+Tai valdo sistemos sąsają. Dėl UDP lizdų, naudojamų pasiekti lygiaverčius mazgus, žr. `wireguard_dialer.udp_gso` ([Dial Fields](/configuration/shared/dial/#udp_gso)).
 
 #### name
 
@@ -121,6 +154,20 @@ Numatytoji reikšmė – `1280`.
 
 Leisti prireikus atjungti galinį tašką.
 
+Aktyvūs išeinantys ryšiai (įskaitant išvestinius `exit_node` žymos parinkties išeinančius ryšius), vykdomos užklausos iš [NetBird DNS serverio](/configuration/dns/server/netbird/), nurodančio šį galinį tašką, ir aktyvus paketų srautas atideda pristabdymą iki neaktyvumo; įrenginio pauzė priverstinai nepažadina.
+
+#### inner_domain_resolver
+
+Nustato DNS sprendiklį, naudojamą paskirties domenų vardams išspręsti ryšiams, einantiems per NetBird tunelį.
+
+Jį taip pat naudoja NetBird savoji srautų paieška sprendžiant neišspręstas domenų paskirtis L3 persiuntimui (ankstesnis `resolve` veiksmas be `route_only` vis tiek turi pirmenybę).
+
+Ši parinktis naudoja tą patį formatą kaip [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kai nenustatyta, taikomos esamos DNS maršrutizavimo taisyklės ir numatytasis DNS.
+
+Ši parinktis neturi įtakos valdymo plokštumos adresų sprendimui (kuris toliau naudoja `domain_resolver` iš rinkimo laukų) ar DNS užklausoms, ateinančioms iš lygiaverčių mazgų.
+
 ### UDP NAT laukai [#udp-nat-fields]
 
 Išsamiau žr. [UDP NAT laukai](/configuration/shared/udp-nat/).
@@ -129,7 +176,7 @@ Išsamiau žr. [UDP NAT laukai](/configuration/shared/udp-nat/).
 
 <Callout type="info">
 
-NetBird galinių taškų Dial laukai valdo tik tai, kaip jungiamasi prie valdymo plokštumos (control plane).
+Ryšio užmezgimo laukai (Dial Fields) NetBird galiniuose taškuose valdo prisijungimą prie valdymo plokštumos, o aukščiausio lygio `domain_resolver` taip pat paveldimas `relay_dialer` ir `wireguard_dialer`, nebent tie įdėtieji rinkikliai nurodo savo `domain_resolver`. Tiesioginiai lygiaverčiai UDP ryšiai (įskaitant `udp_gso`) konfigūruojami per [wireguard_dialer](#wireguard_dialer), o perdavimo ryšiai – per [relay_dialer](#relay_dialer). Palaikomi pagrindinio tinklo lizdai automatiškai dalyvauja eBPF savęs apėjime.
 
 </Callout>
 

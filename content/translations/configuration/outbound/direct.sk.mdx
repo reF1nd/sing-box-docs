@@ -20,6 +20,8 @@ Odchádzajúce spojenie `direct` odosiela požiadavky priamo.
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Polia vytáčania
 }
@@ -47,6 +49,20 @@ Polia na prepísanie cieľa sú v sing-box 1.11.0 zastarané a budú odstránen�
 
 Prepíše cieľový port spojenia.
 
+#### direct_domain_strategy
+
+Dostupné hodnoty: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (alebo prázdne / `as_is` na ponechanie adries bez zmeny).
+
+Ovláda poradie alebo filtrovanie rodiny IP adries pri vytáčaní cez toto odchádzajúce pripojenie `direct`. Ak cieľové adresy ešte nie sú preložené, doménové ciele sa najskôr preložia cez `domain_resolver` (alebo predvolené DNS); `prefer_ipv4` / `prefer_ipv6` stabilne zmenia poradie adries podľa rodiny, zatiaľ čo `ipv4_only` / `ipv6_only` adresy filtrujú a zlyhajú, ak sa žiadna nezhoduje.
+
+#### proxy_protocol
+
+Zapíše [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) do hlavičky pripojenia.
+
+Hodnota protokolu môže byť `1` alebo `2`.
+
 ### Polia vytáčania [#dial-fields]
+
+Pole `domain_resolver` sa používa aj na preklad nepreložených doménových cieľov, keď je vybrané Direct na preposielanie L3 ICMP.
 
 Podrobnosti sú uvedené v časti [Polia vytáčania](/configuration/shared/dial/).

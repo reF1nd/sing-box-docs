@@ -15,6 +15,7 @@ title: Snell
 
   "version": 5,
   "psk": "password",
+  "multi_user_authentication": "userkey",
   "users": [
     {
       "name": "sekai",
@@ -35,7 +36,7 @@ title: Snell
   ... // Câmpuri de ascultare
 
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "users": [
     {
       "name": "sekai",
@@ -58,28 +59,33 @@ Consultați [Câmpuri de ascultare](/configuration/shared/listen/) pentru detali
 
 Versiunea protocolului Snell, una dintre `5` `6`.
 
-Versiunea `5` acceptă obfuscare HTTP (`obfs_mode`); versiunea `6` o înlocuiește
-cu modelarea traficului (`mode`) și necesită un `psk` între 12 și 255 de octeți.
+Versiunea `5` acceptă ofuscare HTTP și QUIC Proxy Mode. Versiunea `6` înlocuiește
+ofuscarea cu modelarea traficului și necesită chei PSK între 12 și 255 de octeți.
 
-<Callout type="info">
-
-Întrucât nu acceptăm în mod intenționat modul proxy QUIC din Snell v5, protocolul de rețea v5
-este practic identic cu v4, motiv pentru care nu sunt oferite separat un server v4 sau un client v5.
-
-</Callout>
+Pentru compatibilitatea cu Surge, o intrare de versiunea `6` ascultă și pe UDP la portul
+Snell și acceptă formatul de rețea vechi v5 QUIC Proxy. Traficul UDP v6 standard
+continuă să utilizeze UDP peste TCP.
 
 #### psk
 
-**Obligatoriu**
-
-Cheia predistribuită.
+Obligatoriu în modul cu un singur utilizator și în modul cu mai mulți utilizatori `userkey`. Trebuie omis în
+modul cu mai mulți utilizatori `psk`.
 
 #### users
 
 Utilizatori Snell.
 
-Când este setat, serverul rulează în mod multi-utilizator: fiecare intrare are un `name` (opțional, folosit în
-jurnale) și un `userkey` (cheia utilizatorului).
+Cu `multi_user_authentication: userkey`, fiecare utilizator trebuie să conțină `userkey` și
+nu trebuie să conțină `psk`. Cu `multi_user_authentication: psk`, fiecare utilizator trebuie să
+conțină un `psk` independent și nu trebuie să conțină `userkey`.
+
+#### multi_user_authentication
+
+Modul de autentificare cu mai mulți utilizatori, unul dintre `userkey` sau `psk`. Implicit
+`userkey`. Această opțiune este validă numai atunci când `users` este configurat.
+
+Modul `psk` acceptă v5 și v6 `default` / `unshaped`. Este respins pentru v6
+`unsafe-raw`, unde protocolul nu utilizează PSK în mod criptografic.
 
 #### obfs_mode
 
@@ -88,6 +94,9 @@ jurnale) și un `userkey` (cheia utilizatorului).
 Modul de obfuscare HTTP, unul dintre `none` `http`.
 
 Implicit se folosește `none`.
+
+TLS simple-obfs nu este acceptat în mod intenționat. Utilizați o intrare [ShadowTLS](/configuration/inbound/shadowtls/)
+în fața Snell atunci când este necesară camuflarea TLS.
 
 #### mode
 

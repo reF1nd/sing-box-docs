@@ -21,14 +21,24 @@ title: MASQUE klientas
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
   "http2_connect_mode": "extended",
   "disable_capsule_context_id": false,
   "tls": {},
   "address": [],
+  // "address_mode": "static",
   "advertise_routes": [],
+  "warp": {
+    "enabled": false,
+    "private_key": "",
+    "peer_public_key": ""
+  },
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // arba {}
   "name": "",
   "mtu": 1280,
   "on_demand": false,
@@ -97,6 +107,24 @@ Kai reikšmė `2`, [QUIC laukai](#quic-fields) pakeičiami [HTTP2 laukais](#http
 
 Išjungti automatinį grįžimą prie žemesnės HTTP versijos.
 
+Kai įjungtas perėjimas prie žemesnės versijos, HTTP/3 kiekvienam tunelio atidarymo bandymui apskaičiuoja vieną srauto atidarymo terminą (ribojamą `TCPConnectTimeout` ir pusės likusio kviečiančiojo termino). Leidžiami vidiniai pakartotiniai bandymai to paties atidarymo bandymo metu dalijasi šiuo terminu, užuot iš naujo nustatę visą išorinį skirtąjį laiką; šis biudžetas taikomas tik HTTP/3 tunelio srauto atidarymui, o ne sukurtos sesijos trukmei ar atsakymo skaitymui. Jei HTTP/3 nepasiekiamas (įskaitant atvejus, kai QUIC kelias negali perduoti minimalaus 1280 baitų ryšio MTU) arba sukurta sesija nutrūksta dėl HTTP/3 nepasiekiamumo klaidos (išskyrus tyčinius išjungimus ir tinklo pasikeitimus), kitas prisijungimo bandymas pereina prie žemesnės HTTP versijos.
+
+#### h3_congestion_control
+
+Pasirenka vietinio siuntėjo perkrovos valdiklį HTTP/3 ryšiams. Taikoma tik HTTP/3.
+
+Galimos reikšmės: `new_reno`, `cubic`, `bbr`, `none`.
+
+Praleidus šį lauką, tiek kliente, tiek serveryje pagal numatytuosius nustatymus naudojamas BBR (šiame šakojime). BBR naudoja Standard profilį; profilio ir pralaidumo parametrai nėra pateikiami. Šis nustatymas veikia tik vietinį siuntimą, todėl abu lygiaverčiai mazgai gali pasirinkti skirtingus algoritmus.
+
+Kai šis laukas sukonfigūruotas, `version` turi būti `3` arba praleistas; `0` prilyginamas numatytajai versijai `3`. Dariniai be QUIC palaikymo atmeta šį nustatymą.
+
+Šis laukas nekeičia perėjimo prie žemesnės versijos. Kliento perėjimą prie žemesnės versijos toliau valdo `disable_version_fallback`; perėjus prie HTTP/1 arba HTTP/2, šis nustatymas neturi poveikio.
+
+`none` apeina išorinį perkrovos langą ir tempo reguliavimą (pacing) tik tiems QUIC DATAGRAM paketams, kurie perneša IP srautą. Valdymo srautams, pasisveikinimui (handshake) ir patikimoms kapsulėms išlieka įprastas perkrovos valdymas. Kai DATAGRAM nepalaikomas, kapsulių atsarginis režimas išlieka prieinamas. Išimties paketai išlaiko ACK ir praradimų sekimą, kelio MTU ir išteklių apribojimus bei naudoja Not-ECT.
+
+Prieš naudodami `none`, įsitikinkite, kad tuneliuojamas srautas turi tinkamą perkrovos valdymą arba kad diegime užtikrinamas tinkamas srauto valdymas. Vien UDP ar KCP to negarantuoja. Mažesnė delsa negarantuojama. Norėdami taikyti išimtį abiem siuntimo kryptims, sukonfigūruokite abu mazgus.
+
 #### connection_rotation_interval
 
 Apie HTTP/2 ir HTTP/3 ryšių rotaciją žr. [HTTP klientas](/configuration/shared/http-client/#connection_rotation_interval).
@@ -122,7 +150,37 @@ Būtina HTTP/3.
 
 Sąsajai priskiriamų IP prefiksų sąrašas.
 
-Jei tuščia, jų prašoma iš serverio.
+Jei tuščia, klientas užklausia adresus iš serverio per standartinį šabloninį (wildcard) `ADDRESS_REQUEST` derinimą (gauna dinaminius arba serverio rezervuotus prieglobos adresus), paleidžia vietinį tunelio įrenginį, kai adresai paskiriami, ir dinamiškai atnaujina tunelio konfigūraciją, kai priskyrimai pasikeičia.
+Kai sukonfigūruota `static` režimu (numatytasis, kai `address_mode` praleistas) arba Cloudflare WARP režimu (`warp.enabled` yra `true`), vietinis tunelio įrenginys inicijuojamas ir paleidžiamas su šiais adresais galinio taško paleidimo metu (tai leidžia vietiniams įeinantiems ryšiams prisirišti prie tų adresų, kai `system` yra `true`, dar prieš prijungiant tunelį).
+Kai `address_mode` yra `request`, įrenginio paleidimas atidedamas, kol pradinis adresų derinimas nustatys galiojantį adresą ar adresus. Automatiškai sugeneruoti sąsajų pavadinimai išlieka rezervuoti perkonfigūruojant tunelį ir atkuriant įrenginį.
+
+Tai, kaip sukonfigūruoti adresai naudojami standartiniuose ryšiuose, valdo [address_mode](#address_mode) (praleidus pagal numatytuosius nustatymus naudojamas `static`, atitinkantis originalios (upstream) versijos elgseną).
+Cloudflare WARP režimu (`warp.enabled` yra `true`) `address` visada yra tik statinis: sukūrus WARP tunelį, klientas naudoja šiuos adresus tunelio srautui, praleidžia `ADDRESS_REQUEST` ir ignoruoja serverio adresų kapsules.
+
+#### address_mode
+
+Pasirenka, kaip sukonfigūruoti [address](#address) įrašai apdorojami standartiniuose (ne WARP) ryšiuose. Reikalauja, kad `address` būtų netuščias, ir negali būti nustatytas, kai `warp.enabled` yra `true`.
+
+Galimos reikšmės:
+
+- `static` (numatytasis, kai praleista): griežtas fiksuoto adreso režimas, atitinkantis oficialią sing-box elgseną. Kiekviename ryšyje tiesiogiai naudoja sukonfigūruotus priešdėlius, praleidžia `ADDRESS_REQUEST`, ignoruoja serverio `ADDRESS_ASSIGN`, priima paketus, skirtus tiek šiems priešdėliams, tiek [advertise_routes](#advertise_routes), leidžia kelis priešdėlius vienai IP šeimai ir iš anksto paleidžia vietinį tunelio įrenginį galinio taško paleidimo metu, kad vietiniai įeinantys ryšiai galėtų prisirišti prie tų adresų dar prieš prijungiant tunelį. Naudokite `static` (kartu su atitinkama serverio rezervacija arba statine serverio konfigūracija), kai klientas niekada neturi priimti alternatyvaus adreso.
+- `request`: RFC 9484 pageidaujamo adreso derinimas su atsarginiu režimu (daugiausia po vieną IPv4 ir vieną IPv6 priešdėlį, be į IPv6 susietų IPv4 adresų). Užklausiamos ir lokaliai įjungiamos tik tos IP šeimos, kurios yra nurodytos `address` (nesukonfigūruotų šeimų adresai, maršrutai ir paketai yra filtruojami). Vietinis tunelio įrenginys nepaleidžiamas, kol pradinis derinimas nenustato bent vieno galiojančio adreso. Jei serveris patvirtina užklaustą prieglobos IP, klientas išlaiko sukonfigūruotą sąsajos priešdėlio ilgį (pavyzdžiui, `10.80.1.8/24`); jei serveris priskiria alternatyvų IP arba tinklo priešdėlį (pavyzdžiui, kai užklaustas IP yra užimtas, paskyra turi kitą serverio rezervaciją arba kitas mazgas yra oficialus serveris, ignoruojantis aiškias užklausas), klientas užregistruoja įspėjimą ir griežtai pritaiko serverio priskirtą adresą bei priešdėlio ilgį. Jei užklausta šeima aiškiai atmetama nesuteikiant jokio tinkamo atsarginio priskyrimo, klientas vieną kartą pakartoja tos šeimos užklausą su šabloniniu `ADDRESS_REQUEST` (`0.0.0.0/32` arba `::/128`). Dviejų stekų (dual-stack) konfigūracijos tampa paruoštos su įspėjimu, jei bent viena sukonfigūruota šeima gauna galiojantį adresą; pasibaigus derinimo skirtajam laikui, klientas naudoja bet kokį jau gautą galiojantį serverio priskirtą adresą ir atsijungia bandyti iš naujo tik tada, jei tokio nėra. Pradėjus veikti, vėlesni `ADDRESS_ASSIGN` atnaujinimai dinamiškai pritaiko adresų pakeitimus arba pristabdo parengtį visiškai atšaukus adresus, nenutraukiant sesijos.
+
+Pavyzdžiai:
+
+```json
+{
+  "address": ["10.80.1.8/24"],
+  "address_mode": "static"
+}
+```
+
+```json
+{
+  "address": ["10.80.1.8/24", "fd80::8/64"],
+  "address_mode": "request"
+}
+```
 
 #### advertise_routes
 
@@ -132,11 +190,119 @@ Serveris priimtiems prefiksams skirtą srautą nukreipia į šį galinį tašką
 
 sing-box serveriai priima tik prefiksus, kuriuos leidžia [users.allowed_routes](/configuration/endpoint/masque-server/#usersallowed_routes).
 
+Režime `address_mode: "request"` maršrutai paskelbiami sėkmingai užbaigus pradinį adresų derinimą ir filtruojami pagal šiuo metu aktyvias IP šeimas (automatiškai atnaujinami arba atšaukiami, jei aktyvios šeimos pasikeičia arba visi adresai atšaukiami).
+Cloudflare WARP režimu `advertise_routes` atmetamas, kai `version` yra aiškiai nustatytas kaip `2`. Kai `version` praleistas, lygus `0` arba `3`, maršrutai paskelbiami HTTP/3 sesijose ir praleidžiami su įspėjimu, jei sesija pereina prie (arba be QUIC palaikymo paleidžiama naudojant) WARP HTTP/2.
+
+#### warp
+
+Cloudflare WARP MASQUE suderinamumo režimas (`cf-connect-ip` per HTTP/3 arba HTTP/2).
+
+Kai `warp.enabled` yra `true`:
+
+- Privalomi `address` ir `warp.private_key`. `warp.peer_public_key` yra privalomas, nebent `tls.insecure` yra `true` arba sukonfigūruotas `tls.certificate_public_key_sha256` / `tls.certificate_sha256`.
+- Palaikomos tik `version` reikšmės `0` (praleista, pagal numatytuosius nustatymus naudojama `3`), `3` ir `2`; WARP niekada nepereina prie HTTP/1 arba standartinio RFC 9484 HTTP/2.
+- Kai `version` praleistas / `0` arba `3`, o `disable_version_fallback` yra `false` (numatytasis), esant HTTP/3 nepasiekiamumui pereinama prie to paties galinio taško WARP HTTP/2 (`server`/`server_port` turi priimti tiek QUIC/UDP, tiek WARP HTTP/2/TCP, pavyzdžiui, Cloudflare `.2:443` dviejų protokolų galinius taškus). Aktyvios HTTP/2 sesijos lieka užmegztos ir vėl bando HTTP/3 kito prisijungimo iš naujo metu pasibaigus laukimo intervalui arba pasikeitus tinklui. Nustatykite `disable_version_fallback` į `true`, kad naudotumėte tik HTTP/3; aiškiai nurodyta `version: 2` visada naudoja tik WARP HTTP/2.
+- Dariniuose be QUIC palaikymo (`!with_quic`) praleidus `version` (arba nustačius `0`), automatiškai naudojamas WARP HTTP/2 neatsižvelgiant į `disable_version_fallback`, o aiškiai nurodyta `version: 3` nepavyksta dėl neįtraukto QUIC palaikymo.
+- TLS įjungiamas automatiškai su numatytuoju SNI `consumer-masque.cloudflareclient.com` (galima pakeisti per `tls.server_name`, pavyzdžiui, `zt-masque.cloudflareclient.com` Zero Trust atveju). Numatytasis HTTP authority yra `cloudflareaccess.com` (`cloudflareaccess.com:443` HTTP/2 atveju), o numatytasis HTTP/3 kelias yra `/`.
+- Nepalaikomi `username`, `password`, `protocol`, `http2_connect_mode`, `disable_capsule_context_id`, `address_mode`, sistemos TLS varikliai (`apple` / `windows`), `tls.reality`, `tls.utls` (kai `version` praleistas / `0` arba `3`) ir `advertise_routes` su aiškiai nurodyta `version: 2`.
+
+#### warp.enabled
+
+Įjungia Cloudflare WARP MASQUE suderinamumo režimą.
+
+#### warp.private_key
+
+Užregistruotas ECDSA P-256 kliento privatusis raktas (base64 SEC1/PKCS#8 DER arba PEM).
+
+Laikinas savarankiškai pasirašytas kliento sertifikatas generuojamas pagal poreikį ir automatiškai atnaujinamas prieš pasibaigiant galiojimui. Nesuderinama su statiniais `tls.client_certificate` / `tls.client_key`.
+
+#### warp.peer_public_key
+
+Cloudflare WARP galinio taško viešasis raktas sertifikato viešojo rakto prisegimui (PEM `PUBLIC KEY` arba base64 PKIX SPKI DER). Nesuderinama su pasirinktiniu `tls.certificate` arba kitomis sertifikato prisegimo parinktimis.
+
+#### WARP MASQUE konfigūracijos generavimas
+
+Galite užregistruoti įrenginį ir išvesti paruoštą naudoti `masque-client` galinio taško JSON fragmentą per CLI:
+
+```bash
+sing-box generate warp-masque --accept-tos
+```
+
+Norėdami naudoti HTTP/2 (`--version 2`), IPv6 išorinį galinį tašką (`--ipv6`), WARP+ licenciją (`--license <key>`) arba Cloudflare Zero Trust (`--jwt <token>`, nesuderinama su `--license`):
+
+```bash
+sing-box generate warp-masque --version 2 --accept-tos
+sing-box generate warp-masque --license <warp-plus-license> --accept-tos
+sing-box generate warp-masque --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Pagal numatytuosius nustatymus registracija neišsaugo būsenos. Nurodykite `--account-file <path>` (Unix sistemose išsaugoma su `0600` leidimais, o Windows sistemose – su tik savininkui skirtu apsaugotu DACL), kad išsaugotumėte `device_id`, valdymo `token` ir kliento privatųjį raktą ir vėliau galėtumėte pakartotinai naudoti įrenginį nekuriant naujos registracijos:
+
+```bash
+# Užregistruoti ir išsaugoti prisijungimo duomenis
+sing-box generate warp-masque --account-file warp.json --accept-tos
+
+# Pakartotinai naudoti išsaugotą paskyrą norint perjungti į HTTP/2, IPv6, susieti / pakeisti WARP+ licenciją arba pervadinti
+sing-box generate warp-masque --account-file warp.json --version 2
+sing-box generate warp-masque --account-file warp.json --ipv6
+sing-box generate warp-masque --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Pakeisti įrenginio raktą (arba perjungti esamą WireGuard paskyros failą į MASQUE)
+sing-box generate warp-masque --account-file warp.json --re-enroll
+
+# Išregistruoti įrenginį Cloudflare ir ištrinti vietinį paskyros failą
+sing-box generate warp-masque --account-file warp.json --delete
+```
+
+`stdout` išveda galinio taško konfigūraciją su kliento privačiuoju raktu; pasirenkamas `--account-file` papildomai saugo Cloudflare valdymo nešėjo prieigos raktą (bearer token) – abu laikykite konfidencialiai. Jei nauja registracija nepavyksta MASQUE registracijos (enrollment) metu sukūrus pradinį įrenginį, išsaugotame paskyros faile išlieka galiojantis pradinis WireGuard kontrolinis taškas, ir registraciją galima užbaigti su `sing-box generate warp-masque --account-file <path> --re-enroll`.
+
+Sugeneruotos `--version 3` konfigūracijos aiškiai išveda `"version": 3` ir registracijos API HTTP/3 galinį tašką (dažniausiai `.1`). Norėdami įjungti to paties galinio taško HTTP/3 → HTTP/2 perėjimą, nustatykite `server` ir `server_port` į galinį tašką, palaikantį tiek QUIC/UDP, tiek WARP HTTP/2/TCP (pavyzdžiui, `162.159.198.2` / `443` Consumer arba `162.159.197.2` / `443` Zero Trust, kurie išvedami į `stderr`); norėdami taip pat leisti dariniams be QUIC palaikymo veikti per WARP HTTP/2, praleiskite `version` arba nustatykite `0`.
+
+#### tcp_congestion_control
+
+Pasirenka šio galinio taško vidinio Go TCP steko vietinio siuntėjo perkrovos valdiklį.
+
+Galimos reikšmės: `reno`, `cubic`, `bbr`. Praleidus šį lauką naudojama numatytoji reikšmė – BBR (šiame šakojime). Tuščios reikšmės ir `none` nepalaikomi.
+
+Turi įtakos tik TCP ryšiams, kuriuos užbaigia arba inicijuoja šio galinio taško vidinis Go TCP stekas. Tai neturi įtakos branduolio TCP, L3 lygmenyje persiunčiamam TCP, UDP ar vidiniam QUIC. Abu mazgai gali pasirinkti skirtingus algoritmus; pavyzdžiui, sukonfigūruokite šį lauką serveryje, kad valdytumėte TCP atsisiuntimo duomenis, kuriuos jo vidinis stekas siunčia klientui.
+
+Leidžiama naudoti tiek su `system: false`, tiek su `system: true`, tačiau taikoma tik ryšiams, kuriuos apdoroja vidinis Go TCP stekas. Įjungus sistemos sąsają, šis nustatymas nepradeda veikti branduolio TCP.
+
+Taikoma HTTP/1, HTTP/2 ir HTTP/3, įskaitant po perėjimo prie žemesnės versijos. Nereikalauja darinio su QUIC palaikymu. Šis laukas nepriklauso nuo `h3_congestion_control`, kuris valdo išorinę HTTP/3 perkrovą, ir gali būti derinamas su jo reikšme `none`.
+
+Algoritmo keitimas negarantuoja didesnio pralaidumo; išbandykite realiame tinklo kelyje.
+
 #### system
 
 Naudoti sistemos sąsają.
 
 Reikia privilegijų, be to, ji negali konfliktuoti su esamomis sistemos sąsajomis.
+
+#### gso
+
+<Callout type="info">
+
+Palaikoma tik Linux sistemoje.
+
+</Callout>
+
+Bando įjungti bendrąjį segmentavimo iškrovimą (GSO) sistemos sąsajai.
+
+Pagal numatytuosius nustatymus įjungta, kai `system` yra `true`. Nustatykite `false`, kad išjungtumėte.
+
+Ši parinktis neturi jokio poveikio, kai `system` yra `false`.
+
+#### inner_domain_resolver
+
+Nustato DNS sprendiklį, naudojamą paskirties domenų vardams, kai šis galinis taškas pasirenkamas kaip išeinantis. Taikoma TCP ir UDP.
+
+Jis taip pat naudojamas dar neišspręstų paskirties domenų vardams nustatyti, kai šis galinis taškas pasirenkamas L3 persiuntimui.
+
+Ši parinktis naudoja tą patį formatą kaip [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kai nenustatyta, taikomos esamos DNS maršrutizavimo taisyklės ir numatytasis DNS. IP paskirties adresams domenų sprendimas nereikalingas.
+
+Ši parinktis neturi įtakos MASQUE serverio adreso sprendimui – jam toliau naudojamas `domain_resolver` iš Dial laukų.
 
 #### name
 
@@ -173,3 +339,11 @@ Išsamiau žr. [UDP NAT laukai](/configuration/shared/udp-nat/).
 ### Dial laukai [#dial-fields]
 
 Išsamiau žr. [Dial laukai](/configuration/shared/dial/).
+
+## Maršrutizavimas (`preferred_by`)
+
+Kai nurodomas maršrutizavimo taisyklės [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Atitinka serverio paskelbtus maršrutus tik tada, kai klientas yra sukonfigūruotas ir paruoštas (prieš ryšio užmezgimą arba būnant pristabdytam atitikties negrąžina).
+- Laikosi paskelbtų maršrutų intervalų protokolų apribojimų TCP, UDP ir ICMP (ICMP valdymo srautas atitinka maršrutus su protokolo apribojimu; užklausos su nežinomu arba nenurodytu tinklu atitinka tik bet kokio protokolo maršrutus).
+- Neatitinka domenų vardų.

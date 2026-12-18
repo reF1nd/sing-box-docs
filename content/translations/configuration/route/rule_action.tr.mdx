@@ -74,7 +74,7 @@ Aşağıdaki `route-options` alanlarına bakın.
 
 <Callout type="info">
 
-Yalnızca `auto_redirect` etkinleştirilmiş Linux sistemlerde desteklenir.
+Linux TUN, `auto_redirect` etkinleştirildiğinde çekirdek (kernel) bypass'ını destekler. Linux ve Android üzerindeki [eBPF gelen (inbound)](/configuration/inbound/ebpf/) da yakalamadan önce sınırlı bir statik bypass kuralları kümesi uygulayabilir.
 
 </Callout>
 
@@ -89,7 +89,7 @@ Yalnızca `auto_redirect` etkinleştirilmiş Linux sistemlerde desteklenir.
 
 `bypass`, ön eşlemede otomatik yönlendirme bağlantıları için sing-box’ı çekirdek düzeyinde atlar.
 
-Otomatik yönlendirme dışındaki bağlantılar ve hâlihazırda kurulmuş bağlantılar için `outbound` belirtilmişse davranış `route` ile aynıdır; aksi hâlde kural atlanır.
+Bir bağlantı olağan kullanıcı alanı (userspace) yönlendirmesine ulaştığında, `outbound` belirtilmişse davranış `route` ile aynıdır; aksi halde kural atlanır.
 
 #### outbound
 
@@ -101,7 +101,7 @@ Otomatik yönlendirme dışındaki bağlantılar ve hâlihazırda kurulmuş bağ
 
 Hedef giden bağlantının etiketi.
 
-Belirtilmezse kural yalnızca otomatik yönlendirmeden gelen [ön eşleme](/configuration/shared/pre-match/) sırasında eşleşir ve diğer bağlamlarda atlanır.
+Belirtilmezse kural yalnızca auto redirect kaynaklı [pre-match](/configuration/shared/pre-match/) sırasında veya [eBPF gelen (inbound)](/configuration/inbound/ebpf/) bunu çekirdeğe yükleyebildiğinde geçerli olur ve diğer bağlamlarda atlanır.
 
 #### route-options alanları [#route-options-fields-1]
 
@@ -134,7 +134,7 @@ tun dışındaki bağlantılar ve hâlihazırda kurulmuş bağlantılar yalnızc
 TCP ve UDP bağlantıları için:
 
 - `default`: TCP bağlantıları için TCP RST, UDP paketleri için ICMP bağlantı noktası erişilemez yanıtı verir.
-- `drop`: Paketleri düşürür.
+- `drop`: Paketleri düşürür. [eBPF gelen (inbound)](/configuration/inbound/ebpf/#static-pre-match) TC veri düzlemi tarafından derlendiğinde, açık `drop` kuralları TCP RST veya ICMP hataları göndermeden eşleşen hedef bağlantı noktalarını çekirdekte sessizce düşürür.
 
 ICMP yankı istekleri için:
 

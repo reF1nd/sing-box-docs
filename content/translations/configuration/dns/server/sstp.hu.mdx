@@ -33,6 +33,8 @@ Az [SSTP-kliens endpoint](/configuration/endpoint/sstp-client/) címkéje.
 
 A DNS-lekérdezések az endpointon keresztül az SSTP-kiszolgáló által hirdetett DNS-kiszolgálókhoz kerülnek.
 
+Ha a hivatkozott végpont `on_demand` módot használ, az aktív DNS-lekérdezések felébresztik a végpontot, és több, ugyanarra a végpontra hivatkozó `sstp` DNS-szerver egymástól függetlenül fenntartja az aktivitást, amíg lekérdezések vannak folyamatban.
+
 #### accept_default_resolvers
 
 A VPN DNS-kiszolgálóinak használata a hirdetett keresési tartományokon kívüli lekérdezésekhez.

@@ -20,10 +20,21 @@ title: URLTest
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "url": "",
   "interval": "",
-  "tolerance": 0,
+  "tolerance": 50,
   "idle_timeout": "",
+  "use_all_providers": false,
+  "fallback": {
+    "enabled": false,
+    "max_delay": ""
+  },
   "interrupt_exist_connections": false
 }
 ```
@@ -38,9 +49,19 @@ title: URLTest
 
 </Callout>
 
-**आवश्यक**
-
 चाचणीसाठी आउटबाउंड टॅगची यादी.
+
+#### providers
+
+चाचणीसाठी [प्रोव्हायडर](/configuration/provider/) टॅगची सूची.
+
+#### exclude
+
+`providers` नोड्स फिल्टर करण्यासाठी वगळण्याचे (exclude) रेग्युलर एक्सप्रेशन.
+
+#### include
+
+`providers` नोड्स फिल्टर करण्यासाठी समाविष्ट करण्याचे (include) रेग्युलर एक्सप्रेशन.
 
 #### url
 
@@ -57,6 +78,26 @@ title: URLTest
 #### idle_timeout
 
 निष्क्रिय टाइमआउट. रिकामा असल्यास `30m` वापरला जाईल.
+
+#### use_all_providers
+
+चाचणीसाठी सर्व प्रोव्हायडर वापरायचे की नाही. रिकामे असल्यास `false` वापरले जाईल.
+
+#### fallback
+
+फॉलबॅक निवड कॉन्फिगरेशन.
+
+सक्षम केल्यावर, सर्वात कमी विलंब असलेला आउटबाउंड निवडण्याऐवजी कॉन्फिगरेशन क्रमानुसार पहिला उपलब्ध आउटबाउंड निवडला जातो.
+
+##### fallback.enabled
+
+फॉलबॅक निवड सक्षम करा.
+
+##### fallback.max_delay
+
+स्वीकारार्ह कमाल विलंब (कालावधी, जसे की `"1s"` किंवा `"500ms"`).
+
+ज्या आउटबाउंडचा विलंब या मूल्यापेक्षा जास्त असेल तो वगळला जातो. प्रत्येक उपलब्ध आउटबाउंडने हे मूल्य ओलांडल्यास, वगळलेल्या आउटबाउंडमधून सर्वात कमी विलंब असलेला आउटबाउंड निवडला जातो.
 
 #### interrupt_exist_connections
 

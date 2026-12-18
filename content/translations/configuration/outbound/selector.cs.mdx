@@ -21,7 +21,14 @@ title: Selector
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "default": "proxy-c",
+  "use_all_providers": false,
   "interrupt_exist_connections": false
 }
 ```
@@ -42,9 +49,23 @@ Selektor lze v současnosti ovládat pouze prostřednictvím [Clash API](/config
 
 </Callout>
 
-**Povinné**
-
 Seznam tagů odchozích spojení k výběru.
+
+#### providers
+
+Seznam značek [Poskytovatelů](/configuration/provider/) k výběru.
+
+#### use_all_providers
+
+Zahrne odchozí ze všech poskytovatelů. Výchozí hodnota je `false`.
+
+#### exclude
+
+Vylučovací regulární výraz pro filtrování uzlů `providers`. Priorita vylučovacího výrazu je vyšší než priorita výrazu pro zahrnutí.
+
+#### include
+
+Regulární výraz pro zahrnutí k filtrování uzlů `providers`.
 
 #### default
 
@@ -54,7 +75,11 @@ Seznam tagů odchozích spojení k výběru.
 
 </Callout>
 
-Výchozí tag odchozího spojení. Pokud je prázdné, použije se první odchozí spojení.
+Odchozí, které se vybere při spuštění. U člena poskytovatele použijte jeho úplnou značku, například `provider-a/node-1`. Poskytovatel musí patřit do skupiny a člen musí projít filtry `include` a `exclude`.
+
+Člen vybraný přes API nebo obnovený ze [souboru mezipaměti](/configuration/experimental/cache-file/) má přednost, pokud je k dispozici. Jinak selektor použije `default`, nebo prvního člena, pokud je `default` prázdné. Pokud nakonfigurovaný člen poskytovatele stále chybí i po načtení všech poskytovatelů, selektor zaprotokoluje varování a použije stejné záložní řešení. Skupina bez dostupných členů použije `Compatible`.
+
+Po spuštění aktualizace poskytovatele zachová aktuální výběr, dokud je k dispozici. Explicitní výběr se znovu použije, pokud se jeho člen vrátí.
 
 #### interrupt_exist_connections
 

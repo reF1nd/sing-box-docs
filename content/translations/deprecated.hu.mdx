@@ -37,10 +37,12 @@ Helyette használja a `connection_receive_window` beállítást. Lásd: [Migrác
 
 #### WireGuard társ `allowed_ips` beállítás [#wireguard-allowed_ips-peer-option]
 
-A WireGuard végpontok társainak `allowed_ips` beállítása elavult;
-lásd: [Migráció](/migration/#migrate-wireguard-allowed-ips).
+<Callout type="info" title="A reF1nd forkban megtartva">
 
-A régi mező a sing-box 1.17.0 verziójában eltávolításra kerül.
+Az upstream sing-box 1.15.0 elavulttá tette a `peers[].allowed_ips` mezőt a WireGuard-végpontokban az 1.17.0-s eltávolításhoz.
+A reF1nd fork elavultsági figyelmeztetés nélkül véglegesen megtartja a `peers[].allowed_ips` mezőt, és engedélyezi a vegyes használatát a `peers[].tag` mezővel; lásd: [WireGuard engedélyezett IP-címek és partnerválasztás](/migration/#migrate-wireguard-allowed-ips).
+
+</Callout>
 
 ## 1.14.10
 

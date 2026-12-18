@@ -12,6 +12,7 @@ title: Medan Dengar
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Medan Dengar
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ Selang TCP keep-alive.
 
 `75s` akan digunakan secara lalai.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="Sejak sing-box 1.13.0" />
+
+Bilangan kuar TCP keep-alive.
+
+Menggunakan nilai lalai sistem jika tidak ditetapkan atau ditetapkan kepada `0`.
+
+#### udp_gso
+
+Benarkan Pemunggahan Segmentasi Generik untuk balasan UDP kepada klien pada masuk ini, termasuk pengangkutan QUIC berasaskan quic-go.
+
+Meninggalkan medan ini atau menetapkannya kepada `true` mengekalkan pengesanan automatik. Menetapkannya kepada `false` melumpuhkan segmentasi penghantaran sambil mengekalkan penghantaran dan penerimaan berkelompok UDP biasa.
+Ini tidak mengawal GRO sebelah terima atau pilihan `gso` TUN. Protokol yang menggunakan enjin rangkaian lain tidak dikawal oleh pilihan ini.
+
+`SING_BOX_DISABLE_GSO=true`, yang dibaca semasa permulaan proses, menyahaktifkan GSO secara global untuk sing UDP, quic-go, WireGuard, Tailscale dan NetBird.
+`QUIC_GO_DISABLE_GSO=true` terus melumpuhkan GSO hanya dalam quic-go. `udp_gso: true` tidak boleh mengatasi larangan ini atau had platform.
+
 #### udp_fragment
 
 Dayakan pemecahan UDP.
@@ -222,3 +243,11 @@ alamat paket asal akan dihantar dalam respons dan bukannya domain yang dipetakan
 
 Pilihan ini digunakan untuk keserasian dengan klien yang
 tidak menyokong penerimaan paket UDP dengan alamat domain, seperti Surge.
+
+#### proxy_protocol
+
+Hurai [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) dalam pengepala sambungan.
+
+#### proxy_protocol_accept_no_header
+
+Terima sambungan tanpa pengepala Proxy Protocol.

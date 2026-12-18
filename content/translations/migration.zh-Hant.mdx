@@ -122,14 +122,19 @@ title: 遷移指南
 - 對於 HTTP/2，將 `stream_receive_window` 的值複製到 `connection_receive_window`，然後將 `stream_receive_window` 減半。
 - 對於 QUIC，將 `quic_session_receive_window` 重新命名為 `connection_receive_window`。
 
-### 遷移 WireGuard 允許的 IP [#migrate-wireguard-allowed-ips]
+### WireGuard 允許的 IP 與對端選擇 [#migrate-wireguard-allowed-ips]
 
-自 sing-box 1.15.0 起，WireGuard 對等端改用 [peer](/configuration/endpoint/wireguard/#peer) 標籤選項選擇，而非 `allowed_ips`。
+在上游 sing-box 1.15.0 中，WireGuard 對端改用
+[peer](/configuration/endpoint/wireguard/#peer) 標籤選項並棄用 `allowed_ips`。
+在 reF1nd 分支中，**`peers[].allowed_ips` 永久保留且不輸出棄用警告**，並可在同一端點內與 `peers[].tag` 搭配使用：
 
-從對等端中移除 `allowed_ips`。若要使用第一個以外的對等端，請為其設定 `tag` 並指定 `peer` 標籤選項。
+- 現有的明確多對端 `allowed_ips` 設定無須遷移即可繼續運作。
+- 所有對端皆省略 `allowed_ips` 時，與上游 sing-box 1.15.0 行為一致（第一個對端取得 `0.0.0.0/0` 與 `::/0`；其他對端透過 `tag` 選取）。
+- 對於多對端 `system: true` L3 網路（多個對端連線至繫結於 WireGuard 介面位址的服務，並保留其真實隧道來源 IP），請在這些對端上保留明確的 `allowed_ips`——遷移至上游全部省略的標籤模式會使非第一個對端改經由使用者空間對端堆疊而非系統介面。
+- 您可直接在設有 `allowed_ips` 的對端上加上 `tag`（其使用者空間對端堆疊僅供出站使用），亦可在同一端點內新增省略 `allowed_ips` 的純標籤出口對端。
 
-<Tabs items={["已棄用", "已遷移"]}>
-<Tab value="已棄用">
+<Tabs items={["明確路由", "上游相容選擇", "混合路由"]}>
+<Tab value="明確路由">
 
 ```json
 {
@@ -137,14 +142,16 @@ title: 遷移指南
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -152,7 +159,7 @@ title: 遷移指南
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -161,7 +168,7 @@ title: 遷移指南
 ```
 
 </Tab>
-<Tab value="已遷移">
+<Tab value="上游相容選擇">
 
 ```json
 {
@@ -191,6 +198,60 @@ title: 遷移指南
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="混合路由">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

@@ -12,6 +12,14 @@ Android (prek funkcije oddaljenega upravljanja) ali prek
 
 Strežnik sprejema tudi zahteve [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md).
 
+Priloženi odjemalec `sing-box api` lahko poizveduje po tej storitvi. Za diagnostiko eBPF med izvajanjem
+uporabite `sing-box api ebpf`; dodajte `--deep` za pregled lastnih programov in preslikav (map) na zahtevo.
+Glejte [Odpravljanje težav z eBPF](/manual/misc/ebpf-troubleshooting/).
+
+Ko je omogočena [preizkusna opazljivost](/configuration/experimental/observability/),
+se namenski HTTP API `/observability/v1` prav tako pripne na ta poslušalnik in uporablja
+isti `secret` ter konfiguracijo TLS.
+
 ### Struktura [#structure]
 
 ```json

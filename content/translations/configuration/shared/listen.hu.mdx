@@ -12,6 +12,7 @@ title: Listen-mezők
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Listen-mezők
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ TCP keep-alive időköz.
 
 Alapértelmezés szerint `75s`.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="A sing-box 1.13.0 verziója óta" />
+
+TCP keep-alive próbák száma.
+
+Ha nincs megadva vagy `0` értékre van állítva, a rendszer alapértelmezését használja.
+
+#### udp_gso
+
+Engedélyezi az általános szegmentálási tehermentesítést (generic segmentation offload) a kliensek felé irányuló UDP-válaszokhoz ezen a bejövőn, beleértve a quic-go alapú QUIC-átviteleket.
+
+A mező elhagyása vagy `true` értékre állítása megtartja az automatikus észlelést. A `false` érték letiltja a küldési szegmentálást, miközben megőrzi a szokásos kötegelt UDP-küldést és -fogadást.
+Ez nem szabályozza a fogadási oldali GRO-t vagy a TUN `gso` opciót. A más hálózati motort használó protokollokat ez az opció nem szabályozza.
+
+A folyamat indulásakor beolvasott `SING_BOX_DISABLE_GSO=true` globálisan letiltja a GSO használatát a sing UDP, a quic-go, a WireGuard, a Tailscale és a NetBird esetében.
+A `QUIC_GO_DISABLE_GSO=true` továbbra is csak a quic-go esetében tiltja le a GSO-t. Az `udp_gso: true` nem írhatja felül ezeket a tiltásokat vagy platformkorlátozásokat.
+
 #### udp_fragment
 
 UDP-töredezés engedélyezése.
@@ -222,3 +243,11 @@ a válaszban a leképezett tartománynév helyett az eredeti csomagcím kerül e
 
 Ez a beállítás olyan kliensekkel való kompatibilitásra szolgál, amelyek
 nem támogatják a tartományneves UDP-csomagok fogadását, például a Surge.
+
+#### proxy_protocol
+
+Feldolgozza a kapcsolat fejlécében található [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) fejlécet.
+
+#### proxy_protocol_accept_no_header
+
+Elfogadja a Proxy Protocol fejléc nélküli kapcsolatokat.

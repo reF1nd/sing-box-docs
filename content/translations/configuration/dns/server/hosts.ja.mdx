@@ -53,6 +53,8 @@ Windowsでは、デフォルトで`C:\Windows\System32\Drivers\etc\hosts`が使�
 
 事前定義されたhosts。
 
+各エントリは、ドメイン名を1つ以上のIPアドレス、または別のドメイン名（エイリアス）にマッピングします。
+
 例:
 
 ```json
@@ -62,7 +64,8 @@ Windowsでは、デフォルトで`C:\Windows\System32\Drivers\etc\hosts`が使�
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

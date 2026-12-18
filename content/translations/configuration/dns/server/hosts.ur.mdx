@@ -53,6 +53,8 @@ Windows پر ڈیفالٹ طور پر `C:\Windows\System32\Drivers\etc\hosts` ا
 
 پہلے سے متعین hosts۔
 
+ہر اندراج ایک ڈومین نام کو یا تو ایک یا زیادہ IP پتوں سے، یا کسی دوسرے ڈومین نام (alias) سے منسلک کرتا ہے۔
+
 مثال:
 
 ```json
@@ -62,7 +64,8 @@ Windows پر ڈیفالٹ طور پر `C:\Windows\System32\Drivers\etc\hosts` ا
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

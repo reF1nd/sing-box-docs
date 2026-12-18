@@ -28,7 +28,7 @@ TCP 連線還沒有任何連線數據，UDP 連線則只有第一個封包可用
 
 #### reject
 
-以 TCP RST/ICMP 無法連線拒絕。
+以 TCP RST/ICMP 無法連線拒絕。由 [eBPF 入站](/configuration/inbound/ebpf/#static-pre-match) 編譯的靜態 TC `drop` 規則會靜默丟棄封包，而不會產生 TCP RST 或 ICMP 錯誤。
 
 詳情請參閱 [reject](/configuration/route/rule_action/#reject)。
 
@@ -47,9 +47,9 @@ TCP 連線還沒有任何連線數據，UDP 連線則只有第一個封包可用
 - ICMP 連線：Direct 和 Bridge 出站，以及端點。
 - TCP 和 UDP 連線：Bridge 出站，以及端點。
 
-沒有規則相符且預設出站為支援的目標時，L3 轉發同樣適用；若為出站群組，則使用目前選取的出站。
+當沒有任何規則符合且預設出站為受支援的目標時，L3 轉發亦會適用；對於出站群組，會使用目前選取的出站。
 
-FakeIP 目的地需要在預先匹配中執行 `resolve` 動作，否則連線會被拒絕。
+對於從 FakeIP 還原或經由協定探測（sniffing）覆蓋的未解析網域目標，會使用所選 outbound 的網域解析器：WireGuard、Tailscale、OpenConnect、OpenVPN、MASQUE、IKEv2 及 SSTP 使用 `inner_domain_resolver`，NetBird 使用由 `inner_domain_resolver` 支援的原生流查詢，而 Direct 及 Bridge 則使用 `domain_resolver`。較早不含 `route_only` 的 `resolve` 動作優先權較高，並可覆蓋此行為。目標為端點自身活動本地隧道位址的流量會於本地處理，而非環回至 L3 轉發（NetBird 的 DNS 轉發器除外，它會繼續經由 NetBird 裝置堆疊處理）。
 
 詳情請參閱 [route](/configuration/route/rule_action/#route)。
 
@@ -69,13 +69,13 @@ FakeIP 目的地需要在預先匹配中執行 `resolve` 動作，否則連線�
 
 <Callout type="info">
 
-僅支援 Linux，且需啟用 `auto_redirect`。
+Linux TUN 在啟用 `auto_redirect` 時支援內核繞過（bypass）。Linux 及 Android 上的 [eBPF 入站](/configuration/inbound/ebpf/) 亦可在攔截前套用有限的一組靜態繞過規則（在此分支中於啟動時編譯，並在規則或規則集更新時動態重新編譯）。
 
 </Callout>
 
 略過 sing-box，直接在核心層級連線。
 
-若未指定 `outbound`，此規則只會在來自 auto redirect 的預先匹配中匹配，在其他情境中會被略過。
+如果不指定 `outbound`，規則僅在 auto redirect 預匹配期間，或當 eBPF 入站能夠將其安裝至內核時套用。
 
 在其他所有情境中，指定了 `outbound` 的 bypass 行為與 `route` 動作相同。
 

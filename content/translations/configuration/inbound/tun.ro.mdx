@@ -4,6 +4,7 @@ title: Tun
 
 <Callout type="info" title="Modificări în sing-box 1.15.0">
 
+- ➕ [auto_redirect_disable_mark_mode](#auto_redirect_disable_mark_mode)
 - ➕ [multi_queue](#multi_queue)
 - ⏳ [stack](#stack)
 
@@ -114,6 +115,7 @@ Acceptat doar pe Linux, Windows și macOS.
   "iproute2_table_index": 2022,
   "iproute2_rule_index": 9000,
   "auto_redirect": true,
+  "auto_redirect_disable_mark_mode": false,
   "auto_redirect_input_mark": "0x2023",
   "auto_redirect_output_mark": "0x2024",
   "auto_redirect_reset_mark": "0x2025",
@@ -395,6 +397,20 @@ sau un shell root, inclusiv traficul redirecționat (hotspot, repetor).
 va funcționa pe routere fără nicio configurare suplimentară.
 
 Intră în conflict cu `route.default_mark` și `[dialOptions].routing_mark`.
+
+#### auto_redirect_disable_mark_mode
+
+<Callout type="info" title="Începând cu sing-box 1.15.0" />
+
+<Callout type="info">
+
+Acceptat doar pe Linux cu `auto_route` și `auto_redirect` activate.
+
+</Callout>
+
+Dezactivează rutarea bazată pe marcajul de conexiune pentru `auto_redirect`.
+
+Intră în conflict cu `route_address_set` și `route_exclude_address_set`.
 
 #### auto_redirect_input_mark
 

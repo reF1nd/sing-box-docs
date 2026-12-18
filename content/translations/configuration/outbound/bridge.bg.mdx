@@ -36,7 +36,8 @@ Helper Service; в Android изисква root права; в iOS изисква
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -77,3 +78,12 @@ Helper Service; в Android изисква root права; в iOS изисква
 Начален индекс на правилата в Linux iproute2.
 
 По подразбиране се използва `100`.
+
+#### domain_resolver
+
+Задава резолвера на домейни, използван за разрешаване на неразрешени целеви домейни, когато тази
+изходяща конфигурация е избрана за L3 препращане.
+
+Тази опция използва същия формат като [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Когато не е зададена, се използва DNS по подразбиране.

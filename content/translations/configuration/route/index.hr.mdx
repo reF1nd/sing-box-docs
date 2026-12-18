@@ -58,6 +58,7 @@ title: Usmjeravanje
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // ili {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ Omogućuje pretraživanje putanje procesa za zapisivanje u zapisnik.
 
 Pretraživanje putanje procesa automatski se omogućuje kada postoje pravila `process_name`, `process_path` ili `process_path_regex`.
 
+U Android CLI načinu, UID-ovi utičnica najprije identificiraju pakete aplikacija. Bilježenje i pravila za pakete/korisnike
+koriste taj identitet bez prisilnog pretraživanja procfs deskriptora datoteka za identificirane aplikacije;
+putanje izvršnih datoteka mogu nedostajati. Pravila koja koriste `process_name`, `process_path` ili `process_path_regex`
+i dalje razrješavaju pune putanje kada je to potrebno za podudaranje. Izvorni procesi bez preslikavanja paketa
+koriste kratkotrajne snimke stanja za informacije o putanji prema najboljim mogućnostima.
+
 #### find_neighbor
 
 <Callout type="info" title="Od verzije sing-box 1.14.0" />
@@ -187,7 +194,7 @@ Ako je prazno, automatski se otkrivaju iz uobičajenih DHCP poslužitelja (dnsma
 
 <Callout type="info" title="Od verzije sing-box 1.14.0" />
 
-Oznaka zadanog [HTTP klijenta](/configuration/shared/http-client/) koji koriste udaljeni skupovi pravila.
+Oznaka zadanog [HTTP klijenta](/configuration/shared/http-client/) koji se koristi za preuzimanje resursa.
 
 Ako je prazno, a definirano je `http_clients`, koristi se prvi HTTP klijent.
 
@@ -196,6 +203,17 @@ Ako je prazno, a definirano je `http_clients`, koristi se prvi HTTP klijent.
 Pojedinosti potražite u [Polja za povezivanje](/configuration/shared/dial/#domain_resolver).
 
 Može se nadjačati putem `outbound.domain_resolver`.
+
+#### default_domain_match_strategy
+
+Zadana strategija za odabir naziva glavnog računala s kojim se podudaraju domenska pravila usmjeravanja (i izvorni skupovi pravila) kada pravilo ne postavlja [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy).
+
+Dostupne vrijednosti:
+
+- `as_is` / `prefer_sniffhost` (zadano): daje prednost prepoznatom nazivu glavnog računala, uz prebacivanje na izvornu odredišnu domenu.
+- `prefer_fqdn`: daje prednost izvornoj odredišnoj domeni, uz prebacivanje na prepoznati naziv glavnog računala.
+
+`fqdn_only` i `sniffhost_only` dopušteni su samo na pojedinačnim pravilima i ne mogu se koristiti kao `default_domain_match_strategy`.
 
 #### default_network_strategy
 

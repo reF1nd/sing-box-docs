@@ -21,7 +21,14 @@ title: Selector
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "default": "proxy-c",
+  "use_all_providers": false,
   "interrupt_exist_connections": false
 }
 ```
@@ -42,9 +49,23 @@ Bộ chọn hiện tại chỉ có thể được điều khiển thông qua [Cl
 
 </Callout>
 
-**Bắt buộc**
-
 Danh sách các tag outbound để lựa chọn.
+
+#### providers
+
+Danh sách thẻ [Nhà cung cấp](/configuration/provider/) để chọn.
+
+#### use_all_providers
+
+Bao gồm các đầu ra từ tất cả nhà cung cấp. Mặc định là `false`.
+
+#### exclude
+
+Biểu thức chính quy loại trừ để lọc các nút `providers`. Biểu thức loại trừ có mức ưu tiên cao hơn biểu thức bao gồm.
+
+#### include
+
+Biểu thức chính quy bao gồm để lọc các nút `providers`.
 
 #### default
 
@@ -54,7 +75,11 @@ Danh sách các tag outbound để lựa chọn.
 
 </Callout>
 
-Tag outbound mặc định. Outbound đầu tiên sẽ được sử dụng nếu để trống.
+Đầu ra sẽ chọn khi khởi động. Đối với thành viên từ nhà cung cấp, hãy dùng thẻ đầy đủ của nó, chẳng hạn như `provider-a/node-1`. Nhà cung cấp phải thuộc nhóm và thành viên phải vượt qua các bộ lọc `include` và `exclude`.
+
+Một thành viên được chọn qua API hoặc được khôi phục từ [tệp bộ nhớ đệm](/configuration/experimental/cache-file/) sẽ được ưu tiên khi khả dụng. Nếu không, bộ chọn sẽ sử dụng `default`, hoặc thành viên đầu tiên nếu `default` trống. Nếu thành viên nhà cung cấp đã cấu hình vẫn không tìm thấy sau khi tất cả nhà cung cấp tải xong, bộ chọn sẽ ghi cảnh báo và áp dụng cơ chế dự phòng tương tự. Nhóm không có thành viên khả dụng nào sẽ sử dụng `Compatible`.
+
+Sau khi khởi động, bản cập nhật nhà cung cấp sẽ giữ nguyên lựa chọn hiện tại miễn là nó còn khả dụng. Một lựa chọn tường minh sẽ có hiệu lực trở lại nếu thành viên đó xuất hiện lại.
 
 #### interrupt_exist_connections
 

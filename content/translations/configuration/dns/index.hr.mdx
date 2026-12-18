@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // ili {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // Zastarjelo
@@ -93,11 +97,35 @@ U sukobu s `optimistic`.
 
 Čini predmemoriju svakog DNS poslužitelja neovisnom za posebne namjene. Ako je omogućeno, malo će smanjiti performanse.
 
+#### round_robin_cache
+
+Omogućuje kružnu rotaciju (round robin) redoslijeda predmemoriranih adresa u odgovorima.
+
 #### cache_capacity
 
 Kapacitet LRU predmemorije.
 
 Vrijednosti manje od 1024 zanemaruju se.
+
+#### min_cache_ttl
+
+Minimalni TTL DNS predmemorije u sekundama.
+
+Vrijednosti TTL-a niže od ove vrijednosti povećavaju se prije nego što se odgovor predmemorira i vrati.
+
+`0` onemogućuje ograničenje minimalnog TTL-a.
+
+#### max_cache_ttl
+
+Maksimalni TTL DNS predmemorije u sekundama.
+
+Vrijednosti TTL-a više od ove vrijednosti smanjuju se prije nego što se odgovor predmemorira i vrati.
+
+`0` onemogućuje ograničenje maksimalnog TTL-a. Ako obje opcije ostanu nepostavljene, zadržava se TTL dobiven iz DNS odgovora.
+
+Ako je `min_cache_ttl` veći od vrijednosti `max_cache_ttl` različite od nule, `min_cache_ttl` se koristi kao oba ograničenja.
+
+Radnja `rewrite_ttl` na razini pravila primjenjuje se nakon ovih ograničenja i ima prednost pred njima.
 
 #### optimistic
 
@@ -143,6 +171,14 @@ Nakon odgovora na DNS upit pohranjuje obrnuto mapiranje IP adresa kako bi se pri
 
 Budući da se ovaj postupak oslanja na to da aplikacija razriješi naziv domene prije slanja zahtjeva, može biti
 problematičan u okruženjima kao što je macOS, gdje sustav DNS prosljeđuje putem proxyja i predmemorira.
+
+#### allow_resolver_discovery
+
+Omogućuje da upiti za otkrivanje razrješivača slijede uobičajena DNS pravila i odabir poslužitelja.
+
+Onemogućeno po zadanom. Kada je onemogućeno, SVCB upiti čiji nazivi započinju s `_dns.` (neovisno o veličini slova), kao što je `_dns.resolver.arpa.`, primaju prazan uspješan odgovor (`NOERROR`) prije nego što se provjere DNS pravila ili uzvodni poslužitelji.
+
+Postavite na `true` kako biste uklonili ovo ugrađeno odbijanje. DNS pravila i dalje mogu odbiti takve upite. Ostale vrste upita i nazivi nisu pogođeni.
 
 #### client_subnet
 

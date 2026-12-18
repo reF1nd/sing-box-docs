@@ -33,6 +33,8 @@ De tag van het [SSTP-clientendpoint](/configuration/endpoint/sstp-client/).
 
 DNS-aanvragen worden via het endpoint verzonden naar de DNS-servers die door de SSTP-server worden aangekondigd.
 
+Wanneer het eindpunt waarnaar wordt verwezen `on_demand` gebruikt, wekken actieve DNS-query's het eindpunt en houden meerdere `sstp`-DNS-servers die naar hetzelfde eindpunt verwijzen het onafhankelijk actief zolang er query's lopen.
+
 #### accept_default_resolvers
 
 Gebruik de DNS-servers van de VPN voor aanvragen buiten de aangekondigde zoekdomeinen.

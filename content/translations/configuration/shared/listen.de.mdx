@@ -12,6 +12,7 @@ title: Listen-Felder
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Listen-Felder
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ TCP-Keepalive-Intervall.
 
 Standardmäßig wird `75s` verwendet.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="Seit sing-box 1.13.0" />
+
+Anzahl der TCP-Keep-Alive-Prüfungen.
+
+Verwendet den Systemstandard, wenn nicht gesetzt oder auf `0` gesetzt.
+
+#### udp_gso
+
+Erlaubt Generic Segmentation Offload für UDP-Antworten an Clients über dieses Eingehend, einschließlich quic-go-basierter QUIC-Transporte.
+
+Wird dieses Feld weggelassen oder auf `true` gesetzt, bleibt die automatische Erkennung erhalten. Das Setzen auf `false` deaktiviert die Sendesegmentierung, während normale UDP-Stapelsendungen und -empfänge erhalten bleiben.
+Dies steuert weder empfangsseitiges GRO noch die TUN-Option `gso`. Protokolle, die andere Netzwerk-Engines verwenden, werden von dieser Option nicht gesteuert.
+
+`SING_BOX_DISABLE_GSO=true` wird beim Prozessstart eingelesen und deaktiviert GSO global für sing UDP, quic-go, WireGuard, Tailscale und NetBird.
+`QUIC_GO_DISABLE_GSO=true` deaktiviert GSO weiterhin nur in quic-go. `udp_gso: true` kann diese Verbote oder Plattformbeschränkungen nicht außer Kraft setzen.
+
 #### udp_fragment
 
 Aktiviert UDP-Fragmentierung.
@@ -222,3 +243,11 @@ in der Antwort die ursprüngliche Paketadresse statt der zugeordneten Domain ges
 
 Diese Option dient der Kompatibilität mit Clients, die
 keine UDP-Pakete mit Domainadressen empfangen können, etwa Surge.
+
+#### proxy_protocol
+
+Parst das [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) im Verbindungs-Header.
+
+#### proxy_protocol_accept_no_header
+
+Verbindungen ohne Proxy-Protocol-Header akzeptieren.

@@ -37,10 +37,12 @@ Utilitza `connection_receive_window` en el seu lloc. Consulta [Migració](/migra
 
 #### Opció `allowed_ips` dels iguals de WireGuard [#wireguard-allowed_ips-peer-option]
 
-L’opció `allowed_ips` als iguals dels punts finals WireGuard és obsoleta;
-consulta [Migració](/migration/#migrate-wireguard-allowed-ips).
+<Callout type="info" title="Conservat a la bifurcació reF1nd">
 
-El camp antic s’eliminarà a sing-box 1.17.0.
+Sing-box 1.15.0 upstream va declarar obsolet `peers[].allowed_ips` als punts finals WireGuard per eliminar-lo a la versió 1.17.0.
+La bifurcació reF1nd conserva permanentment `peers[].allowed_ips` (sense cap avís d’obsolescència) i permet combinar-lo amb `peers[].tag`; consulta [IP permeses de WireGuard i selecció de parell](/migration/#migrate-wireguard-allowed-ips).
+
+</Callout>
 
 ## 1.14.10
 

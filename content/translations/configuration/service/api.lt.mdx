@@ -12,6 +12,14 @@ Android (naudojant nuotolinio valdymo funkciją), arba per
 
 Serveris taip pat priima [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md) užklausas.
 
+Integruotas `sing-box api` klientas gali teikti užklausas šiai paslaugai. eBPF vykdymo laiko
+diagnostikai naudokite `sing-box api ebpf`; pridėkite `--deep` norėdami pagal poreikį patikrinti
+valdomas programas ir žemėlapius (maps). Žr. [eBPF trikčių šalinimas](/manual/misc/ebpf-troubleshooting/).
+
+Kai įjungtas [eksperimentinis stebimumas](/configuration/experimental/observability/),
+atskira `/observability/v1` HTTP API taip pat prijungiama prie šio klausiklio ir naudoja
+tuos pačius `secret` ir TLS konfigūraciją.
+
 ### Struktūra [#structure]
 
 ```json

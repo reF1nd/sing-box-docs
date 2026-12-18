@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // Πεδία Dial
@@ -58,6 +59,12 @@ title: AnyTLS
 
 Δείτε [Μεταδεδομένα προγράμματος-πελάτη AnyTLS](/manual/misc/anytls-client-metadata/).
 
+Όταν παραλείπεται, αποστέλλει `sing-anytls/0.0.13 sing-box/<version>` για συμβατότητα. Αυτή είναι μια παλαιότερη ταυτότητα, όχι η έκδοση της ξαναγραμμένης βιβλιοθήκης. Μια ρητά κενή συμβολοσειρά αποστέλλει μια κενή ρύθμιση `client=` χωρίς αναγνώριση προγράμματος-πελάτη.
+
+#### disable_reuse
+
+Απενεργοποιεί την επαναχρησιμοποίηση συνδέσεων TLS. Προεπιλογή: false.
+
 #### tls
 
 **Υποχρεωτικό**
@@ -67,3 +74,5 @@ title: AnyTLS
 ### Πεδία Dial [#dial-fields]
 
 Για λεπτομέρειες, ανατρέξτε στα [Πεδία Dial](/configuration/shared/dial/).
+
+Υποστηρίζεται το `tcp_fast_open`.

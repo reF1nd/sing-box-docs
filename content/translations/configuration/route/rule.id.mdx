@@ -100,6 +100,7 @@ title: Aturan Rute
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Aturan Rute
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Aturan Rute
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ Mencocokkan domain menggunakan kata kunci.
 #### domain_regex
 
 Mencocokkan domain menggunakan ekspresi reguler.
+
+#### domain_match_strategy
+
+Memilih hostname mana yang dicocokkan oleh kondisi domain (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex`, dan pencocokan domain `preferred_by`) dalam aturan ini. Aturan logis meneruskan strateginya ke aturan turunan yang tidak menentukannya.
+
+Nilai yang tersedia:
+
+- `as_is` (default): Warisi [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (atau strategi aturan logis induk).
+- `prefer_sniffhost`: Utamakan hostname hasil sniffing, lalu fallback ke domain tujuan asli.
+- `prefer_fqdn`: Utamakan domain tujuan asli, lalu fallback ke hostname hasil sniffing.
+- `fqdn_only`: Hanya cocokkan domain tujuan asli.
+- `sniffhost_only`: Hanya cocokkan hostname hasil sniffing.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Mencocokkan mode Clash.
 
 <Callout type="info">
 
-Hanya didukung pada klien grafis di Android dan platform Apple.
+Hanya didukung di klien grafis pada platform Android dan Apple serta di inti Android.
 
 </Callout>
 

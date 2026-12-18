@@ -48,7 +48,10 @@ Endpoint `ikev2-server` adalah server IKEv2/IPsec ([RFC 7296](https://datatracke
   "advertise_routes": [],
   "dns": [],
   "split_dns_domains": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // atau {}
   "name": "",
   "mtu": 0,
 
@@ -126,6 +129,12 @@ Jika string, merupakan tag dari [Penyedia Sertifikat](/configuration/shared/cert
 Jika objek, merupakan penyedia sertifikat inline. Lihat [Penyedia Sertifikat](/configuration/shared/certificate-provider/) untuk jenis dan field yang tersedia.
 
 Bertentangan dengan `certificate`, `certificate_path`, `key`, dan `key_path`.
+
+Sertifikat diminta menggunakan identitas nama domain yang diminta oleh klien (`remote_id` miliknya) sebagai nama server.
+Saat klien tidak meminta identitas atau meminta identitas non-domain, nama server menjadi kosong,
+sehingga penyedia harus menyajikan sertifikat tanpa nama server, misalnya [default_server_name](/configuration/shared/certificate-provider/acme/#default_server_name) dari penyedia ACME.
+
+Saat endpoint `ikev2-server` dimuat dari [Penyedia](/configuration/provider/) dinamis (`remote` atau `local`), objek `certificate_provider` inline tidak didukung; referensikan tag `certificate_provider` bersama sebagai gantinya.
 
 #### pre_shared_key
 
@@ -240,11 +249,47 @@ Nama di bawah domain ini di-resolve menggunakan server DNS yang didorong.
 
 Memerlukan `dns`.
 
+#### tcp_congestion_control
+
+Memilih pengendali kongesti untuk pengirim lokal di stack TCP Go internal endpoint ini.
+
+Nilai yang tersedia: `reno`, `cubic`, `bbr`. Mengabaikan bidang ini menggunakan nilai default, BBR (di fork ini). Nilai kosong dan `none` tidak didukung.
+
+Hanya memengaruhi koneksi TCP yang diterminasi atau diinisiasi oleh stack TCP Go internal endpoint ini. Tidak memengaruhi TCP kernel, TCP yang diteruskan pada L3, UDP, atau QUIC bagian dalam. Peer dapat memilih algoritma yang berbeda; misalnya, konfigurasikan field ini di server untuk mengontrol data unduhan TCP yang dikirim oleh stack internalnya ke klien.
+
+Diizinkan baik dengan `system: false` maupun `system: true`, tetapi hanya berlaku untuk koneksi yang ditangani oleh stack TCP Go internal. Mengaktifkan antarmuka sistem tidak membuat pengaturan ini memengaruhi TCP kernel.
+
+Mengubah algoritma tidak menjamin throughput yang lebih tinggi; uji pada jalur jaringan yang sebenarnya.
+
 #### system
 
 Menggunakan antarmuka sistem.
 
 Memerlukan hak akses dan tidak boleh bertentangan dengan antarmuka sistem yang ada.
+
+#### gso
+
+<Callout type="info">
+
+Hanya didukung di Linux.
+
+</Callout>
+
+Mencoba mengaktifkan generic segmentation offload untuk antarmuka sistem.
+
+Diaktifkan secara default saat `system` bernilai `true`. Atur ke `false` untuk menonaktifkan.
+
+Opsi ini tidak berpengaruh saat `system` bernilai `false`.
+
+#### inner_domain_resolver
+
+Atur resolver DNS yang digunakan untuk nama domain tujuan saat endpoint ini dipilih sebagai keluar. Berlaku untuk TCP dan UDP.
+
+Opsi ini juga digunakan untuk meresolusi tujuan domain yang belum diresolusi saat endpoint ini dipilih untuk penerusan L3.
+
+Opsi ini menggunakan format yang sama dengan [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Jika tidak diatur, aturan perutean DNS yang ada dan DNS default akan berlaku. Tujuan IP tidak memerlukan resolusi domain.
 
 #### name
 

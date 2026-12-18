@@ -16,6 +16,7 @@ title: AnyTLS
   "idle_session_timeout": "30s",
   "min_idle_session": 5,
   "client_metadata": "",
+  "disable_reuse": false,
   "tls": {},
 
   ... // Pole vytáčení
@@ -58,6 +59,12 @@ Při kontrole zůstane otevřeno alespoň prvních `n` nečinných relací. Výc
 
 Viz [metadata klienta AnyTLS](/manual/misc/anytls-client-metadata/).
 
+Pokud je vynecháno, odesílá pro kompatibilitu `sing-anytls/0.0.13 sing-box/<version>`. Jedná se o starší identifikátor, nikoli o verzi přepsané knihovny. Explicitně prázdný řetězec odešle prázdné nastavení `client=` bez identifikace klienta.
+
+#### disable_reuse
+
+Zakáže opětovné použití připojení TLS. Výchozí: false.
+
 #### tls
 
 **Povinné**
@@ -67,3 +74,5 @@ Konfigurace TLS, viz [TLS](/configuration/shared/tls/#outbound).
 ### Pole vytáčení [#dial-fields]
 
 Podrobnosti viz [Pole vytáčení](/configuration/shared/dial/).
+
+`tcp_fast_open` je podporováno.

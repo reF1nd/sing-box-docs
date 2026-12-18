@@ -16,6 +16,7 @@ Het `masque-server`-eindpunt is een server voor IP-proxying via HTTP ([RFC 9484]
   ... // Luistervelden
 
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "",
@@ -28,7 +29,10 @@ Het `masque-server`-eindpunt is een server voor IP-proxying via HTTP ([RFC 9484]
   "path": "",
   "address": [],
   "advertise_routes": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // of {}
   "name": "",
   "mtu": 1280,
 
@@ -59,6 +63,22 @@ Standaard worden alle versies gebruikt.
 
 Voor `3` is TLS vereist.
 
+#### h3_congestion_control
+
+Selecteert de congestiecontroller voor de lokale zender van HTTP/3-verbindingen. Geldt alleen voor HTTP/3.
+
+Beschikbare waarden: `new_reno`, `cubic`, `bbr`, `none`.
+
+Als het veld wordt weggelaten, wordt zowel op de client als op de server standaard BBR gebruikt (in deze fork). BBR gebruikt het Standard-profiel; profiel- en bandbreedteparameters worden niet blootgesteld. De instelling heeft alleen invloed op lokaal verzenden, dus de twee peers kunnen verschillende algoritmen kiezen.
+
+Wanneer dit veld is geconfigureerd, moet `version` `3` bevatten. De standaardversielijst bevat `3`. Builds zonder QUIC-ondersteuning weigeren deze instelling.
+
+Dit veld verandert niets aan versiefallback. De fallback aan clientzijde blijft beheerd door `disable_version_fallback`; de instelling heeft geen effect na fallback naar HTTP/1 of HTTP/2.
+
+`none` omzeilt het buitenste congestievenster en pacing alleen voor QUIC DATAGRAM-pakketten die IP-verkeer dragen. Besturingsstreams, de handshake en betrouwbare capsules behouden normale congestiecontrole. Fallback naar capsules blijft beschikbaar wanneer DATAGRAM niet wordt ondersteund. Vrijgestelde pakketten behouden ACK- en verliesregistratie, pad-MTU- en resourcelimieten en gebruiken Not-ECT.
+
+Zorg er vóór het gebruik van `none` voor dat het getunnelde verkeer over geschikte congestiecontrole beschikt of dat de uitrol passend verkeersbeheer biedt. UDP of KCP alleen toont dit niet aan. Een lagere latentie wordt niet gegarandeerd. Configureer beide peers om beide zendrichtingen vrij te stellen.
+
 #### users
 
 HTTP-gebruikers, gecontroleerd via de header `Authorization`.
@@ -69,6 +89,62 @@ Als dit leeg is, is geen verificatie vereist.
 
 Lijst met IP-prefixen binnen [address](#address) die voor de gebruiker zijn gereserveerd.
 
+`users[].address` gebruikt het uniforme `VPNServerUser`-CIDR-prefixschema (accepteert één CIDR-string of een lijst met CIDR-prefixen). Gebruik `/32` (IPv4) of `/128` (IPv6) om een vast hostadres te reserveren, of een grotere gemaskeerde CIDR-prefix (zoals `/28`) om een eigen adrespool per gebruiker te reserveren. Door `address` weg te laten of in te stellen op `[]` wordt de gedeelde dynamische pool gebruikt.
+
+- Het instellen van `users[].address` vereist een niet-lege `username`. Meerdere items met dezelfde `username` mogen geen conflicterende `address`-lijsten definiëren.
+- Elke prefix moet een geldige gemaskeerde netwerkprefix zijn (met gewiste hostbits) die valt binnen een geconfigureerde `address`-pool op het hoogste niveau van dezelfde IP-familie, en moet ten minste één toewijsbaar adres bevatten (uitgezonderd het eigen adres van de server, het netwerkadres en het IPv4-broadcastadres).
+- Gereserveerde adrespools van gebruikers mogen elkaar niet overlappen.
+- Gereserveerde gebruikersprefixen worden uitgesloten van de gedeelde dynamische allocator en kunnen niet door andere sessies worden geclaimd of als bronadres worden gebruikt (ook niet via `advertise_routes`), zelfs niet wanneer de betreffende gebruiker offline is.
+- Wanneer een gebruiker een gereserveerde pool voor een IP-familie heeft, wijzen sessies voor die gebruiker uitsluitend adressen toe uit die eigen pool; als er voor geen enkele geconfigureerde familie een adres beschikbaar is (bijvoorbeeld wanneer een `/32`- of `/128`-reservering al bezet is door een actieve sessie), wordt de nieuwe sessie geweigerd met `503 Service Unavailable`. In dual-stackconfiguraties blijft gedeelde dynamische toewijzing behouden voor de andere IP-familie wanneer slechts voor één familie prefixen zijn gereserveerd.
+- Wanneer een client een expliciete RFC 9484 `ADDRESS_REQUEST` voor een host-IP (`/32` of `/128`) stuurt, schakelt de server de sessie over naar dat IP-adres als dit toewijsbaar is binnen de bijpassende pool, toegestaan is voor de gebruiker (binnen de eigen pool van de gebruiker als die voor die familie is geconfigureerd, of anders buiten alle gereserveerde pools van andere gebruikers) en momenteel niet bezet is door een andere sessie; anders weigert de server het verzoek volgens RFC 9484 en blijven bestaande toewijzingen behouden. Voor dynamische of anonieme sessies wordt een door de client aangevraagd IP-adres bij het sluiten van de sessie teruggegeven aan de pool in plaats van permanent te worden gereserveerd.
+- Actieve adrestoewijzingen blijven gebonden aan de sessie waaraan ze toebehoren en worden alleen door die sessie vrijgegeven bij een adreswissel of verbreking van de verbinding.
+
+Voorbeeld van een veldfragment (voeg luister- en TLS-velden toe voor een uitvoerbare configuratie):
+
+```json
+{
+  "type": "masque-server",
+  "address": [
+    "10.80.1.1/24",
+    "fd00::1/64"
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "password": "<password>",
+      "address": [
+        "10.80.1.8/32",
+        "fd00::8/128"
+      ]
+    },
+    {
+      "username": "bob",
+      "password": "<password>",
+      "address": [
+        "10.80.1.16/28"
+      ]
+    },
+    {
+      "username": "other",
+      "password": "<password>"
+    }
+  ]
+}
+```
+
+<Callout type="warn" title="Migratie vanaf verouderde losse IP-adressen">
+
+Losse IP-strings in `users[].address` worden niet langer geaccepteerd; zet vaste hostreserveringen om naar `/32`- of `/128`-CIDR-prefixen:
+
+| Oude waarde | Nieuwe CIDR-waarde |
+|---|---|
+| `"10.80.1.8"` | `"10.80.1.8/32"` |
+| `"fd00::8"` | `"fd00::8/128"` |
+| `["10.80.1.8", "fd00::8"]` | `["10.80.1.8/32", "fd00::8/128"]` |
+| Gebruikerspool met meerdere adressen | Geldige, gemaskeerde CIDR-prefix (bijvoorbeeld `"10.80.1.16/28"`) |
+
+</Callout>
+
 #### users.allowed_routes
 
 Lijst met IP-prefixen die de gebruiker aan de server mag adverteren.
@@ -76,6 +152,8 @@ Lijst met IP-prefixen die de gebruiker aan de server mag adverteren.
 Geadverteerde routes worden beperkt tot deze prefixen, met uitzondering van het tunnelnetwerk.
 
 Standaard worden geen geadverteerde routes geaccepteerd.
+
+Het instellen van `users[].allowed_routes` vereist een niet-lege `username`, en meerdere items met dezelfde `username` mogen geen conflicterende niet-lege `allowed_routes`-lijsten definiëren. Elk item moet een gemaskeerde netwerkprefix zijn die niet volledig binnen een `address`-pool van de server valt, en toegestane routes mogen tussen verschillende gebruikers niet overlappen. Supernetprefixen die het tunnelnetwerk bevatten worden geaccepteerd, waarbij het tunnelnetwerk wordt afgetrokken van de effectieve toegestane set; de routes die daadwerkelijk voor een sessie worden geaccepteerd, zijn de doorsnede van de door de client geadverteerde routes en de effectieve toegestane set van de gebruiker.
 
 #### tls
 
@@ -105,11 +183,51 @@ Verkeer van clients naar andere bestemmingen wordt geweigerd.
 
 Standaard worden alle adressen geadverteerd.
 
+#### tcp_congestion_control
+
+Selecteert de congestiecontroller voor de lokale zender in de interne Go TCP-stack van dit eindpunt.
+
+Beschikbare waarden: `reno`, `cubic`, `bbr`. Als het veld wordt weggelaten, wordt de standaardwaarde BBR gebruikt (in deze fork). Lege waarden en `none` worden niet ondersteund.
+
+Heeft alleen invloed op TCP-verbindingen die worden getermineerd of geïnitieerd door de interne Go TCP-stack van dit eindpunt. Dit heeft geen invloed op kernel-TCP, TCP dat op L3 wordt doorgestuurd, UDP of intern QUIC. Peers kunnen verschillende algoritmen kiezen; configureer dit veld bijvoorbeeld op de server om TCP-downloadgegevens te regelen die door de interne stack naar de client worden verzonden.
+
+Toegestaan met zowel `system: false` als `system: true`, maar alleen van toepassing op verbindingen die door de interne Go TCP-stack worden afgehandeld. Het inschakelen van de systeeminterface zorgt er niet voor dat deze instelling invloed heeft op kernel-TCP.
+
+Geldt voor HTTP/1, HTTP/2 en HTTP/3, ook na versiefallback. Vereist geen build met QUIC-ondersteuning. Dit veld staat los van `h3_congestion_control`, dat de buitenste HTTP/3-congestie regelt, en kan worden gecombineerd met de waarde `none` daarvan.
+
+Het wisselen van algoritme garandeert geen hogere doorvoer; test dit op het daadwerkelijke netwerkpad.
+
 #### system
 
 Gebruik een systeeminterface.
 
 Vereist rechten en mag niet conflicteren met bestaande systeeminterfaces.
+
+#### gso
+
+<Callout type="info">
+
+Alleen ondersteund op Linux.
+
+</Callout>
+
+Probeer generic segmentation offload in te schakelen voor de systeeminterface.
+
+Standaard ingeschakeld wanneer `system` `true` is. Stel in op `false` om dit uit te schakelen.
+
+Deze optie heeft geen effect wanneer `system` `false` is.
+
+#### inner_domain_resolver
+
+Stel de DNS-resolver in die wordt gebruikt voor bestemmingsdomeinnamen wanneer dit eindpunt als uitgaand eindpunt wordt geselecteerd. Geldt voor TCP en UDP.
+
+Deze wordt ook gebruikt om nog niet opgeloste domeinbestemmingen op te lossen wanneer dit eindpunt wordt geselecteerd voor L3-doorsturing.
+
+Deze optie gebruikt hetzelfde formaat als [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Wanneer dit niet is ingesteld, gelden de bestaande DNS-routeringsregels en de standaard-DNS. IP-bestemmingen vereisen geen domeinresolutie.
+
+Deze resolver lost ook domeinnamen op in `target` van het CONNECT-IP-verzoekpad. De opgeloste adressen blijven onderworpen aan `advertise_routes`.
 
 #### name
 
@@ -138,3 +256,12 @@ Zie [QUIC-velden](/configuration/shared/quic/) voor meer informatie.
 ### UDP-NAT-velden [#udp-nat-fields]
 
 Zie [UDP-NAT-velden](/configuration/shared/udp-nat/) voor meer informatie.
+
+## Routering (`preferred_by`)
+
+Wanneer hiernaar wordt verwezen door een [`preferred_by`](/configuration/route/rule/#preferred_by)-routeringsregel:
+
+- Alleen actief nadat het servereindpunt is gestart.
+- Komt overeen met IP-adressen die momenteel zijn toegewezen aan actieve clientsessies en actieve routes die door verbonden clients worden geadverteerd (met inachtneming van TCP-, UDP- en ICMP-protocolfilters; verzoeken met een onbekend of niet-gespecificeerd netwerk komen alleen overeen met routes met wildcardprotocol).
+- Komt niet overeen met de eigen tunneladressen van de server of offline gereserveerde `users[].address`-prefixen, en verwijdert overeenkomsten onmiddellijk wanneer de clientsessie wordt gesloten.
+- Komt niet overeen met domeinnamen.

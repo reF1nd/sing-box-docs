@@ -100,6 +100,7 @@ title: রাউট রুল
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: রাউট রুল
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: রাউট রুল
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ title: রাউট রুল
 #### domain_regex
 
 রেগুলার এক্সপ্রেশন ব্যবহার করে ডোমেইন ম্যাচ করে।
+
+#### domain_match_strategy
+
+এই রুলের ডোমেইন শর্তাবলি (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` এবং `preferred_by` ডোমেইন ম্যাচিং) দ্বারা কোন হোস্টনেমটি মিলানো হবে তা নির্বাচন করে। লজিক্যাল রুলগুলো তাদের কৌশল এমন চাইল্ড রুলগুলোতে পাঠায় যেগুলো নিজস্ব কোনো কৌশল নির্দিষ্ট করে না।
+
+উপলব্ধ মানসমূহ:
+
+- `as_is` (ডিফল্ট): [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (বা প্যারেন্ট লজিক্যাল রুলের কৌশল) উত্তরাধিকারসূত্রে গ্রহণ করুন।
+- `prefer_sniffhost`: স্নিফ করা হোস্টনেমকে অগ্রাধিকার দিন, তা না পেলে মূল গন্তব্য ডোমেইনে ফলব্যাক করুন।
+- `prefer_fqdn`: মূল গন্তব্য ডোমেইনকে অগ্রাধিকার দিন, তা না পেলে স্নিফ করা হোস্টনেমে ফলব্যাক করুন।
+- `fqdn_only`: শুধুমাত্র মূল গন্তব্য ডোমেইন মিলান।
+- `sniffhost_only`: শুধুমাত্র স্নিফ করা হোস্টনেম মিলান।
 
 #### geosite
 
@@ -433,7 +449,7 @@ Clash মোড ম্যাচ করে।
 
 <Callout type="info">
 
-শুধুমাত্র Android ও Apple প্ল্যাটফর্মের গ্রাফিক্যাল ক্লায়েন্টে সমর্থিত।
+শুধুমাত্র Android এবং Apple প্ল্যাটফর্মের গ্রাফিক্যাল ক্লায়েন্ট ও Android কোরে সমর্থিত।
 
 </Callout>
 

@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // of {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // of {}
 
   ... // Verbindingsvelden
 }
@@ -204,6 +207,10 @@ Negeer de DERP-regio's die door de coördinatieserver worden verstrekt.
 
 [Verbindingsvelden](/configuration/shared/dial/) die worden gebruikt voor directe verbindingen met andere knooppunten.
 
+`wireguard_dialer.udp_gso` regelt UDP GSO voor directe peer-sockets (en UDP-sockets van `wireguard_dialer.detour`), onafhankelijk van de verbindingsvelden op het hoogste niveau.
+
+`wireguard_dialer.detour` conflicteert met `listen_port` en `relay_server_port`.
+
 #### listen_port
 
 <Callout type="info" title="Sinds sing-box 1.14.0" />
@@ -220,6 +227,18 @@ De poort waarop wordt geluisterd voor inkomende relayverbindingen van andere Tai
 
 Statische eindpunten om voor de relayserver te adverteren.
 
+#### tcp_congestion_control
+
+Selecteert de congestiecontroller voor de lokale zender in de interne Go TCP-stack van dit eindpunt.
+
+Beschikbare waarden: `reno`, `cubic`, `bbr`. Als het veld wordt weggelaten, wordt de standaardwaarde BBR gebruikt (in deze fork). Lege waarden en `none` worden niet ondersteund.
+
+Heeft alleen invloed op TCP-verbindingen die worden getermineerd of geïnitieerd door de interne Go TCP-stack van dit eindpunt. Dit heeft geen invloed op kernel-TCP, TCP dat op L3 wordt doorgestuurd, UDP of intern QUIC. Peers kunnen verschillende algoritmen kiezen. Deze instelling heeft alleen invloed op gegevens die door dit eindpunt worden verzonden; wanneer dit eindpunt bijvoorbeeld fungeert als exit-node of subnetrouter, regelt het de TCP-gegevens die door de interne stack terug naar tailnet-peers worden verzonden.
+
+Toegestaan met zowel `system_interface: false` als `system_interface: true`, maar alleen van toepassing op verbindingen die door de interne Go TCP-stack worden afgehandeld. Het inschakelen van de systeeminterface zorgt er niet voor dat deze instelling invloed heeft op kernel-TCP.
+
+Het wisselen van algoritme garandeert geen hogere doorvoer; test dit op het daadwerkelijke netwerkpad.
+
 #### system_interface
 
 Maak een systeem-TUN-interface voor Tailscale.
@@ -227,6 +246,22 @@ Maak een systeem-TUN-interface voor Tailscale.
 #### system_interface_name
 
 Aangepaste naam voor de TUN-interface. Standaard wordt `tailscale` gebruikt (of `utun` op macOS).
+
+#### system_interface_gso
+
+<Callout type="info">
+
+Alleen ondersteund op Linux.
+
+</Callout>
+
+Probeer generic segmentation offload in te schakelen voor de systeeminterface.
+
+Standaard ingeschakeld wanneer `system_interface` `true` is. Stel in op `false` om dit uit te schakelen.
+
+Deze optie heeft geen effect wanneer `system_interface` `false` is.
+
+Dit regelt de systeeminterface. Zie voor de UDP-sockets die worden gebruikt om peers te bereiken `wireguard_dialer.udp_gso` ([Verbindingsvelden](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ Standaard wordt `Taildrop` gebruikt.
 
 Sta toe dat het eindpunt wordt losgekoppeld als dat nodig is.
 
+Actieve uitgaande verbindingen (inclusief via de tagoptie `exit_node` afgeleide uitgaande instanties), lopende query's van een [Tailscale DNS-server](/configuration/dns/server/tailscale/) die naar dit eindpunt verwijst, en lopende verzoeken van een [Tailscale-certificaataanbieder](/configuration/shared/certificate-provider/tailscale/) houden on-demand-activiteit vast en stellen het pauzeren uit totdat het eindpunt inactief is. `ssh_server` en `taildrop_directory` houden geen permanente leases vast wanneer het eindpunt inactief is.
+
+#### inner_domain_resolver
+
+Stel de DNS-resolver in voor het oplossen van bestemmingsdomeinnamen van verbindingen die door de Tailscale-tunnel gaan.
+
+Deze wordt ook gebruikt om nog niet opgeloste domeinbestemmingen op te lossen wanneer dit eindpunt wordt geselecteerd voor L3-doorsturing.
+
+Deze optie gebruikt hetzelfde formaat als [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Wanneer dit niet is ingesteld, gelden de bestaande DNS-routeringsregels en de standaard-DNS.
+
+Deze optie heeft geen invloed op het oplossen van het adres van het control plane; hiervoor wordt nog steeds `domain_resolver` uit de verbindingsvelden gebruikt.
+
 ### Verbindingsvelden [#dial-fields]
 
 <Callout type="info">
 
-In Tailscale-eindpunten bepalen de verbindingsvelden alleen hoe verbinding wordt gemaakt met het controlevlak en hebben ze niets te maken met de daadwerkelijke verbindingen.
+Verbindingsvelden in Tailscale-eindpunten bepalen alleen hoe verbinding wordt gemaakt met het control plane en hebben niets te maken met de daadwerkelijke verbindingen. Directe peer-UDP-verbindingen (inclusief `udp_gso`) worden geconfigureerd via [wireguard_dialer](#wireguard_dialer).
 
 </Callout>
 

@@ -31,13 +31,15 @@ title: NetBird
 
 [NetBird 엔드포인트](/configuration/endpoint/netbird/)의 태그입니다.
 
+이 DNS 서버에서 처리 중인 쿼리는 참조된 엔드포인트에서 `on_demand` 활동 임대를 유지하여 필요 시(장치가 일시 중지되지 않은 경우) 엔드포인트를 깨우고 활성 쿼리가 완료될 때까지 일시 중단을 연기합니다.
+
 #### accept_default_resolvers
 
 일치 도메인이 없는 네임서버를 다른 쿼리에 사용합니다.
 
 #### accept_search_domain
 
-단일 레이블 이름을 확인할 때 각 검색 도메인을 순서대로 시도합니다.
+단일 레이블 이름을 확인할 때 NetBird가 알린 활성 검색 도메인 체인에 따라 각 검색 도메인을 순서대로 시도합니다.
 
 ### 예시
 

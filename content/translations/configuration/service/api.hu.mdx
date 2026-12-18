@@ -11,6 +11,14 @@ Elérhető az iOS, macOS és Android rendszerekre készült [sing-box grafikus k
 
 A szerver [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md) kéréseket is fogad.
 
+A mellékelt `sing-box api` kliens képes lekérdezni ezt a szolgáltatást. eBPF futásidejű
+diagnosztikához használja a `sing-box api ebpf` parancsot; a `--deep` kapcsolóval igény szerint
+vizsgálhatja a saját programokat és térképeket (map). Lásd: [eBPF hibaelhárítás](/manual/misc/ebpf-troubleshooting/).
+
+Ha a [kísérleti megfigyelhetőség](/configuration/experimental/observability/) engedélyezve van,
+a dedikált `/observability/v1` HTTP API szintén ezen a figyelőn kerül csatolásra, és ugyanazt
+a `secret` és TLS-konfigurációt használja.
+
 ### Szerkezet [#structure]
 
 ```json

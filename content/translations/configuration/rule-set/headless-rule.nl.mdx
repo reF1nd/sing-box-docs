@@ -24,6 +24,12 @@ title: Headless-regel
 
 </Callout>
 
+### domain_match_strategy
+
+Standaard- en logische regels in bronformaat ondersteunen `domain_match_strategy`. Logische regels geven hun strategie door aan onderliggende regels die er zelf geen opgeven; anders geldt de standaardwaarde op routeringsniveau.
+
+Het huidige binaire regelsetformaat kan een expliciete strategie niet bewaren. Het compileren van dergelijke regels geeft een foutmelding; gebruik het bronformaat. Op iOS blijven deze bronregels in het geheugen in plaats van te worden omgezet naar mmap-opslag.
+
 ### Structuur [#structure]
 
 ```json
@@ -252,7 +258,7 @@ Komt overeen met Android-pakketnaam via een reguliere expressie.
 
 <Callout type="info">
 
-Alleen ondersteund in grafische clients op Android en Apple-platforms.
+Alleen ondersteund in grafische clients op Android- en Apple-platforms en in de Android-core.
 
 </Callout>
 

@@ -36,7 +36,8 @@ nicht geroutet werden können.
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -77,3 +78,12 @@ Nur unter Linux unterstützt.
 Linux-iproute2-Startindex für Regeln.
 
 Standardmäßig wird `100` verwendet.
+
+#### domain_resolver
+
+Legt den Domain-Resolver fest, der zum Auflösen unaufgelöster Domain-Ziele verwendet wird, wenn dieses
+Ausgehend für die L3-Weiterleitung ausgewählt wird.
+
+Diese Option verwendet dasselbe Format wie [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Wenn nicht gesetzt, wird der Standard-DNS verwendet.

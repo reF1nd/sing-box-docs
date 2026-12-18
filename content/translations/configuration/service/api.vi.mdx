@@ -12,6 +12,14 @@ Android (thông qua tính năng Điều khiển từ xa), hoặc
 
 Máy chủ cũng chấp nhận các yêu cầu [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md).
 
+Trình khách `sing-box api` tích hợp sẵn có thể truy vấn dịch vụ này. Để chẩn đoán thời gian chạy eBPF,
+hãy dùng `sing-box api ebpf`; thêm `--deep` để kiểm tra theo yêu cầu các
+chương trình và map thuộc sở hữu. Xem [khắc phục sự cố eBPF](/manual/misc/ebpf-troubleshooting/).
+
+Khi [khả năng quan sát thử nghiệm](/configuration/experimental/observability/) được bật,
+HTTP API `/observability/v1` chuyên dụng cũng được gắn vào trình lắng nghe này và sử dụng
+cùng cấu hình `secret` và TLS.
+
 ### Cấu trúc [#structure]
 
 ```json

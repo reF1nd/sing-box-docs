@@ -12,6 +12,14 @@ Android (melalui ciri Kawalan Jauh), atau
 
 Pelayan ini juga menerima permintaan [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md).
 
+Klien `sing-box api` yang disertakan boleh mengkuiri perkhidmatan ini. Untuk diagnostik masa jalan eBPF,
+gunakan `sing-box api ebpf`; tambah `--deep` untuk pemeriksaan atas permintaan bagi
+program dan map yang dimiliki. Lihat [penyelesaian masalah eBPF](/manual/misc/ebpf-troubleshooting/).
+
+Apabila [kebolehcerapan eksperimen](/configuration/experimental/observability/) didayakan,
+API HTTP khusus `/observability/v1` turut dipasang pada pendengar ini dan menggunakan
+`secret` serta konfigurasi TLS yang sama.
+
 ### Struktur [#structure]
 
 ```json

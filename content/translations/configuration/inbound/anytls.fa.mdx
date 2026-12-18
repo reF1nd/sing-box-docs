@@ -18,7 +18,17 @@ title: AnyTLS
     }
   ],
   "padding_scheme": [],
-  "tls": {}
+  "tls": {},
+  "fallback": {
+    "server": "127.0.0.1",
+    "server_port": 8080
+  },
+  "fallback_for_alpn": {
+    "http/1.1": {
+      "server": "127.0.0.1",
+      "server_port": 8081
+    }
+  }
 }
 ```
 
@@ -57,3 +67,21 @@ title: AnyTLS
 #### tls
 
 پیکربندی TLS؛ [TLS](/configuration/shared/tls/#inbound) را ببینید.
+
+#### fallback
+
+<Callout type="error">
+
+هیچ مدرکی وجود ندارد که GFW سرورهای AnyTLS را بر اساس پاسخ‌های HTTP شناسایی و مسدود کند، و باز کردن پورت استاندارد http/s روی سرور یک نشانه (signature) بسیار بزرگ‌تر است.
+
+</Callout>
+
+پیکربندی سرور بازگشتی (fallback). اگر `fallback` و `fallback_for_alpn` خالی باشند غیرفعال می‌شود.
+
+#### fallback_for_alpn
+
+پیکربندی سرور بازگشتی برای ALPN مشخص‌شده.
+
+در صورت خالی نبودن، درخواست‌های بازگشتی TLS با ALPN که در این جدول نباشد رد می‌شوند.
+
+نیازمند TLS است. اگر هیچ ALPN مذاکره نشود، از `fallback` استفاده می‌شود؛ هنگامی که هیچ بازگشت پیش‌فرضی پیکربندی نشده باشد اتصال رد می‌شود. داده‌های درخواست اصلی به سرور بازگشتی انتخاب‌شده ارسال می‌شوند.

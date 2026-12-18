@@ -31,13 +31,15 @@ title: NetBird
 
 Oznaka [končne točke NetBird](/configuration/endpoint/netbird/).
 
+Aktivne poizvedbe s tega strežnika DNS zadržijo zakup dejavnosti `on_demand` na sklicani končni točki, jo po potrebi prebudijo (razen če je naprava začasno ustavljena) in odložijo mirovanje, dokler se aktivne poizvedbe ne zaključijo.
+
 #### accept_default_resolvers
 
 Za druge poizvedbe uporabi imenske strežnike brez domen za ujemanje.
 
 #### accept_search_domain
 
-Pri razreševanju imena z eno oznako po vrsti poskusi vsako iskalno domeno.
+Pri razreševanju eno-označnega imena po vrsti preizkusi vsako iskalno domeno v skladu z aktivno verigo iskalnih domen, ki jo oglašuje NetBird.
 
 ### Primer [#example]
 

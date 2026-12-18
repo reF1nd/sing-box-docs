@@ -58,6 +58,7 @@ title: Reititys
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // tai {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ Ota käyttöön prosessipolun haku lokitusta varten.
 
 Prosessipolun haku otetaan käyttöön automaattisesti, kun `process_name`-, `process_path`- tai `process_path_regex`-sääntöjä on käytössä.
 
+Androidin komentorivitilassa pistokkeiden UID-tunnisteet tunnistavat ensin sovelluspaketit. Lokitus sekä paketti- ja käyttäjäsäännöt
+käyttävät tätä tunnistetta pakottamatta procfs-tiedostokahvojen tarkistusta tunnistetuille sovelluksille;
+suoritettavien tiedostojen polut voivat puuttua. Säännöt, jotka käyttävät ehtoja `process_name`, `process_path` tai `process_path_regex`,
+selvittävät silti tarvittaessa täydet polut täsmäystä varten. Natiivit prosessit ilman pakettimuunnosta
+käyttävät lyhytikäisiä tilannekuvia polkutietojen selvittämiseksi parhaan kyvyn mukaan.
+
 #### find_neighbor
 
 <Callout type="info" title="sing-box 1.14.0:sta alkaen" />
@@ -187,7 +194,7 @@ Jos kenttä on tyhjä, ne tunnistetaan automaattisesti yleisimmistä DHCP-palvel
 
 <Callout type="info" title="sing-box 1.14.0:sta alkaen" />
 
-Etäsääntöjoukkojen käyttämän oletus-[HTTP-asiakkaan](/configuration/shared/http-client/) tunniste.
+Resurssien lataamiseen käytettävän oletusarvoisen [HTTP-asiakkaan](/configuration/shared/http-client/) tunniste.
 
 Jos kenttä on tyhjä ja `http_clients` on määritetty, käytetään ensimmäistä HTTP-asiakasta.
 
@@ -196,6 +203,17 @@ Jos kenttä on tyhjä ja `http_clients` on määritetty, käytetään ensimmäis
 Katso lisätietoja kohdasta [Dial-kentät](/configuration/shared/dial/#domain_resolver).
 
 Voidaan ohittaa kentällä `outbound.domain_resolver`.
+
+#### default_domain_match_strategy
+
+Oletusstrategia isäntänimen valitsemiseen verkkotunnusreitityssäännöille (ja lähdemuotoisille sääntöjoukoille), kun sääntö ei aseta [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy)-asetusta.
+
+Käytettävissä olevat arvot:
+
+- `as_is` / `prefer_sniffhost` (oletus): suosi tunnistettua (sniffattua) isäntänimeä ja palaa alkuperäiseen kohdeverkkotunnukseen.
+- `prefer_fqdn`: suosi alkuperäistä kohdeverkkotunnusta ja palaa tunnistettuun (sniffattuun) isäntänimeen.
+
+Arvot `fqdn_only` ja `sniffhost_only` ovat sallittuja vain yksittäisissä säännöissä, eikä niitä voida käyttää `default_domain_match_strategy`-arvona.
 
 #### default_network_strategy
 

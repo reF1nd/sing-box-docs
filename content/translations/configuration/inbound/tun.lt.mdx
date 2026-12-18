@@ -4,6 +4,7 @@ title: Tun
 
 <Callout type="info" title="Pakeitimai sing-box 1.15.0 versijoje">
 
+- ➕ [auto_redirect_disable_mark_mode](#auto_redirect_disable_mark_mode)
 - ➕ [multi_queue](#multi_queue)
 - ⏳ [stack](#stack)
 
@@ -114,6 +115,7 @@ Palaikoma tik Linux, Windows ir macOS sistemose.
   "iproute2_table_index": 2022,
   "iproute2_rule_index": 9000,
   "auto_redirect": true,
+  "auto_redirect_disable_mark_mode": false,
   "auto_redirect_input_mark": "0x2023",
   "auto_redirect_output_mark": "0x2024",
   "auto_redirect_reset_mark": "0x2025",
@@ -390,6 +392,20 @@ arba root apvalkalą, įskaitant persiunčiamą srautą (prieigos taškas, karto
 maršrutizatoriuose veikia be papildomos konfigūracijos.
 
 Nesuderinama su `route.default_mark` ir `[dialOptions].routing_mark`.
+
+#### auto_redirect_disable_mark_mode
+
+<Callout type="info" title="Nuo sing-box 1.15.0" />
+
+<Callout type="info">
+
+Palaikoma tik Linux sistemoje su įjungtais `auto_route` ir `auto_redirect`.
+
+</Callout>
+
+Išjungia ryšio žymėjimu pagrįstą maršrutizavimą `auto_redirect`.
+
+Nesuderinama su `route_address_set` ir `route_exclude_address_set`.
 
 #### auto_redirect_input_mark
 

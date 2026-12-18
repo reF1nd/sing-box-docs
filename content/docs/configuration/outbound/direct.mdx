@@ -20,6 +20,8 @@ title: Direct
   
   "override_address": "1.0.0.1",
   "override_port": 53,
+  "direct_domain_strategy": "",
+  "proxy_protocol": 0,
   
   ... // Dial Fields
 }
@@ -47,6 +49,21 @@ Destination override fields are deprecated in sing-box 1.11.0 and will be remove
 
 Override the connection destination port.
 
+#### direct_domain_strategy
+
+Available values: `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only` (or empty / `as_is` to keep addresses as-is).
+
+Controls IP address family ordering or filtering when dialing through this `direct` outbound. If destination addresses are not yet resolved, domain destinations are resolved via `domain_resolver` (or the default DNS) first; `prefer_ipv4` / `prefer_ipv6` reorder addresses stably by family, while `ipv4_only` / `ipv6_only` filter addresses and fail if none match.
+
+#### proxy_protocol
+
+Write [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) in the connection header.
+
+Protocol value can be `1` or `2`.
+
 ### Dial Fields
+
+The `domain_resolver` field is also used to resolve unresolved domain destinations
+when Direct is selected for L3 ICMP forwarding.
 
 See [Dial Fields](/configuration/shared/dial/) for details.

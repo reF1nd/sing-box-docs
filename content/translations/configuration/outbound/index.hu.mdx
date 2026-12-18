@@ -42,6 +42,7 @@ title: Kimenő
 | `selector`     | [Selector](/configuration/outbound/selector/)         |
 | `urltest`      | [URLTest](/configuration/outbound/urltest/)           |
 | `naive`        | [NaiveProxy](/configuration/outbound/naive/)          |
+| `loadbalance`  | [LoadBalance](/configuration/outbound/loadbalance/)   |
 
 #### tag
 
@@ -51,4 +52,4 @@ Az outbound címkéje.
 
 #### IP-kapcsolatot támogató outboundok [#outbounds-that-support-ip-connection]
 
-* `WireGuard`
+* `WireGuard` (elavulttá vált a sing-box 1.11.0 verziójában, és eltávolításra került a sing-box 1.13.0 verziójában; használja helyette a [WireGuard végpontot](/configuration/endpoint/wireguard/))

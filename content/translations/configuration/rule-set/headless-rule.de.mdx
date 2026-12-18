@@ -24,6 +24,12 @@ title: Headless-Regel
 
 </Callout>
 
+### domain_match_strategy
+
+Standardregeln und logische Regeln im Quellformat unterstützen `domain_match_strategy`. Logische Regeln geben ihre Strategie an untergeordnete Regeln weiter, die keine eigene angeben; andernfalls gilt der Standard auf Routing-Ebene.
+
+Das aktuelle binäre Regelsatzformat kann eine explizite Strategie nicht erhalten. Das Kompilieren solcher Regeln liefert einen Fehler; das Quellformat verwenden. Unter iOS verbleiben diese Quellregeln im Arbeitsspeicher, anstatt in mmap-Speicher konvertiert zu werden.
+
 ### Struktur [#structure]
 
 ```json
@@ -252,7 +258,7 @@ Gleicht den Android-Paketnamen anhand eines regulären Ausdrucks ab.
 
 <Callout type="info">
 
-Nur in grafischen Clients unter Android und auf Apple-Plattformen unterstützt.
+Nur in grafischen Clients auf Android- und Apple-Plattformen sowie im Android-Core unterstützt.
 
 </Callout>
 

@@ -56,6 +56,12 @@ gebruikers de mogelijkheid een aangepaste waarde in te stellen.
 Omdat de opensource-serverimplementatie deze informatie niet gebruikt en
 deze geen legitiem doel dient, wordt dit niet beschouwd als een brekende wijziging.
 
+### 2026-08-05
+
+Voor compatibiliteit worden de ingebouwde clientmetadata nu gebruikt wanneer
+`client_metadata` wordt weggelaten. Een expliciete lege string blijft een
+lege waarde verzenden.
+
 ## Aanbevelingen [#recommendations]
 
 We bevelen aan dat het AnyTLS-protocol de clientmetadata verwijdert, of vervangt

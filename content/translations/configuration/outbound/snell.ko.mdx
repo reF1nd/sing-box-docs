@@ -35,11 +35,12 @@ title: Snell
   "server": "127.0.0.1",
   "server_port": 1080,
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "userkey": "",
   "reuse": false,
   "network": "tcp",
   "mode": "",
+  "quic_proxy_mode": false,
 
   ... // 다이얼 필드
 }
@@ -63,16 +64,17 @@ title: Snell
 
 **필수**
 
-Snell 프로토콜 버전으로, `4` 또는 `6` 중 하나입니다.
+Snell 프로토콜 버전으로 `1` `2` `3` `4` `5` `6` 중 하나입니다.
 
-버전 `4`는 HTTP 난독화(`obfs_mode` / `obfs_host`)를 지원합니다. 버전 `6`은 이를 트래픽 셰이핑(`mode`)으로 대체하며 12~255바이트의 `psk`가 필요합니다.
+| 버전 | TCP | UDP |
+|---|---|---|
+| 1, 2 | 예 | 아니요 |
+| 3 | 예 | UDP over TCP |
+| 4 | 예 | UDP over TCP |
+| 5 | 예 | QUIC은 QUIC Proxy, 그 외에는 UDP over TCP |
+| 6 | 예 | UDP over TCP, 선택 사항인 QUIC Proxy 호환성 |
 
-<Callout type="info">
-
-Snell v5의 QUIC 프록시 모드는 의도적으로 지원하지 않으므로 v5 와이어 프로토콜은
-사실상 v4와 동일합니다. 따라서 별도의 v4 서버나 v5 클라이언트는 제공하지 않습니다.
-
-</Callout>
+버전 4와 5는 동일한 TCP 와이어 프로토콜을 사용합니다. 버전 5에는 QUIC Proxy Mode만 추가되었습니다.
 
 #### psk
 
@@ -80,13 +82,17 @@ Snell v5의 QUIC 프록시 모드는 의도적으로 지원하지 않으므로 v
 
 사전 공유 키입니다.
 
+버전 6에서는 12~255바이트 길이의 PSK가 필요합니다.
+
 #### userkey
 
 다중 사용자 서버에 인증할 때 사용하는 사용자 키입니다.
 
 #### reuse
 
-연결 재사용(Snell v2 `CONNECT` 명령)을 활성화합니다.
+연결 재사용을 활성화합니다.
+
+Snell 프로토콜 버전 `4` 이상에서만 지원됩니다.
 
 #### network
 
@@ -94,19 +100,21 @@ Snell v5의 QUIC 프록시 모드는 의도적으로 지원하지 않으므로 v
 
 `tcp` 또는 `udp` 중 하나입니다.
 
-기본적으로 둘 다 활성화됩니다.
+v1/v2에서는 기본적으로 TCP만 활성화됩니다. v3-v6에서는 기본적으로 TCP와 UDP가 활성화됩니다. v1/v2에서는 UDP를 활성화할 수 없습니다.
 
 #### obfs_mode
 
-**버전 4 전용**
+**버전 1-5 전용**
 
-HTTP 난독화 모드로, `none` `http` 중 하나입니다.
+Simple-obfs 모드입니다. v1-v3은 `http`와 `tls`를 지원하며, v4/v5는 `http`를 지원합니다.
 
-기본값은 `none`입니다.
+기본적으로 `none`이 사용됩니다.
+
+TLS simple-obfs는 의도적으로 레거시 v1-v3 호환성으로 제한되며 v4/v5에서는 지원되지 않습니다. TLS 위장이 필요한 경우 [ShadowTLS](/configuration/outbound/shadowtls/) detour를 사용하세요.
 
 #### obfs_host
 
-**버전 4 전용**
+**버전 1-5 전용**
 
 `obfs_mode`가 `http`일 때 전송되는 HTTP `Host` 헤더입니다.
 
@@ -119,6 +127,14 @@ HTTP 난독화 모드로, `none` `http` 중 하나입니다.
 트래픽 셰이핑 모드로, `default` `unshaped` `unsafe-raw` 중 하나입니다.
 
 기본값은 `default`입니다.
+
+#### quic_proxy_mode
+
+**버전 6 전용**
+
+다른 UDP 트래픽은 Snell v6 UDP over TCP 경로로 유지하면서 QUIC 트래픽에 대해 레거시 Snell v5 QUIC Proxy Mode를 활성화합니다.
+
+기본적으로 비활성화되어 있습니다. 표준 Snell v6 프로토콜이 해당 모드를 지원하지 않더라도 Snell v6 노드에서 QUIC Proxy Mode를 사용하는 Surge 클라이언트를 위한 호환성 옵션입니다. 서버는 Snell 포트에 해당하는 UDP 리스너를 제공해야 합니다.
 
 ### 다이얼 필드
 

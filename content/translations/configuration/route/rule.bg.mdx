@@ -100,6 +100,7 @@ title: Правило за маршрутизиране
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Правило за маршрутизиране
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Правило за маршрутизиране
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ title: Правило за маршрутизиране
 #### domain_regex
 
 Съвпадение с домейна по регулярен израз.
+
+#### domain_match_strategy
+
+Избира кое име на хост се съпоставя от условията за домейн (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` и съпоставянето на домейни чрез `preferred_by`) в това правило. Логическите правила предават своята стратегия на дъщерни правила, които не задават такава.
+
+Налични стойности:
+
+- `as_is` (по подразбиране): Наследява [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (или стратегията на родителското логическо правило).
+- `prefer_sniffhost`: Предпочита разпознатото (sniffed) име на хост, като при липса се връща към оригиналния целеви домейн.
+- `prefer_fqdn`: Предпочита оригиналния целеви домейн, като при липса се връща към разпознатото (sniffed) име на хост.
+- `fqdn_only`: Съвпада само с оригиналния целеви домейн.
+- `sniffhost_only`: Съвпада само с разпознатото (sniffed) име на хост.
 
 #### geosite
 
@@ -433,7 +449,7 @@ GeoIP е остаряло и ще бъде премахнато в sing-box 1.12
 
 <Callout type="info">
 
-Поддържа се само в графичните клиенти за Android и платформите на Apple.
+Поддържа се само в графичните клиенти за Android и Apple платформи и в ядрото на Android.
 
 </Callout>
 

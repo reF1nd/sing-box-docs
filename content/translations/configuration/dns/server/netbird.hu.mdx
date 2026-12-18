@@ -31,13 +31,15 @@ title: NetBird
 
 A [NetBird endpoint](/configuration/endpoint/netbird/) címkéje.
 
+Az ebből a DNS-kiszolgálóból érkező folyamatban lévő lekérdezések egy `on_demand` aktivitási bérletet (lease) tartanak fenn a hivatkozott végponton, szükség esetén felébresztve azt (hacsak az eszköz nincs szüneteltetve), és elhalasztva a felfüggesztést az aktív lekérdezések befejezéséig.
+
 #### accept_default_resolvers
 
 Az egyező tartományok (match domains) nélküli névkiszolgálók használata a többi lekérdezéshez.
 
 #### accept_search_domain
 
-Egycímkés név feloldásakor sorra kipróbálja az összes keresési tartományt.
+Egyetlen címkéből álló név feloldásakor próbálja ki sorrendben az összes keresési tartományt, követve a NetBird által hirdetett aktív keresésitartomány-láncot.
 
 ### Példa [#example]
 

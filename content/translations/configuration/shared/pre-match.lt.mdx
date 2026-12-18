@@ -29,7 +29,7 @@ Kai taisyklė atitinka veiksmą, kuriam reikia daugiau ryšio duomenų nei yra p
 
 #### reject
 
-Atmesti su TCP RST / ICMP unreachable.
+Atmesti su TCP RST / ICMP unreachable. Statinės TC `drop` taisyklės, kurias sukompiliuoja [eBPF įeinantis srautas](/configuration/inbound/ebpf/#static-pre-match), tyliai atmeta paketus negeneruodamos TCP RST ar ICMP klaidų.
 
 Išsamiau žr. [reject](/configuration/route/rule_action/#reject).
 
@@ -50,11 +50,10 @@ Palaikomi tikslai:
 - ICMP ryšiai: Direct ir Bridge išeinantieji ryšiai bei galiniai taškai.
 - TCP ir UDP ryšiai: Bridge išeinantieji ryšiai bei galiniai taškai.
 
-L3 persiuntimas taip pat taikomas, kai neatitinka nė viena taisyklė, o numatytasis išeinantysis ryšys yra palaikomas
-tikslas; išeinančiųjų ryšių grupėms naudojamas šiuo metu pasirinktas išeinantysis ryšys.
+L3 persiuntimas taip pat taikomas, kai neatitinka jokia taisyklė ir numatytasis išeinantis ryšys yra palaikomas
+tikslas; išeinančių ryšių grupėms naudojamas šiuo metu pasirinktas išeinantis ryšys.
 
-FakeIP paskirties vietoms reikalingas išankstinio atitikimo metu atliktas `resolve` veiksmas,
-kitu atveju ryšiai bus atmesti.
+Neišspręstoms domenų paskirtims, atkurtoms iš FakeIP arba perrašytoms protokolo atpažinimo, naudojamas pasirinkto išeinančio srauto domenų sprendiklis: WireGuard, Tailscale, OpenConnect, OpenVPN, MASQUE, IKEv2 ir SSTP naudoja `inner_domain_resolver`, NetBird naudoja savo savąją srautų paiešką su `inner_domain_resolver`, o Direct ir Bridge naudoja `domain_resolver`. Ankstesnis `resolve` veiksmas be `route_only` turi pirmenybę ir gali perrašyti šią elgseną. Srautas, nukreiptas į paties galinio taško aktyvų vietinį tunelio adresą, apdorojamas lokaliai, o ne grąžinamas į L3 persiuntimą (išskyrus NetBird DNS persiuntėją, kuris toliau keliauja per NetBird įrenginio steką).
 
 Išsamiau žr. [route](/configuration/route/rule_action/#route).
 
@@ -74,14 +73,13 @@ Išsamiau žr. [sniff](/configuration/route/rule_action/#sniff).
 
 <Callout type="info">
 
-Palaikoma tik Linux sistemoje su įjungtu `auto_redirect`.
+Linux TUN palaiko branduolio apėjimą, kai įjungtas `auto_redirect`. [eBPF įeinantis srautas](/configuration/inbound/ebpf/) Linux ir Android sistemose taip pat gali pritaikyti ribotą statinių apėjimo taisyklių rinkinį prieš perėmimą (šioje atšakoje sukompiliuojamą paleidimo metu ir dinamiškai perkompiliuojamą atnaujinus taisykles ar taisyklių rinkinius).
 
 </Callout>
 
 Apeiti sing-box ir jungtis tiesiogiai branduolio lygmeniu.
 
-Jei nenurodytas `outbound`, taisyklė atitinka tik išankstiniame atitikime iš automatinio nukreipimo,
-o kituose kontekstuose praleidžiama.
+Be `outbound` taisyklė taikoma tik automatinio nukreipimo išankstinio atitikimo metu arba kai eBPF įeinantis srautas gali ją įdiegti branduolyje.
 
 Visuose kituose kontekstuose bypass su `outbound` veikia kaip `route` veiksmas.
 

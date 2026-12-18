@@ -12,6 +12,7 @@ title: Поля прослушивания
 
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ⚠️ [tcp_keep_alive](#tcp_keep_alive)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 
 </Callout>
 
@@ -49,6 +50,8 @@ title: Поля прослушивания
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
   "udp_timeout": "",
   "detour": "",
@@ -143,6 +146,24 @@ title: Поля прослушивания
 
 По умолчанию используется `75s`.
 
+#### tcp_keep_alive_count
+
+<Callout type="info" title="Начиная с sing-box 1.13.0" />
+
+Количество проверок TCP keep-alive.
+
+Если не задано или равно `0`, используется системное значение по умолчанию.
+
+#### udp_gso
+
+Разрешить универсальную разгрузку сегментации (GSO) для UDP-ответов клиентам на этом входящем подключении, включая транспорты QUIC на базе quic-go.
+
+Отсутствие этого поля или значение `true` сохраняет автоматическое определение. Значение `false` отключает сегментацию при отправке, сохраняя обычную пакетную отправку и приём UDP.
+Этот параметр не управляет GRO на стороне приёма и параметром `gso` для TUN. Протоколы, использующие другие сетевые движки, этим параметром не управляются.
+
+Переменная `SING_BOX_DISABLE_GSO=true`, считываемая при запуске процесса, глобально отключает GSO для sing UDP, quic-go, WireGuard, Tailscale и NetBird.
+`QUIC_GO_DISABLE_GSO=true` по-прежнему отключает GSO только в quic-go. `udp_gso: true` не может переопределить эти запреты или ограничения платформы.
+
 #### udp_fragment
 
 Включить фрагментацию UDP.
@@ -222,3 +243,11 @@ title: Поля прослушивания
 
 Этот параметр нужен для совместимости с клиентами, которые
 не поддерживают получение UDP-пакетов с доменными адресами, например Surge.
+
+#### proxy_protocol
+
+Разбирать [Proxy Protocol](https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt) в заголовке соединения.
+
+#### proxy_protocol_accept_no_header
+
+Принимать соединения без заголовка Proxy Protocol.

@@ -38,7 +38,10 @@ Het `sstp-server`-eindpunt is een [SSTP](https://learn.microsoft.com/en-us/opens
   "dns": [],
   "search_domains": [],
   "wins": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // of {}
   "name": "",
   "mtu": 1500,
 
@@ -61,6 +64,8 @@ Zie [Luistervelden](/configuration/shared/listen/) voor meer informatie.
 TLS-configuratie, zie [TLS](/configuration/shared/tls/#inbound).
 
 EAP-TLS en PEAP gebruiken hetzelfde servercertificaat als SSTP.
+
+Wanneer een `sstp-server`-eindpunt wordt geladen vanuit een dynamische [Aanbieder](/configuration/provider/) (`remote` of `local`), worden inline `tls.certificate_provider`-objecten niet ondersteund; verwijs in plaats daarvan naar een gedeelde `certificate_provider`-tag (dezelfde beperking geldt voor `ikev2-server`).
 
 #### address
 
@@ -118,11 +123,47 @@ DNS-zoekdomeinen om naar clients te pushen.
 
 IPv4-adressen van WINS-servers (Windows Internet Name Service) om naar clients te pushen.
 
+#### tcp_congestion_control
+
+Selecteert de congestiecontroller voor de lokale zender in de interne Go TCP-stack van dit eindpunt.
+
+Beschikbare waarden: `reno`, `cubic`, `bbr`. Als het veld wordt weggelaten, wordt de standaardwaarde BBR gebruikt (in deze fork). Lege waarden en `none` worden niet ondersteund.
+
+Heeft alleen invloed op TCP-verbindingen die worden getermineerd of geïnitieerd door de interne Go TCP-stack van dit eindpunt. Dit heeft geen invloed op kernel-TCP, TCP dat op L3 wordt doorgestuurd, UDP of intern QUIC. Peers kunnen verschillende algoritmen kiezen; configureer dit veld bijvoorbeeld op de server om TCP-downloadgegevens te regelen die door de interne stack naar de client worden verzonden.
+
+Toegestaan met zowel `system: false` als `system: true`, maar alleen van toepassing op verbindingen die door de interne Go TCP-stack worden afgehandeld. Het inschakelen van de systeeminterface zorgt er niet voor dat deze instelling invloed heeft op kernel-TCP.
+
+Het wisselen van algoritme garandeert geen hogere doorvoer; test dit op het daadwerkelijke netwerkpad.
+
 #### system
 
 Gebruik een systeeminterface.
 
 Vereist rechten en mag niet conflicteren met bestaande systeeminterfaces.
+
+#### gso
+
+<Callout type="info">
+
+Alleen ondersteund op Linux.
+
+</Callout>
+
+Probeer generic segmentation offload in te schakelen voor de systeeminterface.
+
+Standaard ingeschakeld wanneer `system` `true` is. Stel in op `false` om dit uit te schakelen.
+
+Deze optie heeft geen effect wanneer `system` `false` is.
+
+#### inner_domain_resolver
+
+Stel de DNS-resolver in die wordt gebruikt voor bestemmingsdomeinnamen wanneer dit eindpunt als uitgaand eindpunt wordt geselecteerd. Geldt voor TCP en UDP.
+
+Deze wordt ook gebruikt om nog niet opgeloste domeinbestemmingen op te lossen wanneer dit eindpunt wordt geselecteerd voor L3-doorsturing.
+
+Deze optie gebruikt hetzelfde formaat als [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Wanneer dit niet is ingesteld, gelden de bestaande DNS-routeringsregels en de standaard-DNS. IP-bestemmingen vereisen geen domeinresolutie.
 
 #### name
 
@@ -139,3 +180,11 @@ Standaard wordt `1500` gebruikt.
 ### UDP-NAT-velden [#udp-nat-fields]
 
 Zie [UDP-NAT-velden](/configuration/shared/udp-nat/) voor meer informatie.
+
+## Routering (`preferred_by`)
+
+Wanneer hiernaar wordt verwezen door een [`preferred_by`](/configuration/route/rule/#preferred_by)-routeringsregel:
+
+- Komt overeen met IP-adressen die momenteel zijn toegewezen aan online verbonden clients.
+- Wist overeenkomsten wanneer een clienttunnel wordt gesloten.
+- Komt niet overeen met domeinnamen.

@@ -53,6 +53,8 @@ Windows에서는 기본적으로 `C:\Windows\System32\Drivers\etc\hosts`가 사�
 
 사전 정의된 hosts입니다.
 
+각 항목은 도메인 이름을 하나 이상의 IP 주소 또는 다른 도메인 이름(별칭)에 매핑합니다.
+
 예시:
 
 ```json
@@ -62,7 +64,8 @@ Windows에서는 기본적으로 `C:\Windows\System32\Drivers\etc\hosts`가 사�
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

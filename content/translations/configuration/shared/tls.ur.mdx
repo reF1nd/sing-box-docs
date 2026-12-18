@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ TLS فعال کریں۔
 حمایت یافتہ فیلڈز:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ TLS فعال کریں۔
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 غیر حمایت یافتہ فیلڈز:
@@ -277,9 +282,21 @@ ClientHello میں سرور کا نام نہ بھیجیں۔
 
 #### server_name
 
-جب تک insecure نہ دیا جائے، واپس آنے والے سرٹیفکیٹس پر ہوسٹ نام کی توثیق کے لیے استعمال ہوتا ہے۔
+واپس کیے گئے سرٹیفکیٹس پر ہوسٹ نام کی توثیق کے لیے استعمال کیا جاتا ہے الا یہ کہ `certificate_server_name` یا `insecure` دیا گیا ہو۔
 
 جب تک یہ IP پتہ نہ ہو، ورچوئل ہوسٹنگ کی حمایت کے لیے کلائنٹ کے ہینڈ شیک میں بھی شامل ہوتا ہے۔
+
+#### certificate_server_name
+
+<Callout type="info" title="sing-box 1.14.0 سے" />
+
+**صرف کلائنٹ**
+
+واپس کیے گئے سرٹیفکیٹس پر ہوسٹ نام کی توثیق کے لیے استعمال ہونے والے سرور نام کو اوور رائیڈ کرتا ہے۔
+
+`server_name` کے برعکس، یہ اختیار ClientHello (SNI) میں شامل سرور نام کو متاثر نہیں کرتا۔
+
+اگر خالی ہو، تو سرٹیفکیٹ ہوسٹ نام کی توثیق کے لیے `server_name` استعمال ہوتا ہے۔
 
 #### insecure
 
@@ -364,6 +381,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # ریموٹ سرور سے حاصل کردہ سرٹیفکیٹ کے لیے
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**صرف کلائنٹ**
+
+پوری DER انکوڈ شدہ سرٹیفکیٹ کا ایک SHA-256 فنگر پرنٹ، ہیکسا ڈیسیمل فارمیٹ میں۔
+بڑے حروف، چھوٹے حروف، کولن سیپریٹرز اور ارد گرد کی خالی جگہ قبول کی جاتی ہے۔
+
+میل کھانے والا لیف سرٹیفکیٹ اس کے ہوسٹ نام، میعاد یا سسٹم ٹرسٹ چین کی جانچ کے بغیر قبول کر لیا جاتا ہے۔
+چین میں میل کھانے والا CA سرٹیفکیٹ ٹرسٹ اینکر کے طور پر استعمال ہوتا ہے؛ اس کے بعد لیف کی چین، ہوسٹ نام، میعاد اور server-auth استعمال کی توثیق کی جاتی ہے۔
+پن کردہ CA کا انجن کے ذریعے حاصل کردہ چین میں موجود ہونا ضروری ہے؛ سسٹم انجنز آپریٹنگ سسٹم کی تیار کردہ چین فراہم کر سکتے ہیں۔
+
+`certificate_sha256`، `certificate_public_key_sha256`، `certificate`، `certificate_path` اور فعال `reality` کے ساتھ باہم متضاد ہے؛ انہیں ایک ساتھ ترتیب دینا ایک خرابی ہے۔
+اسے `insecure: true` کے ساتھ ملایا جا سکتا ہے، جو پن کی توثیق کو بائی پاس نہیں کرتا۔
+Go TLS، uTLS، Apple/Windows TLS اور Apple HTTP انجن کی حمایت حاصل ہے۔
+Go TLS اور uTLS، `disable_sni` کی بھی اجازت دیتے ہیں؛ CA پنز پھر بھی ہدف ہوسٹ نام کی توثیق کرتے ہیں۔
+
+فنگر پرنٹ اس کمانڈ سے تیار کریں:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

@@ -36,7 +36,8 @@ tidak dapat dirutekan.
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -77,3 +78,11 @@ Hanya didukung di Linux.
 Indeks awal aturan iproute2 Linux.
 
 `100` digunakan secara default.
+
+#### domain_resolver
+
+Atur resolver domain yang digunakan untuk meresolusi tujuan domain yang belum diresolusi saat keluar ini dipilih untuk penerusan L3.
+
+Opsi ini menggunakan format yang sama dengan [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Saat tidak diatur, DNS default digunakan.

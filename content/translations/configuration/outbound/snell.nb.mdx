@@ -35,11 +35,12 @@ title: Snell
   "server": "127.0.0.1",
   "server_port": 1080,
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "userkey": "",
   "reuse": false,
   "network": "tcp",
   "mode": "",
+  "quic_proxy_mode": false,
 
   ... // Dial-felt
 }
@@ -63,18 +64,17 @@ Serverporten.
 
 **Påkrevd**
 
-Snell-protokollversjonen, enten `4` eller `6`.
+Snell-protokollversjonen, en av `1` `2` `3` `4` `5` `6`.
 
-Versjon `4` støtter HTTP-obfuskering (`obfs_mode` / `obfs_host`); versjon `6`
-erstatter det med trafikkforming (`mode`) og krever en `psk` på 12 til 255
-byte.
+| Versjon | TCP | UDP |
+|---------|-----|-----|
+| 1, 2 | Ja | Nei |
+| 3 | Ja | UDP over TCP |
+| 4 | Ja | UDP over TCP |
+| 5 | Ja | QUIC Proxy for QUIC; ellers UDP over TCP |
+| 6 | Ja | UDP over TCP; valgfri QUIC Proxy-kompatibilitet |
 
-<Callout type="info">
-
-Ettersom vi bevisst ikke støtter QUIC-proxymodusen i Snell v5, er v5-trådprotokollen
-i praksis identisk med v4, så ingen separat v4-server eller v5-klient tilbys.
-
-</Callout>
+Versjon 4 og 5 bruker samme TCP-protokollformat. Versjon 5 legger bare til QUIC Proxy Mode.
 
 #### psk
 
@@ -82,13 +82,17 @@ i praksis identisk med v4, så ingen separat v4-server eller v5-klient tilbys.
 
 Den forhåndsdelte nøkkelen (pre-shared key).
 
+Versjon 6 krever en PSK på mellom 12 og 255 byte.
+
 #### userkey
 
 Brukernøkkelen som brukes til autentisering mot en flerbrukerserver.
 
 #### reuse
 
-Aktiver gjenbruk av tilkoblinger (Snell v2-kommandoen `CONNECT`).
+Aktiver gjenbruk av tilkoblinger.
+
+Støttes bare for Snell-protokollversjon `4` eller høyere.
 
 #### network
 
@@ -96,19 +100,24 @@ Aktivert nettverk
 
 En av `tcp` `udp`.
 
-Begge er aktivert som standard.
+TCP er aktivert som standard for v1/v2. TCP og UDP er aktivert som standard for
+v3-v6. UDP kan ikke aktiveres for v1/v2.
 
 #### obfs_mode
 
-**Bare versjon 4**
+**Kun versjon 1-5**
 
-Modus for HTTP-obfuskering, enten `none` eller `http`.
+Simple-obfs-modus. v1-v3 støtter `http` og `tls`; v4/v5 støtter `http`.
 
 `none` brukes som standard.
 
+TLS simple-obfs er bevisst begrenset til eldre v1-v3-kompatibilitet og støttes
+ikke for v4/v5. Bruk en [ShadowTLS](/configuration/outbound/shadowtls/)-detour
+når TLS-kamuflasje er nødvendig.
+
 #### obfs_host
 
-**Bare versjon 4**
+**Kun versjon 1-5**
 
 HTTP-headeren `Host` som sendes når `obfs_mode` er `http`.
 
@@ -121,6 +130,18 @@ HTTP-headeren `Host` som sendes når `obfs_mode` er `http`.
 Modus for trafikkforming, en av `default` `unshaped` `unsafe-raw`.
 
 `default` brukes som standard.
+
+#### quic_proxy_mode
+
+**Kun versjon 6**
+
+Aktiver den eldre Snell v5 QUIC Proxy Mode for QUIC-trafikk, mens annen
+UDP-trafikk beholdes på Snell v6 UDP-over-TCP-banen.
+
+Deaktivert som standard. Dette er et kompatibilitetsalternativ for Surge-klienter som bruker
+QUIC Proxy Mode med en Snell v6-node, selv om standard Snell v6-protokoll
+ikke støtter denne modusen. Serveren må tilby den tilsvarende UDP-lytteren
+på Snell-porten.
 
 ### Dial-felt [#dial-fields]
 

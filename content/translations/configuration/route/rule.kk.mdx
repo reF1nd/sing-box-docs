@@ -100,6 +100,7 @@ title: Маршрут ережесі
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Маршрут ережесі
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Маршрут ережесі
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ title: Маршрут ережесі
 #### domain_regex
 
 Доменді тұрақты өрнек бойынша сәйкестендіру.
+
+#### domain_match_strategy
+
+Осы ережедегі домен шарттары (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` және `preferred_by` домен сәйкестендіруі) қай хост атауын сәйкестендіретінін таңдайды. Логикалық ережелер өз стратегиясын стратегиясы көрсетілмеген еншілес ережелерге береді.
+
+Қолжетімді мәндер:
+
+- `as_is` (әдепкі): [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (немесе ата-аналық логикалық ереженің стратегиясын) мұраға алу.
+- `prefer_sniffhost`: Анықталған (sniffed) хост атауына басымдық беру, болмаса бастапқы мақсатты доменді қолдану.
+- `prefer_fqdn`: Бастапқы мақсатты доменге басымдық беру, болмаса анықталған (sniffed) хост атауын қолдану.
+- `fqdn_only`: Тек бастапқы мақсатты доменді сәйкестендіру.
+- `sniffhost_only`: Тек анықталған (sniffed) хост атауын сәйкестендіру.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Clash режимін сәйкестендіру.
 
 <Callout type="info">
 
-Тек Android және Apple платформаларындағы графикалық клиенттерде қолдау көрсетіледі.
+Тек Android және Apple платформаларындағы графикалық клиенттерде және Android ядросында қолдау көрсетіледі.
 
 </Callout>
 

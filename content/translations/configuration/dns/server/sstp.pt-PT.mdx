@@ -33,6 +33,8 @@ A etiqueta do [ponto final cliente SSTP](/configuration/endpoint/sstp-client/).
 
 As consultas DNS são enviadas através do ponto final para os servidores DNS anunciados pelo servidor SSTP.
 
+Quando o ponto final referenciado utiliza `on_demand`, as consultas DNS ativas despertam o ponto final e vários servidores DNS `sstp` que referenciam o mesmo ponto final mantêm a atividade de forma independente enquanto existem consultas em curso.
+
 #### accept_default_resolvers
 
 Utiliza os servidores DNS da VPN para consultas fora dos domínios de pesquisa anunciados.

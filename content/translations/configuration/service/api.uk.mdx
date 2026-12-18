@@ -12,6 +12,14 @@ Android (через функцію віддаленого керування) а
 
 Сервер також приймає запити [gRPC-Web](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md).
 
+Вбудований клієнт `sing-box api` може надсилати запити до цієї служби. Для діагностики середовища виконання eBPF
+використовуйте `sing-box api ebpf`; додайте `--deep` для перевірки власних програм і карт (maps) за вимогою.
+Див. [усунення несправностей eBPF](/manual/misc/ebpf-troubleshooting/).
+
+Коли увімкнено [експериментальну спостережуваність](/configuration/experimental/observability/),
+виділений HTTP API `/observability/v1` також монтується на цьому слухачі та використовує
+ті самі `secret` і конфігурацію TLS.
+
 ### Структура [#structure]
 
 ```json

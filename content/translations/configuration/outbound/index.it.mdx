@@ -42,6 +42,7 @@ title: In uscita
 | `selector`     | [Selector](/configuration/outbound/selector/)         |
 | `urltest`      | [URLTest](/configuration/outbound/urltest/)           |
 | `naive`        | [NaiveProxy](/configuration/outbound/naive/)          |
+| `loadbalance`  | [LoadBalance](/configuration/outbound/loadbalance/)   |
 
 #### tag
 
@@ -51,4 +52,4 @@ Tag della connessione in uscita.
 
 #### Tipi di connessione in uscita che supportano IP [#outbounds-that-support-ip-connection]
 
-* `WireGuard`
+* `WireGuard` (deprecato in sing-box 1.11.0 e rimosso in sing-box 1.13.0; utilizzare invece [Endpoint WireGuard](/configuration/endpoint/wireguard/))

@@ -49,6 +49,8 @@ TAGS="tag_a tag_b" make
 go build -tags "tag_a tag_b" ./cmd/sing-box
 ```
 
+บน Windows คำสั่ง `make` และ `make install` จะจัดวาง `wintun.dll` ที่ตรงกันไว้ข้าง `sing-box.exe` โดยอัตโนมัติ หากคุณรัน `go build` โดยตรงและเปิดใช้งาน Windows TUN ให้จัดวาง `wintun.dll` สำหรับสถาปัตยกรรมเป้าหมายของคุณ (`amd64`, `arm64` หรือ `386`) ไว้ในไดเรกทอรีเดียวกับ `sing-box.exe` (เช่น ผ่าน `go run ./cmd/internal/stage_wintun <arch> <output_dir>`)
+
 ## แท็กบิลด์ [#build-tags]
 
 | แท็กบิลด์                          | เปิดใช้งานโดยค่าเริ่มต้น | คำอธิบาย                                                                                                                                                                                                                                                                                                                    |
@@ -66,6 +68,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api`                   | ✅     | บิลด์พร้อมการรองรับ Clash API ดู [Clash API](/configuration/experimental/clash-api/)                                                                                                                                                                                                                                         |
 | `with_v2ray_api`                   | ❌    | บิลด์พร้อมการรองรับ V2Ray API ดู [V2Ray API](/configuration/experimental/v2ray-api/)                                                                                                                                                                                                                                         |
 | `with_gvisor`                      | ❌     | บิลด์พร้อมการรองรับ gVisor ซึ่งจำเป็นสำหรับ[สแตก Tun](/configuration/inbound/tun/#stack) `gvisor` / `mixed` ที่เลิกแนะนำแล้ว                                                                                                                                                                   |
+| `with_ebpf`                        | ❌     | สร้างรันไทม์ Go ล้วนสำหรับขาเข้า eBPF เชิงทดลองบน Linux หรือ Android โปรดดู [ขาเข้า eBPF](/configuration/inbound/ebpf/) |
 | `with_tailscale`                   | ✅     | บิลด์พร้อมการรองรับ Tailscale ดู [ปลายทาง Tailscale](/configuration/endpoint/tailscale/), [เซิร์ฟเวอร์ DNS แบบ Tailscale](/configuration/dns/server/tailscale/), [ผู้ให้บริการใบรับรอง Tailscale](/configuration/shared/certificate-provider/tailscale/), [inbound Tailcat](/configuration/inbound/tailcat/), [outbound Tailcat](/configuration/outbound/tailcat/) และ [บริการ DERP](/configuration/service/derp/) |
 | `with_netbird`                     | ✅     | บิลด์พร้อมการรองรับ NetBird ดู [ปลายทาง NetBird](/configuration/endpoint/netbird/) และ [เซิร์ฟเวอร์ DNS แบบ NetBird](/configuration/dns/server/netbird/)                                                                                                                                                                     |
 | `with_naive_outbound`              | ✅     | บิลด์พร้อมการรองรับ outbound NaiveProxy ดู [outbound NaiveProxy](/configuration/outbound/naive/)                                                                                                                                                                                                                             |
@@ -75,6 +78,17 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0`             | ✅     | ระบุว่าการบิลด์ใช้แฟล็กลิงเกอร์ `-checklinkname=0` ต้องใช้ร่วมกับ `badlinkname`                                                                                                                                                                                                                            |
 
 ไม่แนะนำให้เปลี่ยนรายการ แท็กบิลด์ เริ่มต้น เว้นแต่คุณจะรู้จริงๆ ว่ากำลังเพิ่มอะไร
+
+### eBPF
+
+แท็กการบิลด์ `with_ebpf` จะเปิดใช้งานขาเข้า eBPF บน Linux และ Android
+ออบเจกต์ที่ฝังอยู่ถูกจัดหาโดย sing-ebpf การบิลด์ปกติไม่จำเป็นต้องใช้ cgo,
+Android NDK, clang หรือ libbpf
+การบิลด์แพ็กเกจเดสก์ท็อป Linux ของ SFL จะเพิ่ม `with_ebpf` โดยอัตโนมัติผ่าน `cmd/internal/build_boxdd`
+
+ซอร์สโค้ดเนทีฟ การสร้างออบเจกต์ และการดูแลรักษา ABI อยู่ในความรับผิดชอบของ
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md)
+โปรดดู [ข้อกำหนดของเคอร์เนล](/manual/misc/ebpf-kernel-requirements/) สำหรับการนำไปใช้งานจริง
 
 ## แฟล็กลิงเกอร์ [#linker-flags]
 
@@ -91,7 +105,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | ไฟล์ | คำอธิบาย |
 |------|-------------|
 | `release/DEFAULT_BUILD_TAGS` | ค่าเริ่มต้นสำหรับ Linux (สถาปัตยกรรมทั่วไป), Darwin และ Android |
-| `release/DEFAULT_BUILD_TAGS_WINDOWS` | ค่าเริ่มต้นสำหรับ Windows (รวม `with_purego`) |
+| `release/DEFAULT_BUILD_TAGS_WINDOWS` | ค่าเริ่มต้นสำหรับ Windows `amd64` และ `arm64` (รวม `with_purego`) บิลด์ปกติสำหรับ Windows `386` และบิลด์รุ่นเก่าสำหรับ Windows 7 จะไม่รวม `with_naive_outbound`/`with_purego` และใช้ `release/DEFAULT_BUILD_TAGS_OTHERS` (นอกจากนี้ Windows 7 ยังตัด `with_usbip` ออกด้วย) |
 | `release/DEFAULT_BUILD_TAGS_OTHERS` | ค่าเริ่มต้นสำหรับแพลตฟอร์มอื่นๆ (ไม่มี `with_naive_outbound`) |
 | `release/LDFLAGS` | แฟล็กลิงเกอร์ที่จำเป็น (ดูด้านบน) |
 

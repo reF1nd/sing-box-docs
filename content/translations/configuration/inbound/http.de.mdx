@@ -12,6 +12,7 @@ title: HTTP
   ... // Listen-Felder
   
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "admin",
@@ -42,6 +43,18 @@ Verfügbare Werte: `1`, `2`, `3`.
 Standardmäßig werden `1` und `2` verwendet.
 
 Für `3` ist TLS erforderlich.
+
+#### h3_congestion_control
+
+Wählt den Überlastungsregler (Congestion Controller) für den lokalen Sender bei HTTP/3-Verbindungen aus. Gilt nur für HTTP/3.
+
+Verfügbare Werte: `new_reno`, `cubic`, `bbr`. HTTP-Proxys lehnen `none` beim Start ab.
+
+Wird das Feld weggelassen, wird sowohl auf Client- als auch auf Serverseite standardmäßig BBR verwendet (in diesem Fork). BBR nutzt das Profil Standard; Profil- und Bandbreitenparameter werden nicht bereitgestellt. Die Einstellung wirkt sich nur auf das lokale Senden aus, sodass die beiden Peers unterschiedliche Algorithmen wählen können.
+
+Wenn konfiguriert, muss `version` `3` enthalten. Die Standard-Versionsliste enthält `3` nicht; explizit aktivieren. Builds ohne QUIC-Unterstützung lehnen diese Einstellung ab.
+
+Dieses Feld ändert den Versions-Fallback nicht. Der Client-Fallback wird weiterhin über `disable_version_fallback` gesteuert; nach einem Fallback auf HTTP/1 oder HTTP/2 hat die Einstellung keine Auswirkung.
 
 #### tls
 

@@ -34,7 +34,10 @@ Le point de terminaison `sstp-client` est un client [SSTP](https://learn.microso
     "client_key_path": ""
   },
   "mppe": false,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // ou {}
   "name": "",
   "mtu": 1500,
   "on_demand": false,
@@ -101,6 +104,15 @@ Méthodes d’authentification PPP par ordre de préférence.
 
 Configuration TLS pour EAP-TLS et PEAP.
 
+Lorsque `eap_tls` est omis, la négociation (handshake) TLS interne hérite des paramètres de vérification de certificat applicables de la configuration `tls` externe (y compris `disable_sni`, `certificate_server_name`, `insecure`, `certificate`, `certificate_path`, `certificate_sha256`, `certificate_public_key_sha256` et `certificate_pin_sha256`). Lorsque `eap_tls` est défini explicitement, il utilise plutôt une configuration TLS interne indépendante.
+
+| Configuration | Comportement TLS interne effectif |
+|---|---|
+| `eap_tls` omis | Hérite des paramètres de vérification de certificat applicables de `tls` externe |
+| `tls.certificate_server_name` externe défini, `eap_tls` omis | Hérité par TLS interne |
+| `tls.certificate_pin_sha256` externe défini, `eap_tls` omis | Hérité par TLS interne |
+| `eap_tls` configuré explicitement | Utilise les paramètres `eap_tls` indépendants sans hériter de `tls` externe |
+
 #### eap_tls.server_name
 
 Nom de serveur servant à vérifier le certificat du serveur TLS interne.
@@ -143,11 +155,51 @@ Le chemin de la clé privée du client, au format PEM.
 
 Demande le chiffrement point à point Microsoft (MPPE) lors de la négociation PPP.
 
+#### tcp_congestion_control
+
+Sélectionne l’algorithme de contrôle de congestion pour l’émetteur local dans la pile TCP Go interne de ce point de terminaison.
+
+Valeurs disponibles : `reno`, `cubic`, `bbr`. Omettre le champ utilise la valeur par défaut, BBR (dans cet embranchement). Les valeurs vides et `none` ne sont pas prises en charge.
+
+Ne s’applique qu’aux connexions TCP terminées ou initiées par la pile TCP Go interne de ce point de terminaison. Cela n’a aucune incidence sur le TCP du noyau, le TCP transféré à la couche 3 (L3), l’UDP ou le QUIC interne. Les pairs peuvent choisir des algorithmes différents; par exemple, configurez ce champ sur le serveur pour contrôler les données TCP de téléchargement envoyées au client par sa pile interne.
+
+Autorisé avec `system: false` ou `system: true`, mais s’applique uniquement aux connexions traitées par la pile TCP Go interne. L’activation de l’interface système ne fait pas en sorte que ce paramètre s’applique au TCP du noyau.
+
+Changer d’algorithme ne garantit pas un débit supérieur; testez sur le chemin réseau réel.
+
 #### system
 
 Utilise une interface système.
 
 Nécessite des privilèges et ne doit pas entrer en conflit avec des interfaces système existantes.
+
+Le trafic ciblant la propre adresse de tunnel locale active du point de terminaison est traité localement (par flux de bouclage ou de l’hôte) plutôt que d’être renvoyé dans le tunnel, et les boucles directes d’autoconnexion sont rejetées.
+
+#### gso
+
+<Callout type="info">
+
+Pris en charge uniquement sur Linux.
+
+</Callout>
+
+Tente d’activer le délestage de segmentation générique (GSO) pour l’interface système.
+
+Activé par défaut lorsque `system` vaut `true`. Définir à `false` pour désactiver.
+
+Cette option n’a aucun effet lorsque `system` vaut `false`.
+
+#### inner_domain_resolver
+
+Définit le résolveur DNS utilisé pour les noms de domaine de destination lorsque ce point de terminaison est sélectionné comme sortant. S’applique à TCP et à UDP.
+
+Il est également utilisé pour résoudre les destinations de domaine non résolues lorsque ce point de terminaison est sélectionné pour le transfert de couche 3 (L3).
+
+Cette option utilise le même format que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Lorsqu’elle n’est pas définie, les règles de routage DNS existantes et le DNS par défaut s’appliquent. Les destinations IP ne nécessitent pas de résolution de domaine.
+
+Cette option n’a aucune incidence sur la résolution de l’adresse du serveur SSTP, qui continue d’utiliser `domain_resolver` des champs de connexion.
 
 #### name
 
@@ -165,6 +217,11 @@ MTU du tunnel.
 
 Autorise la déconnexion du point de terminaison lorsque c’est nécessaire.
 
+- Les connexions sortantes à froid (et le trafic non local routé) réveillent et établissent automatiquement le tunnel SSTP avant d’établir la connexion; les sondes de capacité sans destination ne réveillent pas un point de terminaison suspendu.
+- Les connexions TCP et UDP actives passant par le point de terminaison maintiennent l’activité à la demande et reportent la suspension jusqu’à leur fermeture et à l’inactivité du point de terminaison.
+- Plusieurs [serveurs DNS SSTP](/configuration/dns/server/sstp/) référençant le même point de terminaison maintiennent chacun l’activité de façon indépendante tant que des requêtes DNS sont en cours, et les modifications de la politique de délai d’inactivité (keep-idle) se propagent à tous les transports DNS associés.
+- L’autoaccès ciblant la propre adresse de tunnel locale active du point de terminaison est traité localement sans maintenir le tunnel distant éveillé.
+
 ### Champs UDP NAT [#udp-nat-fields]
 
 Voir [Champs UDP NAT](/configuration/shared/udp-nat/) pour plus de détails.
@@ -172,3 +229,15 @@ Voir [Champs UDP NAT](/configuration/shared/udp-nat/) pour plus de détails.
 ### Champs de connexion [#dial-fields]
 
 Voir [Champs de connexion](/configuration/shared/dial/) pour plus de détails.
+
+## Routage (`preferred_by`)
+
+Lorsqu’il est référencé par une règle de routage [`preferred_by`](/configuration/route/rule/#preferred_by) :
+
+- Correspond aux routes de tunnel négociées, aux adresses de pairs, aux adresses de serveurs DNS annoncées et aux domaines de recherche annoncés une fois configuré.
+- Exclut explicitement l’adresse IP résolue du serveur VPN sous-jacent pour éviter les boucles de routage.
+- Efface toutes les correspondances à la fermeture du tunnel.
+
+## Prise en charge des fournisseurs
+
+Lorsqu’il est chargé à partir d’un [Fournisseur](/configuration/provider/), `sstp-client` prend en charge [`override_dialer`](/configuration/provider/override_dialer/) et [`override_endpoint.on_demand`](/configuration/provider/override_endpoint/).

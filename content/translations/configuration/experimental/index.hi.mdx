@@ -16,7 +16,9 @@ title: प्रयोगात्मक
   "experimental": {
     "cache_file": {},
     "clash_api": {},
-    "v2ray_api": {}
+    "observability": {},
+    "v2ray_api": {},
+    "urltest_unified_delay": false
   }
 }
 ```
@@ -27,4 +29,9 @@ title: प्रयोगात्मक
 |--------------|----------------------------|
 | `cache_file` | [कैश फ़ाइल](/configuration/experimental/cache-file/) |
 | `clash_api`  | [Clash API](/configuration/experimental/clash-api/)   |
+| `observability` | [अवलोकनक्षमता](/configuration/experimental/observability/) |
 | `v2ray_api`  | [V2Ray API](/configuration/experimental/v2ray-api/)   |
+
+#### urltest_unified_delay
+
+सक्षम होने पर, URL परीक्षण उसी स्थापित कनेक्शन पर दूसरा HTTP अनुरोध भेजते हैं और TCP/TLS हैंडशेक सेटअप समय को शामिल करने के बजाय उसकी लेटेंसी रिपोर्ट करते हैं।

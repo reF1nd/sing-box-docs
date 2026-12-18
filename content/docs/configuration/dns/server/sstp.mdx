@@ -33,6 +33,8 @@ The tag of the [SSTP Client Endpoint](/configuration/endpoint/sstp-client/).
 
 DNS queries are sent through the endpoint to the DNS servers advertised by the SSTP server.
 
+When the referenced endpoint uses `on_demand`, active DNS queries wake the endpoint and multiple `sstp` DNS servers referencing the same endpoint independently hold activity while queries are in flight.
+
 #### accept_default_resolvers
 
 Use the VPN's DNS servers for queries outside the advertised search domains.

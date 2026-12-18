@@ -4,6 +4,7 @@ title: Tun
 
 <Callout type="info" title="Perubahan dalam sing-box 1.15.0">
 
+- ➕ [auto_redirect_disable_mark_mode](#auto_redirect_disable_mark_mode)
 - ➕ [multi_queue](#multi_queue)
 - ⏳ [stack](#stack)
 
@@ -114,6 +115,7 @@ Hanya disokong pada Linux, Windows dan macOS.
   "iproute2_table_index": 2022,
   "iproute2_rule_index": 9000,
   "auto_redirect": true,
+  "auto_redirect_disable_mark_mode": false,
   "auto_redirect_input_mark": "0x2023",
   "auto_redirect_output_mark": "0x2024",
   "auto_redirect_reset_mark": "0x2025",
@@ -395,6 +397,20 @@ ke dalam jadual fw4 OpenWrt, iaitu
 ia akan berfungsi pada penghala tanpa sebarang konfigurasi tambahan.
 
 Bercanggah dengan `route.default_mark` dan `[dialOptions].routing_mark`.
+
+#### auto_redirect_disable_mark_mode
+
+<Callout type="info" title="Sejak sing-box 1.15.0" />
+
+<Callout type="info">
+
+Hanya disokong pada Linux dengan `auto_route` dan `auto_redirect` didayakan.
+
+</Callout>
+
+Lumpuhkan penghalaan berasaskan tanda sambungan untuk `auto_redirect`.
+
+Bercanggah dengan `route_address_set` dan `route_exclude_address_set`.
 
 #### auto_redirect_input_mark
 

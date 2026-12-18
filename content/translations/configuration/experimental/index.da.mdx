@@ -16,7 +16,9 @@ title: Eksperimentelt
   "experimental": {
     "cache_file": {},
     "clash_api": {},
-    "v2ray_api": {}
+    "observability": {},
+    "v2ray_api": {},
+    "urltest_unified_delay": false
   }
 }
 ```
@@ -27,4 +29,9 @@ title: Eksperimentelt
 |--------------|---------------------------------------------------------|
 | `cache_file` | [Cachefil](/configuration/experimental/cache-file/)     |
 | `clash_api`  | [Clash API](/configuration/experimental/clash-api/)     |
+| `observability` | [Observerbarhed](/configuration/experimental/observability/) |
 | `v2ray_api`  | [V2Ray API](/configuration/experimental/v2ray-api/)     |
+
+#### urltest_unified_delay
+
+Når dette er aktiveret, sender URL-test en anden HTTP-anmodning over den samme etablerede forbindelse og rapporterer dens latenstid i stedet for at medregne opsætningstid for TCP-/TLS-handshake.

@@ -38,7 +38,10 @@ Punkt końcowy `sstp-server` to serwer [SSTP](https://learn.microsoft.com/en-us/
   "dns": [],
   "search_domains": [],
   "wins": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // lub {}
   "name": "",
   "mtu": 1500,
 
@@ -61,6 +64,8 @@ Szczegóły znajdziesz w [Polach nasłuchiwania](/configuration/shared/listen/).
 Konfiguracja TLS, zobacz [TLS](/configuration/shared/tls/#inbound).
 
 EAP-TLS i PEAP używają tego samego certyfikatu serwera co SSTP.
+
+Gdy punkt końcowy `sstp-server` jest ładowany z dynamicznego [Dostawcy](/configuration/provider/) (`remote` lub `local`), wbudowane obiekty `tls.certificate_provider` nie są obsługiwane; zamiast tego należy odwołać się do współdzielonego tagu `certificate_provider` (to samo ograniczenie dotyczy `ikev2-server`).
 
 #### address
 
@@ -118,11 +123,47 @@ Domeny wyszukiwania DNS przekazywane klientom.
 
 Adresy IPv4 serwerów usługi Windows Internet Name Service (WINS) przekazywane klientom.
 
+#### tcp_congestion_control
+
+Wybiera algorytm kontroli przeciążenia dla lokalnego nadawcy w wewnętrznym stosie Go TCP tego punktu końcowego.
+
+Dostępne wartości: `reno`, `cubic`, `bbr`. Pominięcie pola powoduje użycie wartości domyślnej BBR (w tym forku). Puste wartości oraz `none` nie są obsługiwane.
+
+Wpływa wyłącznie na połączenia TCP kończone lub inicjowane przez wewnętrzny stos Go TCP tego punktu końcowego. Nie wpływa na stos TCP jądra systemu, ruch TCP przekazywany w warstwie L3, UDP ani wewnętrzny QUIC. Węzły mogą wybierać różne algorytmy; na przykład skonfiguruj to pole na serwerze, aby kontrolować dane pobierania TCP wysyłane przez jego wewnętrzny stos do klienta.
+
+Dozwolone zarówno przy `system: false`, jak i `system: true`, ale ma zastosowanie wyłącznie do połączeń obsługiwanych przez wewnętrzny stos Go TCP. Włączenie interfejsu systemowego nie sprawia, że to ustawienie wpływa na stos TCP jądra systemu.
+
+Zmiana algorytmu nie gwarantuje większej przepustowości; przetestuj ją na rzeczywistej ścieżce sieciowej.
+
 #### system
 
 Używa interfejsu systemowego.
 
 Wymaga uprawnień administratora i nie może kolidować z istniejącymi interfejsami systemowymi.
+
+#### gso
+
+<Callout type="info">
+
+Obsługiwane tylko w systemie Linux.
+
+</Callout>
+
+Próbuje włączyć generyczne odciążanie segmentacji (GSO) dla interfejsu systemowego.
+
+Domyślnie włączone, gdy `system` ma wartość `true`. Ustaw na `false`, aby wyłączyć.
+
+Ta opcja nie ma wpływu, gdy `system` ma wartość `false`.
+
+#### inner_domain_resolver
+
+Ustawia resolver DNS używany dla docelowych nazw domen, gdy ten punkt końcowy jest wybrany jako wychodzący. Dotyczy TCP i UDP.
+
+Jest również używany do rozwiązywania nierozwiązanych domen docelowych, gdy ten punkt końcowy jest wybrany do przekazywania w warstwie L3.
+
+Ta opcja używa tego samego formatu co [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Gdy opcja nie jest ustawiona, obowiązują istniejące reguły routingu DNS oraz domyślny DNS. Cele będące adresami IP nie wymagają rozwiązywania nazw domen.
 
 #### name
 
@@ -139,3 +180,11 @@ Domyślnie używana jest wartość `1500`.
 ### Pola UDP NAT [#udp-nat-fields]
 
 Szczegóły znajdziesz w [Polach UDP NAT](/configuration/shared/udp-nat/).
+
+## Routing (`preferred_by`)
+
+Gdy punkt końcowy jest wskazany przez regułę routingu [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Dopasowuje adresy IP aktualnie przypisane do połączonych klientów online.
+- Czyści dopasowania po zamknięciu tunelu klienta.
+- Nie dopasowuje nazw domen.

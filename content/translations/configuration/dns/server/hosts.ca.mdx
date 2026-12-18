@@ -53,6 +53,8 @@ Exemple:
 
 Amfitrions predefinits.
 
+Cada entrada associa un nom de domini a una o més adreces IP, o a un altre nom de domini (àlies).
+
 Exemple:
 
 ```json
@@ -62,7 +64,8 @@ Exemple:
     "localhost": [
       "127.0.0.1",
       "::1"
-    ]
+    ],
+    "alias.example.com": "www.real-target.com"
   }
 }
 ```

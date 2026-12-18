@@ -37,10 +37,12 @@ title: فهرست قابلیت‌های منسوخ‌شده
 
 #### گزینهٔ `allowed_ips` همتای WireGuard [#wireguard-allowed_ips-peer-option]
 
-گزینهٔ `allowed_ips` در همتایان نقطهٔ پایانی WireGuard منسوخ شده است؛
-[مهاجرت](/migration/#migrate-wireguard-allowed-ips) را ببینید.
+<Callout type="info" title="حفظ‌شده در شاخه reF1nd">
 
-فیلد قدیمی در sing-box 1.17.0 حذف خواهد شد.
+نسخه بالادستی sing-box 1.15.0 فیلد `peers[].allowed_ips` را در نقاط پایانی WireGuard برای حذف در 1.17.0 منسوخ کرد.
+شاخه reF1nd فیلد `peers[].allowed_ips` را به‌صورت دائمی (بدون هشدار منسوخ شدن) حفظ می‌کند و اجازه می‌دهد با `peers[].tag` ترکیب شود؛ [آدرس‌های IP مجاز WireGuard و انتخاب همتا](/migration/#migrate-wireguard-allowed-ips) را ببینید.
+
+</Callout>
 
 ## 1.14.10
 

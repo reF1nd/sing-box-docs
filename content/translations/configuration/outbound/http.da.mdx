@@ -18,8 +18,10 @@ title: HTTP
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // HTTP2-felter / QUIC-felter
@@ -77,11 +79,33 @@ Når værdien er `3`, erstattes [HTTP2-felter](#http2-fields) af [QUIC-felter](#
 
 Deaktiver automatisk fallback til lavere HTTP-version.
 
+#### h3_congestion_control
+
+Vælger overbelastningskontrol for den lokale afsender på HTTP/3-forbindelser. Gælder kun for HTTP/3.
+
+Tilgængelige værdier: `new_reno`, `cubic`, `bbr`. HTTP-proxyer afviser `none` ved opstart.
+
+Hvis feltet udelades, bruges BBR som standard på både klient og server (i denne fork). BBR bruger profilen Standard; profil- og båndbreddeparametre eksponeres ikke. Indstillingen påvirker kun lokal afsendelse, så de to peers kan vælge forskellige algoritmer.
+
+Når feltet er konfigureret, skal `version` eksplicit være `3`. Builds uden QUIC-understøttelse afviser denne indstilling.
+
+Dette felt ændrer ikke versionsfallback. Klientens fallback styres fortsat af `disable_version_fallback`; indstillingen har ingen effekt efter fallback til HTTP/1 eller HTTP/2.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="Siden sing-box 1.15.0" />
 
 Se [HTTP-klient](/configuration/shared/http-client/#connection_rotation_interval) for forbindelsesrotation for HTTP/2 og HTTP/3.
+
+#### udp_fast_open
+
+Send UDP-pakker over `connect-udp` uden at vente på proxyens svar. Deaktiveret som standard.
+
+Tunnelen er klar, så snart anmodningen er sendt; svaret verificeres asynkront i baggrunden under handshake-timeouten. En afvist anmodning eller timeout (for eksempel `407` eller `405`) lukker streamen og rapporteres som en forbindelsesfejl ved efterfølgende læsning eller skrivning i stedet for en opkaldsfejl. Versionsfallback påvirkes ikke.
+
+For HTTP/3 venter klienten stadig på serverens SETTINGS, så den ved, om QUIC-datagrammer kan bruges. Tidlige QUIC-datagrammer kan blive kasseret af servere, der ikke buffer datagrammer for anmodningsstreams, som de endnu ikke har accepteret.
+
+Kun `connect-udp` påvirkes; TCP `CONNECT` venter altid på svaret.
 
 #### tls
 

@@ -58,6 +58,7 @@ title: Routning
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // eller {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ Aktivera sökning av processökväg för loggning.
 
 Sökning av processökväg aktiveras automatiskt när reglerna `process_name`, `process_path` eller `process_path_regex` finns.
 
+I Android CLI identifierar socket-UID:er programpaket först. Loggning och paket-/användarregler
+använder denna identitet utan att tvinga fram en genomsökning av procfs-filbeskrivare för identifierade program;
+sökvägar till körbara filer kan saknas. Regler som använder `process_name`, `process_path` eller `process_path_regex`
+löser fortfarande fullständiga sökvägar när det behövs för matchning. Nativa processer utan paketmappning
+använder kortlivade ögonblicksbilder för bästa möjliga sökvägsinformation.
+
 #### find_neighbor
 
 <Callout type="info" title="Sedan sing-box 1.14.0" />
@@ -187,7 +194,7 @@ Identifieras automatiskt från vanliga DHCP-servrar (dnsmasq, odhcpd, ISC dhcpd,
 
 <Callout type="info" title="Sedan sing-box 1.14.0" />
 
-Tagg för standard-[HTTP-klienten](/configuration/shared/http-client/) som används av fjärranslutna regeluppsättningar.
+Tagg för den [HTTP-klient](/configuration/shared/http-client/) som används som standard för resursnedladdningar.
 
 Om fältet är tomt och `http_clients` har definierats används den första HTTP-klienten.
 
@@ -196,6 +203,17 @@ Om fältet är tomt och `http_clients` har definierats används den första HTTP
 Se [Dial-fält](/configuration/shared/dial/#domain_resolver) för mer information.
 
 Kan åsidosättas av `outbound.domain_resolver`.
+
+#### default_domain_match_strategy
+
+Standardstrategi för att välja vilket värdnamn som matchas av domänroutningsregler (och regeluppsättningar i källformat) när en regel inte anger [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy).
+
+Tillgängliga värden:
+
+- `as_is` / `prefer_sniffhost` (standard): Föredra det sniffade värdnamnet, med fallback till det ursprungliga måldomännamnet.
+- `prefer_fqdn`: Föredra det ursprungliga måldomännamnet, med fallback till det sniffade värdnamnet.
+
+`fqdn_only` och `sniffhost_only` tillåts endast på enskilda regler och kan inte användas som `default_domain_match_strategy`.
 
 #### default_network_strategy
 

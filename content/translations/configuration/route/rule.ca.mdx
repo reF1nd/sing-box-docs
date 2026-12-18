@@ -100,6 +100,7 @@ title: Regla d’encaminament
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Regla d’encaminament
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Regla d’encaminament
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ Coincideix amb el domini mitjançant una paraula clau.
 #### domain_regex
 
 Coincideix amb el domini mitjançant una expressió regular.
+
+#### domain_match_strategy
+
+Selecciona quin nom d’amfitrió es compara en les condicions de domini (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` i la coincidència de domini de `preferred_by`) d’aquesta regla. Les regles lògiques passen la seva estratègia a les regles filles que no n’especifiquin cap.
+
+Valors disponibles:
+
+- `as_is` (per defecte): hereta [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (o l’estratègia de la regla lògica pare).
+- `prefer_sniffhost`: prefereix el nom d’amfitrió detectat (sniffed), recorrent al domini de destinació original si no està disponible.
+- `prefer_fqdn`: prefereix el domini de destinació original, recorrent al nom d’amfitrió detectat si no està disponible.
+- `fqdn_only`: coincideix només amb el domini de destinació original.
+- `sniffhost_only`: coincideix només amb el nom d’amfitrió detectat.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Coincideix amb el mode Clash.
 
 <Callout type="info">
 
-Només compatible amb clients gràfics en plataformes Android i d’Apple.
+Només és compatible amb els clients gràfics en plataformes Android i Apple i amb el nucli d’Android.
 
 </Callout>
 

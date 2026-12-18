@@ -4,7 +4,15 @@ title: Clash API
 
 <Callout type="info" title="sing-box 1.15.0 లో మార్పులు">
 
+- ➕ [external_ui_update_interval](#external_ui_update_interval)
 - ⚠️ [external_ui_download_detour](#external_ui_download_detour)
+
+</Callout>
+
+<Callout type="info" title="sing-box 1.14.0 లో మార్పులు">
+
+- ➕ [external_ui_http_client](#external_ui_http_client)
+- ⏳ [external_ui_download_detour](#external_ui_download_detour)
 
 </Callout>
 
@@ -35,7 +43,8 @@ title: Clash API
   "external_controller": "127.0.0.1:9090",
   "external_ui": "",
   "external_ui_download_url": "",
-  "external_ui_download_detour": "", // లేదా {}
+  "external_ui_http_client": "", // లేదా {}
+  "external_ui_update_interval": "",
   "secret": "",
   "default_mode": "",
   "access_control_allow_origin": [],
@@ -43,6 +52,7 @@ title: Clash API
 
   // వాడుకలో లేదు
 
+  "external_ui_download_detour": "", // లేదా {}
   "store_mode": false,
   "store_selected": false,
   "store_fakeip": false,
@@ -70,9 +80,10 @@ title: Clash API
 
 ```json
 {
-  "external_controller": "0.0.0.0:9090",
-  "external_ui": "dashboard"
-  // "external_ui_download_detour": "direct"
+  "external_controller": "127.0.0.1:9090",
+  "external_ui": "dashboard",
+  "external_ui_http_client": "my-http-client",
+  "secret": "replace-with-a-long-secret"
 }
 ```
 
@@ -82,6 +93,14 @@ title: Clash API
 <Callout type="info">
 
 కంటెంట్ కేవలం ఒకే అంశంగా ఉన్నప్పుడు JSON Array [] ట్యాగ్‌ను వదిలివేయవచ్చు
+
+</Callout>
+
+<Callout type="info" title="అబ్జర్వబిలిటీ API">
+
+[ప్రయోగాత్మక అబ్జర్వబిలిటీ](/configuration/experimental/observability/) ప్రారంభించబడినప్పుడు, దాని ప్రత్యేకమైన
+`/observability/v1` HTTP API ఈ కంట్రోలర్‌పై మౌంట్ చేయబడుతుంది మరియు
+అదే `secret` ద్వారా రక్షించబడుతుంది.
 
 </Callout>
 
@@ -101,7 +120,34 @@ RESTful వెబ్ API లిజనింగ్ అడ్రస్. ఖాళ�
 
 ఖాళీగా ఉంటే `https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip` ఉపయోగించబడుతుంది.
 
+#### external_ui_http_client
+
+<Callout type="info" title="sing-box 1.14.0 నుండి" />
+
+బాహ్య UI ను డౌన్‌లోడ్ చేయడానికి HTTP క్లయెంట్.
+
+వివరాల కోసం [HTTP క్లయెంట్ ఫీల్డ్‌లు](/configuration/shared/http-client/) చూడండి.
+
+ఖాళీగా ఉంటే, డిఫాల్ట్ HTTP క్లయెంట్ ఉపయోగించబడుతుంది:
+[`route.default_http_client`](/configuration/route/#default_http_client) ద్వారా ఎంచుకున్న క్లయెంట్, లేదా డిఫాల్ట్ ట్యాగ్ పేర్కొనకపోతే మొదటి టాప్-లెవెల్ `http_clients` ఎంట్రీ.
+
+బాహ్య UI డౌన్‌లోడింగ్ ప్రారంభించబడినప్పుడు, UI ఫైల్‌లు ఇప్పటికే ఉన్నప్పటికీ, క్లయెంట్ కాన్ఫిగరేషన్ ప్రారంభ సమయంలో ధృవీకరించబడుతుంది.
+ఈ ఫీల్డ్‌ను `external_ui_download_detour` తో కలిపి ఉపయోగించలేరు.
+
+<Callout type="error" title="అంతర్లీన డిఫాల్ట్ sing-box 1.14.0 లో నిలిపివేయబడింది">
+
+క్లయెంట్ గానీ లేదా పాత డౌన్‌లోడ్ డిటోర్ గానీ కాన్ఫిగర్ చేయకపోతే, డౌన్‌లోడ్‌లు డిఫాల్ట్ అవుట్‌బౌండ్‌ను ఉపయోగించే అంతర్లీన HTTP క్లయెంట్‌కు ఫాల్‌బ్యాక్ అవుతాయి.
+ఈ ఫాల్‌బ్యాక్ sing-box 1.14.0 లో నిలిపివేయబడింది మరియు sing-box 1.16.0 లో తొలగించబడుతుంది. `http_clients` ను నిర్వచించండి లేదా ఈ ఫీల్డ్‌ను స్పష్టంగా కాన్ఫిగర్ చేయండి.
+
+</Callout>
+
 #### external_ui_download_detour
+
+<Callout type="error" title="sing-box 1.14.0 లో నిలిపివేయబడింది">
+
+`external_ui_download_detour` అనేది sing-box 1.14.0 లో నిలిపివేయబడింది మరియు sing-box 1.16.0 లో తొలగించబడుతుంది, బదులుగా `external_ui_http_client` ఉపయోగించండి.
+
+</Callout>
 
 <Callout type="info" title="sing-box 1.15.0 లో మార్పులు">
 
@@ -111,7 +157,15 @@ RESTful వెబ్ API లిజనింగ్ అడ్రస్. ఖాళ�
 
 బాహ్య UI ని డౌన్‌లోడ్ చేయడానికి అవుట్‌బౌండ్ ట్యాగ్.
 
-ఖాళీగా ఉంటే డిఫాల్ట్ అవుట్‌బౌండ్ ఉపయోగించబడుతుంది.
+#### external_ui_update_interval
+
+<Callout type="info" title="sing-box 1.15.0 నుండి" />
+
+బాహ్య UI కోసం అప్‌డేట్ వ్యవధి. డిఫాల్ట్‌గా నిలిపివేయబడింది (స్వయంచాలక అప్‌డేట్‌లను నిలిపివేయడానికి ఈ ఫీల్డ్‌ను వదిలివేయండి లేదా `0` / `0s` కి సెట్ చేయండి).
+
+కనిష్ట వ్యవధి ఒక గంట.
+
+`cache_file.enabled` ప్రారంభించబడినప్పుడు, `external_ui_download_url` ను మార్చడం వల్ల బాహ్య UI మళ్లీ డౌన్‌లోడ్ చేయబడుతుంది.
 
 #### secret
 

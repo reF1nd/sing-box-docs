@@ -14,7 +14,9 @@ title: Shadowsocks
   "method": "2022-blake3-aes-128-gcm",
   "password": "8JCsPssfgS8tiRwiMlhARg==",
   "managed": false,
-  "multiplex": {}
+  "multiplex": {},
+  "obfs_mode": "",
+  "obfs_host": ""
 }
 ```
 
@@ -98,3 +100,15 @@ Defaultnya `false`. Aktifkan opsi ini ketika inbound dikelola oleh [SSM API](/co
 #### multiplex
 
 Lihat [Multiplex](/configuration/shared/multiplex/#inbound) untuk detailnya.
+
+#### obfs_mode
+
+Mode obfuscation Simple-obfs untuk koneksi TCP. Paket UDP asli tidak di-obfuscate.
+
+Salah satu dari `http` `tls`, atau kosong untuk menonaktifkan.
+
+#### obfs_host
+
+Diterima untuk kompatibilitas konfigurasi; field ini tidak berpengaruh pada masuk.
+
+Hostname kamuflase diatur oleh klien. Server tidak memvalidasi HTTP Host atau TLS SNI.

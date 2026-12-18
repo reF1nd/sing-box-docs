@@ -56,6 +56,7 @@ Remote-Regelsätze werden zwischengespeichert, wenn `experimental.cache_file.ena
   "type": "remote",
   "tag": "", // oder []
   "format": "source", // oder binary
+  "path": "",
   "url": "",
   "initial_path": "",
   "http_client": "", // oder {}
@@ -113,11 +114,9 @@ Format der Regelsatzdatei, `source` oder `binary`.
 
 Optional, wenn `path` oder `url` die Endung `json` oder `srs` hat.
 
-### Lokale Felder [#local-fields]
-
 #### path
 
-**Erforderlich**
+**Erforderlich für lokale Regelsätze**
 
 <Callout type="info">
 
@@ -126,6 +125,10 @@ Die Datei wird bei Änderungen automatisch neu geladen.
 </Callout>
 
 Dateipfad des Regelsatzes.
+
+Bei entfernten Regelsätzen wird der heruntergeladene Inhalt unter diesem Pfad gespeichert, während Cache-Metadaten in `cache.db` gespeichert werden. Wenn leer, wird der Inhalt selbst in `cache.db` gespeichert.
+
+Steht bei entfernten Regelsätzen im Konflikt mit `initial_path`.
 
 ### Remote-Felder [#remote-fields]
 
@@ -141,7 +144,9 @@ Download-URL des Regelsatzes.
 
 Dateipfad des anfänglichen Regelsatzinhalts.
 
-Wird beim Start verwendet, wenn kein zwischengespeicherter Regelsatz verfügbar ist.
+Erfordert Regelsatz-Caching in `cache.db`. Wird beim Start nur einmal gelesen, wenn kein zwischengespeicherter Regelsatz verfügbar ist, sodass der Start nicht durch den ersten Download blockiert wird. Der Regelsatz wird unmittelbar nach dem Start weiterhin im Hintergrund aktualisiert.
+
+Steht im Konflikt mit `path`.
 
 #### http_client
 

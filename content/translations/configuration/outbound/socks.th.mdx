@@ -17,7 +17,8 @@ title: SOCKS
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // หรือ {}
 
   ... // ฟิลด์ Dial
 }
@@ -64,6 +65,20 @@ title: SOCKS
 การตั้งค่าโปรโตคอล UDP over TCP
 
 ดูรายละเอียดที่ [UDP Over TCP](/configuration/shared/udp-over-tcp/)
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+มีผลเฉพาะเมื่อ `version` เป็น `4` เท่านั้น SOCKS4 ไม่รองรับการส่งชื่อโดเมน ดังนั้นต้องแปลงชื่อโดเมนภายในเครื่องก่อนเชื่อมต่อ
+
+</Callout>
+
+กำหนดตัวแปลงชื่อโดเมนสำหรับแปลงชื่อโดเมนของการเชื่อมต่อที่ส่งต่อผ่าน SOCKS4
+
+ตัวเลือกนี้ใช้รูปแบบเดียวกับ [domain_resolver](/configuration/shared/dial/#domain_resolver)
+
+เมื่อไม่ได้ตั้งค่า จะใช้ DNS ค่าเริ่มต้น
 
 ### ฟิลด์ Dial [#dial-fields]
 

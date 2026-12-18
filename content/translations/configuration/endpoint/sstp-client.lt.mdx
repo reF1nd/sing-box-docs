@@ -34,7 +34,10 @@ title: SSTP klientas
     "client_key_path": ""
   },
   "mppe": false,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // arba {}
   "name": "",
   "mtu": 1500,
   "on_demand": false,
@@ -101,6 +104,15 @@ PPP autentifikavimo metodai pirmenybės tvarka.
 
 TLS konfigūracija EAP-TLS ir PEAP.
 
+Kai `eap_tls` praleistas, vidinis TLS pasisveikinimas (handshake) paveldi taikytinus sertifikato tikrinimo nustatymus iš išorinės `tls` konfigūracijos (įskaitant `disable_sni`, `certificate_server_name`, `insecure`, `certificate`, `certificate_path`, `certificate_sha256`, `certificate_public_key_sha256` ir `certificate_pin_sha256`). Kai `eap_tls` aiškiai nustatytas, vietoj to naudojama nepriklausoma vidinė TLS konfigūracija.
+
+| Konfigūracija | Galiojanti vidinio TLS elgsena |
+|---|---|
+| `eap_tls` praleistas | Paveldi taikytinus sertifikato tikrinimo nustatymus iš išorinio `tls` |
+| Nustatytas išorinis `tls.certificate_server_name`, `eap_tls` praleistas | Paveldi vidinis TLS |
+| Nustatytas išorinis `tls.certificate_pin_sha256`, `eap_tls` praleistas | Paveldi vidinis TLS |
+| `eap_tls` aiškiai sukonfigūruotas | Naudoja nepriklausomus `eap_tls` nustatymus nepaveldėdamas išorinio `tls` |
+
 #### eap_tls.server_name
 
 Serverio vardas vidiniam TLS serverio sertifikatui tikrinti.
@@ -143,11 +155,51 @@ Kelias iki kliento privačiojo rakto PEM formatu.
 
 Prašyti Microsoft Point-to-Point Encryption (MPPE) per PPP derybas.
 
+#### tcp_congestion_control
+
+Pasirenka šio galinio taško vidinio Go TCP steko vietinio siuntėjo perkrovos valdiklį.
+
+Galimos reikšmės: `reno`, `cubic`, `bbr`. Praleidus šį lauką naudojama numatytoji reikšmė – BBR (šiame šakojime). Tuščios reikšmės ir `none` nepalaikomi.
+
+Turi įtakos tik TCP ryšiams, kuriuos užbaigia arba inicijuoja šio galinio taško vidinis Go TCP stekas. Tai neturi įtakos branduolio TCP, L3 lygmenyje persiunčiamam TCP, UDP ar vidiniam QUIC. Abu mazgai gali pasirinkti skirtingus algoritmus; pavyzdžiui, sukonfigūruokite šį lauką serveryje, kad valdytumėte TCP atsisiuntimo duomenis, kuriuos jo vidinis stekas siunčia klientui.
+
+Leidžiama naudoti tiek su `system: false`, tiek su `system: true`, tačiau taikoma tik ryšiams, kuriuos apdoroja vidinis Go TCP stekas. Įjungus sistemos sąsają, šis nustatymas nepradeda veikti branduolio TCP.
+
+Algoritmo keitimas negarantuoja didesnio pralaidumo; išbandykite realiame tinklo kelyje.
+
 #### system
 
 Naudoti sistemos sąsają.
 
 Reikia privilegijų, be to, ji negali konfliktuoti su esamomis sistemos sąsajomis.
+
+Srautas, skirtas paties galinio taško aktyviam vietiniam tunelio adresui, apdorojamas lokaliai (per grįžtamojo ryšio (loopback) / prieglobos srautą), o ne siunčiamas atgal per tunelį, o tiesioginio savęs iškvietimo kilpos atmetamos.
+
+#### gso
+
+<Callout type="info">
+
+Palaikoma tik Linux sistemoje.
+
+</Callout>
+
+Bando įjungti bendrąjį segmentavimo iškrovimą (GSO) sistemos sąsajai.
+
+Pagal numatytuosius nustatymus įjungta, kai `system` yra `true`. Nustatykite `false`, kad išjungtumėte.
+
+Ši parinktis neturi jokio poveikio, kai `system` yra `false`.
+
+#### inner_domain_resolver
+
+Nustato DNS sprendiklį, naudojamą paskirties domenų vardams, kai šis galinis taškas pasirenkamas kaip išeinantis. Taikoma TCP ir UDP.
+
+Jis taip pat naudojamas dar neišspręstų paskirties domenų vardams nustatyti, kai šis galinis taškas pasirenkamas L3 persiuntimui.
+
+Ši parinktis naudoja tą patį formatą kaip [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kai nenustatyta, taikomos esamos DNS maršrutizavimo taisyklės ir numatytasis DNS. IP paskirties adresams domenų sprendimas nereikalingas.
+
+Ši parinktis neturi įtakos SSTP serverio adreso sprendimui – jam toliau naudojamas `domain_resolver` iš Dial laukų.
 
 #### name
 
@@ -165,6 +217,11 @@ Numatytoji reikšmė – `1500`.
 
 Leisti prireikus atjungti galinį tašką.
 
+- Šaltasis išeinantis ryšio užmezgimas (ir maršrutizuotas nevietinis srautas) automatiškai pažadina ir sukuria SSTP tunelį prieš jungiantis; galimybių zondai be paskirties adreso nepažadina pristabdyto galinio taško.
+- Aktyvūs TCP ir UDP ryšiai per šį galinį tašką palaiko aktyvumą pagal poreikį (`on_demand`) ir atideda pristabdymą, kol jie uždaromi ir galinis taškas tampa neveiklus.
+- Keli [SSTP DNS serveriai](/configuration/dns/server/sstp/), nurodantys tą patį galinį tašką, nepriklausomai palaiko aktyvumą, kol vyksta DNS užklausos, o laukimo neveikiant (`keep-idle`) politikos pakeitimai perduodami visiems susietiems DNS transportams.
+- Prieiga prie paties galinio taško aktyvaus vietinio tunelio adreso apdorojama lokaliai, nelaikant nuotolinio tunelio pažadinto.
+
 ### UDP NAT laukai [#udp-nat-fields]
 
 Išsamiau žr. [UDP NAT laukai](/configuration/shared/udp-nat/).
@@ -172,3 +229,15 @@ Išsamiau žr. [UDP NAT laukai](/configuration/shared/udp-nat/).
 ### Dial laukai [#dial-fields]
 
 Išsamiau žr. [Dial laukai](/configuration/shared/dial/).
+
+## Maršrutizavimas (`preferred_by`)
+
+Kai nurodomas maršrutizavimo taisyklės [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Sukonfigūravus atitinka suderėtus tunelio maršrutus, kito mazgo adresus, paskelbtus DNS serverių adresus ir paskelbtus paieškos domenus.
+- Aiškiai neįtraukia išspręsto pagrindinio (underlay) VPN serverio IP adreso, kad būtų išvengta maršrutizavimo kilpų.
+- Uždarius tunelį išvalo visas atitiktis.
+
+## Tiekėjo palaikymas
+
+Kai įkeliamas iš [Tiekėjo](/configuration/provider/), `sstp-client` palaiko [`override_dialer`](/configuration/provider/override_dialer/) ir [`override_endpoint.on_demand`](/configuration/provider/override_endpoint/).

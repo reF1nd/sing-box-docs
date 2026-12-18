@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // o {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // Obsolets
@@ -93,11 +97,35 @@ En conflicte amb `optimistic`.
 
 Fa que la memòria cau de cada servidor DNS sigui independent per a usos especials. Si s’activa, redueix lleugerament el rendiment.
 
+#### round_robin_cache
+
+Fes que l’ordre de les adreces de resposta en memòria cau giri de manera circular (round robin).
+
 #### cache_capacity
 
 Capacitat de la memòria cau LRU.
 
 Els valors inferiors a 1024 s’ignoren.
+
+#### min_cache_ttl
+
+TTL mínim de la memòria cau DNS, en segons.
+
+Els valors de TTL inferiors a aquest valor s’incrementen abans d’emmagatzemar en memòria cau i retornar una resposta.
+
+`0` desactiva el límit mínim de TTL.
+
+#### max_cache_ttl
+
+TTL màxim de la memòria cau DNS, en segons.
+
+Els valors de TTL superiors a aquest valor es redueixen abans d’emmagatzemar en memòria cau i retornar una resposta.
+
+`0` desactiva el límit màxim de TTL. Si es deixen totes dues opcions sense configurar, es conserva el TTL derivat de la resposta DNS.
+
+Si `min_cache_ttl` és més gran que un `max_cache_ttl` diferent de zero, s’utilitza `min_cache_ttl` com a valor per a tots dos límits.
+
+Una acció `rewrite_ttl` a nivell de regla s’aplica després d’aquests límits i té prioritat sobre aquests.
 
 #### optimistic
 
@@ -143,6 +171,14 @@ Desa un mapatge invers d’adreces IP després de respondre a una consulta DNS p
 
 Com que aquest procés depèn que una aplicació resolgui noms de domini abans de fer una petició, pot resultar
 problemàtic en entorns com el macOS, on el sistema redirigeix i emmagatzema en memòria cau el DNS.
+
+#### allow_resolver_discovery
+
+Permet que les consultes de descobriment de resolutor segueixin les regles DNS i la selecció de servidor normals.
+
+Desactivat per defecte. Quan està desactivat, les consultes SVCB els noms de les quals comencen per `_dns.` (sense distingir entre majúscules i minúscules), com ara `_dns.resolver.arpa.`, reben una resposta satisfactòria buida (`NOERROR`) abans de consultar les regles DNS o els servidors upstream.
+
+Estableix el valor a `true` per eliminar aquest rebuig integrat. Les regles DNS poden continuar rebutjant aquestes consultes. Els altres tipus de consulta i noms no es veuen afectats.
 
 #### client_subnet
 

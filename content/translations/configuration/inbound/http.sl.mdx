@@ -12,6 +12,7 @@ title: HTTP
   ... // Polja za poslušanje
   
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "admin",
@@ -42,6 +43,18 @@ Razpoložljive vrednosti: `1`, `2`, `3`.
 Privzeto se uporabljata `1` in `2`.
 
 Za `3` je potreben TLS.
+
+#### h3_congestion_control
+
+Izbere krmilnik preobremenitve lokalnega pošiljatelja za povezave HTTP/3. Velja samo za HTTP/3.
+
+Razpoložljive vrednosti: `new_reno`, `cubic`, `bbr`. Posredniki HTTP ob zagonu zavrnejo `none`.
+
+Če polje izpustite, se privzeto uporabi BBR tako na odjemalcu kot na strežniku (v tem forku). BBR uporablja profil Standard; parametri profila in pasovne širine niso izpostavljeni. Nastavitev vpliva le na lokalno pošiljanje, zato lahko oba vrstnika izbereta različna algoritma.
+
+Ko je konfigurirano, mora `version` vključevati `3`. Privzeti seznam različic ne vključuje `3`; omogočite ga izrecno. Gradnje brez podpore za QUIC to nastavitev zavrnejo.
+
+To polje ne spremeni preklopa na nižjo različico. Preklop odjemalca ostaja pod nadzorom `disable_version_fallback`; po preklopu na HTTP/1 ali HTTP/2 nastavitev nima učinka.
 
 #### tls
 

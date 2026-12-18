@@ -17,7 +17,8 @@ title: SOCKS
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // или {}
 
   ... // Поля подключения
 }
@@ -64,6 +65,20 @@ title: SOCKS
 Параметры протокола UDP over TCP.
 
 Подробнее см. в разделе [UDP over TCP](/configuration/shared/udp-over-tcp/).
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+Действует только когда `version` равен `4`. SOCKS4 не поддерживает передачу доменных имён, поэтому домен должен быть разрешён локально перед подключением.
+
+</Callout>
+
+Задаёт резолвер доменов для разрешения доменных имён соединений, пересылаемых через SOCKS4.
+
+Этот параметр использует тот же формат, что и [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Если не задан, используется DNS по умолчанию.
 
 ### Поля подключения
 

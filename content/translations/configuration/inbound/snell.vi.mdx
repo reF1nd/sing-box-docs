@@ -15,6 +15,7 @@ title: Snell
 
   "version": 5,
   "psk": "password",
+  "multi_user_authentication": "userkey",
   "users": [
     {
       "name": "sekai",
@@ -35,7 +36,7 @@ title: Snell
   ... // Trường Listen
 
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "users": [
     {
       "name": "sekai",
@@ -58,28 +59,33 @@ Xem [Trường Listen](/configuration/shared/listen/) để biết chi tiết.
 
 Phiên bản giao thức Snell, một trong `5` `6`.
 
-Phiên bản `5` hỗ trợ làm nhiễu HTTP (`obfs_mode`); phiên bản `6` thay thế nó
-bằng định hình lưu lượng (`mode`) và yêu cầu `psk` dài từ 12 đến 255 byte.
+Phiên bản `5` hỗ trợ làm rối HTTP và Chế độ Proxy QUIC. Phiên bản `6` thay thế
+làm rối bằng định hình lưu lượng (traffic shaping) và yêu cầu PSK dài từ 12 đến 255 byte.
 
-<Callout type="info">
-
-Vì chúng tôi cố ý không hỗ trợ chế độ proxy QUIC của Snell v5, giao thức đường truyền v5
-về cơ bản giống hệt v4, do đó không cung cấp riêng máy chủ v4 hay ứng dụng khách v5.
-
-</Callout>
+Để tương thích với Surge, đầu vào phiên bản `6` cũng lắng nghe trên UDP tại cổng Snell
+và chấp nhận định dạng gói tin QUIC Proxy v5 cũ. Lưu lượng UDP v6 tiêu chuẩn
+vẫn tiếp tục sử dụng UDP qua TCP.
 
 #### psk
 
-**Bắt buộc**
-
-Khóa chia sẻ trước.
+Bắt buộc ở chế độ một người dùng và chế độ nhiều người dùng `userkey`. Phải bỏ qua ở
+chế độ nhiều người dùng `psk`.
 
 #### users
 
-Người dùng Snell.
+Danh sách người dùng Snell.
 
-Khi được đặt, máy chủ chạy ở chế độ nhiều người dùng: mỗi mục có `name` (tùy chọn, dùng trong
-nhật ký) và `userkey` (khóa của người dùng).
+Với `multi_user_authentication: userkey`, mỗi người dùng phải chứa `userkey` và
+không được chứa `psk`. Với `multi_user_authentication: psk`, mỗi người dùng phải
+chứa một `psk` độc lập và không được chứa `userkey`.
+
+#### multi_user_authentication
+
+Chế độ xác thực nhiều người dùng, một trong `userkey` hoặc `psk`. Mặc định là
+`userkey`. Tùy chọn này chỉ hợp lệ khi `users` được cấu hình.
+
+Chế độ `psk` hỗ trợ v5 và v6 `default` / `unshaped`. Chế độ này bị từ chối đối với v6
+`unsafe-raw`, nơi giao thức không sử dụng PSK về mặt mật mã học.
 
 #### obfs_mode
 
@@ -88,6 +94,9 @@ nhật ký) và `userkey` (khóa của người dùng).
 Chế độ làm nhiễu HTTP, một trong `none` `http`.
 
 Mặc định sử dụng `none`.
+
+TLS simple-obfs cố ý không được hỗ trợ. Hãy dùng đầu vào [ShadowTLS](/configuration/inbound/shadowtls/)
+đứng trước Snell khi cần ngụy trang TLS.
 
 #### mode
 

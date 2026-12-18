@@ -24,6 +24,12 @@ title: Peraturan Tanpa Kepala
 
 </Callout>
 
+### domain_match_strategy
+
+Peraturan lalai dan peraturan logik format sumber menyokong `domain_match_strategy`. Peraturan logik meneruskan strateginya kepada peraturan anak yang tidak menetapkan strategi; jika tidak, nilai lalai peringkat penghalaan digunakan.
+
+Format set peraturan binari semasa tidak dapat mengekalkan strategi eksplisit. Mengkompil peraturan sedemikian akan mengembalikan ralat; gunakan format sumber. Pada iOS, peraturan sumber ini kekal dalam memori dan tidak ditukar kepada storan mmap.
+
 ### Struktur [#structure]
 
 ```json
@@ -252,7 +258,7 @@ Padankan nama pakej Android menggunakan ungkapan biasa.
 
 <Callout type="info">
 
-Hanya disokong dalam klien grafik pada Android dan platform Apple.
+Hanya disokong dalam klien grafik pada platform Android dan Apple serta dalam teras Android.
 
 </Callout>
 

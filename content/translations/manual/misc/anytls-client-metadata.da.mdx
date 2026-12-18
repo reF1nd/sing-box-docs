@@ -57,6 +57,12 @@ brugere mulighed for at angive en tilpasset værdi.
 Da open source-serverimplementationen ikke bruger disse oplysninger, og de
 ikke har nogen legitim anvendelse, betragtes dette ikke som en brudændring.
 
+### 2026-08-05
+
+Af hensyn til kompatibilitet bruges de indbyggede klientmetadata nu, når
+`client_metadata` udelades. En eksplicit tom streng sender fortsat en
+tom værdi.
+
 ## Anbefalinger [#recommendations]
 
 Vi anbefaler, at AnyTLS-protokollen fjerner klientmetadata eller erstatter

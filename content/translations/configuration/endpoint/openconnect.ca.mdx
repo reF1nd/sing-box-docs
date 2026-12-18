@@ -20,7 +20,10 @@ title: Client OpenConnect
   "type": "openconnect",
   "tag": "oc-client",
 
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // o {}
   "name": "",
 
   ... // Camps de NAT UDP
@@ -130,11 +133,49 @@ Pots ometre els claudàtors [] de la matriu JSON quan el contingut és un sol el
 
 ### Camps [#fields]
 
+#### tcp_congestion_control
+
+Selecciona el controlador de congestió per a l’emissor local de la pila TCP de Go interna d’aquest punt final.
+
+Valors disponibles: `reno`, `cubic`, `bbr`. Ometre el camp utilitza el valor predeterminat, BBR (en aquest fork). Els valors buits i `none` no són compatibles.
+
+Només afecta les connexions TCP terminades o iniciades per la pila TCP de Go interna d’aquest punt final. No afecta el TCP del nucli, el TCP reexpedit en L3, l’UDP ni el QUIC intern. La configuració només afecta les dades enviades per aquest punt final, com ara les pujades a través de connexions TCP que inicia pel túnel. Les dades rebudes pel túnel tenen el ritme controlat per l’emissor TCP remot.
+
+Es permet tant amb `system: false` com amb `system: true`, però només s’aplica a les connexions gestionades per la pila TCP de Go interna. Activar la interfície del sistema no fa que aquesta configuració afecti el TCP del nucli.
+
+Canviar d’algorisme no garanteix un rendiment més alt; fes proves a la ruta de xarxa real.
+
 #### system
 
 Utilitza una interfície del sistema.
 
 Requereix privilegis i no pot entrar en conflicte amb les interfícies del sistema existents.
+
+#### gso
+
+<Callout type="info">
+
+Només és compatible amb Linux.
+
+</Callout>
+
+Intenta activar la descàrrega genèrica de segmentació per a la interfície del sistema.
+
+Activada per defecte quan `system` és `true`. Estableix el valor a `false` per desactivar-la.
+
+Aquesta opció no té efecte quan `system` és `false`.
+
+#### inner_domain_resolver
+
+Estableix el resolutor DNS utilitzat per als noms de domini de destinació quan aquest punt final se selecciona com a sortida. S’aplica a TCP i UDP.
+
+També s’utilitza per resoldre destinacions de domini no resoltes quan aquest punt final se selecciona per a la reexpedició L3.
+
+Aquesta opció utilitza el mateix format que [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Quan no està configurada, s’apliquen les regles d’encaminament DNS existents i el DNS per defecte. Les destinacions IP no requereixen resolució de domini.
+
+Aquesta opció no afecta la resolució de l’adreça del servidor VPN, que continua utilitzant `domain_resolver` dels camps de connexió.
 
 #### name
 
@@ -635,6 +676,8 @@ Entra en conflicte amb `form_entries.value`.
 <Callout type="info" title="Des de sing-box 1.15.0" />
 
 Permet desconnectar el punt final quan calgui.
+
+Les connexions de sortida actives i les consultes en curs d’un [servidor DNS OpenConnect](/configuration/dns/server/openconnect/) que faci referència a aquest punt final mantenen l’activitat sota demanda i posposen la suspensió fins que quedi inactiu; les actualitzacions de la política de manteniment en inactivitat (keep-idle) també es propaguen als resolutors del transport DNS associat.
 
 ### Camps de NAT UDP [#udp-nat-fields]
 

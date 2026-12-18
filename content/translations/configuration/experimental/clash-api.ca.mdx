@@ -4,7 +4,15 @@ title: Clash API
 
 <Callout type="info" title="Canvis a sing-box 1.15.0">
 
+- ➕ [external_ui_update_interval](#external_ui_update_interval)
 - ⚠️ [external_ui_download_detour](#external_ui_download_detour)
+
+</Callout>
+
+<Callout type="info" title="Canvis a sing-box 1.14.0">
+
+- ➕ [external_ui_http_client](#external_ui_http_client)
+- ⏳ [external_ui_download_detour](#external_ui_download_detour)
 
 </Callout>
 
@@ -35,7 +43,8 @@ title: Clash API
   "external_controller": "127.0.0.1:9090",
   "external_ui": "",
   "external_ui_download_url": "",
-  "external_ui_download_detour": "", // o {}
+  "external_ui_http_client": "", // o {}
+  "external_ui_update_interval": "",
   "secret": "",
   "default_mode": "",
   "access_control_allow_origin": [],
@@ -43,6 +52,7 @@ title: Clash API
 
   // Obsolets
 
+  "external_ui_download_detour": "", // o {}
   "store_mode": false,
   "store_selected": false,
   "store_fakeip": false,
@@ -70,9 +80,10 @@ title: Clash API
 
 ```json
 {
-  "external_controller": "0.0.0.0:9090",
-  "external_ui": "dashboard"
-  // "external_ui_download_detour": "direct"
+  "external_controller": "127.0.0.1:9090",
+  "external_ui": "dashboard",
+  "external_ui_http_client": "my-http-client",
+  "secret": "replace-with-a-long-secret"
 }
 ```
 
@@ -82,6 +93,14 @@ title: Clash API
 <Callout type="info">
 
 Pots ometre els claudàtors [] de la matriu JSON quan el contingut és un sol element
+
+</Callout>
+
+<Callout type="info" title="API d’observabilitat">
+
+Quan l’[observabilitat experimental](/configuration/experimental/observability/) està activada, la seva API HTTP dedicada
+`/observability/v1` es munta en aquest controlador i es protegeix amb
+el mateix `secret`.
 
 </Callout>
 
@@ -103,7 +122,34 @@ URL de descàrrega del ZIP de la interfície externa; s’utilitza si el directo
 
 Si és buit, s’utilitza `https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip`.
 
+#### external_ui_http_client
+
+<Callout type="info" title="Des de sing-box 1.14.0" />
+
+Client HTTP per descarregar la interfície d’usuari externa.
+
+Consulta [Camps de client HTTP](/configuration/shared/http-client/) per obtenir-ne més detalls.
+
+Si està buit, s’utilitza el client HTTP per defecte: el client seleccionat per
+[`route.default_http_client`](/configuration/route/#default_http_client), o la primera entrada `http_clients` de nivell superior si no s’especifica cap etiqueta per defecte.
+
+Quan la descàrrega de la interfície d’usuari externa està activada, la configuració del client es valida a l’inici, fins i tot si els fitxers de la interfície ja existeixen.
+Aquest camp no es pot combinar amb `external_ui_download_detour`.
+
+<Callout type="error" title="Valor per defecte implícit obsolet a sing-box 1.14.0">
+
+Si no es configura ni un client ni el detour de descàrrega heretat, les descàrregues recorren al client HTTP implícit mitjançant la sortida per defecte.
+Aquesta alternativa queda obsoleta a sing-box 1.14.0 i s’eliminarà a sing-box 1.16.0. Defineix `http_clients` o configura aquest camp explícitament.
+
+</Callout>
+
 #### external_ui_download_detour
+
+<Callout type="error" title="Obsolet a sing-box 1.14.0">
+
+`external_ui_download_detour` queda obsolet a sing-box 1.14.0 i s’eliminarà a sing-box 1.16.0; utilitza `external_ui_http_client` en el seu lloc.
+
+</Callout>
 
 <Callout type="info" title="Canvis a sing-box 1.15.0">
 
@@ -113,7 +159,15 @@ Les [opcions d’etiqueta](/configuration/shared/tag-options/) són compatibles.
 
 L’etiqueta de la sortida amb què es descarrega la interfície externa.
 
-Si és buit, s’utilitza la sortida per defecte.
+#### external_ui_update_interval
+
+<Callout type="info" title="Des de sing-box 1.15.0" />
+
+Interval d’actualització de la interfície d’usuari externa. Desactivat per defecte (omet aquest camp o estableix-lo a `0` / `0s` per desactivar les actualitzacions automàtiques).
+
+L’interval mínim és d’una hora.
+
+Quan `cache_file.enabled` està activat, canviar `external_ui_download_url` fa que la interfície d’usuari externa es torni a descarregar.
 
 #### secret
 

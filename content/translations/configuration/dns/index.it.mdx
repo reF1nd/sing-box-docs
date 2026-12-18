@@ -33,10 +33,14 @@ title: DNS
     "strategy": "",
     "disable_cache": false,
     "disable_expire": false,
+    "round_robin_cache": false,
     "cache_capacity": 0,
+    "min_cache_ttl": 0,
+    "max_cache_ttl": 0,
     "optimistic": false, // o {}
     "timeout": "",
     "reverse_mapping": false,
+    "allow_resolver_discovery": false,
     "client_subnet": "",
 
     // Deprecati
@@ -93,11 +97,35 @@ In conflitto con `optimistic`.
 
 Rende indipendente la cache di ciascun server DNS per scopi speciali. Se abilitato, riduce leggermente le prestazioni.
 
+#### round_robin_cache
+
+Ruota in modalità round robin l'ordine degli indirizzi nelle risposte in cache.
+
 #### cache_capacity
 
 Capacità della cache LRU.
 
 I valori inferiori a 1024 vengono ignorati.
+
+#### min_cache_ttl
+
+TTL minimo della cache DNS in secondi.
+
+I valori TTL inferiori a questo valore vengono aumentati prima che una risposta venga memorizzata nella cache e restituita.
+
+`0` disabilita il limite minimo di TTL.
+
+#### max_cache_ttl
+
+TTL massimo della cache DNS in secondi.
+
+I valori TTL superiori a questo valore vengono ridotti prima che una risposta venga memorizzata nella cache e restituita.
+
+`0` disabilita il limite massimo di TTL. Lasciando entrambe le opzioni non impostate viene mantenuto il TTL ricavato dalla risposta DNS.
+
+Se `min_cache_ttl` è maggiore di un `max_cache_ttl` diverso da zero, `min_cache_ttl` viene utilizzato per entrambi i limiti.
+
+Un'azione `rewrite_ttl` a livello di regola viene applicata dopo questi limiti e ha la precedenza su di essi.
 
 #### optimistic
 
@@ -143,6 +171,14 @@ Memorizza una mappatura inversa degli indirizzi IP dopo la risposta a una query 
 
 Poiché questo processo si basa sulla risoluzione dei nomi di dominio da parte di un’applicazione prima di effettuare una richiesta, può essere
 problematico in ambienti come macOS, dove il DNS viene gestito tramite proxy e memorizzato nella cache dal sistema.
+
+#### allow_resolver_discovery
+
+Consente alle query di rilevamento del risolutore di seguire le normali regole DNS e la selezione dei server.
+
+Disabilitato per impostazione predefinita. Quando è disabilitato, le query SVCB i cui nomi iniziano con `_dns.` (senza distinzione tra maiuscole e minuscole), come `_dns.resolver.arpa.`, ricevono una risposta vuota con esito positivo (`NOERROR`) prima che vengano consultate le regole DNS o i server upstream.
+
+Impostare su `true` per rimuovere questo rifiuto integrato. Le regole DNS possono comunque rifiutare queste query. Gli altri tipi di query e nomi non sono interessati.
 
 #### client_subnet
 

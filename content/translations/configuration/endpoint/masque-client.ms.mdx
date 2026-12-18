@@ -21,14 +21,24 @@ Titik akhir `masque-client` ialah klien pemproksian IP melalui HTTP ([RFC 9484](
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
   "http2_connect_mode": "extended",
   "disable_capsule_context_id": false,
   "tls": {},
   "address": [],
+  // "address_mode": "static",
   "advertise_routes": [],
+  "warp": {
+    "enabled": false,
+    "private_key": "",
+    "peer_public_key": ""
+  },
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // atau {}
   "name": "",
   "mtu": 1280,
   "on_demand": false,
@@ -97,6 +107,24 @@ Apabila `2`, [Medan QUIC](#quic-fields) digantikan oleh [Medan HTTP2](#http2-fie
 
 Nyahaktifkan sandaran automatik kepada versi HTTP yang lebih rendah.
 
+Apabila fallback versi didayakan, HTTP/3 mengira satu had masa buka strim bagi setiap percubaan pembukaan terowong (dihadkan oleh `TCPConnectTimeout` dan separuh daripada sebarang baki had masa pemanggil). Cubaan semula dalaman yang dibenarkan dalam percubaan pembukaan tersebut berkongsi had masa ini dan tidak menetapkan semula keseluruhan tamat masa luaran; peruntukan ini hanya terpakai pada pembukaan strim terowong HTTP/3, bukan sepanjang hayat sesi yang telah diwujudkan atau pembacaan respons. Jika HTTP/3 tidak tersedia (termasuk apabila laluan QUIC tidak dapat membawa MTU pautan minimum 1280 bait) atau sesi yang telah diwujudkan gagal dengan ralat ketidaktersediaan HTTP/3 di luar penutupan yang disengajakan dan perubahan rangkaian, percubaan sambungan seterusnya akan beralih ke versi HTTP yang lebih rendah.
+
+#### h3_congestion_control
+
+Memilih pengawal kesesakan penghantar setempat bagi sambungan HTTP/3. Terpakai pada HTTP/3 sahaja.
+
+Nilai yang tersedia: `new_reno`, `cubic`, `bbr`, `none`.
+
+Mengabaikan medan ini akan menetapkannya kepada BBR secara lalai pada kedua-dua klien dan pelayan (dalam fork ini). BBR menggunakan profil Standard; parameter profil dan lebar jalur tidak didedahkan. Tetapan ini hanya mempengaruhi penghantaran setempat, jadi kedua-dua rakan boleh memilih algoritma yang berbeza.
+
+Apabila dikonfigurasikan, `version` mestilah `3` atau ditinggalkan; `0` diselesaikan kepada versi lalai `3`. Binaan tanpa sokongan QUIC akan menolak tetapan ini.
+
+Medan ini tidak mengubah fallback versi. Fallback klien kekal dikawal oleh `disable_version_fallback`; tetapan ini tidak memberi kesan selepas fallback ke HTTP/1 atau HTTP/2.
+
+`none` memintas tetingkap kesesakan luaran dan pacing hanya bagi paket QUIC DATAGRAM yang membawa trafik IP. Strim kawalan, jabat tangan, dan kapsul boleh dipercayai mengekalkan kawalan kesesakan biasa. Fallback kapsul kekal tersedia apabila DATAGRAM tidak disokong. Paket yang dikecualikan mengekalkan penjejakan ACK/kehilangan, MTU laluan dan had sumber, serta menggunakan Not-ECT.
+
+Sebelum menggunakan `none`, pastikan trafik dalam terowong mempunyai kawalan kesesakan yang sesuai atau penerapan menyediakan pengurusan trafik yang wajar. UDP atau KCP semata-mata tidak membuktikan perkara ini. Kependaman yang lebih rendah tidak dijamin. Konfigurasikan kedua-dua rakan setara untuk mengecualikan kedua-dua arah penghantaran.
+
 #### connection_rotation_interval
 
 Lihat [Klien HTTP](/configuration/shared/http-client/#connection_rotation_interval) untuk penggiliran sambungan HTTP/2 dan HTTP/3.
@@ -122,7 +150,37 @@ Wajib untuk HTTP/3.
 
 Senarai awalan IP untuk diperuntukkan kepada antara muka.
 
-Diminta daripada pelayan jika kosong.
+Jika kosong, klien akan meminta alamat daripada pelayan melalui rundingan `ADDRESS_REQUEST` kad bebas standard (menerima alamat hos dinamik atau yang dikhaskan oleh pelayan), memulakan peranti terowong setempat sebaik sahaja alamat diberikan, dan mengemas kini konfigurasi terowong secara dinamik apabila peruntukan alamat berubah.
+Apabila dikonfigurasikan dalam mod `static` (lalai apabila `address_mode` ditinggalkan) atau mod Cloudflare WARP (`warp.enabled` bernilai `true`), peranti terowong setempat dimulakan dan dijalankan dengan alamat ini semasa permulaan titik akhir (membolehkan masuk setempat mengikat alamat tersebut apabila `system` bernilai `true` sebelum terowong bersambung).
+Apabila `address_mode` bernilai `request`, permulaan peranti ditangguhkan sehingga rundingan alamat awal memuktamadkan alamat yang berkesan. Nama antara muka yang dijana secara automatik kekal dikhaskan sepanjang konfigurasi semula terowong dan pembinaan semula peranti.
+
+Cara alamat yang dikonfigurasikan digunakan pada sambungan standard dikawal oleh [address_mode](#address_mode) (lalai kepada `static` apabila ditinggalkan, selaras dengan tingkah laku upstream).
+Dalam mod Cloudflare WARP (`warp.enabled` bernilai `true`), `address` sentiasa bersifat statik sepenuhnya: sebaik sahaja terowong WARP diwujudkan, klien menggunakan alamat ini untuk trafik terowong, melangkau `ADDRESS_REQUEST`, dan mengabaikan kapsul alamat pelayan.
+
+#### address_mode
+
+Memilih cara entri [address](#address) yang dikonfigurasikan dikendalikan pada sambungan standard (bukan WARP). Memerlukan `address` tidak kosong dan tidak boleh ditetapkan apabila `warp.enabled` bernilai `true`.
+
+Nilai yang tersedia:
+
+- `static` (lalai apabila ditinggalkan): mod alamat tetap ketat yang selaras dengan tingkah laku sing-box rasmi. Menggunakan awalan yang dikonfigurasikan secara terus pada setiap sambungan, melangkau `ADDRESS_REQUEST`, mengabaikan `ADDRESS_ASSIGN` pelayan, menerima paket yang ditujukan kepada awalan ini selain [advertise_routes](#advertise_routes), membenarkan berbilang awalan bagi setiap keluarga IP, dan memulakan peranti terowong setempat lebih awal semasa permulaan titik akhir supaya masuk setempat boleh mengikat alamat tersebut sebelum terowong bersambung. Gunakan `static` (bersama pengkhususan pelayan yang sepadan atau tetapan pelayan statik) apabila klien tidak boleh sesekali menerima alamat alternatif.
+- `request`: rundingan alamat pilihan RFC 9484 dengan fallback (paling banyak satu awalan IPv4 dan satu awalan IPv6, tiada IPv6 dipetakan IPv4). Hanya keluarga IP yang terdapat dalam `address` akan diminta dan didayakan secara setempat (alamat, haluan, dan paket daripada keluarga yang tidak dikonfigurasikan akan ditapis keluar). Peranti terowong setempat tidak dimulakan sehingga rundingan awal memuktamadkan sekurang-kurangnya satu alamat berkesan. Jika pelayan mengesahkan IP hos yang diminta, klien mengekalkan panjang awalan antara muka yang dikonfigurasikan (contohnya `10.80.1.8/24`); jika pelayan memberikan IP atau awalan rangkaian alternatif (seperti apabila IP yang diminta sedang digunakan, akaun mempunyai pengkhususan pelayan lain, atau rakan setara ialah pelayan rasmi yang mengabaikan permintaan eksplisit), klien akan merekodkan amaran dan mengguna pakai alamat serta panjang awalan yang diberikan oleh pelayan secara ketat. Jika sesuatu keluarga yang diminta ditolak secara eksplisit tanpa peruntukan fallback yang boleh digunakan, klien akan mencuba semula keluarga tersebut sekali lagi dengan `ADDRESS_REQUEST` kad bebas (`0.0.0.0/32` atau `::/128`). Konfigurasi dwi-tindanan menjadi sedia dengan amaran jika sekurang-kurangnya satu keluarga yang dikonfigurasikan menerima alamat sah; apabila rundingan tamat masa, klien akan menggunakan sebarang alamat sah yang telah diberikan oleh pelayan yang sudah diterima dan hanya memutuskan sambungan untuk mencuba semula jika tiada yang tersedia. Setelah aktif, kemas kini `ADDRESS_ASSIGN` seterusnya menerapkan perubahan alamat secara dinamik atau menjeda kesediaan apabila ditarik balik sepenuhnya tanpa menamatkan sesi.
+
+Contoh:
+
+```json
+{
+  "address": ["10.80.1.8/24"],
+  "address_mode": "static"
+}
+```
+
+```json
+{
+  "address": ["10.80.1.8/24", "fd80::8/64"],
+  "address_mode": "request"
+}
+```
 
 #### advertise_routes
 
@@ -132,11 +190,119 @@ Pelayan menghalakan trafik untuk awalan yang diterima ke dalam titik akhir ini, 
 
 Pelayan sing-box hanya menerima awalan yang dibenarkan oleh [users.allowed_routes](/configuration/endpoint/masque-server/#usersallowed_routes).
 
+Dalam `address_mode: "request"`, haluan akan diiklankan selepas rundingan alamat awal berjaya dan ditapis mengikut keluarga IP yang sedang aktif (dikemas kini atau ditarik balik secara automatik jika keluarga aktif berubah atau semua alamat ditarik balik).
+Dalam mod Cloudflare WARP, `advertise_routes` akan ditolak apabila `version` ditetapkan secara eksplisit kepada `2`. Apabila `version` ditinggalkan/`0` atau `3`, haluan akan diiklankan pada sesi HTTP/3 dan dilangkau dengan amaran jika sesi beralih ke (atau bermula tanpa QUIC pada) HTTP/2 WARP.
+
+#### warp
+
+Mod keserasian Cloudflare WARP MASQUE (`cf-connect-ip` melalui HTTP/3 atau HTTP/2).
+
+Apabila `warp.enabled` bernilai `true`:
+
+- `address` dan `warp.private_key` diperlukan. `warp.peer_public_key` diperlukan melainkan `tls.insecure` bernilai `true` atau `tls.certificate_public_key_sha256` / `tls.certificate_sha256` dikonfigurasikan.
+- Hanya `version` `0` (ditinggalkan, lalai kepada `3`), `3`, dan `2` disokong; WARP tidak sesekali beralih ke HTTP/1 atau HTTP/2 RFC 9484 standard.
+- Apabila `version` ditinggalkan/`0` atau `3` dan `disable_version_fallback` bernilai `false` (lalai), ketidaktersediaan HTTP/3 akan beralih ke HTTP/2 WARP pada titik akhir yang sama (`server`/`server_port` mesti menerima kedua-dua QUIC/UDP dan HTTP/2 WARP/TCP, seperti titik akhir dwi-protokol `.2:443` Cloudflare). Sesi HTTP/2 yang aktif kekal terjalin dan menguar HTTP/3 semula pada penyambungan semula seterusnya selepas tempoh tunda tamat atau apabila rangkaian berubah. Tetapkan `disable_version_fallback` kepada `true` untuk mengunci kepada HTTP/3 sahaja; `version: 2` eksplisit dikunci kepada HTTP/2 WARP sahaja.
+- Dalam binaan tanpa sokongan QUIC (`!with_quic`), meninggalkan `version` (atau menetapkan `0`) secara automatik menggunakan HTTP/2 WARP tanpa mengira `disable_version_fallback`, manakala `version: 3` eksplisit gagal dengan ralat QUIC tidak disertakan.
+- TLS didayakan secara automatik dengan SNI lalai `consumer-masque.cloudflareclient.com` (tindih melalui `tls.server_name`, contohnya `zt-masque.cloudflareclient.com` untuk Zero Trust). Autoriti HTTP lalai ialah `cloudflareaccess.com` (`cloudflareaccess.com:443` untuk HTTP/2) dan laluan HTTP/3 lalai ialah `/`.
+- `username`, `password`, `protocol`, `http2_connect_mode`, `disable_capsule_context_id`, `address_mode`, enjin TLS sistem (`apple` / `windows`), `tls.reality`, `tls.utls` apabila `version` ditinggalkan/`0` atau `3`, serta `advertise_routes` dengan `version: 2` eksplisit tidak disokong.
+
+#### warp.enabled
+
+Dayakan mod keserasian Cloudflare WARP MASQUE.
+
+#### warp.private_key
+
+Kunci peribadi klien ECDSA P-256 yang didaftarkan (DER SEC1/PKCS#8 base64 atau PEM).
+
+Sijil klien tandatangan sendiri sementara dijana atas permintaan dan diputar secara automatik sebelum tamat tempoh. Bercanggah dengan `tls.client_certificate` / `tls.client_key` statik.
+
+#### warp.peer_public_key
+
+Kunci awam titik akhir Cloudflare WARP untuk penyematan kunci awam sijil (PEM `PUBLIC KEY` atau DER PKIX SPKI base64). Bercanggah dengan `tls.certificate` tersuai atau pilihan penyematan sijil lain.
+
+#### Menjana konfigurasi WARP MASQUE
+
+Anda boleh mendaftarkan peranti dan mencetak coretan JSON titik akhir `masque-client` yang sedia digunakan melalui CLI:
+
+```bash
+sing-box generate warp-masque --accept-tos
+```
+
+Untuk HTTP/2 (`--version 2`), titik akhir luaran IPv6 (`--ipv6`), lesen WARP+ (`--license <key>`), atau Cloudflare Zero Trust (`--jwt <token>`, saling eksklusif dengan `--license`):
+
+```bash
+sing-box generate warp-masque --version 2 --accept-tos
+sing-box generate warp-masque --license <warp-plus-license> --accept-tos
+sing-box generate warp-masque --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+Secara lalai pendaftaran adalah tanpa keadaan. Hantar `--account-file <path>` (disimpan dengan keizinan `0600` pada Unix dan DACL terlindung pemilik sahaja pada Windows) untuk mengekalkan `device_id`, `token` pengurusan, dan kunci peribadi klien supaya anda boleh menggunakan semula peranti kemudian tanpa mencipta pendaftaran baharu:
+
+```bash
+# Daftar dan simpan kelayakan
+sing-box generate warp-masque --account-file warp.json --accept-tos
+
+# Guna semula akaun yang disimpan untuk bertukar ke HTTP/2, IPv6, mengikat/menukar lesen WARP+, atau menamakan semula
+sing-box generate warp-masque --account-file warp.json --version 2
+sing-box generate warp-masque --account-file warp.json --ipv6
+sing-box generate warp-masque --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Putar kunci peranti (atau tukar fail akaun WireGuard sedia ada ke MASQUE)
+sing-box generate warp-masque --account-file warp.json --re-enroll
+
+# Nyahdaftar peranti di Cloudflare dan padam fail akaun setempat
+sing-box generate warp-masque --account-file warp.json --delete
+```
+
+`stdout` mencetak konfigurasi titik akhir yang mengandungi kunci peribadi klien; `--account-file` pilihan turut menyimpan token pembawa pengurusan Cloudflare—simpan kedua-duanya secara sulit. Jika pendaftaran baharu gagal semasa pendaftaran MASQUE selepas peranti awal dicipta, fail akaun yang disimpan mengekalkan titik semak WireGuard awal yang sah dan boleh dilengkapkan dengan `sing-box generate warp-masque --account-file <path> --re-enroll`.
+
+Konfigurasi `--version 3` yang dijana mengeluarkan `"version": 3` secara eksplisit serta titik akhir HTTP/3 API pendaftaran (lazimnya `.1`). Untuk mendayakan fallback HTTP/3 → HTTP/2 pada titik akhir yang sama, tetapkan `server` dan `server_port` kepada titik akhir yang menyokong kedua-dua QUIC/UDP dan HTTP/2 WARP/TCP (contohnya `162.159.198.2` / `443` untuk Consumer atau `162.159.197.2` / `443` untuk Zero Trust, yang dicetak pada `stderr`); untuk turut membenarkan binaan tanpa sokongan QUIC berjalan pada HTTP/2 WARP, tinggalkan `version` atau tetapkannya kepada `0`.
+
+#### tcp_congestion_control
+
+Memilih pengawal kesesakan bagi penghantar setempat dalam tindanan TCP Go dalaman titik akhir ini.
+
+Nilai tersedia: `reno`, `cubic`, `bbr`. Mengabaikan medan ini akan menggunakan lalai, iaitu BBR (dalam fork ini). Nilai kosong dan `none` tidak disokong.
+
+Hanya menjejaskan sambungan TCP yang ditamatkan atau dimulakan oleh tindanan TCP Go dalaman titik akhir ini. Ia tidak menjejaskan TCP kernel, TCP yang dimajukan pada L3, UDP, atau QUIC dalaman. Rakan setara boleh memilih algoritma yang berbeza; contohnya, konfigurasikan medan ini pada pelayan untuk mengawal data muat turun TCP yang dihantar oleh tindanan dalamannya kepada klien.
+
+Dibenarkan sama ada dengan `system: false` atau `system: true`, tetapi hanya terpakai pada sambungan yang dikendalikan oleh tindanan TCP Go dalaman. Mendayakan antara muka sistem tidak menyebabkan tetapan ini menjejaskan TCP kernel.
+
+Terpakai pada HTTP/1, HTTP/2, dan HTTP/3, termasuk selepas fallback versi. Tidak memerlukan binaan dengan sokongan QUIC. Medan ini bebas daripada `h3_congestion_control`, yang mengawal kesesakan HTTP/3 luaran, dan boleh digabungkan dengan nilai `none` bagi medan tersebut.
+
+Menukar algoritma tidak menjamin daya pemprosesan yang lebih tinggi; uji pada laluan rangkaian sebenar.
+
 #### system
 
 Gunakan antara muka sistem.
 
 Memerlukan keistimewaan dan tidak boleh bercanggah dengan antara muka sistem sedia ada.
+
+#### gso
+
+<Callout type="info">
+
+Hanya disokong pada Linux.
+
+</Callout>
+
+Cuba dayakan pemunggahan segmentasi generik untuk antara muka sistem.
+
+Didayakan secara lalai apabila `system` bernilai `true`. Tetapkan kepada `false` untuk melumpuhkannya.
+
+Pilihan ini tidak memberi kesan apabila `system` bernilai `false`.
+
+#### inner_domain_resolver
+
+Tetapkan penyelesai DNS yang digunakan untuk nama domain destinasi apabila titik akhir ini dipilih sebagai keluar. Terpakai pada TCP dan UDP.
+
+Ia juga digunakan untuk menyelesaikan destinasi domain yang belum diselesaikan apabila titik akhir ini dipilih untuk pemajuan L3.
+
+Pilihan ini menggunakan format yang sama seperti [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Apabila tidak ditetapkan, peraturan penghalaan DNS sedia ada dan DNS lalai akan digunakan. Destinasi IP tidak memerlukan penyelesaian domain.
+
+Pilihan ini tidak menjejaskan penyelesaian alamat pelayan MASQUE, yang terus menggunakan `domain_resolver` daripada medan dail.
 
 #### name
 
@@ -173,3 +339,11 @@ Lihat [Medan UDP NAT](/configuration/shared/udp-nat/) untuk butiran.
 ### Medan Dail [#dial-fields]
 
 Lihat [Medan Dail](/configuration/shared/dial/) untuk butiran.
+
+## Penghalaan (`preferred_by`)
+
+Apabila dirujuk oleh peraturan penghalaan [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Memadankan haluan yang diiklankan oleh pelayan hanya apabila klien telah dikonfigurasikan dan bersedia (mengembalikan tiada padanan sebelum persediaan sambungan atau semasa digantung).
+- Mematuhi sekatan protokol pada julat haluan yang diiklankan bagi TCP, UDP, dan ICMP (trafik kawalan ICMP memadankan haluan bersekatan protokol; permintaan dengan rangkaian yang tidak diketahui atau tidak dinyatakan hanya memadankan haluan protokol kad bebas).
+- Tidak memadankan nama domain.

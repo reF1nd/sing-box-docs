@@ -100,6 +100,7 @@ title: रूट नियम
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: रूट नियम
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: रूट नियम
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ title: रूट नियम
 #### domain_regex
 
 रेग्युलर एक्सप्रेशन वापरून डोमेन जुळवा.
+
+#### domain_match_strategy
+
+या नियमातील डोमेन अटींद्वारे (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` आणि `preferred_by` डोमेन मॅचिंग) कोणते होस्टनेम मॅच करायचे हे निवडतो. लॉजिकल नियम त्यांची रणनीती अशा चाइल्ड नियमांना देतात जे स्वतःची रणनीती निर्दिष्ट करत नाहीत.
+
+उपलब्ध मूल्ये:
+
+- `as_is` (डीफॉल्ट): [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (किंवा पॅरेंट लॉजिकल नियमाची रणनीती) वारशाने घ्या.
+- `prefer_sniffhost`: स्निफ केलेल्या होस्टनेमला प्राधान्य द्या, उपलब्ध नसल्यास मूळ गंतव्य डोमेन वापरा.
+- `prefer_fqdn`: मूळ गंतव्य डोमेनला प्राधान्य द्या, उपलब्ध नसल्यास स्निफ केलेले होस्टनेम वापरा.
+- `fqdn_only`: फक्त मूळ गंतव्य डोमेन मॅच करा.
+- `sniffhost_only`: फक्त स्निफ केलेले होस्टनेम मॅच करा.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Clash मोड जुळवा.
 
 <Callout type="info">
 
-फक्त Android आणि Apple प्लॅटफॉर्मवरील ग्राफिकल क्लायंटमध्ये समर्थित.
+फक्त Android आणि Apple प्लॅटफॉर्मवरील ग्राफिकल क्लायंट्समध्ये आणि Android कोअरमध्ये समर्थित.
 
 </Callout>
 

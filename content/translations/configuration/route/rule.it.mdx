@@ -100,6 +100,7 @@ title: Regola di instradamento
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Regola di instradamento
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Regola di instradamento
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ Corrisponde al dominio tramite parola chiave.
 #### domain_regex
 
 Corrisponde al dominio tramite espressione regolare.
+
+#### domain_match_strategy
+
+Seleziona quale nome host viene confrontato dalle condizioni di dominio (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex` e corrispondenza di dominio `preferred_by`) in questa regola. Le regole logiche trasmettono la loro strategia alle regole figlie che non ne specificano una.
+
+Valori disponibili:
+
+- `as_is` (predefinito): eredita [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (o la strategia della regola logica padre).
+- `prefer_sniffhost`: preferisce il nome host rilevato tramite sniffing, eseguendo il fallback al dominio di destinazione originale.
+- `prefer_fqdn`: preferisce il dominio di destinazione originale, eseguendo il fallback al nome host rilevato tramite sniffing.
+- `fqdn_only`: confronta solo il dominio di destinazione originale.
+- `sniffhost_only`: confronta solo il nome host rilevato tramite sniffing.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Corrisponde alla modalità Clash.
 
 <Callout type="info">
 
-Supportato solo nei client grafici su Android e piattaforme Apple.
+Supportato solo nei client grafici su piattaforme Android e Apple e nel core Android.
 
 </Callout>
 

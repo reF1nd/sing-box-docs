@@ -18,8 +18,10 @@ Odchádzajúce spojenie `http` je klient proxy HTTP CONNECT.
   "path": "",
   "headers": {},
   "version": 0,
+  // "h3_congestion_control": "bbr",
   "disable_version_fallback": false,
   "connection_rotation_interval": "",
+  "udp_fast_open": false,
   "tls": {},
 
   ... // Polia HTTP2 / Polia QUIC
@@ -77,11 +79,33 @@ Pri `3` sa [polia HTTP2](#http2-fields) nahrádzajú [poľami QUIC](#quic-fields
 
 Vypne automatický prechod na nižšiu verziu HTTP.
 
+#### h3_congestion_control
+
+Vyberie lokálny algoritmus riadenia preťaženia odosielateľa pre pripojenia HTTP/3. Vzťahuje sa iba na HTTP/3.
+
+Dostupné hodnoty: `new_reno`, `cubic`, `bbr`. Proxy servery HTTP pri spustení odmietnu `none`.
+
+Vynechanie poľa predvolene nastaví BBR na klientovi aj na serveri (v tomto forku). BBR používa profil Standard; parametre profilu a šírky pásma nie sú sprístupnené. Nastavenie ovplyvňuje iba lokálne odosielanie, takže oba uzly môžu zvoliť odlišné algoritmy.
+
+Ak je toto pole nakonfigurované, `version` musí byť explicitne `3`. Zostavenia bez podpory QUIC toto nastavenie odmietnu.
+
+Toto pole nemení správanie prepnutia na nižšiu verziu. Prepnutie klienta zostáva riadené poľom `disable_version_fallback`; po prepnutí na HTTP/1 alebo HTTP/2 toto nastavenie nemá žiadny účinok.
+
 #### connection_rotation_interval
 
 <Callout type="info" title="Od sing-box 1.15.0" />
 
 Rotáciu spojení HTTP/2 a HTTP/3 popisuje [Klient HTTP](/configuration/shared/http-client/#connection_rotation_interval).
+
+#### udp_fast_open
+
+Odosiela pakety UDP cez `connect-udp` bez čakania na odpoveď proxy servera. Predvolene vypnuté.
+
+Tunel je pripravený hneď po odoslaní požiadavky; odpoveď sa overuje asynchrónne na pozadí v rámci časového limitu nadviazania spojenia (handshake). Odmietnutá požiadavka alebo požiadavka po vypršaní časového limitu (napríklad `407` alebo `405`) zatvorí prúd a pri následnom čítaní alebo zápise sa nahlási ako chyba pripojenia namiesto chyby vytáčania. Prepnutie na nižšiu verziu nie je ovplyvnené.
+
+Pri HTTP/3 klient stále čaká na rámec SETTINGS servera, aby vedel, či je možné použiť datagramy QUIC. Skoré datagramy QUIC môžu byť zahodené servermi, ktoré neukladajú do vyrovnávacej pamäte datagramy pre prúdy požiadaviek, ktoré ešte neprijali.
+
+Ovplyvnené je iba `connect-udp`; TCP `CONNECT` vždy čaká na odpoveď.
 
 #### tls
 

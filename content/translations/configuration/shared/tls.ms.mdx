@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ Nilai:
 Medan yang disokong:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ Medan yang disokong:
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 Medan yang tidak disokong:
@@ -277,9 +282,21 @@ Jangan hantar nama pelayan dalam ClientHello.
 
 #### server_name
 
-Digunakan untuk mengesahkan nama hos pada sijil yang dikembalikan melainkan `insecure` diberikan.
+Digunakan untuk mengesahkan nama hos pada sijil yang dikembalikan melainkan `certificate_server_name` atau `insecure` diberikan.
 
 Ia juga disertakan dalam jabat tangan klien untuk menyokong pengehosan maya melainkan ia ialah alamat IP.
+
+#### certificate_server_name
+
+<Callout type="info" title="Sejak sing-box 1.14.0" />
+
+**Klien sahaja**
+
+Menindih nama pelayan yang digunakan untuk mengesahkan nama hos pada sijil yang dikembalikan.
+
+Berbeza dengan `server_name`, pilihan ini tidak menjejaskan nama pelayan yang disertakan dalam ClientHello (SNI).
+
+Jika kosong, `server_name` digunakan untuk pengesahan nama hos sijil.
 
 #### insecure
 
@@ -364,6 +381,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # Untuk sijil daripada pelayan jauh
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**Klien sahaja**
+
+Cap jari SHA-256 tunggal bagi keseluruhan sijil berkod DER, dalam format perenambelasan.
+Huruf besar, huruf kecil, pemisah titik bertindih dan ruang kosong di sekeliling diterima.
+
+Sijil daun yang sepadan diterima tanpa menyemak nama hos, tempoh sah atau rantaian kepercayaan sistemnya.
+Sijil CA yang sepadan dalam rantaian digunakan sebagai sauh kepercayaan; rantaian, nama hos, tempoh sah dan penggunaan pengesahan pelayan sijil daun akan disahkan selepas itu.
+CA yang disematkan mesti muncul dalam rantaian yang diperoleh oleh enjin; enjin sistem mungkin menyediakan rantaian yang dibina oleh sistem pengendalian.
+
+Saling eksklusif dengan `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` dan `reality` yang didayakan; mengkonfigurasikannya bersama akan menghasilkan ralat.
+Boleh digabungkan dengan `insecure: true`, yang tidak memintas pengesahan pin.
+Disokong oleh Go TLS, uTLS, TLS Apple/Windows dan enjin HTTP Apple.
+Go TLS dan uTLS turut membenarkan `disable_sni`; pin CA masih mengesahkan nama hos sasaran.
+
+Jana cap jari dengan:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

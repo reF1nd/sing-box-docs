@@ -30,7 +30,8 @@ title: Bridge
   "interface": "",
   "bridge_name": "",
   "iproute2_table_index": 0,
-  "iproute2_rule_index": 0
+  "iproute2_rule_index": 0,
+  "domain_resolver": ""
 }
 ```
 
@@ -71,3 +72,11 @@ Linux iproute2 路由表索引。
 Linux iproute2 規則起始索引。
 
 預設使用 `100`。
+
+#### domain_resolver
+
+設定當此出站被選作 L3 轉發時，用於解析尚未解析之域名目標的域名解析器。
+
+此選項使用與 [domain_resolver](/configuration/shared/dial/#domain_resolver) 相同的格式。
+
+未設定時，將使用預設 DNS。

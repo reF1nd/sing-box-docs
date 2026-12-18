@@ -126,16 +126,19 @@ e [`tls_fragment`](/configuration/route/rule_action/#tls_fragment).
 - No HTTP/2, copie o valor de `stream_receive_window` para `connection_receive_window` e, em seguida, reduza `stream_receive_window` para metade.
 - No QUIC, mude o nome de `quic_session_receive_window` para `connection_receive_window`.
 
-### Migrar os IPs permitidos do WireGuard [#migrate-wireguard-allowed-ips]
+### IPs permitidos do WireGuard e seleção de pares [#migrate-wireguard-allowed-ips]
 
-Desde o sing-box 1.15.0, os pares do WireGuard são selecionados com a
-opção de etiqueta [peer](/configuration/endpoint/wireguard/#peer) em vez de `allowed_ips`.
+No sing-box 1.15.0 upstream, os pares WireGuard mudam para a opção de etiqueta
+[peer](/configuration/endpoint/wireguard/#peer) e tornam `allowed_ips` obsoleto.
+No fork reF1nd, **`peers[].allowed_ips` é mantido permanentemente sem aviso de obsolescência** e pode ser combinado com `peers[].tag` no mesmo ponto final:
 
-Remova `allowed_ips` dos pares. Para utilizar pares que não o primeiro,
-defina `tag` nos mesmos e especifique a opção de etiqueta `peer`.
+- As configurações explícitas existentes com vários pares e `allowed_ips` continuam a funcionar sem migração.
+- Omitir `allowed_ips` em todos os pares corresponde ao comportamento do sing-box 1.15.0 upstream (o primeiro par recebe `0.0.0.0/0` e `::/0`; os outros pares são selecionados através de `tag`).
+- Para redes L3 `system: true` com vários pares (em que vários pares acedem a serviços vinculados ao endereço da interface WireGuard preservando o IP de origem real do túnel), mantenha `allowed_ips` explícitos nesses pares — migrar para o modo de etiqueta upstream com todos omitidos encaminha os pares que não são o primeiro através de pilhas de pares em espaço de utilizador em vez da interface do sistema.
+- Pode adicionar `tag` diretamente a pares com `allowed_ips` (cuja pilha de pares em espaço de utilizador é apenas de saída) e/ou adicionar pares de saída puros selecionados apenas por etiqueta que omitem `allowed_ips` no mesmo ponto final.
 
-<Tabs items={["Obsoleto", "Migrado"]}>
-<Tab value="Obsoleto">
+<Tabs items={["Rotas explícitas", "Seleção compatível com upstream", "Encaminhamento misto"]}>
+<Tab value="Rotas explícitas">
 
 ```json
 {
@@ -143,14 +146,16 @@ defina `tag` nos mesmos e especifique a opção de etiqueta `peer`.
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -158,7 +163,7 @@ defina `tag` nos mesmos e especifique a opção de etiqueta `peer`.
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -167,7 +172,7 @@ defina `tag` nos mesmos e especifique a opção de etiqueta `peer`.
 ```
 
 </Tab>
-<Tab value="Migrado">
+<Tab value="Seleção compatível com upstream">
 
 ```json
 {
@@ -197,6 +202,60 @@ defina `tag` nos mesmos e especifique a opção de etiqueta `peer`.
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="Encaminhamento misto">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

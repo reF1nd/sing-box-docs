@@ -4,7 +4,15 @@ title: Clash API
 
 <Callout type="info" title="تغییرات در sing-box 1.15.0">
 
+- ➕ [external_ui_update_interval](#external_ui_update_interval)
 - ⚠️ [external_ui_download_detour](#external_ui_download_detour)
+
+</Callout>
+
+<Callout type="info" title="تغییرات در sing-box 1.14.0">
+
+- ➕ [external_ui_http_client](#external_ui_http_client)
+- ⏳ [external_ui_download_detour](#external_ui_download_detour)
 
 </Callout>
 
@@ -35,7 +43,8 @@ title: Clash API
   "external_controller": "127.0.0.1:9090",
   "external_ui": "",
   "external_ui_download_url": "",
-  "external_ui_download_detour": "", // یا {}
+  "external_ui_http_client": "", // یا {}
+  "external_ui_update_interval": "",
   "secret": "",
   "default_mode": "",
   "access_control_allow_origin": [],
@@ -43,6 +52,7 @@ title: Clash API
 
   // منسوخ‌شده
 
+  "external_ui_download_detour": "", // یا {}
   "store_mode": false,
   "store_selected": false,
   "store_fakeip": false,
@@ -70,9 +80,10 @@ title: Clash API
 
 ```json
 {
-  "external_controller": "0.0.0.0:9090",
-  "external_ui": "dashboard"
-  // "external_ui_download_detour": "direct"
+  "external_controller": "127.0.0.1:9090",
+  "external_ui": "dashboard",
+  "external_ui_http_client": "my-http-client",
+  "secret": "replace-with-a-long-secret"
 }
 ```
 
@@ -82,6 +93,14 @@ title: Clash API
 <Callout type="info">
 
 وقتی محتوا فقط یک آیتم است، می‌توانید نشانهٔ آرایهٔ JSON یعنی [] را حذف کنید
+
+</Callout>
+
+<Callout type="info" title="API مشاهده‌پذیری">
+
+هنگامی که [مشاهده‌پذیری آزمایشی](/configuration/experimental/observability/) فعال باشد،
+API اختصاصی HTTP آن در `/observability/v1` روی این کنترلر سوار می‌شود و با
+همان `secret` محافظت می‌شود.
 
 </Callout>
 
@@ -103,7 +122,34 @@ URL دانلود فایل ZIP رابط کاربری خارجی؛ اگر پوشه
 
 اگر خالی باشد، از `https://github.com/MetaCubeX/Yacd-meta/archive/gh-pages.zip` استفاده می‌شود.
 
+#### external_ui_http_client
+
+<Callout type="info" title="از sing-box 1.14.0" />
+
+کلاینت HTTP برای دانلود رابط کاربری خارجی (external UI).
+
+برای جزئیات، [فیلدهای کلاینت HTTP](/configuration/shared/http-client/) را ببینید.
+
+در صورت خالی بودن، از کلاینت HTTP پیش‌فرض استفاده می‌شود: کلاینت انتخاب‌شده توسط
+[`route.default_http_client`](/configuration/route/#default_http_client)، یا در صورت مشخص نبودن تگ پیش‌فرض، اولین مورد سطح بالای `http_clients`.
+
+هنگامی که دانلود رابط کاربری خارجی فعال است، پیکربندی کلاینت هنگام راه‌اندازی اعتبارسنجی می‌شود، حتی اگر فایل‌های رابط کاربری از قبل وجود داشته باشند.
+این فیلد نمی‌تواند با `external_ui_download_detour` ترکیب شود.
+
+<Callout type="error" title="پیش‌فرض ضمنی منسوخ‌شده در sing-box 1.14.0">
+
+اگر نه کلاینت و نه detour دانلود قدیمی پیکربندی نشده باشد، دانلودها به کلاینت HTTP ضمنی با استفاده از خروجی پیش‌فرض متوسل می‌شوند.
+این رفتار بازگشتی در sing-box 1.14.0 منسوخ شده است و در sing-box 1.16.0 حذف خواهد شد. `http_clients` را تعریف کنید یا این فیلد را به‌صراحت پیکربندی نمایید.
+
+</Callout>
+
 #### external_ui_download_detour
+
+<Callout type="error" title="منسوخ‌شده در sing-box 1.14.0">
+
+`external_ui_download_detour` در sing-box 1.14.0 منسوخ شده است و در sing-box 1.16.0 حذف خواهد شد؛ به‌جای آن از `external_ui_http_client` استفاده کنید.
+
+</Callout>
 
 <Callout type="info" title="تغییرات در sing-box 1.15.0">
 
@@ -113,7 +159,15 @@ URL دانلود فایل ZIP رابط کاربری خارجی؛ اگر پوشه
 
 tag خروجی برای دانلود رابط کاربری خارجی.
 
-اگر خالی باشد، از خروجی پیش‌فرض استفاده می‌شود.
+#### external_ui_update_interval
+
+<Callout type="info" title="از sing-box 1.15.0" />
+
+بازه به‌روزرسانی برای رابط کاربری خارجی (external UI). به‌صورت پیش‌فرض غیرفعال است (برای غیرفعال کردن به‌روزرسانی‌های خودکار، این فیلد را حذف کنید یا روی `0` / `0s` قرار دهید).
+
+حداقل بازه یک ساعت است.
+
+هنگامی که `cache_file.enabled` فعال است، تغییر `external_ui_download_url` باعث دانلود مجدد رابط کاربری خارجی می‌شود.
 
 #### secret
 

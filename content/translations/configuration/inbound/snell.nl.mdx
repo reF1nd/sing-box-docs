@@ -15,6 +15,7 @@ title: Snell
 
   "version": 5,
   "psk": "password",
+  "multi_user_authentication": "userkey",
   "users": [
     {
       "name": "sekai",
@@ -35,7 +36,7 @@ title: Snell
   ... // Luistervelden
 
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "users": [
     {
       "name": "sekai",
@@ -56,30 +57,35 @@ Zie [Luistervelden](/configuration/shared/listen/) voor meer informatie.
 
 **Vereist**
 
-De versie van het Snell-protocol, een van `5` `6`.
+De Snell-protocolversie, een van `5` `6`.
 
-Versie `5` ondersteunt HTTP-obfuscatie (`obfs_mode`). Versie `6` vervangt dit
-door traffic shaping (`mode`) en vereist een `psk` van 12 tot 255 bytes.
+Versie `5` ondersteunt HTTP-obfuscatie en QUIC Proxy Mode. Versie `6` vervangt
+obfuscatie door traffic shaping en vereist PSK's van 12 tot 255 bytes.
 
-<Callout type="info">
-
-Omdat we de QUIC-proxymodus van Snell v5 bewust niet ondersteunen, is het v5-wireprotocol
-in feite identiek aan v4. Er is daarom geen aparte v4-server of v5-client.
-
-</Callout>
+Voor Surge-compatibiliteit luistert een inkomende listener van versie `6` ook op UDP op de Snell-poort
+en accepteert hij het verouderde v5 QUIC Proxy-wireformat. Standaard v6 UDP-verkeer
+blijft UDP over TCP gebruiken.
 
 #### psk
 
-**Vereist**
-
-De vooraf gedeelde sleutel.
+Vereist in de modus voor één gebruiker en de `userkey`-modus voor meerdere gebruikers. Moet worden weggelaten in
+de `psk`-modus voor meerdere gebruikers.
 
 #### users
 
 Snell-gebruikers.
 
-Indien ingesteld, draait de server in de modus voor meerdere gebruikers: elk item heeft een `name` (optioneel, gebruikt in
-logboeken) en een `userkey` (de sleutel van de gebruiker).
+Met `multi_user_authentication: userkey` moet elke gebruiker `userkey` bevatten en
+mag deze geen `psk` bevatten. Met `multi_user_authentication: psk` moet elke gebruiker
+een eigen `psk` bevatten en mag deze geen `userkey` bevatten.
+
+#### multi_user_authentication
+
+Authenticatiemodus voor meerdere gebruikers, een van `userkey` of `psk`. Standaard
+`userkey`. Deze optie is alleen geldig wanneer `users` is geconfigureerd.
+
+De `psk`-modus ondersteunt v5 en v6 `default` / `unshaped`. Deze wordt geweigerd voor v6
+`unsafe-raw`, waar het protocol de PSK niet cryptografisch gebruikt.
 
 #### obfs_mode
 
@@ -88,6 +94,8 @@ logboeken) en een `userkey` (de sleutel van de gebruiker).
 HTTP-obfuscatiemodus, een van `none` `http`.
 
 Standaard wordt `none` gebruikt.
+
+TLS simple-obfs wordt bewust niet ondersteund. Gebruik een inkomende [ShadowTLS](/configuration/inbound/shadowtls/)-listener vóór Snell wanneer TLS-camouflage vereist is.
 
 #### mode
 

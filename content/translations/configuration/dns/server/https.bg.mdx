@@ -16,6 +16,7 @@ title: DNS over HTTPS (DoH)
         "server_port": 443,
         
         "path": "",
+        "method": "",
         "headers": {},
         
         "tls": {},
@@ -55,6 +56,14 @@ title: DNS over HTTPS (DoH)
 Пътят на DNS сървъра.
 
 По подразбиране се използва `/dns-query`.
+
+#### method
+
+HTTP методът на DNS сървъра.
+
+Поддържат се само `GET` и `POST`.
+
+По подразбиране се използва `POST`.
 
 #### headers
 

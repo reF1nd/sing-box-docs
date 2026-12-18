@@ -4,6 +4,7 @@ title: Tun
 
 <Callout type="info" title="sing-box 1.15.0 sürümündeki değişiklikler">
 
+- ➕ [auto_redirect_disable_mark_mode](#auto_redirect_disable_mark_mode)
 - ➕ [multi_queue](#multi_queue)
 - ⏳ [stack](#stack)
 
@@ -114,6 +115,7 @@ Yalnızca Linux, Windows ve macOS’te desteklenir.
   "iproute2_table_index": 2022,
   "iproute2_rule_index": 9000,
   "auto_redirect": true,
+  "auto_redirect_disable_mark_mode": false,
   "auto_redirect_input_mark": "0x2023",
   "auto_redirect_output_mark": "0x2024",
   "auto_redirect_reset_mark": "0x2025",
@@ -378,6 +380,20 @@ Linux’ta `auto_redirect` her zaman önerilir; daha iyi yönlendirme, daha yük
 `auto_redirect` ayrıca OpenWrt fw4 tablosuna uyumluluk kurallarını otomatik olarak ekler; yani yönlendiricilerde ek yapılandırma olmadan çalışır.
 
 `route.default_mark` ve `[dialOptions].routing_mark` ile çakışır.
+
+#### auto_redirect_disable_mark_mode
+
+<Callout type="info" title="sing-box 1.15.0 sürümünden itibaren" />
+
+<Callout type="info">
+
+Yalnızca `auto_route` ve `auto_redirect` etkinleştirilmiş Linux sistemlerinde desteklenir.
+
+</Callout>
+
+`auto_redirect` için bağlantı işareti (connection mark) tabanlı yönlendirmeyi devre dışı bırakır.
+
+`route_address_set` ve `route_exclude_address_set` ile çakışır.
 
 #### auto_redirect_input_mark
 

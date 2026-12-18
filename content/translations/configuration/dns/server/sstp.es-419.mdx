@@ -33,6 +33,8 @@ La etiqueta del [endpoint cliente SSTP](/configuration/endpoint/sstp-client/).
 
 Las consultas DNS se envían a través del endpoint a los servidores DNS anunciados por el servidor SSTP.
 
+Cuando el endpoint referenciado utiliza `on_demand`, las consultas DNS activas despiertan el endpoint y varios servidores DNS `sstp` que hacen referencia al mismo endpoint mantienen la actividad de forma independiente mientras hay consultas en curso.
+
 #### accept_default_resolvers
 
 Usa los servidores DNS de la VPN para las consultas fuera de los dominios de búsqueda anunciados.

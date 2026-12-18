@@ -24,6 +24,12 @@ title: Hovedløs regel
 
 </Callout>
 
+### domain_match_strategy
+
+Standardregler og logiske regler i kildeformat understøtter `domain_match_strategy`. Logiske regler videregiver deres strategi til underregler, der ikke angiver en; ellers gælder standarden på routingniveau.
+
+Det nuværende binære regelsætformat kan ikke bevare en eksplicit strategi. Kompilering af sådanne regler returnerer en fejl; brug kildeformat. På iOS forbliver disse kilderegler i hukommelsen i stedet for at blive konverteret til mmap-lagring.
+
 ### Struktur [#structure]
 
 ```json
@@ -252,7 +258,7 @@ Match Android-pakkenavn vha. regulært udtryk.
 
 <Callout type="info">
 
-Understøttes kun i grafiske klienter på Android og Apple-platforme.
+Understøttes kun i grafiske klienter på Android- og Apple-platforme samt i Android-kernen.
 
 </Callout>
 

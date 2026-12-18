@@ -58,13 +58,16 @@ title: Tailscale
   "listen_port": 0,
   "relay_server_port": 0,
   "relay_server_static_endpoints": [],
+  // "tcp_congestion_control": "bbr",
   "system_interface": false,
   "system_interface_name": "",
+  "system_interface_gso": false,
   "system_interface_mtu": 0,
   "udp_timeout": "5m",
   "ssh_server": false, // atau {}
   "taildrop_directory": "",
   "on_demand": false,
+  "inner_domain_resolver": "", // atau {}
 
   ... // Medan Dail
 }
@@ -204,6 +207,10 @@ Abaikan rantau DERP yang disediakan oleh pelayan penyelarasan.
 
 [Medan Dail](/configuration/shared/dial/) yang digunakan untuk sambungan terus ke nod lain.
 
+`wireguard_dialer.udp_gso` mengawal UDP GSO bagi soket rakan setara terus (dan soket UDP `wireguard_dialer.detour`), bebas daripada Medan Dail peringkat atas.
+
+`wireguard_dialer.detour` bercanggah dengan `listen_port` dan `relay_server_port`.
+
 #### listen_port
 
 <Callout type="info" title="Sejak sing-box 1.14.0" />
@@ -220,6 +227,18 @@ Port untuk mendengar sambungan geganti masuk daripada nod Tailscale lain.
 
 Titik akhir statik untuk diiklankan bagi pelayan geganti.
 
+#### tcp_congestion_control
+
+Memilih pengawal kesesakan bagi penghantar setempat dalam tindanan TCP Go dalaman titik akhir ini.
+
+Nilai tersedia: `reno`, `cubic`, `bbr`. Mengabaikan medan ini akan menggunakan lalai, iaitu BBR (dalam fork ini). Nilai kosong dan `none` tidak disokong.
+
+Hanya menjejaskan sambungan TCP yang ditamatkan atau dimulakan oleh tindanan TCP Go dalaman titik akhir ini. Ia tidak menjejaskan TCP kernel, TCP yang dimajukan pada L3, UDP, atau QUIC dalaman. Rakan setara boleh memilih algoritma yang berbeza. Tetapan ini hanya menjejaskan data yang dihantar oleh titik akhir ini; contohnya, apabila titik akhir ini berfungsi sebagai nod keluar atau penghala subnet, ia mengawal data TCP yang dihantar semula oleh tindanan dalamannya kepada rakan setara tailnet.
+
+Dibenarkan sama ada dengan `system_interface: false` atau `system_interface: true`, tetapi hanya terpakai pada sambungan yang dikendalikan oleh tindanan TCP Go dalaman. Mendayakan antara muka sistem tidak menyebabkan tetapan ini menjejaskan TCP kernel.
+
+Menukar algoritma tidak menjamin daya pemprosesan yang lebih tinggi; uji pada laluan rangkaian sebenar.
+
 #### system_interface
 
 Cipta antara muka TUN sistem untuk Tailscale.
@@ -227,6 +246,22 @@ Cipta antara muka TUN sistem untuk Tailscale.
 #### system_interface_name
 
 Nama antara muka TUN tersuai. Secara lalai, `tailscale` (atau `utun` pada macOS) akan digunakan.
+
+#### system_interface_gso
+
+<Callout type="info">
+
+Hanya disokong pada Linux.
+
+</Callout>
+
+Cuba dayakan pemunggahan segmentasi generik untuk antara muka sistem.
+
+Didayakan secara lalai apabila `system_interface` bernilai `true`. Tetapkan kepada `false` untuk melumpuhkannya.
+
+Pilihan ini tidak memberi kesan apabila `system_interface` bernilai `false`.
+
+Ini mengawal antara muka sistem. Untuk soket UDP yang digunakan bagi menghubungi rakan setara, lihat `wireguard_dialer.udp_gso` ([Medan Dail](/configuration/shared/dial/#udp_gso)).
 
 #### system_interface_mtu
 
@@ -298,11 +333,25 @@ Laluan relatif diselesaikan berbanding direktori kerja, seperti [state_directory
 
 Benarkan titik akhir diputuskan sambungannya apabila perlu.
 
+Sambungan keluar yang aktif (termasuk keluar pilihan tag `exit_node` terbitan), kuiri yang sedang berjalan daripada [pelayan DNS Tailscale](/configuration/dns/server/tailscale/) yang merujuk titik akhir ini, serta permintaan yang sedang berjalan daripada [pembekal sijil Tailscale](/configuration/shared/certificate-provider/tailscale/) mengekalkan status aktif atas permintaan dan menangguhkan penggantungan sehingga melahu. `ssh_server` dan `taildrop_directory` tidak memegang pajakan kekal semasa melahu.
+
+#### inner_domain_resolver
+
+Tetapkan penyelesai DNS yang digunakan untuk menyelesaikan nama domain destinasi bagi sambungan yang melalui terowong Tailscale.
+
+Ia juga digunakan untuk menyelesaikan destinasi domain yang belum diselesaikan apabila titik akhir ini dipilih untuk pemajuan L3.
+
+Pilihan ini menggunakan format yang sama seperti [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Apabila tidak ditetapkan, peraturan penghalaan DNS sedia ada dan DNS lalai akan digunakan.
+
+Pilihan ini tidak menjejaskan penyelesaian alamat satah kawalan, yang terus menggunakan `domain_resolver` daripada medan dail.
+
 ### Medan Dail [#dial-fields]
 
 <Callout type="info">
 
-Medan Dail dalam titik akhir Tailscale hanya mengawal cara ia menyambung ke satah kawalan dan tiada kaitan dengan sambungan sebenar.
+Medan Dail dalam titik akhir Tailscale hanya mengawal cara ia bersambung ke satah kawalan dan tidak berkaitan dengan sambungan sebenar. Sambungan UDP rakan setara terus (termasuk `udp_gso`) dikonfigurasikan melalui [wireguard_dialer](#wireguard_dialer).
 
 </Callout>
 

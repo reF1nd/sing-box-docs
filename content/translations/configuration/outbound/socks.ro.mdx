@@ -17,7 +17,8 @@ Ieșirea `socks` este un client socks4/socks4a/socks5.
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // sau {}
 
   ... // Câmpuri de conectare
 }
@@ -64,6 +65,20 @@ Ambele sunt activate implicit.
 Setările protocolului UDP over TCP.
 
 Consultați [UDP Over TCP](/configuration/shared/udp-over-tcp/) pentru detalii.
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+Efectiv doar când `version` este `4`. SOCKS4 nu acceptă transmiterea numelor de domeniu, astfel încât domeniul trebuie rezolvat local înainte de conectare.
+
+</Callout>
+
+Setează rezolverul de domenii pentru rezolvarea numelor de domeniu ale conexiunilor redirecționate prin SOCKS4.
+
+Această opțiune utilizează același format ca [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Când nu este setată, se utilizează DNS-ul implicit.
 
 ### Câmpuri de conectare [#dial-fields]
 

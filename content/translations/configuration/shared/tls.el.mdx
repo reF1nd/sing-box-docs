@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ title: TLS
 Υποστηριζόμενα πεδία:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ title: TLS
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 Μη υποστηριζόμενα πεδία:
@@ -277,9 +282,21 @@ title: TLS
 
 #### server_name
 
-Χρησιμοποιείται για την επαλήθευση του ονόματος κεντρικού υπολογιστή στα επιστρεφόμενα πιστοποιητικά, εκτός αν έχει δοθεί `insecure`.
+Χρησιμοποιείται για την επαλήθευση του ονόματος κεντρικού υπολογιστή στα επιστρεφόμενα πιστοποιητικά, εκτός εάν δοθεί `certificate_server_name` ή `insecure`.
 
 Περιλαμβάνεται επίσης στη χειραψία του προγράμματος-πελάτη για υποστήριξη εικονικής φιλοξενίας (virtual hosting), εκτός αν είναι διεύθυνση IP.
+
+#### certificate_server_name
+
+<Callout type="info" title="Από το sing-box 1.14.0" />
+
+**Μόνο για πρόγραμμα-πελάτη**
+
+Παρακάμπτει το όνομα διακομιστή που χρησιμοποιείται για την επαλήθευση του ονόματος κεντρικού υπολογιστή στα επιστρεφόμενα πιστοποιητικά.
+
+Σε αντίθεση με το `server_name`, αυτή η επιλογή δεν επηρεάζει το όνομα διακομιστή που περιλαμβάνεται στο ClientHello (SNI).
+
+Εάν είναι κενό, χρησιμοποιείται το `server_name` για την επαλήθευση του ονόματος κεντρικού υπολογιστή του πιστοποιητικού.
 
 #### insecure
 
@@ -362,6 +379,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # Για πιστοποιητικό από απομακρυσμένο διακομιστή
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**Μόνο για πρόγραμμα-πελάτη**
+
+Ένα μεμονωμένο αποτύπωμα SHA-256 ολόκληρου του κωδικοποιημένου σε DER πιστοποιητικού, σε δεκαεξαδική μορφή.
+Γίνονται αποδεκτά κεφαλαία, πεζά, διαχωριστικά άνω-κάτω τελείας και κενά στην αρχή ή στο τέλος.
+
+Ένα πιστοποιητικό φύλλου (leaf) που ταιριάζει γίνεται αποδεκτό χωρίς έλεγχο του ονόματος κεντρικού υπολογιστή, της περιόδου ισχύος ή της αλυσίδας εμπιστοσύνης συστήματος.
+Ένα πιστοποιητικό CA που ταιριάζει στην αλυσίδα χρησιμοποιείται ως άγκυρα εμπιστοσύνης (trust anchor)· στη συνέχεια επαληθεύονται η αλυσίδα, το όνομα κεντρικού υπολογιστή, η περίοδος ισχύος και η χρήση ελέγχου ταυτότητας διακομιστή (server-auth) του φύλλου.
+Η καρφιτσωμένη CA πρέπει να εμφανίζεται στην αλυσίδα που λαμβάνει η μηχανή· οι μηχανές συστήματος ενδέχεται να παρέχουν μια αλυσίδα που έχει δημιουργηθεί από το λειτουργικό σύστημα.
+
+Αμοιβαία αποκλειόμενο με τα `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` και ενεργοποιημένο `reality`· η ταυτόχρονη ρύθμισή τους αποτελεί σφάλμα.
+Μπορεί να συνδυαστεί με `insecure: true`, το οποίο δεν παρακάμπτει την επαλήθευση καρφιτσώματος (pin).
+Υποστηρίζεται από Go TLS, uTLS, Apple/Windows TLS και τη μηχανή HTTP της Apple.
+Τα Go TLS και uTLS επιτρέπουν επίσης το `disable_sni`· τα καρφιτσώματα CA εξακολουθούν να επαληθεύουν το όνομα κεντρικού υπολογιστή προορισμού.
+
+Δημιουργήστε το αποτύπωμα με:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

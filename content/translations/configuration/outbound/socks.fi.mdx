@@ -17,7 +17,8 @@ title: SOCKS
   "username": "sekai",
   "password": "admin",
   "network": "udp",
-  "udp_over_tcp": false | {},
+  "udp_over_tcp": false,
+  "inner_domain_resolver": "", // tai {}
 
   ... // Dial-kentät
 }
@@ -64,6 +65,20 @@ Molemmat ovat oletuksena käytössä.
 UDP over TCP -protokollan asetukset.
 
 Katso lisätietoja kohdasta [UDP Over TCP](/configuration/shared/udp-over-tcp/).
+
+#### inner_domain_resolver
+
+<Callout type="info">
+
+Vaikuttaa vain, kun `version` on `4`. SOCKS4 ei tue verkkotunnusten välittämistä, joten verkkotunnus on selvitettävä paikallisesti ennen yhdistämistä.
+
+</Callout>
+
+Määrittää nimenselvittäjän SOCKS4:n kautta välitettyjen yhteyksien verkkotunnusten selvittämiseen.
+
+Tämä asetus käyttää samaa muotoa kuin [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Kun asetusta ei ole määritetty, käytetään oletus-DNS:ää.
 
 ### Dial-kentät [#dial-fields]
 

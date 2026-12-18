@@ -24,6 +24,12 @@ title: Päätön sääntö
 
 </Callout>
 
+### domain_match_strategy
+
+Lähdemuotoiset oletus- ja loogiset säännöt tukevat `domain_match_strategy`-asetusta. Loogiset säännöt välittävät strategiansa alisäännöille, jotka eivät määritä omaa strategiaa; muutoin sovelletaan reititystason oletusta.
+
+Nykyinen binäärinen sääntöjoukkomuoto ei pysty säilyttämään nimenomaista strategiaa. Tällaisten sääntöjen kääntäminen palauttaa virheen; käytä lähdemuotoa. iOS:ssä nämä lähdesäännöt pidetään muistissa sen sijaan, että ne muunnettaisiin mmap-tallennukseen.
+
 ### Rakenne [#structure]
 
 ```json
@@ -252,7 +258,7 @@ Täsmää Android-paketin nimi säännöllisellä lausekkeella.
 
 <Callout type="info">
 
-Tuettu vain graafisissa asiakasohjelmissa Androidissa ja Apple-alustoilla.
+Tuettu vain Android- ja Apple-alustojen graafisissa asiakasohjelmissa sekä Android-ytimessä.
 
 </Callout>
 

@@ -18,6 +18,7 @@ title: TLS
 - ➕ [spoof](#spoof)
 - ➕ [spoof_method](#spoof_method)
 - ➕ [engine](#engine)
+- ➕ [certificate_server_name](#certificate_server_name)
 - ⏳ [acme](#acme-fields)
 
 </Callout>
@@ -132,6 +133,7 @@ title: TLS
   "engine": "",
   "disable_sni": false,
   "server_name": "",
+  "certificate_server_name": "",
   "insecure": false,
   "alpn": [],
   "min_version": "",
@@ -142,6 +144,7 @@ title: TLS
   "certificate_path": "",
   "certificate_sha256": [],
   "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
   "client_certificate": [],
   "client_certificate_path": "",
   "client_key": [],
@@ -234,6 +237,7 @@ Reikšmės:
 Palaikomi laukai:
 
 * `server_name`
+* `certificate_server_name`
 * `insecure`
 * `alpn`
 * `min_version`
@@ -241,6 +245,7 @@ Palaikomi laukai:
 * `certificate` / `certificate_path`
 * `certificate_sha256`
 * `certificate_public_key_sha256`
+* `certificate_pin_sha256`
 * `handshake_timeout`
 
 Nepalaikomi laukai:
@@ -277,9 +282,21 @@ Nesiųsti serverio vardo ClientHello pranešime.
 
 #### server_name
 
-Naudojamas grąžinamų sertifikatų pagrindinio kompiuterio vardui tikrinti, nebent nurodyta `insecure`.
+Naudojamas grąžintų sertifikatų prieglobos vardui patikrinti, nebent nurodytas `certificate_server_name` arba `insecure`.
 
 Taip pat įtraukiamas į kliento rankos paspaudimą virtualiam prieglobai (virtual hosting) palaikyti, nebent tai IP adresas.
+
+#### certificate_server_name
+
+<Callout type="info" title="Nuo sing-box 1.14.0" />
+
+**Tik klientas**
+
+Pakeičia serverio vardą, naudojamą grąžintų sertifikatų prieglobos vardui patikrinti.
+
+Skirtingai nei `server_name`, ši parinktis neturi įtakos serverio vardui, įtrauktam į ClientHello (SNI).
+
+Jei tuščia, sertifikato prieglobos vardui patikrinti naudojamas `server_name`.
 
 #### insecure
 
@@ -364,6 +381,28 @@ openssl x509 -in certificate.pem -outform der | openssl dgst -sha256 -binary | o
 
 # Sertifikatui iš nuotolinio serverio
 echo | openssl s_client -servername example.com -connect example.com:443 2>/dev/null | openssl x509 -outform der | openssl dgst -sha256 -binary | openssl enc -base64
+```
+
+#### certificate_pin_sha256
+
+**Tik klientas**
+
+Vienas viso DER koduoto sertifikato SHA-256 skaitmeninis atspaudas šešioliktainiu formatu.
+Priimamos didžiosios, mažosios raidės, skirtukai dvitaškiais ir tarpai pradžioje bei pabaigoje.
+
+Atitinkantis lapo (leaf) sertifikatas priimamas netikrinant jo prieglobos vardo, galiojimo laikotarpio ar sistemos pasitikėjimo grandinės.
+Atitinkantis CA sertifikatas grandinėje naudojamas kaip pasitikėjimo inkaras; tada patikrinama lapo grandinė, prieglobos vardas, galiojimo laikotarpis ir naudojimas serverio autentifikavimui.
+Prisegtas CA turi būti variklio gautoje grandinėje; sistemos varikliai gali pateikti operacinės sistemos sudarytą grandinę.
+
+Nesuderinama su `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` ir įjungtu `reality`; konfigūruojant juos kartu įvyksta klaida.
+Galima derinti su `insecure: true`, tačiau tai neapeina prisegimo (pin) tikrinimo.
+Palaiko Go TLS, uTLS, Apple/Windows TLS ir Apple HTTP variklis.
+Go TLS ir uTLS taip pat leidžia `disable_sni`; CA prisegimai vis tiek tikrina tikslinį prieglobos vardą.
+
+Sugeneruokite skaitmeninį atspaudą naudodami:
+
+```bash
+sing-box generate pinsha256 certificate.crt
 ```
 
 #### certificate_public_key_sha256

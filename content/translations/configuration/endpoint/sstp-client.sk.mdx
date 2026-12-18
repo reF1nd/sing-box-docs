@@ -34,7 +34,10 @@ Koncový bod `sstp-client` je klient [SSTP](https://learn.microsoft.com/en-us/op
     "client_key_path": ""
   },
   "mppe": false,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // alebo {}
   "name": "",
   "mtu": 1500,
   "on_demand": false,
@@ -101,6 +104,15 @@ Metódy overovania PPP v poradí podľa preferencie.
 
 Konfigurácia TLS pre EAP-TLS a PEAP.
 
+Keď je `eap_tls` vynechané, vnútorné nadviazanie spojenia (handshake) TLS zdedí príslušné nastavenia overovania certifikátov z vonkajšej konfigurácie `tls` (vrátane `disable_sni`, `certificate_server_name`, `insecure`, `certificate`, `certificate_path`, `certificate_sha256`, `certificate_public_key_sha256` a `certificate_pin_sha256`). Keď je `eap_tls` explicitne nastavené, namiesto toho používa nezávislú vnútornú konfiguráciu TLS.
+
+| Konfigurácia | Efektívne správanie vnútorného TLS |
+|---|---|
+| `eap_tls` vynechané | Zdedí príslušné nastavenia overovania certifikátov z vonkajšieho `tls` |
+| Vonkajšie `tls.certificate_server_name` nastavené, `eap_tls` vynechané | Zdedí ho vnútorné TLS |
+| Vonkajšie `tls.certificate_pin_sha256` nastavené, `eap_tls` vynechané | Zdedí ho vnútorné TLS |
+| `eap_tls` explicitne nakonfigurované | Používa nezávislé nastavenia `eap_tls` bez dedenia vonkajšieho `tls` |
+
 #### eap_tls.server_name
 
 Názov servera na overenie vnútorného TLS certifikátu servera.
@@ -143,11 +155,51 @@ Cesta k súkromnému kľúču klienta vo formáte PEM.
 
 Počas vyjednávania PPP požiada o Microsoft Point-to-Point Encryption (MPPE).
 
+#### tcp_congestion_control
+
+Vyberie algoritmus riadenia preťaženia pre lokálneho odosielateľa v internom Go TCP zásobníku tohto koncového bodu.
+
+Dostupné hodnoty: `reno`, `cubic`, `bbr`. Vynechanie poľa použije predvolenú hodnotu BBR (v tomto forku). Prázdne hodnoty a `none` nie sú podporované.
+
+Ovplyvňuje iba pripojenia TCP ukončené alebo iniciované interným Go TCP zásobníkom tohto koncového bodu. Neovplyvňuje TCP jadra, TCP preposielaný na vrstve L3, UDP ani vnútorný QUIC. Náprotivky môžu zvoliť rôzne algoritmy; napríklad na riadenie sťahovaných dát TCP, ktoré jeho interný zásobník odosiela klientovi, nakonfigurujte toto pole na serveri.
+
+Povolené pre `system: false` aj `system: true`, no vzťahuje sa iba na pripojenia spracúvané interným Go TCP zásobníkom. Zapnutie systémového rozhrania nespôsobí, že by toto nastavenie ovplyvňovalo TCP jadra.
+
+Zmena algoritmu nezaručuje vyššiu priepustnosť; otestujte to na skutočnej sieťovej trase.
+
 #### system
 
 Použije systémové rozhranie.
 
 Vyžaduje oprávnenia a nesmie kolidovať s existujúcimi systémovými rozhraniami.
+
+Prevádzka smerujúca na vlastnú aktívnu lokálnu tunelovú adresu koncového bodu sa spracúva lokálne (cez spätnú slučku loopback / hostiteľský tok) namiesto opätovného odoslania cez tunel a priame slučky vytáčania samého seba sú odmietnuté.
+
+#### gso
+
+<Callout type="info">
+
+Podporované iba v Linuxe.
+
+</Callout>
+
+Pokúsi sa zapnúť generické odľahčenie segmentácie (generic segmentation offload) pre systémové rozhranie.
+
+Predvolene zapnuté, keď je `system` nastavené na `true`. Nastavením na `false` sa vypne.
+
+Táto možnosť nemá žiadny účinok, keď je `system` nastavené na `false`.
+
+#### inner_domain_resolver
+
+Nastaví DNS resolver používaný pre cieľové názvy domén, keď je tento koncový bod vybraný ako odchádzajúce pripojenie. Vzťahuje sa na TCP a UDP.
+
+Používa sa tiež na preklad nepreložených doménových cieľov, keď je tento koncový bod vybraný na preposielanie na vrstve L3.
+
+Táto možnosť používa rovnaký formát ako [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+Ak nie je nastavená, použijú sa existujúce pravidlá smerovania DNS a predvolené DNS. Cieľové IP adresy nevyžadujú preklad domén.
+
+Táto možnosť neovplyvňuje preklad adresy servera SSTP, ktorý naďalej používa `domain_resolver` z polí vytáčania.
 
 #### name
 
@@ -165,6 +217,11 @@ Predvolene sa používa `1500`.
 
 Umožňuje v prípade potreby koncový bod odpojiť.
 
+- Odchádzajúce vytáčanie pri studenom štarte (a smerovaná nelokálna prevádzka) automaticky prebudí a nadviaže tunel SSTP ešte pred samotným vytočením; sondy schopností s prázdnym cieľom neprebudia pozastavený koncový bod.
+- Aktívne pripojenia TCP a UDP cez tento koncový bod udržiavajú aktivitu na požiadanie (on-demand) a odkladajú pozastavenie, kým sa nezatvoria a koncový bod sa nestane nečinným.
+- Viaceré [DNS servery SSTP](/configuration/dns/server/sstp/) odkazujúce na ten istý koncový bod nezávisle udržiavajú aktivitu, kým prebiehajú dotazy DNS, a zmeny politiky keep-idle sa prenášajú do všetkých pripojených prenosov DNS.
+- Prístup k sebe samému smerujúci na vlastnú aktívnu lokálnu tunelovú adresu koncového bodu sa spracúva lokálne bez toho, aby udržiaval vzdialený tunel bdelý.
+
 ### Polia UDP NAT [#udp-nat-fields]
 
 Podrobnosti pozrite v [Poliach UDP NAT](/configuration/shared/udp-nat/).
@@ -172,3 +229,15 @@ Podrobnosti pozrite v [Poliach UDP NAT](/configuration/shared/udp-nat/).
 ### Polia vytáčania [#dial-fields]
 
 Podrobnosti pozrite v [Poliach vytáčania](/configuration/shared/dial/).
+
+## Smerovanie (`preferred_by`)
+
+Keď naň odkazuje pravidlo smerovania [`preferred_by`](/configuration/route/rule/#preferred_by):
+
+- Po nakonfigurovaní sa zhoduje s vyjednanými tunelovými trasami, adresami náprotivkov, oznámenými adresami serverov DNS a oznámenými doménami vyhľadávania.
+- Explicitne vylučuje preloženú IP adresu podkladového servera VPN, aby sa zabránilo smerovacím slučkám.
+- Po zatvorení tunela vymaže všetky zhody.
+
+## Podpora poskytovateľa
+
+Pri načítaní z [Poskytovateľa](/configuration/provider/) podporuje `sstp-client` možnosti [`override_dialer`](/configuration/provider/override_dialer/) a [`override_endpoint.on_demand`](/configuration/provider/override_endpoint/).

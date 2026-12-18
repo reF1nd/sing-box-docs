@@ -15,6 +15,7 @@ title: Snell
 
   "version": 5,
   "psk": "password",
+  "multi_user_authentication": "userkey",
   "users": [
     {
       "name": "sekai",
@@ -35,7 +36,7 @@ title: Snell
   ... // Listen alanları
 
   "version": 6,
-  "psk": "password",
+  "psk": "example-snell-v6-psk",
   "users": [
     {
       "name": "sekai",
@@ -56,27 +57,35 @@ Ayrıntılar için [Listen alanları](/configuration/shared/listen/) bölümüne
 
 **Zorunlu**
 
-Snell protokol sürümü; `5` veya `6` değerlerinden biri.
+Snell protokol sürümü: `5` veya `6`.
 
-Sürüm `5`, HTTP gizlemeyi (`obfs_mode`) destekler; sürüm `6` bunu trafik şekillendirme (`mode`) ile değiştirir ve 12 ila 255 baytlık bir `psk` gerektirir.
+Sürüm `5`, HTTP karartmasını ve QUIC Proxy Mode özelliğini destekler. Sürüm `6`,
+karartmayı trafik şekillendirmeyle değiştirir ve 12 ila 255 baytlık PSK gerektirir.
 
-<Callout type="info">
-
-Snell v5’in QUIC proxy modunu kasıtlı olarak desteklemediğimiz için v5 aktarım protokolü fiilen v4 ile aynıdır; bu nedenle ayrı bir v4 sunucusu veya v5 istemcisi sunulmaz.
-
-</Callout>
+Surge uyumluluğu için sürüm `6` bir gelen, Snell bağlantı noktasında UDP üzerinden de dinler
+ve eski v5 QUIC Proxy aktarım biçimini kabul eder. Standart v6 UDP trafiği
+TCP üzerinden UDP kullanmaya devam eder.
 
 #### psk
 
-**Zorunlu**
-
-Önceden paylaşılan anahtar.
+Tek kullanıcılı ve `userkey` çok kullanıcılı modlarında zorunludur.
+`psk` çok kullanıcılı modunda belirtilmemelidir.
 
 #### users
 
 Snell kullanıcıları.
 
-Ayarlandığında sunucu çok kullanıcılı modda çalışır: her girdide bir `name` (isteğe bağlı, günlüklerde kullanılır) ve bir `userkey` (kullanıcının anahtarı) bulunur.
+`multi_user_authentication: userkey` ile her kullanıcı `userkey` içermeli ve
+`psk` içermemelidir. `multi_user_authentication: psk` ile her kullanıcı
+bağımsız bir `psk` içermeli ve `userkey` içermemelidir.
+
+#### multi_user_authentication
+
+Çok kullanıcılı kimlik doğrulama modu: `userkey` veya `psk`. Varsayılan değer
+`userkey`. Bu seçenek yalnızca `users` yapılandırıldığında geçerlidir.
+
+`psk` modu, v5 ve v6 `default` / `unshaped` seçeneklerini destekler. Protokolün PSK’yı
+kriptografik olarak kullanmadığı v6 `unsafe-raw` için reddedilir.
 
 #### obfs_mode
 
@@ -85,6 +94,9 @@ Ayarlandığında sunucu çok kullanıcılı modda çalışır: her girdide bir 
 HTTP gizleme modu; `none` veya `http` değerlerinden biri.
 
 Varsayılan olarak `none` kullanılır.
+
+TLS simple-obfs kasıtlı olarak desteklenmez. TLS kamuflajı gerektiğinde Snell’in önünde
+bir [ShadowTLS](/configuration/inbound/shadowtls/) gelen kullanın.
 
 #### mode
 

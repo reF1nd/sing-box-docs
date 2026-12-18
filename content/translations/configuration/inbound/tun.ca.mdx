@@ -4,6 +4,7 @@ title: Tun
 
 <Callout type="info" title="Canvis a sing-box 1.15.0">
 
+- ➕ [auto_redirect_disable_mark_mode](#auto_redirect_disable_mark_mode)
 - ➕ [multi_queue](#multi_queue)
 - ⏳ [stack](#stack)
 
@@ -115,6 +116,7 @@ Només és compatible amb Linux, Windows i macOS.
   "iproute2_table_index": 2022,
   "iproute2_rule_index": 9000,
   "auto_redirect": true,
+  "auto_redirect_disable_mark_mode": false,
   "auto_redirect_input_mark": "0x2023",
   "auto_redirect_output_mark": "0x2024",
   "auto_redirect_reset_mark": "0x2025",
@@ -396,6 +398,20 @@ a la taula fw4 d’OpenWrt, és a dir,
 funciona als encaminadors sense cap configuració addicional.
 
 Entra en conflicte amb `route.default_mark` i `[dialOptions].routing_mark`.
+
+#### auto_redirect_disable_mark_mode
+
+<Callout type="info" title="Des de sing-box 1.15.0" />
+
+<Callout type="info">
+
+Només és compatible amb Linux amb `auto_route` i `auto_redirect` activats.
+
+</Callout>
+
+Desactiva l’encaminament basat en marques de connexió per a `auto_redirect`.
+
+Entra en conflicte amb `route_address_set` i `route_exclude_address_set`.
 
 #### auto_redirect_input_mark
 

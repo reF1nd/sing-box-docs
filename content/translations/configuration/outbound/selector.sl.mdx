@@ -21,7 +21,14 @@ title: Selector
     "proxy-b",
     "proxy-c"
   ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
   "default": "proxy-c",
+  "use_all_providers": false,
   "interrupt_exist_connections": false
 }
 ```
@@ -42,9 +49,23 @@ Izbirnik (selector) je trenutno mogoče upravljati samo prek [Clash API](/config
 
 </Callout>
 
-**Obvezno**
-
 Seznam oznak odhodnih povezav za izbiro.
+
+#### providers
+
+Seznam oznak [Ponudnika](/configuration/provider/) za izbiro.
+
+#### use_all_providers
+
+Vključi odhodne vnose vseh ponudnikov. Privzeto `false`.
+
+#### exclude
+
+Regularni izraz za izključitev pri filtriranju vozlišč `providers`. Izraz za izključitev ima prednost pred izrazom za vključitev.
+
+#### include
+
+Regularni izraz za vključitev pri filtriranju vozlišč `providers`.
 
 #### default
 
@@ -54,7 +75,11 @@ Seznam oznak odhodnih povezav za izbiro.
 
 </Callout>
 
-Privzeta oznaka odhodne povezave. Če je prazno, se uporabi prva odhodna povezava.
+Odhodni vnos, ki se izbere ob zagonu. Za člana ponudnika uporabite njegovo polno oznako, na primer `provider-a/node-1`. Ponudnik mora pripadati skupini, član pa mora prestati filtra `include` in `exclude`.
+
+Član, izbran prek API-ja ali obnovljen iz [datoteke predpomnilnika](/configuration/experimental/cache-file/), ima prednost, kadar je na voljo. Sicer izbirnik uporabi `default` oziroma prvega člana, če je `default` prazen. Če konfigurirani član ponudnika po nalaganju vseh ponudnikov še vedno manjka, izbirnik zabeleži opozorilo in uporabi isti nadomestni način. Skupina brez razpoložljivih članov uporabi `Compatible`.
+
+Po zagonu posodobitev ponudnika ohrani trenutno izbiro, dokler je na voljo. Izrecna izbira znova začne veljati, če se njen član vrne.
 
 #### interrupt_exist_connections
 
