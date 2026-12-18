@@ -1,6 +1,6 @@
 import { createGetUrl } from "fumadocs-core/source";
 import { i18n } from "./i18n";
-import { docsRoute } from "./shared";
+import { docsRoute, publicPath } from "./shared";
 import meta from "@/.source/locales/meta.json";
 
 const getUrl = createGetUrl(docsRoute, i18n);
@@ -22,4 +22,8 @@ export function pageUrl(slugs: string[], locale = i18n.defaultLanguage) {
     slugs,
     hasTranslation(slugs, locale) ? locale : i18n.defaultLanguage,
   );
+}
+
+export function publicPageUrl(slugs: string[], locale = i18n.defaultLanguage) {
+  return publicPath(pageUrl(slugs, locale) + "/");
 }

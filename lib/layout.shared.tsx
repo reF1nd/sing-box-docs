@@ -1,19 +1,20 @@
 import type { BaseLayoutProps, LayoutTab } from "fumadocs-ui/layouts/shared";
 import type * as PageTree from "fumadocs-core/page-tree";
-import { appName, docsRoute, gitConfig } from "./shared";
+import { pageUrl } from "./navigation";
+import { appName, assetUrl, coreGitConfig } from "./shared";
 
 export function baseOptions(locale: string): BaseLayoutProps {
   return {
     nav: {
       title: (
         <>
-          <img src="/icon.svg" alt="" width={25} height={28} />
+          <img src={assetUrl("/icon.svg")} alt="" width={25} height={28} />
           {appName}
         </>
       ),
-      url: `/${locale}${docsRoute}`,
+      url: pageUrl([], locale) + "/",
     },
-    githubUrl: `https://github.com/${gitConfig.user}/${gitConfig.repo}`,
+    githubUrl: `https://github.com/${coreGitConfig.user}/${coreGitConfig.repo}`,
   };
 }
 

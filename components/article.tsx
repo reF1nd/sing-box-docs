@@ -12,6 +12,7 @@ import { Home } from "./home";
 import { StaticBody } from "./static-body";
 import type { ArticleData } from "@/lib/articles";
 import type { Label } from "@/lib/labels";
+import { docsGitConfig } from "@/lib/shared";
 
 const VersionSearch = lazy(() => import("./version-search"));
 
@@ -20,11 +21,13 @@ export function Article({
   slug,
   article,
   label,
+  editLabel,
 }: {
   lang: string;
   slug: string[];
   article: ArticleData;
   label: (key: Label) => string;
+  editLabel?: string;
 }) {
   const changelog = slug[0] === "changelog";
   const headings = useMemo(
@@ -98,6 +101,18 @@ export function Article({
       <DocsBody className={configuration ? "configuration" : undefined}>
         <StaticBody html={article.html} label={label} section={slug[0]} />
       </DocsBody>
+      {article.sourcePath && (
+        <div className="mt-6">
+          <a
+            href={`https://github.com/${docsGitConfig.user}/${docsGitConfig.repo}/edit/${docsGitConfig.branch}/${article.sourcePath}`}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="text-sm text-fd-muted-foreground hover:text-fd-accent-foreground transition-colors"
+          >
+            {editLabel ?? "Edit on GitHub"}
+          </a>
+        </div>
+      )}
     </DocsPage>
   );
 }

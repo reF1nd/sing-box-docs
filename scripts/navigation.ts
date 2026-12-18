@@ -8,7 +8,7 @@ import {
 } from "fumadocs-core/source";
 import type * as PageTree from "fumadocs-core/page-tree";
 import { i18n } from "../lib/i18n";
-import { docsRoute } from "../lib/shared";
+import { appName, docsRoute } from "../lib/shared";
 import { pageUrl } from "../lib/navigation";
 import navigation from "../lib/navigation.json";
 
@@ -31,7 +31,7 @@ export function createLocaleLoader<Data extends PageData>(
         data: {
           pages: item.pages,
           root: item.root,
-          title: item.title ? (labels[item.title] ?? item.title) : "sing-box",
+          title: item.title ? (labels[item.title] ?? item.title) : appName,
         },
       }),
     );

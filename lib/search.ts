@@ -3,6 +3,7 @@ import {
   initAdvancedSearch,
   type AdvancedIndex,
 } from "fumadocs-core/search/server";
+import { stripBasePath } from "./shared";
 
 type Structure = AdvancedIndex["structuredData"];
 
@@ -19,6 +20,7 @@ function indexPage({
   description,
   blocks,
 }: SearchPage): AdvancedIndex {
+  const routeUrl = stripBasePath(url);
   const structuredData: Structure = { headings: [], contents: [] };
   let heading: string | undefined;
   let tables = 0;
@@ -37,7 +39,7 @@ function indexPage({
       structuredData.headings.push(block);
     }
   }
-  return { id: url, url, title, description, structuredData };
+  return { id: routeUrl, url: routeUrl, title, description, structuredData };
 }
 
 export function createSearch(pages: SearchPage[]) {

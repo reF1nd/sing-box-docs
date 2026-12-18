@@ -10,13 +10,36 @@ import {
 } from "react";
 import { fromHtmlIsomorphic } from "hast-util-from-html-isomorphic";
 import { toJsxRuntime } from "hast-util-to-jsx-runtime";
+import Link from "fumadocs-core/link";
 import { Tabs, Tab } from "fumadocs-ui/components/tabs";
 import { Callout, type CalloutType } from "fumadocs-ui/components/callout";
 import mdx from "fumadocs-ui/mdx";
 import { fieldComponents } from "./field-badge";
 import { formatConfiguration } from "../lib/configuration";
+import { basePath, docsRoute, stripBasePath } from "../lib/shared";
 import { PasswordGenerator } from "./password-generator";
 import type { Label } from "../lib/labels";
+
+function Anchor(props: React.ComponentProps<"a">) {
+  const { href, download, ...rest } = props;
+  if (
+    href &&
+    download === undefined &&
+    (href.startsWith(basePath + "/") || href === basePath)
+  ) {
+    const internal = stripBasePath(href);
+    const pathname = internal.split(/[?#]/, 1)[0];
+    const isDocsPage =
+      pathname.includes(docsRoute + "/") || pathname.endsWith(docsRoute);
+    const isAsset = /\.(?:json|sh|repo|svg|png|ico|xml|txt|bin)$/i.test(
+      pathname,
+    );
+    if (isDocsPage && !isAsset) {
+      return <Link href={internal} {...rest} />;
+    }
+  }
+  return <a href={href} download={download} {...rest} />;
+}
 
 function Code({ children }: { children?: ReactNode }) {
   const [highlighted, setHighlighted] = useState<ReactNode>();
@@ -76,6 +99,7 @@ export function StaticBody({
       jsxs,
       components: {
         ...mdx,
+        a: Anchor,
         h2: section === "changelog" ? "h2" : mdx.h2,
         ...fieldComponents,
         pre: Code,

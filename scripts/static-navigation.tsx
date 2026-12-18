@@ -4,8 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Home } from "../components/home";
 import type { LocaleData } from "../lib/articles";
 import { direction } from "../lib/i18n";
-import { locales, pageUrl } from "../lib/navigation";
-import { appName, assetUrl, site } from "../lib/shared";
+import { locales, publicPageUrl } from "../lib/navigation";
+import { absoluteUrl, appName, assetUrl, publicPath } from "../lib/shared";
 
 function navigationLabels({ ui }: LocaleData) {
   return {
@@ -19,9 +19,9 @@ function Header({ lang, locale }: { lang: string; locale: LocaleData }) {
   const { contents, language } = navigationLabels(locale);
   return (
     <nav className="static-nav">
-      <a href={pageUrl([], lang) + "/"}>{appName}</a>
-      <a href={`/${lang}/`}>{contents}</a>
-      <a href={`/${lang}/#languages`}>{language}</a>
+      <a href={publicPageUrl([], lang)}>{appName}</a>
+      <a href={publicPath(`/${lang}/`)}>{contents}</a>
+      <a href={publicPath(`/${lang}/#languages`)}>{language}</a>
     </nav>
   );
 }
@@ -34,7 +34,9 @@ export function staticNavigation(
   return renderToStaticMarkup(
     <>
       <Header lang={lang} locale={locale} />
-      {home && <Home lang={lang} label={(key) => locale.labels[key]} />}
+      {home && (
+        <Home lang={lang} label={(key) => locale.labels[key]} staticLinks />
+      )}
     </>,
   );
 }
@@ -47,7 +49,13 @@ function Contents({ nodes }: { nodes: PageTree.Node[] }) {
           node.type === "page" ? node : node.type === "folder" && node.index;
         return (
           <li key={node.$id}>
-            {page ? <a href={page.url + "/"}>{node.name}</a> : node.name}
+            {page ? (
+              <a href={publicPath(page.url.replace(/\/?$/, "/"))}>
+                {node.name}
+              </a>
+            ) : (
+              node.name
+            )}
             {node.type === "folder" && <Contents nodes={node.children} />}
           </li>
         );
@@ -62,14 +70,16 @@ export async function writeDirectory(
   locale: LocaleData,
 ) {
   const { contents, language } = navigationLabels(locale);
+  const canonical = absoluteUrl(`/${lang}/`);
   const html = renderToStaticMarkup(
     <html lang={lang} dir={direction(lang)}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{`${contents} · ${appName}`}</title>
-        <link rel="canonical" href={`${site}/${lang}/`} />
-        <link rel="icon" href="/icon.svg" />
+        <link rel="canonical" href={canonical} />
+        <meta property="og:url" content={canonical} />
+        <link rel="icon" href={assetUrl("/icon.svg")} />
         <link rel="stylesheet" href={assetUrl("/assets/app.css")} />
       </head>
       <body>
@@ -82,7 +92,7 @@ export async function writeDirectory(
             {locales.map(({ locale, name }) => (
               <a
                 key={locale}
-                href={pageUrl([], locale) + "/"}
+                href={publicPageUrl([], locale)}
                 lang={locale}
                 dir={direction(locale)}
               >
