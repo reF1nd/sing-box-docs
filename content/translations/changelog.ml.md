@@ -1,5 +1,6 @@
 ---
 title: മാറ്റങ്ങളുടെ ലിസ്റ്റ്
+description: അപ്‌സ്ട്രീം SagerNet/sing-box റിലീസ് ചരിത്രം. reF1nd ഫോർക്ക് ബിൽഡുകൾക്കും റിലീസ് കുറിപ്പുകൾക്കുമായി github.com/reF1nd/sing-box-releases കാണുക.
 ---
 
 #### 1.15.0-beta.8

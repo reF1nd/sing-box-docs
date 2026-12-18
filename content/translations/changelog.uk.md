@@ -1,5 +1,6 @@
 ---
 title: Список змін
+description: Історія випусків апстріму SagerNet/sing-box. Збірки форку reF1nd та примітки до випусків дивіться на github.com/reF1nd/sing-box-releases.
 ---
 
 #### 1.15.0-beta.8

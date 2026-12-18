@@ -1,5 +1,6 @@
 ---
 title: Değişiklik Günlüğü
+description: Üst kaynak SagerNet/sing-box sürüm geçmişi. reF1nd fork derlemeleri ve sürüm notları için github.com/reF1nd/sing-box-releases adresine bakın.
 ---
 
 #### 1.15.0-beta.8

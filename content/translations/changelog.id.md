@@ -1,5 +1,6 @@
 ---
 title: Log Perubahan
+description: "Riwayat rilis upstream SagerNet/sing-box. Untuk build dan catatan rilis fork reF1nd, lihat github.com/reF1nd/sing-box-releases."
 ---
 
 #### 1.15.0-beta.8

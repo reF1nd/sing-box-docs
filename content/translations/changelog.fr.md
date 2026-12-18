@@ -1,5 +1,6 @@
 ---
 title: Journal des modifications
+description: "Historique des versions en amont de SagerNet/sing-box. Pour les compilations et notes de version du fork reF1nd, consultez github.com/reF1nd/sing-box-releases."
 ---
 
 #### 1.15.0-beta.8

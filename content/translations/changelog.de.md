@@ -1,5 +1,6 @@
 ---
 title: Änderungsprotokoll
+description: Versionsverlauf des Upstream-Projekts SagerNet/sing-box. Builds und Versionshinweise des reF1nd-Forks finden Sie unter github.com/reF1nd/sing-box-releases.
 ---
 
 #### 1.15.0-beta.8

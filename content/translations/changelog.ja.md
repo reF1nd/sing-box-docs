@@ -1,5 +1,6 @@
 ---
 title: 変更履歴
+description: 上流 SagerNet/sing-box のリリース履歴。reF1nd フォークのビルドとリリースノートについては、github.com/reF1nd/sing-box-releases を参照してください。
 ---
 
 #### 1.15.0-beta.8

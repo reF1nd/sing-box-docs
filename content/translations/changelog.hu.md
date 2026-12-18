@@ -1,5 +1,6 @@
 ---
 title: Változásnapló
+description: A SagerNet/sing-box upstream kiadási előzményei. A reF1nd fork buildjei és kiadási megjegyzései a github.com/reF1nd/sing-box-releases oldalon találhatók.
 ---
 
 #### 1.15.0-beta.8

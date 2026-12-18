@@ -1,5 +1,6 @@
 ---
 title: יומן שינויים
+description: "היסטוריית השחרורים של פרויקט המקור SagerNet/sing-box. לבניות והערות שחרור של הפיצול reF1nd, ראו github.com/reF1nd/sing-box-releases."
 ---
 
 #### 1.15.0-beta.8

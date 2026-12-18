@@ -1,5 +1,6 @@
 ---
 title: سجل التغييرات
+description: سجل إصدارات المنبع SagerNet/sing-box. لبناءات تفريعة reF1nd وملاحظات الإصدار، راجع github.com/reF1nd/sing-box-releases.
 ---
 
 #### 1.15.0-beta.8

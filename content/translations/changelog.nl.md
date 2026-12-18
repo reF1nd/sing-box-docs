@@ -1,5 +1,6 @@
 ---
 title: Wijzigingslogboek
+description: Releasegeschiedenis van upstream SagerNet/sing-box. Zie github.com/reF1nd/sing-box-releases voor builds en releaseopmerkingen van de reF1nd-fork.
 ---
 
 #### 1.15.0-beta.8

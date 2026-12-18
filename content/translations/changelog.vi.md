@@ -1,5 +1,6 @@
 ---
 title: Nhật ký thay đổi
+description: "Lịch sử phát hành thượng nguồn của SagerNet/sing-box. Đối với các bản dựng và ghi chú phát hành của fork reF1nd, vui lòng xem github.com/reF1nd/sing-box-releases."
 ---
 
 #### 1.15.0-beta.8

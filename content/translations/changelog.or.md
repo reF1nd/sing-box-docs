@@ -1,5 +1,6 @@
 ---
 title: ପରିବର୍ତ୍ତନ ତାଲିକା
+description: ଅପଷ୍ଟ୍ରିମ୍ SagerNet/sing-box ରିଲିଜ୍ ଇତିହାସ। reF1nd ଫର୍କ ବିଲ୍ଡ ଏବଂ ରିଲିଜ୍ ନୋଟ୍ ପାଇଁ github.com/reF1nd/sing-box-releases ଦେଖନ୍ତୁ।
 ---
 
 #### 1.15.0-beta.8

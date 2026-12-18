@@ -1,5 +1,6 @@
 ---
 title: Αρχείο αλλαγών
+description: "Ιστορικό εκδόσεων του upstream SagerNet/sing-box. Για builds και σημειώσεις έκδοσης του fork reF1nd, δείτε το github.com/reF1nd/sing-box-releases."
 ---
 
 #### 1.15.0-beta.8

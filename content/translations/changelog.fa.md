@@ -1,5 +1,6 @@
 ---
 title: فهرست تغییرات
+description: تاریخچه انتشارهای بالادستی SagerNet/sing-box. برای بیلدها و یادداشت‌های انتشار فورک reF1nd به github.com/reF1nd/sing-box-releases مراجعه کنید.
 ---
 
 #### 1.15.0-beta.8

@@ -1,5 +1,6 @@
 ---
 title: Jurnal de modificări
+description: "Istoricul lansărilor upstream SagerNet/sing-box. Pentru compilările și notele de lansare ale fork-ului reF1nd, consultați github.com/reF1nd/sing-box-releases."
 ---
 
 #### 1.15.0-beta.8

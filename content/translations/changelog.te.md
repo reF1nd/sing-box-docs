@@ -1,5 +1,6 @@
 ---
 title: మార్పుల జాబితా
+description: "అప్‌స్ట్రీమ్ SagerNet/sing-box విడుదల చరిత్ర. reF1nd ఫోర్క్ బిల్డ్‌లు మరియు విడుదల గమనికల కోసం, github.com/reF1nd/sing-box-releases ను చూడండి."
 ---
 
 #### 1.15.0-beta.8

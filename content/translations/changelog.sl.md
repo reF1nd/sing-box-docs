@@ -1,5 +1,6 @@
 ---
 title: Seznam sprememb
+description: Zgodovina izdaj upstream SagerNet/sing-box. Gradnje in opombe ob izdaji za fork reF1nd so na voljo na github.com/reF1nd/sing-box-releases.
 ---
 
 #### 1.15.0-beta.8

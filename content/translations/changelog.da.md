@@ -1,5 +1,6 @@
 ---
 title: Ændringslog
+description: "Udgivelseshistorik for upstream SagerNet/sing-box. For builds og udgivelsesnoter til reF1nd-forken, se github.com/reF1nd/sing-box-releases."
 ---
 
 #### 1.15.0-beta.8

@@ -1,5 +1,6 @@
 ---
 title: Ändringslogg
+description: "Uppströmsversionshistorik för SagerNet/sing-box. För fork-byggen och versionsanteckningar från reF1nd, se github.com/reF1nd/sing-box-releases."
 ---
 
 #### 1.15.0-beta.8

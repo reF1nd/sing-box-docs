@@ -1,5 +1,6 @@
 ---
 title: Registre de canvis
+description: "Historial de versions de SagerNet/sing-box original. Per a les compilacions i notes de versió de la bifurcació reF1nd, consulteu github.com/reF1nd/sing-box-releases."
 ---
 
 #### 1.15.0-beta.8

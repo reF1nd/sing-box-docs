@@ -1,5 +1,6 @@
 ---
 title: Өзгерістер тізімі
+description: Upstream SagerNet/sing-box шығарылымдарының тарихы. reF1nd форкының құрастырылымдары мен шығарылым жазбаларын github.com/reF1nd/sing-box-releases бетінен қараңыз.
 ---
 
 #### 1.15.0-beta.8

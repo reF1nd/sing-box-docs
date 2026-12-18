@@ -1,5 +1,6 @@
 ---
 title: 更新日誌
+description: 上游 SagerNet/sing-box 的歷史發佈紀錄。reF1nd fork 構建與發佈說明請參閱 github.com/reF1nd/sing-box-releases。
 ---
 
 #### 1.15.0-beta.8

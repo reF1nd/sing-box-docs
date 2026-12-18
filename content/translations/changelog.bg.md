@@ -1,5 +1,6 @@
 ---
 title: Списък с промени
+description: История на изданията на първоизточника SagerNet/sing-box. За компилации и бележки към изданията на форка reF1nd вижте github.com/reF1nd/sing-box-releases.
 ---
 
 #### 1.15.0-beta.8

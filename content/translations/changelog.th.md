@@ -1,5 +1,6 @@
 ---
 title: บันทึกการเปลี่ยนแปลง
+description: ประวัติการเผยแพร่ของอัปสตรีม SagerNet/sing-box สำหรับบิลด์ fork ของ reF1nd และบันทึกประจำรุ่น โปรดดูที่ github.com/reF1nd/sing-box-releases
 ---
 
 #### 1.15.0-beta.8

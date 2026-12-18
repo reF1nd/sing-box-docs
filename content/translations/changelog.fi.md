@@ -1,5 +1,6 @@
 ---
 title: Muutosloki
+description: Ylävirran SagerNet/sing-box -projektin julkaisuhistoria. Katso reF1nd-forkin koontiversiot ja julkaisutiedot osoitteesta github.com/reF1nd/sing-box-releases.
 ---
 
 #### 1.15.0-beta.8

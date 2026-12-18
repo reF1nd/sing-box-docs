@@ -1,5 +1,6 @@
 ---
 title: Popis promjena
+description: Povijest izdanja uzvodnog projekta SagerNet/sing-box. Za kompilacije i bilješke o izdanju forka reF1nd pogledajte github.com/reF1nd/sing-box-releases.
 ---
 
 #### 1.15.0-beta.8

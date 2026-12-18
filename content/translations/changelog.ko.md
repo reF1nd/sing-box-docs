@@ -1,5 +1,6 @@
 ---
 title: 변경 내역
+description: 업스트림 SagerNet/sing-box 릴리스 내역입니다. reF1nd 포크 빌드와 릴리스 노트는 github.com/reF1nd/sing-box-releases에서 확인하세요.
 ---
 
 #### 1.15.0-beta.8

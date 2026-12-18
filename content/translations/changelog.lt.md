@@ -1,5 +1,6 @@
 ---
 title: Pakeitimų žurnalas
+description: Upstream SagerNet/sing-box leidimų istorija. reF1nd atšakos (fork) darinius ir leidimų pastabas rasite github.com/reF1nd/sing-box-releases.
 ---
 
 #### 1.15.0-beta.8

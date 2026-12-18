@@ -1,5 +1,6 @@
 ---
 title: Registro de cambios
+description: "Historial de lanzamientos upstream de SagerNet/sing-box. Para compilaciones y notas de lanzamiento del fork reF1nd, consulta github.com/reF1nd/sing-box-releases."
 ---
 
 #### 1.15.0-beta.8
