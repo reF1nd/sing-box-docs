@@ -1,0 +1,81 @@
+---
+title: TLS 字段覆写
+---
+
+覆写订阅提供者中受支持出站的 TLS 字段（不作用于端点）。
+
+### 结构
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### 字段
+
+各字段详细说明请参阅 [TLS 字段](/configuration/shared/tls/#出站)。
+
+#### enabled
+
+控制订阅出站是否启用 TLS。
+
+* 省略：仅对订阅中原本已包含 TLS 配置的出站应用覆写。
+* `true`：强制启用 TLS，并为原本无 TLS 配置的出站创建 TLS 对象。
+* `false`：禁用 TLS 并清空出站的 TLS 选项。
+
+#### fragment
+
+覆写 TLS 分片模式。
+
+| 配置 | 实际生效行为 |
+| --- | --- |
+| 省略 | 保留订阅原本的 `fragment` 值 |
+| `""` | 显式关闭分片 |
+| `"segment"` | TCP 分段 |
+| `"disorder"` | TCP 分段并乱序发送 |
+| `"record"` | TLS 记录分片 |
+| `true`（旧兼容） | 已废弃，等价于 `"segment"` |
+| `false`（旧兼容） | 兼容别名，等价于 `""`（显式关闭分片） |
+| `record_fragment: true`（旧兼容） | 已废弃，等价于 `"record"` |
+
+`fragment_fallback_delay` 仅对 `"segment"` 有效。非空 `fragment` 与 `record_fragment: true` 互斥。
+
+#### certificate_server_name / certificate_pin_sha256
+
+设置 `certificate_pin_sha256` 时，若未同时显式指定 `certificate_public_key_sha256`，将自动清空节点原有的 `certificate_public_key_sha256`，反之亦然。覆写合并后的最终 TLS 配置仍遵循 `certificate_pin_sha256` 与 `certificate_sha256`、`certificate_public_key_sha256`、`certificate`、`certificate_path` 及启用的 `reality` 互斥的规则；同时提供非空冲突选项会导致校验报错。

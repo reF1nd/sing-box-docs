@@ -1,0 +1,50 @@
+---
+title: Dialer Fields Override
+---
+
+### Structure
+
+<Callout type="info">
+
+The snippet below lists all supported override fields for reference rather than a single combined configuration. For example, setting `detour` causes other socket dial fields to be ignored (except `udp_gso` for quic-go), and `network_strategy` conflicts with `bind_interface`, `inet4_bind_address`, and `inet6_bind_address`. For `tailscale` endpoints, `override_dialer` applies to the top-level control-plane dialer rather than `wireguard_dialer` (which independently controls `wireguard_dialer.udp_gso` and requires separate tag rewriting/dependency validation).
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // or {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // Deprecated
+
+  "domain_strategy": ""
+}
+```
+
+### Fields
+
+Applies to outbounds and supported client endpoints (`wireguard`, `tailscale`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, and `sstp-client`) inside the provider.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` see [Dial Fields](/configuration/shared/dial/).
+
+`inet4_bind_address` and `inet6_bind_address` accept both a single IP address and a CIDR prefix.
+
+When a node already defines a `detour` referencing another node in the same provider (as a plain tag), that intra-provider reference is rewritten with the `provider/` prefix and preserved instead of being overwritten by `override_dialer.detour`. Parameterized `detour` references ([Tag Options](/configuration/shared/tag-options/)) targeting static or pre-registered endpoints are preserved without prefix rewriting. For `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, and `sstp-client` endpoints, an explicit external `detour` on the endpoint is also preserved.

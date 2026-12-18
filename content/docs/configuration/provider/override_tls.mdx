@@ -1,0 +1,81 @@
+---
+title: TLS Fields Override
+---
+
+Overrides outbound TLS fields for supported outbounds inside a provider (not applied to endpoints).
+
+### Structure
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Fields
+
+See [TLS Fields](/configuration/shared/tls/#outbound) for detailed descriptions of each field.
+
+#### enabled
+
+Controls whether TLS is enabled on provider outbounds.
+
+* Omitted: Applies overrides only to outbounds that already have a TLS configuration.
+* `true`: Enables TLS and creates a TLS configuration on outbounds that do not have one.
+* `false`: Disables TLS and clears the outbound's TLS options.
+
+#### fragment
+
+Overrides TLS fragmentation mode.
+
+| Configuration | Effective behavior |
+| --- | --- |
+| Omitted | Preserves the subscription's original `fragment` value |
+| `""` | Explicitly disables fragmentation |
+| `"segment"` | TCP segmentation |
+| `"disorder"` | TCP segmentation with out-of-order segments |
+| `"record"` | TLS record fragmentation |
+| `true` (legacy) | Deprecated compatibility alias for `"segment"` |
+| `false` (legacy) | Compatibility alias for `""` (explicitly disables fragmentation) |
+| `record_fragment: true` (legacy) | Deprecated compatibility alias for `"record"` |
+
+`fragment_fallback_delay` applies only to `"segment"`. A non-empty `fragment` cannot be combined with `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+Setting `certificate_pin_sha256` clears any existing `certificate_public_key_sha256` on the outbound unless `certificate_public_key_sha256` is also explicitly specified, and vice versa. In the final merged TLS configuration, `certificate_pin_sha256` remains mutually exclusive with `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path`, and enabled `reality`; specifying conflicting non-empty options together fails validation.

@@ -1,0 +1,92 @@
+---
+title: LoadBalance
+---
+
+When this group is referenced, all candidate outbounds, including provider members,
+are treated as referenced for idle connection management, regardless of health-check
+results. This keeps their on-demand dependencies available for selection.
+
+### Structure
+
+```json
+{
+  "type": "loadbalance",
+  "tag": "balance",
+  "strategy": "round-robin",
+
+  "outbounds": [
+    "proxy-a",
+    {
+      "tag": "wg",
+      "peer": "peer-b"
+    },
+    {
+      "tag": "ts",
+      "exit_node": "exit-a"
+    }
+  ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
+  "url": "",
+  "interval": "",
+  "idle_timeout": "",
+  "ttl": "10m",
+  "use_all_providers": false
+}
+```
+
+### Fields
+
+#### strategy
+
+Load balancing strategies.
+
+* `round-robin`: Distributes all requests among different proxy nodes within the group.
+* `consistent-hashing`: Assigns requests with the same target address to the same proxy node within the group.
+* `sticky-sessions`: Directs requests with the same source address and target address to the same proxy node within the group, with a cache expiration of `ttl`.
+
+<Callout type="info">
+
+When the target address is a domain, it uses top-level domain matching.
+
+</Callout>
+
+#### outbounds
+
+List of outbound tags or [Tag Options](/configuration/shared/tag-options/) objects to test (for example, `peer` on a WireGuard endpoint or `exit_node` on a Tailscale endpoint). Arbitrary parameters are not accepted on ordinary outbounds or outbound groups, and duplicate resolved members are rejected. May be omitted when `providers` or `use_all_providers` supplies the group members.
+
+#### providers
+
+List of [Provider](/configuration/provider/) tags (plain strings, not parameterized outbound objects) to test.
+
+#### exclude
+
+Exclude regular expression to filter `providers` nodes.
+
+#### include
+
+Include regular expression to filter `providers` nodes.
+
+#### url
+
+The URL to test. `https://www.gstatic.com/generate_204` will be used if empty.
+
+#### interval
+
+The test interval. `3m` will be used if empty.
+
+#### idle_timeout
+
+The idle timeout. `30m` will be used if empty.
+
+#### ttl
+
+The time to live used for `sticky-sessions` strategy timeout. `10m` will be used if empty.
+
+#### use_all_providers
+
+Whether to use all providers for testing. `false` will be used if empty.

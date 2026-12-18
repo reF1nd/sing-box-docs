@@ -50,7 +50,13 @@
   },
   "manual/misc": {
     "title": "Misc",
-    "pages": ["tunnelvision", "anytls-client-metadata"]
+    "pages": [
+      "tunnelvision",
+      "anytls-client-metadata",
+      "ebpf-troubleshooting",
+      "ebpf-kernel-requirements",
+      "ebpf-checksum-offload-verification"
+    ]
   },
   "configuration": {
     "root": true,
@@ -70,6 +76,7 @@
       "endpoint",
       "inbound",
       "outbound",
+      "provider",
       "service"
     ]
   },
@@ -97,7 +104,8 @@
       "openvpn",
       "ikev2",
       "sstp",
-      "resolved"
+      "resolved",
+      "group"
     ]
   },
   "configuration/route": {
@@ -110,7 +118,7 @@
   },
   "configuration/experimental": {
     "title": "Experimental",
-    "pages": ["cache-file", "clash-api", "v2ray-api"]
+    "pages": ["cache-file", "clash-api", "observability", "v2ray-api"]
   },
   "configuration/shared": {
     "title": "Shared",
@@ -177,6 +185,7 @@
       "anytls",
       "snell",
       "tun",
+      "ebpf",
       "redirect",
       "tproxy",
       "cloudflared",
@@ -208,7 +217,17 @@
       "ssh",
       "dns",
       "selector",
-      "urltest"
+      "urltest",
+      "loadbalance"
+    ]
+  },
+  "configuration/provider": {
+    "title": "Provider",
+    "pages": [
+      "override_dialer",
+      "override_endpoint",
+      "override_tls",
+      "override_anytls"
     ]
   },
   "configuration/service": {

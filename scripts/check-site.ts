@@ -12,7 +12,20 @@ import { schema } from "./content";
 
 const outDir = "out";
 const doubleBasePath = basePath + basePath;
-const requiredNewSlugs: string[] = [];
+const requiredNewSlugs = [
+  "configuration/provider",
+  "configuration/provider/override_dialer",
+  "configuration/provider/override_tls",
+  "configuration/provider/override_anytls",
+  "configuration/provider/override_endpoint",
+  "configuration/dns/server/group",
+  "configuration/outbound/loadbalance",
+  "configuration/experimental/observability",
+  "configuration/inbound/ebpf",
+  "manual/misc/ebpf-troubleshooting",
+  "manual/misc/ebpf-kernel-requirements",
+  "manual/misc/ebpf-checksum-offload-verification",
+];
 
 const errors: string[] = [];
 
@@ -197,11 +210,11 @@ if (!existsSync(schema)) {
   }
 }
 
-// 2. Verify Grafana dashboard JSON asset (when present)
+// 2. Verify Grafana dashboard JSON asset
 const srcGrafana = "assets/observability/sing-box-grafana-dashboard.json";
 const outGrafana = join(outDir, srcGrafana);
 if (!existsSync(srcGrafana)) {
-  // Added with observability documentation
+  fail(`Missing source Grafana dashboard asset: ${srcGrafana}`);
 } else if (!existsSync(outGrafana)) {
   fail(`Missing built Grafana dashboard asset: ${outGrafana}`);
 } else {

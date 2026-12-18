@@ -1,0 +1,50 @@
+---
+title: 拨号字段覆写
+---
+
+### 结构
+
+<Callout type="info">
+
+下方片段仅用于列出所有支持的覆写字段，而非同时生效的组合示例。例如设置 `detour` 会忽略其他 socket 拨号字段（quic-go 的 `udp_gso` 除外），且 `network_strategy` 与 `bind_interface`、`inet4_bind_address`、`inet6_bind_address` 互斥。对于 `tailscale` 端点，`override_dialer` 仅作用于顶层控制面拨号器，不会继承覆盖 `wireguard_dialer`（其独立控制 `wireguard_dialer.udp_gso` 并单独校验标签与依赖）。
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // 或 {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // 已废弃
+
+  "domain_strategy": ""
+}
+```
+
+### 字段
+
+作用于订阅提供者中的出站与受支持的客户端端点（`wireguard`、`tailscale`、`masque-client`、`openvpn-client`、`openconnect`、`ikev2-client`、`sstp-client`）。
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` 参阅 [拨号字段](/configuration/shared/dial/)。
+
+`inet4_bind_address` 与 `inet6_bind_address` 均支持单个 IP 地址或 CIDR 前缀。
+
+若订阅内节点已通过纯标签 `detour` 引用同一提供者内的其他节点，该内部引用会自动补全 `provider/` 前缀并保留，不会被 `override_dialer.detour` 覆盖。指向静态或预登记端点的参数化 `detour` 引用（[标签选项](/configuration/shared/tag-options/)）会原样保留而不改写前缀。对于 `masque-client`、`openvpn-client`、`openconnect`、`ikev2-client` 与 `sstp-client` 端点，节点上显式配置的外部 `detour` 也会保留。
