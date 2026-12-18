@@ -1,0 +1,258 @@
+---
+title: Dostawca
+---
+
+<Callout type="info" title="Zmiany w sing-box 1.14.0">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### Struktura [#structure]
+
+Lista dostawców subskrypcji.
+
+<Tabs items={["Inline", "Plik lokalny", "Plik zdalny"]}>
+<Tab value="Inline">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Plik lokalny">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Plik zdalny">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // lub {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // Przestarzałe
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### Pola [#fields]
+
+#### type
+
+**Wymagane**
+
+Typ dostawcy. `inline`, `local` lub `remote`.
+
+#### tag
+
+**Wymagane**
+
+Tag dostawcy.
+
+Węzeł `node_name` pochodzący z dostawcy `provider` otrzyma tag `provider/node_name`.
+
+<Callout type="info">
+
+Dynamiczni dostawcy (`local` i `remote`) odrzucają konfiguracje inline `certificate_provider` w punktach końcowych serwera (takich jak serwer IKEv2 i serwer SSTP); zamiast tego należy odwołać się przez tag do współdzielonego wpisu `certificate_providers` najwyższego poziomu. Sparametryzowane odwołania do połączeń wychodzących ([Opcje tagów](/configuration/shared/tag-options/)) mogą wskazywać na statyczne, zdefiniowane inline lub wstępnie zarejestrowane punkty końcowe, ale nie mogą być wyprowadzane doraźnie (ad-hoc) dla dynamicznych węzłów dostawcy. W przypadku stanowych punktów końcowych (`netbird` i `tailscale`) zmiana efektywnej konfiguracji węzła przy zachowaniu tego samego tagu i `state_directory` (w tym katalogu domyślnego) nie może zostać przeładowana na gorąco w miejscu: aktualizacja zwraca błąd wymagający ponownego uruchomienia i utrzymuje działającą instancję aktywną do czasu restartu sing-box.
+
+</Callout>
+
+### Wspólne pola [#common-fields]
+
+#### health_check
+
+Konfiguracja sprawdzania stanu.
+
+##### health_check.enabled
+
+Włącza sprawdzanie stanu.
+
+##### health_check.url
+
+Adres URL sprawdzania stanu.
+
+##### health_check.interval
+
+Interwał sprawdzania stanu. Minimalna wartość to `1m`, wartość domyślna to `10m`.
+
+##### health_check.timeout
+
+Limit czasu sprawdzania stanu. Wartość domyślna to `3s`.
+
+### Pola inline [#inline-fields]
+
+#### outbounds
+
+Lista definicji inline obiektów [Wychodzące](/configuration/outbound/).
+
+#### endpoints
+
+Lista definicji inline obiektów [Punkt końcowy](/configuration/endpoint/).
+
+### Pola lokalne lub zdalne [#local-or-remote-fields]
+
+#### override_anytls
+
+Nadpisuje pola AnyTLS połączeń wychodzących u dostawcy; szczegóły w sekcji [Nadpisanie pól AnyTLS](/configuration/provider/override_anytls/).
+
+#### override_dialer
+
+Nadpisuje pola wybierania połączeń wychodzących oraz obsługiwanych punktów końcowych klienta u dostawcy; szczegóły w sekcji [Nadpisanie pól wybierania](/configuration/provider/override_dialer/).
+
+#### override_endpoint
+
+Nadpisuje pola punktu końcowego obsługiwanych punktów końcowych klienta u dostawcy; szczegóły w sekcji [Nadpisanie pól punktu końcowego](/configuration/provider/override_endpoint/).
+
+#### override_tls
+
+Nadpisuje pola TLS połączeń wychodzących u dostawcy (nie dotyczy punktów końcowych); szczegóły w sekcji [Nadpisanie pól TLS](/configuration/provider/override_tls/).
+
+### Pola lokalne [#local-fields]
+
+#### path [#local-path]
+
+**Wymagane**
+
+<Callout type="info">
+
+Od wersji sing-box 1.10.0 jest automatycznie przeładowywany po zmodyfikowaniu pliku (z wyjątkiem stanowych punktów końcowych `netbird`/`tailscale` współdzielących ten sam katalog `state_directory`, które wymagają ponownego uruchomienia).
+
+</Callout>
+
+Ścieżka do pliku lokalnego.
+
+### Pola zdalne [#remote-fields]
+
+#### url
+
+**Wymagane**
+
+Adres URL dostawcy.
+
+#### path [#remote-path]
+
+Ścieżka używana do zapisywania pobranego dostawcy. Pliki pamięci podręcznej są zapisywane atomowo (początkowe uprawnienia `0600`).
+
+Metadane pamięci podręcznej są przechowywane w pliku `cache.db`.
+
+Koliduje z `initial_path`.
+
+#### initial_path
+
+Ścieżka do początkowej zawartości dostawcy.
+
+Jest wczytywana tylko wtedy, gdy włączono buforowanie dostawcy w `cache.db` i nie ma dostępnej zapisanej wersji w pamięci podręcznej. Nie jest używana jako trwała ścieżka pamięci podręcznej.
+
+Koliduje z `path`.
+
+#### exclude
+
+Wyrażenie regularne wykluczające węzły.
+
+#### include
+
+Wyrażenie regularne uwzględniające węzły.
+
+#### user_agent
+
+Nagłówek User-Agent używany do pobierania dostawcy.
+
+Nie może być łączony z niepustym polem `http_client` u tego dostawcy. Zamiast tego skonfiguruj `User-Agent` poprzez `http_client.headers`.
+Nagłówek `User-Agent` skonfigurowany w domyślnym kliencie HTTP również ma pierwszeństwo przed tym polem.
+
+#### http_client
+
+<Callout type="info" title="Od sing-box 1.14.0" />
+
+Klient HTTP służący do pobierania dostawcy.
+
+Szczegóły znajdują się w sekcji [Pola klienta HTTP](/configuration/shared/http-client/).
+
+Jeśli pole jest puste, używany jest domyślny klient HTTP: klient wybrany przez
+[`route.default_http_client`](/configuration/route/#default_http_client) lub pierwszy wpis w sekcji najwyższego poziomu `http_clients`, jeśli nie określono domyślnego tagu.
+
+Tego pola nie można łączyć z `download_detour`.
+
+<Callout type="error" title="Niejawna wartość domyślna przestarzała w sing-box 1.14.0">
+
+Jeśli nie skonfigurowano ani klienta, ani starszego przekierowania pobierania (download detour), pobieranie korzysta awaryjnie z niejawnego klienta HTTP używającego domyślnego połączenia wychodzącego.
+To zachowanie awaryjne jest przestarzałe w sing-box 1.14.0 i zostanie usunięte w sing-box 1.16.0. Zdefiniuj `http_clients` lub jawnie skonfiguruj to pole.
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="Przestarzałe w sing-box 1.14.0">
+
+`download_detour` jest przestarzałe w sing-box 1.14.0 i zostanie usunięte w sing-box 1.16.0; zamiast tego użyj `http_client`.
+
+</Callout>
+
+Tag (lub statyczny obiekt [Opcje tagów](/configuration/shared/tag-options/)) połączenia wychodzącego używanego do pobierania od dostawcy.
+
+#### update_interval
+
+Interwał aktualizacji. Minimalna wartość to `1h`, wartość domyślna to `24h`.

@@ -1,0 +1,20 @@
+---
+title: Verificação de soma de controlo/offload do eBPF
+---
+
+Uma captura no lado de envio pode apresentar uma soma de controlo incompleta antes de
+a placa de rede (NIC) concluir o offload de hardware. Verifique o payload recebido e
+uma captura remota antes de atribuir o problema ao eBPF.
+
+Para um relatório reprodutível, registe a interface, MTU, kernel, controlador e
+firmware da NIC, plano de dados da entrada e se o problema afeta tráfego local ou
+partilhado. Compare um fluxo ignorado com um fluxo intercetado e guarde os diagnósticos
+antes e depois do teste.
+
+O procedimento de teste em NIC física e as opções da ferramenta são mantidos em
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md).
+Trata-se de um teste para programadores que altera as definições de offload da NIC. As ligações virtuais, por si só,
+não permitem validar o comportamento do firmware físico.
+
+Para recolha geral de relatórios, consulte
+[Resolução de problemas](/manual/misc/ebpf-troubleshooting/).

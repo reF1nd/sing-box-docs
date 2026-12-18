@@ -1,0 +1,81 @@
+---
+title: TLS Alanları Geçersiz Kılma
+---
+
+Bir sağlayıcı içindeki desteklenen giden bağlantılar için giden TLS alanlarını geçersiz kılar (uç noktalara uygulanmaz).
+
+### Yapı [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Alanlar [#fields]
+
+Her bir alanın ayrıntılı açıklaması için [TLS Alanları](/configuration/shared/tls/#outbound) bölümüne bakın.
+
+#### enabled
+
+Sağlayıcı giden bağlantılarında TLS’in etkinleştirilip etkinleştirilmeyeceğini denetler.
+
+* Belirtilmezse: Geçersiz kılmaları yalnızca zaten bir TLS yapılandırmasına sahip olan giden bağlantılara uygular.
+* `true`: TLS’i etkinleştirir ve TLS yapılandırması olmayan giden bağlantılarda bir TLS yapılandırması oluşturur.
+* `false`: TLS’i devre dışı bırakır ve giden bağlantının TLS seçeneklerini temizler.
+
+#### fragment
+
+TLS parçalama modunu geçersiz kılar.
+
+| Yapılandırma | Geçerli davranış |
+| --- | --- |
+| Belirtilmezse | Aboneliğin özgün `fragment` değerini korur |
+| `""` | Parçalamayı açıkça devre dışı bırakır |
+| `"segment"` | TCP segmentasyonu |
+| `"disorder"` | Sırasız segmentlerle TCP segmentasyonu |
+| `"record"` | TLS kayıt parçalama |
+| `true` (eski) | `"segment"` için kullanımdan kaldırılmış uyumluluk takma adı |
+| `false` (eski) | `""` için uyumluluk takma adı (parçalamayı açıkça devre dışı bırakır) |
+| `record_fragment: true` (eski) | `"record"` için kullanımdan kaldırılmış uyumluluk takma adı |
+
+`fragment_fallback_delay` yalnızca `"segment"` için geçerlidir. Boş olmayan bir `fragment`, `record_fragment: true` ile birlikte kullanılamaz.
+
+#### certificate_server_name / certificate_pin_sha256
+
+`certificate_pin_sha256` ayarlandığında, `certificate_public_key_sha256` da açıkça belirtilmediği sürece giden bağlantıda mevcut olan `certificate_public_key_sha256` değeri temizlenir ve tersi de geçerlidir. Birleştirilmiş son TLS yapılandırmasında `certificate_pin_sha256`, `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` ve etkinleştirilmiş `reality` ile karşılıklı olarak dışlayıcı olmaya devam eder; çakışan boş olmayan seçeneklerin birlikte belirtilmesi doğrulamadan geçemez.

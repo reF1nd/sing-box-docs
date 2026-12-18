@@ -1,0 +1,25 @@
+---
+title: Sovrascrittura campi Endpoint
+---
+
+### Struttura [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Campi [#fields]
+
+#### on_demand
+
+Sovrascrive il campo `on_demand` sugli endpoint client supportati nel fornitore: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` e `sstp-client`.
+
+| Configurazione | Valore effettivo |
+| --- | --- |
+| Omesso o `{}` | Preserva il valore `on_demand` della sottoscrizione |
+| `true` | Forza `on_demand` a `true` |
+| `false` | Forza `on_demand` a `false` |
+
+Gli endpoint server non sono interessati.

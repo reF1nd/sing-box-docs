@@ -1,0 +1,330 @@
+---
+title: eBPF
+---
+
+<Callout type="info" title="Kể từ sing-box 1.15.0">
+
+Thử nghiệm. Khả dụng trên Linux và Android với build tag `with_ebpf`.
+
+</Callout>
+
+Đầu vào eBPF chặn bắt trong suốt lưu lượng TCP/UDP cục bộ hoặc hạ nguồn đã chọn.
+Đầu vào này không sử dụng [Trường Listen](/configuration/shared/listen/).
+
+### Cấu trúc [#structure]
+
+```json
+{
+  "type": "ebpf",
+  "tag": "ebpf-in",
+  "network": ["tcp", "udp"],
+  "udp_timeout": "5m",
+  "udp_fragment": false,
+  "tc_priority": 1,
+  "fakeip_icmp": "off",
+  "local": {
+    "enabled": true,
+    "data_plane": "cgroup",
+    "cgroup_path": "",
+    "netns_filter": false,
+    "dns_mode": "respect_policy",
+    "ipv6": true,
+    "bypass_mark": [],
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_uid": [],
+    "include_uid_range": [],
+    "exclude_uid": [],
+    "exclude_uid_range": [],
+    "include_android_user": [],
+    "include_package": [],
+    "exclude_package": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  },
+  "shared": {
+    "enabled": true,
+    "allow_default_upstream_interface": false,
+    "data_plane": "packet_rewrite",
+    "dns_mode": "respect_policy",
+    "interface": ["br-lan"],
+    "ipv6": true,
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_source_cidr": [],
+    "exclude_source_cidr": [],
+    "include_mac_address": [],
+    "exclude_mac_address": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  }
+}
+```
+
+Cấu trúc trên minh họa cả hai phạm vi. Thay `br-lan` bằng giao diện hướng về phía máy khách. Để tắt một phạm vi, hãy bỏ qua các tùy chọn của nó và chỉ đặt `enabled: false`; các tùy chọn dành cho đường dẫn đã tắt sẽ bị từ chối.
+
+### Mặt phẳng dữ liệu [#data-planes]
+
+| Phạm vi | Giá trị | Hành vi |
+| --- | --- | --- |
+| Cục bộ | `cgroup` (mặc định) | Chặn bắt các thao tác socket trong cây con cgroup v2. |
+| Cục bộ | `socket_assign` | Chặn bắt các gói tin trên giao diện mặc định hiện tại mà không thay đổi địa chỉ IP hoặc cổng. |
+| Chia sẻ | `packet_rewrite` (mặc định) | Ghi lại gói tin máy khách trên các giao diện hạ nguồn đóng khung Ethernet và khôi phục phản hồi. |
+| Chia sẻ | `socket_assign` | Chặn bắt gói tin máy khách mà không thay đổi địa chỉ IP hoặc cổng; cũng hỗ trợ một số liên kết raw-IP và đường hầm được chọn. |
+
+Mỗi phạm vi đều có thể chạy độc lập. Tất cả các kết hợp cục bộ/chia sẻ đều được hỗ trợ, với chính sách IPv6 và bỏ qua độc lập. `cgroup` và `packet_rewrite` ưu tiên khả năng tương thích; `socket_assign` yêu cầu các tính năng kernel bổ sung và vẫn đang ở giai đoạn thử nghiệm. Việc thiếu các khả năng bắt buộc sẽ khiến quá trình khởi động thất bại thay vì âm thầm thay đổi mặt phẳng dữ liệu đã cấu hình.
+
+Xem [Yêu cầu kernel](/manual/misc/ebpf-kernel-requirements/) trước khi triển khai.
+
+### Đối khớp trước tĩnh (Static pre-match) [#static-pre-match]
+
+Khi khởi động, inbound đọc lần lượt các [quy tắc định tuyến](/configuration/route/rule/). Đặt các quy tắc đủ điều kiện trước `sniff`, `resolve`, hoặc hành động `route` thông thường. Ví dụ: cấu hình này cho phép cổng TCP 22 đi qua kernel và âm thầm loại bỏ lưu lượng cổng UDP 443 được chọn trên TC. Để kiểm thử việc loại bỏ trên TC cục bộ, hãy đổi `local.data_plane` trong ví dụ trên thành `socket_assign`. Với giá trị mặc định `cgroup`, bộ định tuyến sẽ xử lý việc loại bỏ tương tự trong không gian người dùng.
+
+```json
+{
+  "route": {
+    "rules": [
+      { "inbound": "ebpf-in", "network": "tcp", "port": 22, "action": "bypass" },
+      { "inbound": "ebpf-in", "network": "udp", "port": 443, "action": "reject", "method": "drop" },
+      { "inbound": "ebpf-in", "action": "sniff" },
+      { "inbound": "ebpf-in", "protocol": "dns", "action": "hijack-dns" }
+    ]
+  }
+}
+```
+
+- Sử dụng `bypass` mà không có outbound hoặc ghi đè đích. Một quy tắc có thể khớp theo cổng hoặc dải cổng đích, CIDR đích (bao gồm `ip_is_private`), hoặc một bộ quy tắc chỉ gồm hoàn toàn các CIDR đích thuần túy. Các bộ quy tắc hỗn hợp không đóng góp tiền tố nào. Các bản cập nhật sẽ thay thế hoặc thu hồi các tiền tố trước đó. Tùy chọn inbound `bypass_rule_set` vẫn trích xuất các mục IP từ các bộ hỗn hợp.
+- Lưu lượng dùng chung (shared traffic) cũng hỗ trợ CIDR nguồn và địa chỉ MAC nguồn. Khớp theo MAC yêu cầu `packet_rewrite` hoặc bộ lọc MAC Ethernet hiện có. Khi bật `respect_policy`, các ngoại lệ nguồn này cũng áp dụng cho DNS.
+- TC hỗ trợ `reject` với `"method": "drop"` tường minh cho các cổng và dải cổng đích. Mặt phẳng dữ liệu `cgroup` cục bộ giao việc từ chối cho bộ định tuyến. Đối khớp trước (pre-match) không tạo gói đặt lại TCP hay lỗi ICMP.
+- Chỉ sử dụng một nhóm điều kiện duy nhất cho mỗi quy tắc ngoài `inbound` và `network`. Các quy tắc tiền tố và MAC phải bao phủ tất cả các giao thức đang bật. Các quy tắc logic, đảo ngược, kiểm tra tiến trình hoặc tên miền và các điều kiện không được hỗ trợ khác sẽ dừng biên dịch cho inbound này. Các quy tắc có thể làm thay đổi thứ tự của các quyết định trước đó sẽ ở lại không gian người dùng. Khi một quy tắc cổng vượt quá dung lượng map còn lại, toàn bộ quy tắc cổng đó sẽ ở lại không gian người dùng. Quy tắc `bypass` không có outbound sẽ bị bỏ qua tại đó.
+
+Việc chọn inbound, chặn bắt buộc (bao gồm FakeIP) và chính sách cổng 53 vẫn được áp dụng. `dns_mode` điều khiển việc chặn. Sử dụng `hijack-dns` để gửi truy vấn tới mô-đun DNS. Việc nhận diện giao thức (sniffing) UDP có thể tái sử dụng datagram đầu tiên trong hàng đợi và giữ nguyên đích ban đầu cho mỗi phản hồi.
+
+Trong bản fork này, việc bật hoặc tắt tạm thời các quy tắc định tuyến và cập nhật các tập quy tắc cũng sẽ biên dịch lại và cập nhật chính sách tiền khớp tĩnh tại thời điểm chạy. Nếu quá trình biên dịch lại thất bại, chính sách được xác nhận gần nhất vẫn tiếp tục có hiệu lực; nếu việc áp dụng chính sách đã cập nhật thất bại, hệ thống sẽ hoàn nguyên về chính sách trước đó.
+
+### Trường [#fields]
+
+#### network
+
+Các giao thức được bật: `tcp`, `udp`, hoặc cả hai. Cả hai được bật theo mặc định.
+
+#### udp_timeout
+
+Thời gian chờ nhàn rỗi UDP. `5m` được sử dụng theo mặc định.
+
+Chấp nhận chuỗi thời lượng và số kiểu cũ tính bằng giây. Giá trị tối thiểu là `5s`; thời gian chờ trong kernel được làm tròn lên theo giây nguyên.
+
+#### udp_fragment
+
+Cho phép các phản hồi UDP quá cỡ được phân mảnh. Mặc định tắt.
+
+Tùy chọn này áp dụng cho các phản hồi được tạo ra. Nó không bật việc chặn bắt các gói tin đã bị phân mảnh sẵn tại các hook TC.
+
+#### tc_priority
+
+Mức ưu tiên TC, từ `1` đến `65535`. `1` được sử dụng theo mặc định.
+
+TCX được ưu tiên khi khả dụng ở mọi mức ưu tiên; nếu không clsact sẽ được sử dụng. Chỉ thay đổi mức ưu tiên khi cần phối hợp với các chương trình TC khác.
+
+#### fakeip_icmp
+
+| Giá trị | Hành vi |
+| --- | --- |
+| `off` | Không trả lời yêu cầu ICMP Echo FakeIP. Mặc định. |
+| `reply` | Trả lời cục bộ các yêu cầu Echo an toàn, chưa phân mảnh gửi tới các tiền tố FakeIP đã cấu hình. |
+
+Yêu cầu phải có dải FakeIP đã cấu hình và `socket_assign` cục bộ hoặc đường dẫn shared được bật. `cgroup` cục bộ không thể trả lời ICMP. Khi dùng cgroup cục bộ cùng đường dẫn shared, chỉ đường dẫn shared trả lời. Phản hồi đo lường máy chủ cục bộ này, không phải đích được ánh xạ.
+
+#### local
+
+Các tùy chọn chặn bắt cục bộ.
+
+#### local.enabled
+
+Chặn bắt lưu lượng phát sinh trên máy chủ này.
+
+Nếu cả hai phạm vi đều không chỉ định `enabled` tường minh, cục bộ được bật và shared bị tắt. Khi một trong hai được chỉ định tường minh, chỉ các phạm vi được bật tường minh mới chạy. Phải bật ít nhất một phạm vi.
+
+Mỗi phiên bản sing-box chỉ có thể có một đầu vào bật chặn bắt cục bộ. Các đầu vào eBPF bổ sung phải chỉ bật shared.
+
+#### local.data_plane
+
+`cgroup` hoặc `socket_assign`. `cgroup` được sử dụng theo mặc định.
+
+Đường dẫn cgroup theo cây con cgroup v2; socket assignment theo giao diện mạng mặc định hiện tại.
+
+#### local.cgroup_path
+
+Đường dẫn tuyệt đối đến cây con cgroup v2 cần chặn bắt. Yêu cầu `local.data_plane: cgroup`.
+
+Khi để trống, gốc cgroup v2 hiển thị và các nhánh con của nó sẽ được sử dụng.
+
+#### local.netns_filter
+
+Hạn chế chặn bắt cục bộ đối với các socket trong cùng không gian tên mạng với các trình lắng nghe thông thường của đầu vào. Mặc định tắt. Được hỗ trợ với `cgroup` và `socket_assign`; không gian tên chuyển tiếp TC riêng tư không được dùng để so sánh.
+
+Việc bật tùy chọn này yêu cầu `bpf_get_netns_cookie` cho hook đã chọn (socket-address `cgroup` hoặc bộ phân loại TC) và hỗ trợ `SO_NETNS_COOKIE` (Linux 5.7 hoặc kernel có bản backport tương ứng). Nếu bất kỳ khả năng nào không khả dụng, quá trình khởi động sẽ thất bại thay vì áp dụng chặn bắt mà không có bộ lọc không gian tên.
+
+#### local.dns_mode
+
+Hành vi đối với cổng đích 53:
+
+| Giá trị | Hành vi |
+| --- | --- |
+| `hijack` | Chặn bắt trước khi chọn lọc UID/gói ứng dụng. |
+| `respect_policy` | Áp dụng chọn lọc UID/gói ứng dụng, sau đó chặn bắt. Mặc định. |
+| `off` | Bỏ qua. |
+
+Chỉ ảnh hưởng đến các giao thức TCP/UDP đã bật. Tùy chọn này không phát hiện DoH hoặc DoT. DNS được chọn sẽ bị chặn bắt trước bước bỏ qua theo địa chỉ đích. Các quy tắc bỏ qua dịch vụ/an toàn và tiền tố bắt buộc chặn bắt vẫn giữ nguyên mức ưu tiên của chúng.
+
+Ví dụ: `hijack` với `include_package` sẽ chặn bắt tất cả lưu lượng cổng 53 đủ điều kiện, trong khi danh sách gói ứng dụng vẫn chọn lọc lưu lượng thông thường. Chính sách UID khớp theo chủ sở hữu socket; DNS được ủy quyền cho trình phân giải hệ thống có thể thuộc về UID của trình phân giải đó.
+
+#### local.ipv6
+
+Chặn bắt lưu lượng IPv6 cục bộ. Mặc định bật.
+
+#### local.bypass_private_address
+
+Bỏ qua các địa chỉ đích riêng tư và dùng cho mục đích đặc biệt. Mặc định bật.
+
+#### local.bypass_exclude
+
+Các tiền tố CIDR đích để bắt buộc chặn bắt trước chính sách bỏ qua theo UID, cổng và địa chỉ đích. Hỗ trợ nhiều tiền tố IPv4 và IPv6.
+
+Các kiểm tra an toàn, lưu lượng dịch vụ và tự bỏ qua vẫn áp dụng. Tập tiền tố cục bộ và shared độc lập với nhau. Ví dụ: `100.64.0.0/10` có thể giữ lưu lượng tailnet trong luồng định tuyến thay vì bỏ qua để hệ điều hành xử lý.
+
+#### local.bypass_rule_set
+
+Các bộ quy tắc có CIDR IP đích sẽ bỏ qua chặn bắt cục bộ. Các quy tắc không phải IP sẽ bị bỏ qua. Các bản cập nhật áp dụng cho đường dẫn cục bộ độc lập với chính sách shared.
+
+#### local.include_uid
+
+Các UID cần chặn bắt. Bất kỳ cấu hình chọn lọc nào gồm include UID, dải UID, người dùng Android hoặc gói ứng dụng đều khiến các UID không khớp bị bỏ qua.
+
+#### local.include_uid_range
+
+Các dải UID cần chặn bắt, ở dạng `start:end` bao gồm cả hai đầu.
+
+#### local.exclude_uid
+
+Các UID cần bỏ qua. Các quy tắc exclude được ưu tiên hơn include ở giai đoạn chọn lọc.
+
+#### local.exclude_uid_range
+
+Các dải UID cần bỏ qua, ở dạng `start:end` bao gồm cả hai đầu.
+
+#### local.include_android_user
+
+Các ID người dùng Android cần chặn bắt. Chỉ dành cho Android.
+
+#### local.include_package
+
+Các gói ứng dụng Android có UID được chặn bắt. Chỉ dành cho Android.
+
+#### local.exclude_package
+
+Các gói ứng dụng Android có UID bỏ qua chặn bắt. Chỉ dành cho Android.
+
+Không thể phân biệt các gói ứng dụng dùng chung UID. Tác vụ được ủy quyền cho UID khác sẽ được khớp theo UID đó.
+
+#### local.bypass_port
+
+Các cổng đích cần bỏ qua. Tiền tố bắt buộc chặn bắt và chặn bắt DNS được ưu tiên; quy tắc bỏ qua cổng 53 xung đột sẽ tạo ra cảnh báo.
+
+#### local.bypass_port_range
+
+Các dải cổng đích cần bỏ qua, ở dạng `start:end` bao gồm cả hai đầu.
+
+#### local.bypass_mark
+
+Bỏ qua các luồng cục bộ có packet mark khớp `(packet_mark & rule.mask) == rule.mark`. Chỉ định danh sách các đối tượng với giá trị `mark` 32-bit và `mask` khác 0 (`mark` không được đặt các bit nằm ngoài `mask`; chấp nhận chuỗi thập lục phân; các quy tắc trùng lặp sẽ được khử trùng lặp, tối đa 16 quy tắc duy nhất). Chính sách này chạy trước chính sách chặn bắt cục bộ thông thường và áp dụng cho cả `cgroup` (`SO_MARK`) và `socket_assign` (TC skb mark). Nó không áp dụng cho lưu lượng shared/được chuyển tiếp. Sử dụng mask để tránh xung đột với các bit mark định tuyến hoặc tường lửa không liên quan; việc phân bổ mark thuộc trách nhiệm của người vận hành. Đường dẫn cgroup yêu cầu `bpf_getsockopt` cho chương trình socket-address (Linux 5.8 hoặc kernel có bản backport tương ứng); nếu không khả dụng, quá trình khởi động chỉ thất bại khi tùy chọn này được cấu hình. TC đọc skb mark hiện có và không thêm yêu cầu helper nào.
+
+#### shared
+
+Các tùy chọn chặn bắt hạ nguồn.
+
+#### shared.enabled
+
+Chặn bắt lưu lượng đi vào từ các giao diện máy khách đã cấu hình.
+
+Tùy chọn này không bật tính năng chuyển tiếp của hệ điều hành, NAT, DHCP, thông báo bộ định tuyến IPv6 hoặc dịch vụ điểm phát sóng (hotspot).
+
+#### shared.allow_default_upstream_interface
+
+Cho phép một giao diện shared đã cấu hình vẫn đủ điều kiện chặn bắt khi nó đồng thời là giao diện thượng nguồn mặc định hiện tại. Mặc định tắt.
+
+Bật tùy chọn này cho cổng mạng một giao diện nơi máy khách và bộ định tuyến thượng nguồn dùng chung một mạng. Máy khách sử dụng máy chủ này làm cổng mạng và máy chủ DNS. Bạn vẫn phải liệt kê giao diện trong `shared.interface`; tùy chọn này không tự động chọn giao diện. Lưu lượng cục bộ vẫn chịu sự quản lý của `local`.
+
+Cấu hình riêng các quy tắc chuyển tiếp và tường lửa. Lưu lượng IPv4 bị bỏ qua thường cần SNAT/masquerade để phản hồi quay trở lại qua máy chủ này. Điểm truy cập phải cho phép giao tiếp giữa các máy khách.
+
+Điểm phát sóng sử dụng `wlan0` với đường truyền thượng nguồn di động là đường dẫn hạ nguồn thông thường, cũng như giao diện điểm phát sóng `wlan2`/`wlan3` riêng biệt. Không trường hợp nào cần tùy chọn này chỉ vì tên giao diện.
+
+#### shared.data_plane
+
+`packet_rewrite` hoặc `socket_assign`. `packet_rewrite` được sử dụng theo mặc định.
+
+Packet rewrite yêu cầu đóng khung Ethernet. Socket assignment cũng chấp nhận các liên kết raw-IP, PPP và đường hầm được hỗ trợ và yêu cầu quyền không gian tên. Lựa chọn giữa cục bộ và shared là độc lập.
+
+#### shared.dns_mode
+
+Sử dụng cùng các giá trị như `local.dns_mode`. `respect_policy` áp dụng chọn lọc CIDR/MAC nguồn trước khi chặn bắt cổng 53.
+
+#### shared.interface
+
+**Bắt buộc khi bật chặn bắt shared**
+
+Tên các giao diện hướng về phía máy khách. Chấp nhận nhiều tên; loopback bị từ chối.
+
+Các giao diện bị thiếu sẽ được thử lại. Một giao diện đã cấu hình sẽ bị loại trừ khi nó là giao diện thượng nguồn mặc định trừ khi `shared.allow_default_upstream_interface` được bật.
+
+#### shared.ipv6
+
+Chặn bắt lưu lượng IPv6 shared. Mặc định bật.
+
+Địa chỉ máy khách, chuyển tiếp và tuyến IPv6 thượng nguồn phải được cấu hình riêng.
+
+#### shared.bypass_private_address
+
+Bỏ qua các địa chỉ đích riêng tư và dùng cho mục đích đặc biệt. Mặc định bật.
+
+#### shared.bypass_exclude
+
+Tương tự `local.bypass_exclude`, dành cho lưu lượng shared. Độc lập với tập cục bộ.
+
+#### shared.bypass_rule_set
+
+Các bộ quy tắc có CIDR IP đích sẽ bỏ qua chặn bắt shared. Các quy tắc không phải IP sẽ bị bỏ qua. Các bản cập nhật độc lập với chính sách cục bộ.
+
+#### shared.include_source_cidr
+
+Các CIDR nguồn máy khách cần chặn bắt. Nếu danh sách include CIDR hoặc MAC được cấu hình, khớp với một trong hai danh sách sẽ chọn máy khách; các máy khách không khớp sẽ bị bỏ qua.
+
+#### shared.exclude_source_cidr
+
+Các CIDR nguồn máy khách cần bỏ qua. Một mục exclude CIDR hoặc MAC khớp sẽ được ưu tiên ở giai đoạn chọn lọc.
+
+#### shared.include_mac_address
+
+Các địa chỉ MAC nguồn máy khách 48-bit cần chặn bắt. Yêu cầu đóng khung Ethernet.
+
+Danh sách include MAC và CIDR là các lựa chọn thay thế cho nhau, không phải yêu cầu kết hợp.
+
+#### shared.exclude_mac_address
+
+Các địa chỉ MAC nguồn máy khách 48-bit cần bỏ qua. Yêu cầu đóng khung Ethernet. Các quy tắc exclude được ưu tiên hơn include ở giai đoạn chọn lọc.
+
+#### shared.bypass_port
+
+Các cổng đích cần bỏ qua. Mức ưu tiên bắt buộc chặn bắt và DNS giống như lưu lượng cục bộ.
+
+#### shared.bypass_port_range
+
+Các dải cổng đích cần bỏ qua, ở dạng `start:end` bao gồm cả hai đầu.
+
+### Chẩn đoán [#diagnostics]
+
+Sử dụng `sing-box tools ebpf status` để kiểm tra khả năng và nạp đối tượng không gắn hook, và `sing-box api ebpf` cho phiên bản đang chạy. Lệnh sau yêu cầu [Dịch vụ API sing-box](/configuration/service/api/).
+
+Xem [Khắc phục sự cố](/manual/misc/ebpf-troubleshooting/) để biết các lệnh, trạng thái hoạt động và cách thu thập báo cáo.

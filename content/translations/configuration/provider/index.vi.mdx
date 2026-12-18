@@ -1,0 +1,258 @@
+---
+title: Nhà cung cấp
+---
+
+<Callout type="info" title="Thay đổi trong sing-box 1.14.0">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### Cấu trúc [#structure]
+
+Danh sách các nhà cung cấp đăng ký.
+
+<Tabs items={["Nội tuyến", "Tệp cục bộ", "Tệp từ xa"]}>
+<Tab value="Nội tuyến">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Tệp cục bộ">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Tệp từ xa">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // hoặc {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // Ngừng hỗ trợ
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### Trường [#fields]
+
+#### type
+
+**Bắt buộc**
+
+Loại nhà cung cấp. `inline`, `local` hoặc `remote`.
+
+#### tag
+
+**Bắt buộc**
+
+Nhãn của nhà cung cấp.
+
+Nút `node_name` từ `provider` sẽ được gắn nhãn là `provider/node_name`.
+
+<Callout type="info">
+
+Các nhà cung cấp động (`local` và `remote`) từ chối cấu hình `certificate_provider` nội tuyến trên các điểm cuối máy chủ (như IKEv2 Server và SSTP Server); thay vào đó hãy tham chiếu bằng nhãn đến một mục `certificate_providers` dùng chung ở cấp cao nhất. Các tham chiếu đầu ra có tham số ([Tùy chọn nhãn](/configuration/shared/tag-options/)) có thể tham chiếu đến các điểm cuối tĩnh, nội tuyến hoặc đã được đăng ký trước, nhưng không thể tự tạo tùy biến từ các nút của nhà cung cấp động. Đối với các endpoint có trạng thái (`netbird` và `tailscale`), việc sửa đổi cấu hình hiệu lực của một nút trong khi giữ nguyên thẻ và `state_directory` (bao gồm cả thư mục mặc định) không thể được tải lại nóng tại chỗ: bản cập nhật sẽ trả về lỗi yêu cầu khởi động lại và giữ cho phiên bản đang chạy tiếp tục hoạt động cho đến khi sing-box khởi động lại.
+
+</Callout>
+
+### Trường chung [#common-fields]
+
+#### health_check
+
+Cấu hình kiểm tra trạng thái.
+
+##### health_check.enabled
+
+Bật kiểm tra trạng thái.
+
+##### health_check.url
+
+URL kiểm tra trạng thái.
+
+##### health_check.interval
+
+Khoảng thời gian kiểm tra trạng thái. Giá trị tối thiểu là `1m`, giá trị mặc định là `10m`.
+
+##### health_check.timeout
+
+Thời gian chờ kiểm tra trạng thái. Giá trị mặc định là `3s`.
+
+### Trường nội tuyến [#inline-fields]
+
+#### outbounds
+
+Danh sách các định nghĩa [Đầu ra](/configuration/outbound/) nội tuyến.
+
+#### endpoints
+
+Danh sách các định nghĩa [Điểm cuối](/configuration/endpoint/) nội tuyến.
+
+### Trường cục bộ hoặc từ xa [#local-or-remote-fields]
+
+#### override_anytls
+
+Ghi đè các trường AnyTLS của đầu ra trong nhà cung cấp, xem [Ghi đè trường AnyTLS](/configuration/provider/override_anytls/) để biết chi tiết.
+
+#### override_dialer
+
+Ghi đè các trường dial của đầu ra và các điểm cuối máy khách được hỗ trợ trong nhà cung cấp, xem [Ghi đè trường Dial](/configuration/provider/override_dialer/) để biết chi tiết.
+
+#### override_endpoint
+
+Ghi đè các trường điểm cuối của các điểm cuối máy khách được hỗ trợ trong nhà cung cấp, xem [Ghi đè trường Điểm cuối](/configuration/provider/override_endpoint/) để biết chi tiết.
+
+#### override_tls
+
+Ghi đè các trường TLS của đầu ra trong nhà cung cấp (không áp dụng cho điểm cuối), xem [Ghi đè trường TLS](/configuration/provider/override_tls/) để biết chi tiết.
+
+### Trường cục bộ [#local-fields]
+
+#### path [#local-path]
+
+**Bắt buộc**
+
+<Callout type="info">
+
+Sẽ tự động được tải lại nếu tệp bị sửa đổi kể từ sing-box 1.10.0 (ngoại trừ các endpoint có trạng thái `netbird`/`tailscale` dùng chung `state_directory`, vốn yêu cầu phải khởi động lại).
+
+</Callout>
+
+Đường dẫn tệp cục bộ.
+
+### Trường từ xa [#remote-fields]
+
+#### url
+
+**Bắt buộc**
+
+URL đến nhà cung cấp.
+
+#### path [#remote-path]
+
+Đường dẫn dùng để lưu trữ nhà cung cấp đã tải xuống. Các tệp bộ nhớ đệm được ghi một cách nguyên tử (quyền ban đầu `0600`).
+
+Siêu dữ liệu bộ nhớ đệm được lưu trữ trong `cache.db`.
+
+Xung đột với `initial_path`.
+
+#### initial_path
+
+Đường dẫn đến nội dung nhà cung cấp ban đầu.
+
+Nội dung này chỉ được tải khi bộ nhớ đệm nhà cung cấp trong `cache.db` được bật và chưa có nhà cung cấp nào được lưu trong bộ nhớ đệm. Nó không được sử dụng làm đường dẫn bộ nhớ đệm lâu dài.
+
+Xung đột với `path`.
+
+#### exclude
+
+Biểu thức chính quy loại trừ để lọc các nút.
+
+#### include
+
+Biểu thức chính quy bao gồm để lọc các nút.
+
+#### user_agent
+
+User-Agent dùng để tải xuống nhà cung cấp.
+
+Không thể kết hợp với `http_client` không rỗng trên nhà cung cấp này. Thay vào đó hãy cấu hình `User-Agent` qua `http_client.headers`.
+Tiêu đề `User-Agent` được cấu hình trên HTTP client mặc định cũng có độ ưu tiên cao hơn trường này.
+
+#### http_client
+
+<Callout type="info" title="Kể từ sing-box 1.14.0" />
+
+HTTP Client dùng để tải xuống nhà cung cấp.
+
+Xem [Trường HTTP Client](/configuration/shared/http-client/) để biết chi tiết.
+
+Nếu để trống, HTTP client mặc định sẽ được sử dụng: client được chọn bởi
+[`route.default_http_client`](/configuration/route/#default_http_client), hoặc mục `http_clients` cấp cao nhất đầu tiên nếu không có nhãn mặc định nào được chỉ định.
+
+Trường này không thể kết hợp với `download_detour`.
+
+<Callout type="error" title="Mặc định ngầm ngừng hỗ trợ trong sing-box 1.14.0">
+
+Nếu cả client lẫn download detour cũ đều không được cấu hình, việc tải xuống sẽ quay về sử dụng HTTP client ngầm định thông qua đầu ra mặc định.
+Cơ chế dự phòng này đã ngừng hỗ trợ trong sing-box 1.14.0 và sẽ bị xóa trong sing-box 1.16.0. Hãy định nghĩa `http_clients` hoặc cấu hình tường minh trường này.
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="Ngừng hỗ trợ trong sing-box 1.14.0">
+
+`download_detour` đã ngừng hỗ trợ trong sing-box 1.14.0 và sẽ bị xóa trong sing-box 1.16.0, hãy sử dụng `http_client` thay thế.
+
+</Callout>
+
+Nhãn (hoặc đối tượng [Tùy chọn nhãn](/configuration/shared/tag-options/) tĩnh) của đầu ra dùng để tải xuống từ nhà cung cấp.
+
+#### update_interval
+
+Khoảng thời gian cập nhật. Giá trị tối thiểu là `1h`, giá trị mặc định là `24h`.

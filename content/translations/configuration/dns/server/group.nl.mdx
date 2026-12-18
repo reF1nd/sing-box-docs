@@ -1,0 +1,38 @@
+---
+title: Group
+---
+
+### Structuur [#structure]
+
+```json
+{
+  "dns": {
+    "servers": [
+      {
+        "type": "group",
+        "tag": "dns-group",
+
+        "servers": [
+          "dns-a",
+          "dns-b"
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Velden [#fields]
+
+#### servers
+
+**Vereist**
+
+Lijst van DNS-servertags om in deze groep op te nemen.
+
+Beperkingen:
+
+- Een groep kan geen andere groep bevatten.
+- Een groep kan geen `fakeip`-server bevatten.
+
+Bij een query worden alle servers in de groep gelijktijdig bevraagd en wordt het eerste succesvolle antwoord geretourneerd.

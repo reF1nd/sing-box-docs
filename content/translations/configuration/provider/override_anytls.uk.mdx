@@ -1,0 +1,18 @@
+---
+title: Перевизначення полів AnyTLS
+---
+
+### Структура [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Поля [#fields]
+
+`client_metadata` `disable_reuse` див. [Вихідні AnyTLS](/configuration/outbound/anytls/).
+
+Пропущені поля зберігають значення з підписки. Явно задане порожнє значення `client_metadata` очищає метадані (перевизначаючи метадані клієнта `sing-box` за замовчуванням), а `disable_reuse: false` явно повторно вмикає повторне використання сеансів.

@@ -1,0 +1,38 @@
+---
+title: Group
+---
+
+### Struktūra [#structure]
+
+```json
+{
+  "dns": {
+    "servers": [
+      {
+        "type": "group",
+        "tag": "dns-group",
+
+        "servers": [
+          "dns-a",
+          "dns-b"
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Laukai [#fields]
+
+#### servers
+
+**Privaloma**
+
+DNS serverių žymų, įtraukiamų į šią grupę, sąrašas.
+
+Apribojimai:
+
+- Grupė negali apimti kitos grupės.
+- Grupė negali apimti `fakeip` serverio.
+
+Siunčiant užklausą, visi grupės serveriai užklausiami lygiagrečiai, ir grąžinamas pirmasis sėkmingas atsakymas.

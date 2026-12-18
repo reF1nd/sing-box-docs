@@ -1,0 +1,38 @@
+---
+title: Group
+---
+
+### Struktura [#structure]
+
+```json
+{
+  "dns": {
+    "servers": [
+      {
+        "type": "group",
+        "tag": "dns-group",
+
+        "servers": [
+          "dns-a",
+          "dns-b"
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Polja [#fields]
+
+#### servers
+
+**Obvezno**
+
+Seznam oznak strežnikov DNS, ki jih želite vključiti v to skupino.
+
+Omejitve:
+
+- Skupina ne sme vsebovati druge skupine.
+- Skupina ne sme vsebovati strežnika `fakeip`.
+
+Ob poizvedbi se poizvedbe pošljejo vsem strežnikom v skupini hkrati in vrne se prvi uspešen odgovor.

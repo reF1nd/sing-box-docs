@@ -1,0 +1,21 @@
+---
+title: Verifiering av kontrollsumma/avlastning för eBPF
+---
+
+En paketfångst på sändarsidan kan visa en ofullständig kontrollsumma innan
+nätverkskortet (NIC) hinner slutföra hårdvaruavlastningen. Kontrollera den
+mottagna nyttolasten och en paketfångst på fjärrsidan innan du tillskriver
+detta eBPF.
+
+För en reproducerbar rapport ska du registrera gränssnitt, MTU, kärna,
+drivrutin och firmware för nätverkskortet, inkommande dataplan samt om
+problemet påverkar lokal eller delad trafik. Jämför ett kringgånget flöde med
+ett uppfångat flöde och spara diagnostik före och efter testet.
+
+Testproceduren för fysiska nätverkskort och verktygsalternativen underhålls i
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md).
+Det är ett utvecklartest som ändrar nätverkskortets avlastningsinställningar.
+Enbart virtuella länkar kan inte validera fysiskt firmwarebeteende.
+
+För allmän insamling av rapporter, se
+[Felsökning](/manual/misc/ebpf-troubleshooting/).

@@ -1,0 +1,81 @@
+---
+title: การแทนที่ฟิลด์ TLS
+---
+
+แทนที่ฟิลด์ TLS ขาออกสำหรับขาออกที่รองรับภายในผู้ให้บริการ (ไม่นำไปใช้กับปลายทาง)
+
+### โครงสร้าง [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### ฟิลด์ [#fields]
+
+ดูคำอธิบายโดยละเอียดของแต่ละฟิลด์ได้ที่ [ฟิลด์ TLS](/configuration/shared/tls/#outbound)
+
+#### enabled
+
+ควบคุมว่าจะเปิดใช้งาน TLS บนขาออกของผู้ให้บริการหรือไม่
+
+* ละเว้น: นำการแทนที่ไปใช้เฉพาะกับขาออกที่มีการกำหนดค่า TLS อยู่แล้ว
+* `true`: เปิดใช้งาน TLS และสร้างการกำหนดค่า TLS บนขาออกที่ยังไม่มี
+* `false`: ปิดใช้งาน TLS และล้างตัวเลือก TLS ของขาออก
+
+#### fragment
+
+แทนที่โหมดการแบ่งส่วน (fragmentation) ของ TLS
+
+| การกำหนดค่า | พฤติกรรมที่มีผลจริง |
+| --- | --- |
+| ละเว้น | คงค่า `fragment` เดิมจากรายการสมัครรับข้อมูล |
+| `""` | ปิดใช้งานการแบ่งส่วนอย่างชัดเจน |
+| `"segment"` | การแบ่งส่วน TCP (TCP segmentation) |
+| `"disorder"` | การแบ่งส่วน TCP พร้อมส่งเซกเมนต์แบบสลับลำดับ |
+| `"record"` | การแบ่งส่วนระเบียน TLS (TLS record fragmentation) |
+| `true` (รูปแบบเดิม) | นามแฝงที่เลิกใช้แล้วเพื่อความเข้ากันได้ เทียบเท่ากับ `"segment"` |
+| `false` (รูปแบบเดิม) | นามแฝงเพื่อความเข้ากันได้ เทียบเท่ากับ `""` (ปิดใช้งานการแบ่งส่วนอย่างชัดเจน) |
+| `record_fragment: true` (รูปแบบเดิม) | นามแฝงที่เลิกใช้แล้วเพื่อความเข้ากันได้ เทียบเท่ากับ `"record"` |
+
+`fragment_fallback_delay` มีผลกับ `"segment"` เท่านั้น ค่า `fragment` ที่ไม่ว่างไม่สามารถใช้ร่วมกับ `record_fragment: true` ได้
+
+#### certificate_server_name / certificate_pin_sha256
+
+การกำหนด `certificate_pin_sha256` จะล้างค่า `certificate_public_key_sha256` ที่มีอยู่เดิมบนขาออก เว้นแต่จะมีการระบุ `certificate_public_key_sha256` อย่างชัดเจนร่วมด้วย และในทางกลับกันก็เช่นเดียวกัน ในการกำหนดค่า TLS สุดท้ายหลังจากรวมแล้ว `certificate_pin_sha256` ยังคงใช้ร่วมกับ `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` และ `reality` ที่เปิดใช้งานอยู่ไม่ได้ การระบุตัวเลือกที่ไม่ว่างซึ่งขัดแย้งกันร่วมกันจะทำให้การตรวจสอบความถูกต้องล้มเหลว

@@ -1,0 +1,257 @@
+---
+title: Szolgáltató
+---
+
+<Callout type="info" title="Változások a sing-box 1.14.0 verziójában">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### Struktúra [#structure]
+
+Előfizetési szolgáltatók listája.
+
+<Tabs items={["Beágyazott", "Helyi fájl", "Távoli fájl"]}>
+<Tab value="Beágyazott">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Helyi fájl">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Távoli fájl">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // vagy {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // Elavult
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### Mezők [#fields]
+
+#### type
+
+**Kötelező**
+
+A szolgáltató típusa. `inline`, `local` vagy `remote`.
+
+#### tag
+
+**Kötelező**
+
+A szolgáltató címkéje.
+
+A `provider` szolgáltatóból származó `node_name` csomópont címkéje `provider/node_name` lesz.
+
+<Callout type="info">
+
+A dinamikus szolgáltatók (`local` és `remote`) elutasítják a beágyazott `certificate_provider` konfigurációkat a szervervégpontokon (például az IKEv2 szerveren és az SSTP szerveren); ehelyett hivatkozzon címke alapján egy megosztott, legfelső szintű `certificate_providers` bejegyzésre. A paraméterezett kimenő hivatkozások ([Címkeopciók](/configuration/shared/tag-options/)) hivatkozhatnak statikus, beágyazott vagy előre regisztrált végpontokra, de nem származtathatók eseti jelleggel dinamikus szolgáltatói csomópontokból. Állapottartó végpontok (`netbird` és `tailscale`) esetén egy csomópont tényleges konfigurációjának módosítása az azonos címke és `state_directory` (beleértve az alapértelmezett könyvtárat is) megtartásával nem tölthető újra működés közben helyben: a frissítés újraindítást igénylő hibát ad vissza, és a futó példányt aktívan tartja a sing-box újraindításáig.
+
+</Callout>
+
+### Közös mezők [#common-fields]
+
+#### health_check
+
+Állapotellenőrzési konfiguráció.
+
+##### health_check.enabled
+
+Állapotellenőrzés engedélyezése.
+
+##### health_check.url
+
+Az állapotellenőrzés URL-je.
+
+##### health_check.interval
+
+Az állapotellenőrzés időköze. A minimális érték `1m`, az alapértelmezett érték `10m`.
+
+##### health_check.timeout
+
+Az állapotellenőrzés időtúllépése. Az alapértelmezett érték `3s`.
+
+### Beágyazott mezők [#inline-fields]
+
+#### outbounds
+
+Beágyazott [Kimenő](/configuration/outbound/) definíciók listája.
+
+#### endpoints
+
+Beágyazott [Végpont](/configuration/endpoint/) definíciók listája.
+
+### Helyi vagy távoli mezők [#local-or-remote-fields]
+
+#### override_anytls
+
+Felülírja a szolgáltatóban lévő kimenők AnyTLS-mezőit; részletekért lásd: [AnyTLS-mezők felülírása](/configuration/provider/override_anytls/).
+
+#### override_dialer
+
+Felülírja a szolgáltatóban lévő kimenők és támogatott kliensvégpontok Dial-mezőit; részletekért lásd: [Dial-mezők felülírása](/configuration/provider/override_dialer/).
+
+#### override_endpoint
+
+Felülírja a szolgáltatóban lévő támogatott kliensvégpontok végpontmezőit; részletekért lásd: [Végpontmezők felülírása](/configuration/provider/override_endpoint/).
+
+#### override_tls
+
+Felülírja a szolgáltatóban lévő kimenők TLS-mezőit (végpontokra nem vonatkozik); részletekért lásd: [TLS-mezők felülírása](/configuration/provider/override_tls/).
+
+### Helyi mezők [#local-fields]
+
+#### path [#local-path]
+
+**Kötelező**
+
+<Callout type="info">
+
+A sing-box 1.10.0-s verziójától kezdve automatikusan újratöltődik, ha a fájl módosul (kivéve az azonos `state_directory` könyvtáron osztozó állapottartó `netbird`/`tailscale` végpontokat, amelyek újraindítást igényelnek).
+
+</Callout>
+
+Helyi fájl elérési útja.
+
+### Távoli mezők [#remote-fields]
+
+#### url
+
+**Kötelező**
+
+A szolgáltató URL-je.
+
+#### path [#remote-path]
+
+A letöltött szolgáltató tárolására használt elérési út. A gyorsítótárfájlok atomikusan íródnak ki (kezdeti jogosultságok: `0600`).
+
+A gyorsítótár metaadatai a `cache.db` fájlban tárolódnak.
+
+Ütközik az `initial_path` mezővel.
+
+#### initial_path
+
+A szolgáltató kezdeti tartalmának elérési útja.
+
+Csak akkor töltődik be, ha a szolgáltatói gyorsítótárazás engedélyezett a `cache.db` fájlban, és nincs elérhető gyorsítótárazott szolgáltató. Nem szolgál állandó gyorsítótár-elérési útként.
+
+Ütközik a `path` mezővel.
+
+#### exclude
+
+Csomópontok kizárására szolgáló reguláris kifejezés.
+
+#### include
+
+Csomópontok bevonására szolgáló reguláris kifejezés.
+
+#### user_agent
+
+A szolgáltató letöltéséhez használt User-Agent.
+
+Nem kombinálható nem üres `http_client` értékkel ezen a szolgáltatón. Állítsa be a `User-Agent` fejlécet a `http_client.headers` mezőn keresztül.
+Az alapértelmezett HTTP-kliensen beállított `User-Agent` fejléc szintén elsőbbséget élvez ezzel a mezővel szemben.
+
+#### http_client
+
+<Callout type="info" title="A sing-box 1.14.0 verziója óta" />
+
+HTTP-kliens a szolgáltató letöltéséhez.
+
+Részletekért lásd: [HTTP-kliens mezők](/configuration/shared/http-client/).
+
+Ha üres, az alapértelmezett HTTP-kliens kerül felhasználásra: a [`route.default_http_client`](/configuration/route/#default_http_client) által kiválasztott kliens, vagy alapértelmezett címke hiányában a legfelső szintű `http_clients` lista első bejegyzése.
+
+Ez a mező nem kombinálható a `download_detour` mezővel.
+
+<Callout type="error" title="Az implicit alapértelmezett beállítás elavulttá vált a sing-box 1.14.0 verziójában">
+
+Ha sem kliens, sem a régi letöltési detour nincs megadva, a letöltés az alapértelmezett kimenőt használó implicit HTTP-kliensre esik vissza.
+Ez a tartalékmegoldás a sing-box 1.14.0 verziójában elavulttá vált, és a sing-box 1.16.0 verziójában el lesz távolítva. Adja meg a `http_clients` beállítást, vagy konfigurálja explicit módon ezt a mezőt.
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="Elavulttá vált a sing-box 1.14.0 verziójában">
+
+A `download_detour` elavulttá vált a sing-box 1.14.0 verziójában, és a sing-box 1.16.0 verziójában el lesz távolítva; használja helyette a `http_client` mezőt.
+
+</Callout>
+
+A szolgáltatótól való letöltéshez használt kimenő címkéje (vagy statikus [Címkeopciók](/configuration/shared/tag-options/) objektuma).
+
+#### update_interval
+
+Frissítési időköz. A minimális érték `1h`, az alapértelmezett érték `24h`.

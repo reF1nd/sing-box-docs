@@ -1,0 +1,25 @@
+---
+title: Päätepistekenttien ylikirjoitus
+---
+
+### Rakenne [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Kentät [#fields]
+
+#### on_demand
+
+Ylikirjoittaa `on_demand`-kentän palveluntarjoajan tuetuissa asiakaspäätepisteissä: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` ja `sstp-client`.
+
+| Määritys | Voimassa oleva arvo |
+| --- | --- |
+| Jätetty pois tai `{}` | Säilyttää tilauksen `on_demand`-arvon |
+| `true` | Pakottaa `on_demand`-arvon arvoon `true` |
+| `false` | Pakottaa `on_demand`-arvon arvoon `false` |
+
+Ei vaikuta palvelinpäätepisteisiin.

@@ -1,0 +1,252 @@
+---
+title: Riešenie problémov s eBPF
+---
+
+Zbierajte protokoly a diagnostiku od spustenia cez reprodukciu až po riadny
+koniec. Samotný protokol spustenia zriedka vysvetlí občasnú stratu paketov alebo rast
+využitia prostriedkov.
+
+## Kontrolný zoznam správy [#report-checklist]
+
+Zahrňte:
+
+1. Úplný výstup `sing-box version`, commit a zostavovacie značky.
+2. Konfiguráciu eBPF a súvisiace pravidlá smerovania/DNS s odstránenými prístupovými údajmi.
+3. Zariadenie, OS a úplnú verziu jadra. V Androide uveďte odtlačok zostavenia (build fingerprint)
+   a súvisiace zamietnutia SELinux; v OpenWrt uveďte `ubus call system board`.
+4. Ladiace (debug) protokoly pokrývajúce spustenie, prvú chybu, reprodukciu a ukončenie.
+5. Dotknutý protokol, rozsah local/shared, zdrojové UID alebo klienta, kroky reprodukcie
+   a informáciu, či reštart zmení výsledok.
+6. Správu o schopnostiach zodpovedajúcu nakonfigurovaným dátovým rovinám a správu o behu
+   pred zlyhaním a po ňom.
+
+Na kontrolu použite rovnaké oprávnenia a prostredie služby:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+```
+
+Pri kombinovanej konfigurácii zadajte oba príznaky dátovej roviny. Podľa potreby pridajte
+`--ipv6=false`. Kontrola načíta objekty, ale nepripája hooky prevádzky ani nekontroluje
+úplnú politiku prichádzajúceho spojenia; úspešná predbežná kontrola nie je testom prevádzky.
+
+Pri zapnutej [službe API sing-box](/configuration/service/api/):
+
+```sh
+sing-box api ebpf --url http://127.0.0.1:9090
+sing-box api ebpf --url http://127.0.0.1:9090 --deep
+```
+
+Ak je zapnuté overovanie, použite `--secret` alebo `BOX_API_SECRET`. Použite adresu
+služby API, ktorá nemusí byť totožná s adresou Clash API.
+Hĺbková kontrola na vyžiadanie vypíše vlastnené prostriedky jadra a výsledok môže
+ukladať do vyrovnávacej pamäte až na päť sekúnd. Opakované hĺbkové dopytovanie nie je
+potrebné na bežné sledovanie stavu.
+
+## Stav behu [#runtime-status]
+
+| Stav | Význam | Akcia |
+| --- | --- | --- |
+| `normal` | Nakonfigurované cesty sú pripojené a nečaká sa na žiadnu obnovu. | Porovnajte počítadlá pred a po kontrolovanom toku. |
+| `waiting_for_interface` | Nakonfigurovaná cesta TC nemá žiadne spôsobilé rozhranie. | Skontrolujte názvy rozhraní a politiku predvoleného rozhrania. |
+| `recovering` | Obnoviteľná zmena zlyhala a je naplánovaný nový pokus. | Uložte chybu a ďalšiu správu po čase `nextRetryAt`. |
+| `needs_attention` | Bezpečná rekonciliácia alebo návrat späť nemôže pokračovať. | Uložte dôkazy a reštartujte prichádzajúce spojenie. |
+
+`recovery.currentIssue` opisuje pretrvávajúci problém. `lastError` môže zostať aj
+po obnove a nie je dôkazom aktuálneho zlyhania. Chýbajúci lokálny backend cgroup
+v bežiacom prichádzajúcom spojení nie je stavom čakania na rozhranie.
+
+Pri spustení sa odošle stručná udalosť Info. Ladiace udalosti ako `tc_runtime` a
+`cgroup_runtime` obsahujú skutočnú cestu. Zmeny pripojenia zaznamenávajú predchádzajúce
+a aktuálne prostriedky. Upozornenia na chýbajúce predvolené rozhranie sa vypisujú pri zmenách
+stavu, nie pri každom opakovanom pokuse.
+
+`selections` opisuje požadované a skutočné backendy. Samotný úspech predbežnej
+kontroly neznamená použitie: skontrolujte `verified`, `selected` a skutočné pripojenie.
+Dôvod prechodu na náhradné riešenie vysvetľuje výber; nemusí znamenať, že vybrané
+náhradné riešenie zlyháva.
+
+### Mapy a počítadlá [#maps-and-counters]
+
+- Nepozorovateľná mapa vrátane úložiska soketov nie je chybná len preto, že nie je
+  dostupný údaj o jej obsadenosti. Nakonfigurované mapy politík môžu byť legitímne plné.
+- Čiastočná alebo neúspešná kontrola neznamená nulovú obsadenosť a nedokazuje obnovu.
+  Vzorkované špičky nemusia zachytiť krátkodobé nárasty.
+- Kumulatívne počítadlá porovnávajte iba medzi dostupnými vzorkami s nezmeneným
+  `instanceID` a identitou zdroja. Chýbajúce vzorky neznamenajú nulu.
+- Strata udalostí uvoľnenia v jadre, pretečenie frontu v používateľskom priestore a zlyhanie
+  čítačky sú odlišné situácie. Uchovajte správu namiesto toho, aby ste ich všetky označili
+  ako poškodenie mapy.
+- Keď je prítomné pole `recovery.cgroupReclaim`, uvádza prácu skenovania uvoľnených soketov,
+  počet uvoľnených soketov, preskočené skeny, zlyhania a aktuálny tlak na uvoľňovanie.
+  Chýbajúca skupina neznamená nameranú nulu. Posledný dôvod preskočenia je historický;
+  režim tlaku signalizuje zrýchlenú údržbu, nie nevyhnutne stratu paketov.
+- Rastúce zahadzovania vo fronte UDP naznačujú tlak na front. Fronty sú obmedzené bajtmi:
+  208 KiB na reláciu a 32 MiB na službu eBPF UDP NAT, bez používateľského ladenia.
+- `sendBusyDrops` počíta odpovede zahodené pod tlakom na soket;
+  `sendTooLargeDrops` počíta nadmerne veľké odpovede; `replyRejectedDrops` (v jadrovom JSON
+  `reply_rejected_drops`, v texte `reply_rejected`) počíta odpovede odmietnuté kontrolami
+  jadra alebo smerovania protistrany. Líšia sa od strát pri príjme a zlyhaní vytvárania relácie.
+  Ak naďalej rastú, skontrolujte MTU, tlak na soket a smerovanie spätnej cesty.
+- Keď má `inbounds[].selections["tc.udp_delivery"].selected` hodnotu `private_sk_lookup`,
+  zrkadlová mapa `sb_tc_udplook` môže zostať prázdna aj počas aktívnej prevádzky UDP
+  (staršie zrkadlové položky môžu takisto krátko zostať, kým sa vyprázdnia vyradené priradenia).
+  Na potvrdenie aktívnej prevádzky skontrolujte počítadlá príjmu UDP rovnakej inštancie a obsadenosť `sb_tc_assign`.
+
+API obsahuje `schemaVersion`; používajte zhodné verzie servera a ovládacieho panela.
+API JSON používa názvy ako `counterSamples` a `recovery.currentIssue`.
+JSON samostatnej knižnice používa inú konvenciu pomenovania polí.
+Podrobné vývojárske zmluvy sa nachádzajú v
+[diagnostike sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/diagnostics.md).
+
+## Zlyhania pri spustení [#startup-failures]
+
+Skontrolujte [Požiadavky na jadro](/manual/misc/ebpf-kernel-requirements/) a uchovajte
+úplnú chybu vrátane výstupu overovača (verifier).
+
+| Zlyhanie | Kontrola |
+| --- | --- |
+| Načítanie objektu zamietnuté | Schopnosti BPF, verifier, lockdown a politika SELinux/LSM |
+| Pripojenie cgroup zamietnuté alebo obsadené | Vybraný podstrom, existujúci vlastník hooku a oprávnenia služby |
+| Pripojenie TC zlyhá po úspešnej predbežnej kontrole | Skutočné rámcovanie rozhrania, stav TC, vlastníctvo a chyba netlink |
+| Zlyhá nastavenie menného priestoru/doručenia | Oprávnenia menného priestoru, netkit/veth, smerovania a zapisovateľné sysctl |
+| Politika LPM odmietnutá | Úplná verzia jadra a zdokumentované bezpečnostné obmedzenie LPM |
+
+Neodstraňujte programy politík ani účtovania od výrobcu, aby ste obišli chybu obsadeného hooku.
+Zamietnutý voliteľný hook pre uvoľňovanie, rýchlu cestu poslucháča alebo sledovanie procesov
+môže oprávnene zvoliť podporované náhradné riešenie.
+
+## Zmeny rozhraní a siete [#interface-and-network-changes]
+
+Lokálny cgroup sleduje svoj podstrom cgroup. Lokálne priradenie soketu sleduje
+predvolené rozhranie. Zdieľaný rozsah sleduje nakonfigurované klientske rozhrania a chýbajúce
+skúša znova. Zdieľané rozhranie, ktoré sa stane predvoleným upstreamom, sa vylúči, pokiaľ
+nie je zapnuté `shared.allow_default_upstream_interface`.
+
+Keď sú nástroje dostupné, zaznamenajte stav rozhraní a smerovania pred udalosťou a po nej:
+
+```sh
+ip -details link show
+ip route show table all
+ip -6 route show table all
+tc -details qdisc show
+tc -statistics -details filter show dev wlan0 ingress
+tc -statistics -details filter show dev wlan0 egress
+```
+
+Nahraďte `wlan0` skutočným rozhraním. Pripojenia TCX nie sú úplne opísané
+výstupom filtrov clsact; uchovajte aj správu API o pripojeniach.
+Kým sing-box beží, neodstraňujte interné doručovacie linky ani filtre.
+
+Porovnajte zmeny generácie siete a ifindex s prvým upozornením. Posledné lokálne
+pripojenie môže zostať, kým nie je dostupné náhradné predvolené rozhranie.
+Obnova neobnovuje preposielanie, NAT, DHCP, prefixy hotspotu ani smerovania
+odstránené systémom Android. Tieto služby operačného systému konfigurujte samostatne.
+
+## Chyby UDP a obídená prevádzka [#udp-errors-and-bypassed-traffic]
+
+Správa `lookup TC eBPF UDP assignment: no such file or directory` znamená, že pri vyhľadávaní
+sa nenašlo žiadne platné priradenie. Medzi možné príčiny patrí vypršanie platnosti, zlyhanie
+zverejnenia alebo zmena generácie siete. Vyhľadávanie UDP bežne nie je spotrebúvajúce čítanie.
+Skôr ako to pripíšete zlyhaniu mapy, porovnajte počítadlá zverejnenia, vyhľadávania a generácie
+pred a po kontrolovanom toku.
+
+Pri chybe `bind ...: address already in use` skontrolujte zlyhávajúci soket, jeho menný priestor,
+nakonfigurovanú dátovú rovinu a ostatné bežiace inštancie. Priradenie soketu používa
+izolované poslucháče TCP/UDP; nevypúšťajte hostiteľský conntrack ani neodstraňujte nesúvisiace
+sokety.
+
+Pri obchádzanej prevádzke overte skutočné pripojenie a otestujte cieľ, ktorý nezodpovedá
+pravidlám obchádzania podľa UID/zdroja, portu alebo cieľa. Pri testovaní delegovaného DNS
+berte do úvahy režim DNS a vlastníctvo soketu. Hooky založené na paketoch zámerne prepúšťajú
+fragmenty IPv4 a neatomické fragmenty IPv6. Správanie vstupných fragmentov sa líši od
+fragmentácie generovaných odpovedí UDP.
+
+Pri podozrení na kontrolné súčty majú prednosť prijaté dáta a vzdialené zachytávanie:
+zachytávanie na strane odosielateľa môže predchádzať dokončeniu hardvérového výpočtu kontrolného súčtu.
+Pozrite [Overenie kontrolného súčtu/offload](/manual/misc/ebpf-checksum-offload-verification/).
+
+## CPU a pamäť [#cpu-and-memory]
+
+Ladiaci koncový bod môže poskytovať profily Go:
+
+```json
+{
+  "experimental": {
+    "debug": {
+      "listen": "127.0.0.1:6060"
+    }
+  }
+}
+```
+
+```sh
+curl -o cpu.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+curl -o heap.pprof 'http://127.0.0.1:6060/debug/pprof/heap?gc=1'
+curl -o goroutine.txt 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=2'
+go tool pprof -top cpu.pprof
+go tool pprof -top heap.pprof
+```
+
+Profily Go nezahŕňajú vykonávanie BPF ani pamäť máp jadra. Pri hlásení trvalého
+nárastu uveďte aj počty relácií, využitie frontov a diagnostiku vlastnených máp.
+
+## Pády jadra [#kernel-crashes]
+
+Po reštarte skopírujte `/sys/fs/pstore` skôr, ako ho prepíše ďalší pád. Zahrňte
+dostupné súbory `console-ramoops-*`, `dmesg-ramoops-*` a `pmsg-ramoops-*`, plus
+protokoly jadra a úplnú verziu jadra. Náhle ukončené protokoly používateľského priestoru
+samy osebe nedokážu identifikovať chybu jadra.
+
+## Ukončenie [#shutdown]
+
+Uprednostnite bežné zastavenie služby alebo signál `SIGTERM`. `SIGKILL` preskočí upratovanie
+v používateľskom priestore; linky vlastnené deskriptormi súborov môžu zmiznúť, zatiaľ čo smerovania,
+zariadenia alebo nastavenia sysctl môžu zostať. Nepredpokladajte, že ďalšie spustenie dokáže
+automaticky obnoviť každý externý prostriedok.
+
+Uchovajte chyby pri čistení a presné identity prostriedkov. Odstraňujte iba jednoznačne
+identifikovaný vlastnený stav; nesúvisiace filtre a programy od výrobcu musia zostať.
+Ak je zlyhanie reprodukovateľné, zozbierajte dôkazy pred reštartom.
+
+### Zastaraný stav eBPF [#stale-ebpf-state]
+
+Po neštandardnom ukončení skontrolujte a uvoľnite stav zanechaný inštanciou príkazom:
+
+```sh
+sing-box tools ebpf reclaim
+```
+
+Príkaz vypíše výsledky vo formáte JSON. Predvolene kontroluje viditeľný koreň cgroup
+v2 a jeho potomkov, zastarané presmerovacie trasy eBPF a zdieľaný stav
+`route_localnet`. Aktívne sloty inštancií zostávajú zachované. Ak prichádzajúce spojenie
+používa explicitné `local.cgroup_path`, zadajte rovnakú cestu pomocou `--cgroup-path`,
+aby sa skontroloval príslušný podstrom cgroup:
+
+```sh
+sing-box tools ebpf reclaim --cgroup-path /sys/fs/cgroup/sing-box
+```
+
+Pri klasickom filtri TC zanechanom na rozhraní najprv zobrazte náhľad presných kandidátov:
+
+```sh
+sing-box tools ebpf cleanup-tc --interface wlan0
+```
+
+Prepínač `--apply` pridajte až po kontrole správy, aby sa odstránili zhodné zastarané filtre
+sing-ebpf. Príkaz neodstraňuje neznáme filtre, qdisc `clsact` ani linky TCX.
+Preskakuje obsadené sloty inštancií. Nespúšťajte ho na rozhraní, kým ho sing-box
+aktívne prekonfiguruje.
+
+Balíkované základné jednotky systemd (`Wants=network-online.target`) spúšťajú
+`tools ebpf reclaim` z `ExecStopPost` po ukončení procesu služby; chyby pri čistení
+sa zaznamenajú, ale neblokujú vypnutie. Vzťahuje sa to na základné jednotky systemd
+(nie na desktopové daemon jednotky) a nespúšťa `cleanup-tc`, ktorý vyžaduje
+explicitne vybrané rozhranie a explicitný prepínač `--apply`, aby niečo odstránil.
+Ak je nastavené `local.cgroup_path`, upravte príkaz `ExecStopPost` jednotky tak,
+aby odovzdal tú istú cestu.
+
+Protokoly, profily a zachytávania môžu obsahovať adresy, domény, názvy balíkov a
+cesty. Pred zdieľaním odstráňte prístupové údaje, pričom zachovajte časové pečiatky,
+chyby, ID prostriedkov a poradie udalostí.

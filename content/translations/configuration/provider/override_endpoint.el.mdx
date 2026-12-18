@@ -1,0 +1,25 @@
+---
+title: Παράκαμψη πεδίων τελικού σημείου
+---
+
+### Δομή [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Πεδία [#fields]
+
+#### on_demand
+
+Παρακάμπτει το πεδίο `on_demand` στα υποστηριζόμενα τελικά σημεία πελάτη στον πάροχο: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` και `sstp-client`.
+
+| Διαμόρφωση | Πραγματική τιμή |
+| --- | --- |
+| Παραλείπεται ή `{}` | Διατηρεί την τιμή `on_demand` της συνδρομής |
+| `true` | Επιβάλλει το `on_demand` σε `true` |
+| `false` | Επιβάλλει το `on_demand` σε `false` |
+
+Τα τελικά σημεία διακομιστή δεν επηρεάζονται.

@@ -1,0 +1,18 @@
+---
+title: Sobreescriptura de camps AnyTLS
+---
+
+### Estructura [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Camps [#fields]
+
+`client_metadata` `disable_reuse` consulteu [Sortida AnyTLS](/configuration/outbound/anytls/).
+
+Els camps omesos conserven els valors de la subscripció. Un valor `client_metadata` explícitament buit esborra les metadades (sobreescrivint les metadades de client `sing-box` per defecte), i `disable_reuse: false` torna a habilitar explícitament la reutilització de sessions.

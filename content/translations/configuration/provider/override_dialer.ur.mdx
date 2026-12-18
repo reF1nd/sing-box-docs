@@ -1,0 +1,50 @@
+---
+title: ڈائل فیلڈز اوور رائیڈ
+---
+
+### ساخت [#structure]
+
+<Callout type="info">
+
+ذیل میں دیا گیا کوڈ حوالہ کے طور پر تمام حمایت یافتہ اوور رائیڈ فیلڈز کو فہرست کرتا ہے، نہ کہ بیک وقت لاگو ہونے والی کسی ایک مشترکہ کنفیگریشن کو۔ مثال کے طور پر، `detour` سیٹ کرنے سے دیگر ساکٹ ڈائل فیلڈز نظر انداز ہو جاتے ہیں (سوائے quic-go کے لیے `udp_gso` کے)، اور `network_strategy`، `bind_interface`، `inet4_bind_address` اور `inet6_bind_address` کے ساتھ متصادم ہے۔ `tailscale` اور `netbird` اینڈ پوائنٹس کے لیے، `override_dialer` نیسٹڈ ڈائلرز (`derp_dialer`/`relay_dialer` اور `wireguard_dialer`، جہاں `wireguard_dialer.udp_gso` کو آزادانہ طور پر کنفیگر کیا جاتا ہے اور نیسٹڈ `detour` حوالہ جات علیحدہ ٹیگ ری رائٹنگ اور انحصار کی توثیق سے گزرتے ہیں) کے بجائے ٹاپ لیول کنٹرول پلین ڈائلر پر لاگو ہوتا ہے۔
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // یا {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // متروک
+
+  "domain_strategy": ""
+}
+```
+
+### فیلڈز [#fields]
+
+پرووائیڈر کے اندر موجود آؤٹ باؤنڈز اور حمایت یافتہ کلائنٹ اینڈ پوائنٹس (`wireguard`، `tailscale`، `netbird`، `masque-client`، `openvpn-client`، `openconnect`، `ikev2-client`، اور `sstp-client`) پر لاگو ہوتا ہے۔
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` کے لیے [ڈائل فیلڈز](/configuration/shared/dial/) دیکھیں۔
+
+`inet4_bind_address` اور `inet6_bind_address` دونوں ایک واحد IP پتہ اور CIDR پریفکس قبول کرتے ہیں۔
+
+جب کوئی نوڈ پہلے ہی اسی پرووائیڈر کے کسی دوسرے نوڈ کا حوالہ دینے والا `detour` (بطور سادہ ٹیگ) متعین کرتا ہے، تو اس اندرونی پرووائیڈر حوالہ کو `provider/` پریفکس کے ساتھ دوبارہ لکھ کر محفوظ رکھا جاتا ہے اور `override_dialer.detour` سے اوور رائٹ نہیں کیا جاتا۔ اسٹیٹک یا پہلے سے رجسٹرڈ اینڈ پوائنٹس کو ہدف بنانے والے پیرامیٹرائزڈ `detour` حوالہ جات ([ٹیگ اختیارات](/configuration/shared/tag-options/)) کو پریفکس ری رائٹنگ کے بغیر محفوظ رکھا جاتا ہے۔ `masque-client`، `openvpn-client`، `openconnect`، `ikev2-client`، اور `sstp-client` اینڈ پوائنٹس کے لیے، اینڈ پوائنٹ پر واضح طور پر سیٹ کیا گیا بیرونی `detour` بھی محفوظ رکھا جاتا ہے۔

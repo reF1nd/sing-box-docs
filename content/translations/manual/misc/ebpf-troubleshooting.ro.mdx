@@ -1,0 +1,286 @@
+---
+title: Depanare eBPF
+---
+
+Colectați jurnalele și diagnosticele de la pornire, prin reproducere și până
+la oprirea controlată. Un jurnal de pornire singur explică rareori pierderile
+intermitente sau creșterea consumului de resurse.
+
+## Lista de verificare pentru raport [#report-checklist]
+
+Includeți:
+
+1. Ieșirea completă a comenzii `sing-box version`, commit-ul și etichetele de
+   compilare.
+2. Configurația eBPF și regulile relevante de rutare/DNS, fără date de
+   autentificare.
+3. Dispozitivul, sistemul de operare și versiunea completă a kernelului. Pe
+   Android, includeți amprenta versiunii de compilare (build fingerprint) și
+   respingerile SELinux relevante; pe OpenWrt, includeți
+   `ubus call system board`.
+4. Jurnalele de depanare care acoperă pornirea, prima eroare, reproducerea și
+   oprirea.
+5. Protocolul afectat, domeniul `local`/`shared`, UID-ul sursă sau clientul,
+   pașii de reproducere și dacă repornirea schimbă rezultatul.
+6. Un raport de capabilități corespunzător planurilor de date configurate și
+   un raport de rulare înainte și după apariția defecțiunii.
+
+Folosiți aceleași privilegii și același mediu de serviciu pentru sondare:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+```
+
+Transmiteți ambii indicatori pentru planurile de date într-o configurație
+combinată. Adăugați `--ipv6=false` când este cazul. Sondarea încarcă
+obiectele, dar nu atașează hook-uri de trafic și nu verifică politica completă
+a intrării; o verificare preliminară reușită nu este un test de trafic.
+
+Cu [serviciul API sing-box](/configuration/service/api/) activat:
+
+```sh
+sing-box api ebpf --url http://127.0.0.1:9090
+sing-box api ebpf --url http://127.0.0.1:9090 --deep
+```
+
+Utilizați `--secret` sau `BOX_API_SECRET` dacă autentificarea este activată.
+Folosiți adresa serviciului API, care nu este neapărat adresa API-ului Clash.
+Inspectarea detaliată enumeră resursele de kernel deținute la cerere și poate
+reutiliza un rezultat timp de până la cinci secunde. Interogarea detaliată
+repetată nu este necesară pentru monitorizarea normală a stării.
+
+## Stare la rulare [#runtime-status]
+
+| Stare | Semnificație | Acțiune |
+| --- | --- | --- |
+| `normal` | Căile configurate sunt atașate și nu există nicio recuperare în așteptare. | Comparați contoarele în jurul unui flux controlat. |
+| `waiting_for_interface` | O cale TC configurată nu are nicio interfață eligibilă. | Verificați numele interfețelor și politica pentru interfața implicită. |
+| `recovering` | O modificare recuperabilă a eșuat și a fost programată o reîncercare. | Salvați eroarea și încă un raport după `nextRetryAt`. |
+| `needs_attention` | Reconcilierea sigură sau revenirea la starea anterioară nu poate continua. | Salvați dovezile și reporniți intrarea. |
+
+`recovery.currentIssue` descrie o problemă activă. `lastError` poate rămâne
+după recuperare și nu dovedește o defecțiune curentă. Lipsa unui backend cgroup
+local dintr-o intrare care rulează nu este o stare de așteptare a interfeței.
+
+Pornirea emite un scurt eveniment Info. Evenimentele Debug precum `tc_runtime`
+și `cgroup_runtime` includ calea efectivă. Modificările de atașament
+înregistrează resursele anterioare și pe cele curente. Avertismentele privind
+lipsa interfeței implicite apar la tranzițiile de stare, nu la fiecare
+reîncercare.
+
+`selections` descrie backend-urile solicitate și pe cele efective. O sondare
+preliminară reușită nu indică de la sine utilizarea: verificați `verified`,
+`selected` și atașamentul efectiv. Un motiv de rezervă explică selecția; nu
+înseamnă neapărat că mecanismul de rezervă selectat eșuează.
+
+### Hărți și contoare [#maps-and-counters]
+
+- O hartă neobservabilă, inclusiv stocarea socket-urilor, nu este nesănătoasă
+  doar pentru că gradul de ocupare nu este disponibil. Hărțile de politică
+  configurate pot fi în mod legitim pline.
+- Inspectarea parțială sau eșuată nu echivalează cu ocupare zero și nu poate
+  dovedi recuperarea. Vârfurile eșantionate pot rata creșterile scurte.
+- Comparați contoarele cumulative doar între eșantioane disponibile cu
+  `instanceID` și identitate a sursei neschimbate. Eșantioanele lipsă nu
+  înseamnă zero.
+- Pierderea evenimentelor de eliberare din kernel, depășirea cozii din spațiul
+  utilizator și eșecul cititorului sunt condiții distincte. Păstrați raportul
+  în loc să le grupați pe toate drept corupere a hărții.
+- `recovery.cgroupReclaim`, atunci când este prezent, raportează activitatea de
+  scanare a socket-urilor eliberate, socket-urile recuperate, scanările omise,
+  eșecurile și presiunea curentă de recuperare. Un grup lipsă nu reprezintă o
+  valoare zero măsurată. Ultimul motiv de omitere este istoric; modul de
+  presiune indică întreținere accelerată, nu neapărat pierdere de pachete.
+- Creșterea numărului de pachete UDP eliminate din coadă indică presiune pe
+  coadă. Cozile sunt limitate în octeți: 208 KiB per sesiune și 32 MiB per
+  serviciu eBPF UDP NAT, fără reglare din partea utilizatorului.
+- `sendBusyDrops` contorizează răspunsurile eliminate sub presiunea
+  socket-urilor; `sendTooLargeDrops` contorizează răspunsurile
+  supradimensionate; `replyRejectedDrops` (JSON de bază `reply_rejected_drops`,
+  text `reply_rejected`) contorizează răspunsurile respinse de verificările de
+  rutare ale kernelului/perechii. Acestea diferă de pierderile la recepție și
+  de eșecurile de inițializare a sesiunii. Verificați MTU-ul, presiunea pe
+  socket-uri și rutarea pe calea de întoarcere dacă continuă să crească.
+- Când `inbounds[].selections["tc.udp_delivery"].selected` este
+  `private_sk_lookup`, harta oglindă `sb_tc_udplook` poate rămâne goală în
+  timp ce traficul UDP este activ (intrările mai vechi din oglindă pot rămâne
+  pentru scurt timp până când atribuirile retrase se scurg). Verificați
+  contoarele de recepție UDP ale aceleiași instanțe și ocuparea lui
+  `sb_tc_assign` pentru a confirma traficul activ.
+
+API-ul include `schemaVersion`; utilizați versiuni compatibile de server și
+panou de control. API JSON folosește nume precum `counterSamples` și
+`recovery.currentIssue`. JSON-ul bibliotecii independente are o altă convenție
+de denumire a câmpurilor. Contractele detaliate pentru dezvoltatori se află în
+[documentația de diagnosticare sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/diagnostics.md).
+
+## Eșecuri la pornire [#startup-failures]
+
+Verificați [Cerințe de kernel](/manual/misc/ebpf-kernel-requirements/) și
+păstrați eroarea completă, inclusiv ieșirea verifier-ului.
+
+| Eșec | De verificat |
+| --- | --- |
+| Încărcarea obiectului respinsă | Capabilități BPF, verifier, lockdown și politica SELinux/LSM |
+| Atașarea cgroup respinsă sau ocupată | Subarborele selectat, proprietarul existent al hook-ului și permisiunile serviciului |
+| Atașarea TC eșuează după verificarea preliminară reușită | Încadrarea reală a interfeței, starea TC, proprietatea și eroarea netlink |
+| Configurarea spațiului de nume/livrării eșuează | Permisiunile pentru spațiul de nume, netkit/veth, rutele și parametrii sysctl cu drept de scriere |
+| Politica LPM refuzată | Versiunea completă a kernelului și restricția documentată de siguranță LPM |
+
+Nu eliminați programele de politică sau contabilizare ale furnizorului pentru
+a ocoli o eroare de hook ocupat. Un hook opțional respins pentru eliberare,
+cale rapidă a ascultătorului sau urmărire a proceselor poate selecta în mod
+legitim un mecanism de rezervă acceptat.
+
+## Modificări ale interfețelor și rețelei [#interface-and-network-changes]
+
+Modul `cgroup` local urmărește subarborele său cgroup. Atribuirea locală a
+socket-urilor urmărește interfața implicită. Modul `shared` urmărește
+interfețele client configurate, reîncercându-le pe cele lipsă. O interfață
+`shared` care devine legătura implicită din amonte este exclusă cu excepția
+cazului în care `shared.allow_default_upstream_interface` este activat.
+
+Capturați starea interfețelor și rutelor înainte și după eveniment atunci când
+instrumentele sunt disponibile:
+
+```sh
+ip -details link show
+ip route show table all
+ip -6 route show table all
+tc -details qdisc show
+tc -statistics -details filter show dev wlan0 ingress
+tc -statistics -details filter show dev wlan0 egress
+```
+
+Înlocuiți `wlan0` cu interfața reală. Atașamentele TCX nu sunt descrise
+complet de ieșirea filtrelor clsact; păstrați și raportul de atașamente al
+API-ului. Nu eliminați legăturile interne de livrare sau filtrele cât timp
+sing-box rulează.
+
+Comparați generația rețelei și schimbările de ifindex cu primul avertisment.
+Ultimul atașament local poate rămâne activ cât timp o interfață implicită
+înlocuitoare este indisponibilă. Recuperarea nu recreează redirecționarea,
+NAT, DHCP, prefixele de hotspot sau rutele eliminate de Android. Configurați
+separat acele servicii ale sistemului de operare.
+
+## Erori UDP și trafic ocolit [#udp-errors-and-bypassed-traffic]
+
+`lookup TC eBPF UDP assignment: no such file or directory` înseamnă că nu a
+fost găsită nicio atribuire validă pentru căutare. Cauzele posibile includ
+expirarea, eșecul publicării sau schimbarea generației rețelei. Căutarea UDP
+nu este în mod normal o citire cu consum. Comparați contoarele de publicare,
+căutare și generație în jurul unui flux controlat înainte de a atribui
+aceasta unui eșec al hărții.
+
+Pentru `bind ...: address already in use`, verificați socket-ul care eșuează,
+spațiul său de nume, planul de date configurat și alte instanțe care rulează.
+Atribuirea socket-urilor folosește ascultători TCP/UDP izolați; nu goliți
+conntrack-ul gazdei și nu ștergeți socket-uri necorelate.
+
+Pentru traficul care este ocolit, verificați atașamentul efectiv și testați o
+destinație care nu se potrivește cu regulile de ocolire după UID/sursă, port
+sau destinație. Luați în considerare modul DNS și proprietarul socket-ului
+atunci când testați traficul DNS delegat. Hook-urile bazate pe pachete lasă să
+treacă fragmentele IPv4 și fragmentele IPv6 non-atomice prin design.
+Comportamentul față de fragmentele de intrare este distinct de fragmentarea
+răspunsurilor UDP generate.
+
+Dacă sumele de control sunt suspecte, datele primite și capturile la distanță
+au prioritate: o captură pe partea de trimitere poate preceda finalizarea sumei
+de control în hardware. Consultați
+[Verificare sumă de control/offload](/manual/misc/ebpf-checksum-offload-verification/).
+
+## CPU și memorie [#cpu-and-memory]
+
+Punctul final de depanare poate furniza profiluri Go:
+
+```json
+{
+  "experimental": {
+    "debug": {
+      "listen": "127.0.0.1:6060"
+    }
+  }
+}
+```
+
+```sh
+curl -o cpu.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+curl -o heap.pprof 'http://127.0.0.1:6060/debug/pprof/heap?gc=1'
+curl -o goroutine.txt 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=2'
+go tool pprof -top cpu.pprof
+go tool pprof -top heap.pprof
+```
+
+Profilurile Go nu includ execuția BPF sau memoria hărților din kernel.
+Includeți numărul de sesiuni, utilizarea cozilor și diagnosticele hărților
+deținute atunci când raportați o creștere susținută.
+
+## Blocări ale kernelului [#kernel-crashes]
+
+După repornire, copiați `/sys/fs/pstore` înainte ca o altă blocare să îl
+suprascrie. Includeți fișierele disponibile `console-ramoops-*`,
+`dmesg-ramoops-*` și `pmsg-ramoops-*`, plus jurnalele kernelului și versiunea
+completă a kernelului. Jurnalele din spațiul utilizator care se termină brusc
+nu pot identifica singure o defecțiune a kernelului.
+
+## Oprire [#shutdown]
+
+Preferați oprirea normală a serviciului sau `SIGTERM`. `SIGKILL` omite
+curățarea din spațiul utilizator; legăturile deținute prin descriptori de
+fișier (FD) pot dispărea, în timp ce rutele, dispozitivele sau parametrii
+sysctl pot rămâne. Nu presupuneți că următoarea pornire poate recupera automat
+fiecare resursă externă.
+
+Păstrați erorile de curățare și identitățile exacte ale resurselor. Eliminați
+doar starea deținută identificată cu certitudine; filtrele necorelate și
+programele furnizorului trebuie să rămână. Capturați dovezile înainte de
+repornire atunci când un eșec este reproductibil.
+
+### Stare eBPF veche [#stale-ebpf-state]
+
+După o ieșire anormală, inspectați și recuperați starea rămasă de la o
+instanță cu:
+
+```sh
+sing-box tools ebpf reclaim
+```
+
+Comanda își raportează rezultatele în format JSON. Implicit verifică rădăcina
+cgroup v2 vizibilă și descendenții săi, rutele de redirecționare eBPF vechi
+și starea partajată `route_localnet`. Sloturile de instanță active sunt
+păstrate. Dacă intrarea folosește un `local.cgroup_path` explicit, transmiteți
+aceeași cale prin `--cgroup-path` astfel încât să fie verificat subarborele
+cgroup corespunzător:
+
+```sh
+sing-box tools ebpf reclaim --cgroup-path /sys/fs/cgroup/sing-box
+```
+
+Pentru un filtru TC clasic rămas pe o interfață, previzualizați mai întâi
+candidații exacți:
+
+```sh
+sing-box tools ebpf cleanup-tc --interface wlan0
+```
+
+Adăugați `--apply` doar după verificarea raportului pentru a elimina filtrele
+sing-ebpf vechi care se potrivesc. Comanda nu elimină filtrele necunoscute,
+un qdisc `clsact` sau legăturile TCX. Aceasta omite sloturile de instanță
+ocupate. Nu o rulați împotriva unei interfețe în timp ce sing-box
+reconfigurează activ acea interfață.
+
+Unitățile systemd de bază incluse în pachet (`Wants=network-online.target`)
+rulează `tools ebpf reclaim` din `ExecStopPost` după ce procesul serviciului
+se încheie; erorile de curățare sunt înregistrate, dar nu blochează oprirea.
+Acest lucru se aplică unităților systemd de bază (nu unităților daemon pentru
+desktop) și nu rulează `cleanup-tc`, care necesită o interfață selectată
+explicit și un `--apply` explicit pentru a șterge ceva. Dacă
+`local.cgroup_path` este setat, ajustați comanda `ExecStopPost` a unității
+pentru a transmite aceeași cale.
+
+Jurnalele, profilurile și capturile pot conține adrese, domenii, nume de
+pachete și căi. Eliminați datele de autentificare înainte de partajare,
+păstrând marcajele temporale, erorile, ID-urile resurselor și ordinea
+evenimentelor.

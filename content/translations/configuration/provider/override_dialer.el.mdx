@@ -1,0 +1,50 @@
+---
+title: Παράκαμψη πεδίων Dial
+---
+
+### Δομή [#structure]
+
+<Callout type="info">
+
+Το παρακάτω απόσπασμα παραθέτει όλα τα υποστηριζόμενα πεδία παράκαμψης για αναφορά και όχι ως μία ενιαία συνδυασμένη διαμόρφωση. Για παράδειγμα, ο ορισμός του `detour` προκαλεί την παράβλεψη των υπόλοιπων πεδίων socket dial (εκτός από το `udp_gso` για το quic-go), και το `network_strategy` έρχεται σε διένεξη με τα `bind_interface`, `inet4_bind_address` και `inet6_bind_address`. Για τα endpoints `tailscale` και `netbird`, το `override_dialer` εφαρμόζεται στον dialer ανώτατου επιπέδου του επιπέδου ελέγχου (control-plane) αντί για τους ένθετους dialers (`derp_dialer`/`relay_dialer` και `wireguard_dialer`, όπου το `wireguard_dialer.udp_gso` διαμορφώνεται ανεξάρτητα και οι ένθετες αναφορές `detour` υποβάλλονται σε ξεχωριστή επανεγγραφή ετικετών και επικύρωση εξαρτήσεων).
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // ή {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // Παρωχημένο
+
+  "domain_strategy": ""
+}
+```
+
+### Πεδία [#fields]
+
+Εφαρμόζεται σε εξερχόμενα και σε υποστηριζόμενα τελικά σημεία πελάτη (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` και `sstp-client`) εντός του παρόχου.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` δείτε [Πεδία Dial](/configuration/shared/dial/).
+
+Τα `inet4_bind_address` και `inet6_bind_address` δέχονται τόσο μία μεμονωμένη διεύθυνση IP όσο και ένα πρόθεμα CIDR.
+
+Όταν ένας κόμβος ορίζει ήδη ένα `detour` που αναφέρεται σε άλλον κόμβο στον ίδιο πάροχο (ως απλή ετικέτα), αυτή η εσωτερική αναφορά εντός του παρόχου επανεγγράφεται με το πρόθεμα `provider/` και διατηρείται αντί να αντικαθίσταται από το `override_dialer.detour`. Οι παραμετρικές αναφορές `detour` ([Επιλογές ετικέτας](/configuration/shared/tag-options/)) που στοχεύουν σε στατικά ή προκαταχωρημένα τελικά σημεία διατηρούνται χωρίς επανεγγραφή προθέματος. Για τελικά σημεία `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` και `sstp-client`, διατηρείται επίσης ένα ρητό εξωτερικό `detour` στο τελικό σημείο.

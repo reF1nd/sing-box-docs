@@ -1,0 +1,18 @@
+---
+title: AnyTLS ફીલ્ડ ઓવરરાઇડ
+---
+
+### માળખું [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### ફીલ્ડ [#fields]
+
+`client_metadata` `disable_reuse` માટે [AnyTLS આઉટબાઉન્ડ](/configuration/outbound/anytls/) જુઓ.
+
+છોડી દીધેલા ફીલ્ડ સબસ્ક્રિપ્શનના મૂળ મૂલ્યો જાળવી રાખે છે. સ્પષ્ટપણે ખાલી `client_metadata` આપવાથી મેટાડેટા સાફ થઈ જાય છે (ડિફોલ્ટ `sing-box` ક્લાયન્ટ મેટાડેટાને ઓવરરાઇડ કરીને), અને `disable_reuse: false` સ્પષ્ટપણે સેશન પુનઃઉપયોગને ફરી સક્ષમ કરે છે.

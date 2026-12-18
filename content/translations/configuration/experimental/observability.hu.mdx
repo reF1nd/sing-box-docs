@@ -1,0 +1,326 @@
+---
+title: Megfigyelhetőség
+---
+
+A megfigyelhetőségi szolgáltatás futásidejű metrikákat és legutóbbi kapcsolati
+adatokat tesz elérhetővé helyi előzmény-adatbázis karbantartása nélkül.
+Alapértelmezés szerint le van tiltva, amíg az
+`experimental.observability.enabled` értéke nincs `true`-ra állítva.
+
+A hosszú távú idősorok tárolására a Prometheus szolgál. A sing-box csak egy
+korlátos, memóriabeli kapcsolatgyűrűt tart fenn, és nem hoz létre, nem bővít,
+illetve nem ritkít helyi adatbázisfájlt.
+
+### Struktúra [#structure]
+
+```json
+{
+  "enabled": true,
+  "recent_connections": 1000,
+  "recent_ttl": "30m",
+  "top_k_size": 100,
+  "expose_sensitive": false
+}
+```
+
+### Mezők [#fields]
+
+#### enabled
+
+A megfigyelhetőségi szolgáltatás engedélyezése.
+
+A szolgáltatás a normál buildekben is elérhető. Nem igényel külön build címkét.
+
+#### recent_connections
+
+A memóriában megőrzött lezárt kapcsolatok maximális száma a legutóbbi
+kapcsolatok és a Top-K végpontok számára. Az alapértelmezett érték `1000`; a
+`100000` feletti értékeket a rendszer elutasítja. Nagyobb érték növeli a
+memóriahasználatot, a megfigyelhetőségi válaszidőt és a meglévő
+forgalomösszesítő pillanatképek vizsgálati költségét. Tartsa ezt az értéket
+néhány ezer környékén, hacsak mérések nem indokolják a nagyobb gyűrűt.
+
+A gyűrű megosztott a meglévő forgalomkövetővel, ezért a natív sing-box API
+kapcsolatfolyama és az OOM-jelentések számára is elérhető.
+
+#### recent_ttl
+
+A legutóbbi és a Top-K lekérdezések által elfogadott maximális életkor. Az
+alapértelmezett érték `30m`. Amíg a megfigyelhetőség engedélyezve van, a
+szemétgyűjtés csak az ennél az időtartamnál régebbi lezárt kapcsolatokat
+távolítja el a megosztott előzményekből. A `recent_connections`
+kapacitáskorlátja továbbra is hamarabb kiszoríthat újabb kapcsolatokat.
+Ez egy memóriabeli lekérdezési ablak, nem lemezes megőrzési időszak. A
+sing-box újraindításakor minden érték elvész.
+
+#### top_k_size
+
+A Top-K lekérdezés által visszaadott értékek maximális száma. Az
+alapértelmezett érték `100`, a maximum pedig `1000`.
+
+A Top-K eredményeket a rendszer a megőrzött legutóbbi kapcsolatgyűrűből
+számítja ki. Ezek nem helyettesítik a teljes körű előzmény-eseménytárat.
+
+#### expose_sensitive
+
+Domainek, forrás- és cél-IP-címek, folyamatnevek, felhasználók, egyező
+szabályok és forrás-metaadatok megjelenítése a JSON-, Top-K- és
+eseményválaszokban. Az alapértelmezett érték `false`.
+
+A Prometheus-metrikák sosem tartalmazzák ezeket az értékeket címkeként.
+Tartsa letiltva ezt a beállítást, ha az API más felhasználók vagy hálózatok
+számára is elérhető.
+
+## API-figyelő engedélyezése [#enabling-an-api-listener]
+
+Ugyanaz a dedikált API mind a Clash Controlleren, mind a natív sing-box
+API-szolgáltatáson felcsatolásra kerül. Használja az egyiket; ne
+konfiguráljon második megfigyelhetőségi figyelőt.
+
+### Clash Controller [#clash-controller]
+
+```json
+{
+  "experimental": {
+    "clash_api": {
+      "external_controller": "127.0.0.1:9090",
+      "secret": "replace-with-a-long-secret"
+    },
+    "observability": {
+      "enabled": true,
+      "recent_connections": 2000,
+      "recent_ttl": "1h",
+      "top_k_size": 100,
+      "expose_sensitive": false
+    }
+  }
+}
+```
+
+Az API az alábbi címen érhető el:
+
+```text
+http://127.0.0.1:9090/observability/v1/
+```
+
+### Natív API-szolgáltatás [#native-api-service]
+
+```json
+{
+  "services": [
+    {
+      "type": "api",
+      "listen": "127.0.0.1",
+      "listen_port": 9091,
+      "secret": "replace-with-a-long-secret"
+    }
+  ],
+  "experimental": {
+    "observability": {
+      "enabled": true
+    }
+  }
+}
+```
+
+Ugyanezek az útvonalak elérhetők a `http://127.0.0.1:9091/observability/v1/`
+címen. A natív API TLS-beállításai a megfigyelhetőségi végpontokat is védik,
+ha a TLS engedélyezve van a szolgáltatáson.
+
+Mindkét figyelő az `Authorization: Bearer <secret>` fejlécet használja, ha
+titkos kulcs van beállítva. Mindig állítson be titkos kulcsot, mielőtt bármelyik
+figyelőt nem visszacsatolási (non-loopback) címhez kötné.
+
+## Végpontok [#endpoints]
+
+Az alábbi útvonalak mindegyike a `/observability/v1` útvonalhoz képest relatív,
+és `GET` metódust használ.
+
+| Útvonal | Tartalom | Leírás |
+|---------|----------|--------|
+| `/` | JSON | API-verzió és végpontlista |
+| `/capabilities` | JSON | Korlátok, dimenziók és támogatott API-viselkedés |
+| `/metrics` | Prometheus szöveg | Futásidejű gauge és counter metrikák |
+| `/status` | JSON | Verzió, üzemidő, memória, aktív kapcsolatok és korlátok |
+| `/connections/active` | JSON | Jelenlegi kapcsolatok, a legújabbtól kezdve |
+| `/connections/recent` | JSON | Megőrzött lezárt kapcsolatok |
+| `/top` | JSON | Leggyakoribb értékek a megőrzött kapcsolatokból |
+| `/events` | Server-Sent Events | Nyitási és zárási események keepalive megjegyzésekkel |
+
+A hibák egy stabil `error` objektumot tartalmaznak `code`, `message`, valamint
+adott esetben `parameter` és `maximum` mezőkkel. Az ismeretlen lekérdezési
+paramétereket a rendszer elutasítja.
+
+### Kapcsolatok lapozása [#connection-pagination]
+
+Mindkét kapcsolatvégpont `data`, `total`, `hasMore` mezőket, valamint további
+oldal létezése esetén `nextCursor` mezőt ad vissza. Az aktív kapcsolatok
+kérésenként legfeljebb 500 sort fogadnak el:
+
+```text
+/connections/active?limit=100
+/connections/active?limit=100&cursor=<nextCursor>
+```
+
+### Legutóbbi kapcsolatok [#recent-connections]
+
+```text
+/connections/recent?window=30m&limit=100
+/connections/recent?window=30m&limit=100&cursor=<nextCursor>
+```
+
+A `window` nem haladhatja meg a `recent_ttl` értékét. Az eredmény a
+legújabbtól indul. A `total` csak a memóriabeli gyűrűre korlátozódik, nem a
+folyamat indulása óta létrejött összes kapcsolatra. A kurzoralapú lapozás
+elkerüli az ismétlődő vagy kihagyott sorokat új kapcsolatok érkezésekor. Az
+eltolásalapú (offset) lapozás nem támogatott.
+
+### Top-K [#top-k]
+
+```text
+/top?dimension=outbound&window=30m&limit=10
+```
+
+A támogatott dimenziók: `network`, `inbound`, `outbound`, `rule`, `domain`,
+`destination_ip`, `source`, `process` és `user`. A `rule`, `domain`,
+`destination_ip`, `source`, `process` és `user` dimenziókhoz
+`expose_sensitive: true` szükséges. Minden elem tartalmazza a feltöltési,
+letöltési és kapcsolatszám-értékeket.
+
+### Eseményfolyam [#event-stream]
+
+```bash
+curl -N \
+  -H 'Authorization: Bearer replace-with-a-long-secret' \
+  'http://127.0.0.1:9090/observability/v1/events?heartbeat=15s'
+```
+
+Az események tartalmazzák az aktuális folyamon belül növekvő `id` mezőt,
+`event: open` vagy `event: close` típust használnak, és egy JSON `data` sort
+hordoznak. Az ID az adott folyamon belüli kézbesítési sorrendet fejezi ki,
+de a folyam nem játszható vissza, és a `Last-Event-ID` nem támogatott. A
+sing-box ezt a folyamot szándékosan nem tárolja tartósan. Egy gyűjtő
+kiírhatja a Loki, a ClickHouse vagy más eseménytár felé, ha pontos, hosszú
+távú kapcsolat-előzményre van szükség.
+
+## Prometheus [#prometheus]
+
+A Prometheusnak kell lekérdeznie (scrape) a sing-box példányt; a sing-box nem
+küld mintákat Pushgateway vagy remote-write végpontokra.
+
+```yaml
+scrape_configs:
+  - job_name: sing-box
+    scrape_interval: 15s
+    metrics_path: /observability/v1/metrics
+    authorization:
+      type: Bearer
+      credentials: replace-with-a-long-secret
+    static_configs:
+      - targets: [127.0.0.1:9090]
+```
+
+Az exportőr korlátos metrikákat tesz elérhetővé, többek között:
+
+- `singbox_build_info`, `singbox_uptime_seconds`, `singbox_memory_bytes` és
+  `singbox_goroutines`;
+- `singbox_connections_active` és `singbox_connections_total`;
+- `singbox_traffic_upload_bytes_total` és
+  `singbox_traffic_download_bytes_total`;
+- kizárólag a kimenő lánccal címkézett `singbox_outbound_*` számlálók és
+  gauge értékek;
+- `singbox_inbound_connections_*` és `singbox_network_connections_*`;
+- a legutóbbi kimenő URL-teszt késleltetési és időbélyeg gauge értékei;
+- `singbox_recent_connections` és `singbox_recent_connections_capacity`;
+- `singbox_observability_http_*` API-kérés-, válaszméret- és
+  időtartam-számlálók, valamint az aktuális SSE-feliratkozók és az elküldött
+  események száma.
+
+A számlálókhoz használja a `rate()` vagy az `increase()` függvényt:
+
+```promql
+rate(singbox_traffic_download_bytes_total[5m]) * 8
+topk(10, rate(singbox_outbound_download_bytes_total[5m]))
+```
+
+A hosszú távú megőrzésről a Prometheus gondoskodik, és kezeli a sing-box
+újraindítása utáni számláló-visszaállításokat. Ha a Prometheus nem érhető el,
+a minták kimaradnak; ez szándékos, hogy a monitorozási hibák ne blokkolják a
+proxyforgalmat.
+
+## Grafana irányítópult [#grafana-dashboard]
+
+Egy teljes irányítópult közvetlenül importálható JSON-fájlként érhető el:
+
+[A sing-box Megfigyelhetőség irányítópult letöltése](/assets/observability/sing-box-grafana-dashboard.json)
+
+Ehhez Grafana `11.6` vagy újabb, valamint Infinity adatforrás-bővítmény `4.0`
+vagy újabb verziója szükséges. Az irányítópult szándékosan két adatforrást
+használ:
+
+- a Prometheus tartós idősorokat, rátákat, növekményeket és scrape-állapotot
+  szolgáltat;
+- az Infinity a dedikált API-t hívja meg az aktuális állapot, az aktív
+  kapcsolatok, a korlátos legutóbbi kapcsolatok és a Top-K eredmények
+  lekéréséhez.
+
+### Az Infinity telepítése és konfigurálása [#install-and-configure-infinity]
+
+Telepítse a bővítményt a Grafana szerveren, majd indítsa újra a Grafanát:
+
+```bash
+grafana cli plugins install yesoreyeram-infinity-datasource
+```
+
+A **Connections > Data sources > Add new data source > Infinity** menüben
+állítsa be az alábbiakat:
+
+| Beállítás | Érték |
+|-----------|-------|
+| Base URL | `http://127.0.0.1:9090/observability/v1` |
+| Authentication | Bearer Token |
+| Bearer token | a `clash_api.secret` vagy a natív API `secret` értéke |
+| Allowed hosts | a Base URL által használt séma és hoszt, ha ez a mező megjelenik |
+
+A tokent az adatforrás biztonságos hitelesítési mezőjében tárolja; ne vegye
+fel az irányítópult JSON-fájljába. Az Infinity kérései a Grafana szerverről
+indulnak, nem a böngészőből. Ezért a `127.0.0.1` csak akkor működik, ha a
+Grafana és a sing-box ugyanabban a hálózati névtérben fut. Docker, másik
+hoszt vagy eltérő Android-névtér esetén használjon olyan címet, amelyet a
+Grafana folyamata elérhet, és korlátozza tűzfallal.
+
+Az irányítópult importálása előtt kattintson a **Save & test** gombra.
+
+### Importálás [#import]
+
+1. Nyissa meg a **Dashboards > New > Import** menüpontot a Grafanában.
+2. Töltse fel a `sing-box-grafana-dashboard.json` fájlt.
+3. Válassza ki a sing-box példányt lekérdező Prometheus adatforrást.
+4. Válassza ki a fent konfigurált Infinity adatforrást, majd kattintson az **Import** gombra.
+
+Az irányítópult alapértelmezés szerint hatórás időtartományt és 30
+másodperces frissítést használ. Tartalmazza a futásidejű áttekintést, a
+globális forgalmat, a kapcsolati aktivitást, a kimenő láncok rangsorát, a
+bejövő és hálózati bontásokat, az URLTest késleltetést, a Prometheus
+scrape-diagnosztikát, a futásidejű állapotot, az aktív kapcsolatokat, a
+legutóbbi lezárt kapcsolatokat és a Top-K táblázatokat.
+
+Az irányítópult változói szabályozzák a kiválasztott Prometheus-példányt, a
+rátaintervallumot, az API-lekérdezési ablakot, a sorkorlátokat és a Top-K
+dimenziót. Az `API Window` nem haladhatja meg a `recent_ttl` értékét; a
+`Top Limit` nem haladhatja meg a `top_k_size` értékét. A `rule`, `domain`,
+`destination_ip`, `source`, `process` és `user` dimenziók csak akkor
+tartalmaznak értékeket, ha az `expose_sensitive` engedélyezve van.
+
+A Prometheus-panelek követik az irányítópult időtartományát, és a
+Prometheusban konfigurált megőrzési időszakig elérhetők maradnak. Az
+Infinity-táblázatok élő pillanatképek a sing-box korlátos, memóriabeli
+gyűrűjéről; a Grafana időtartományának módosítása nem hosszabbítja meg az
+előzményeiket, és a sing-box újraindításakor az adatok törlődnek.
+
+Ha az `expose_sensitive` engedélyezve van, az élő táblázatok IP-címeket,
+domaineket, folyamatneveket, felhasználókat és egyező szabályokat
+tartalmazhatnak. Korlátozza a Grafana és az API elérését megbízható
+felhasználókra, tartsa engedélyezve a hitelesítést, és részesítse előnyben
+a TLS használatát, amikor a forgalom eszközök vagy nem megbízható hálózatok
+között halad.

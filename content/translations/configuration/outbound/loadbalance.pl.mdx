@@ -1,0 +1,93 @@
+---
+title: LoadBalance
+---
+
+Gdy istnieje odwołanie do tej grupy, wszystkie kandydujące połączenia wychodzące
+(w tym członkowie dostawców) są traktowane jako używane na potrzeby zarządzania
+bezczynnymi połączeniami, niezależnie od wyników sprawdzania stanu. Dzięki temu
+ich zależności działające na żądanie pozostają dostępne do wyboru.
+
+### Struktura [#structure]
+
+```json
+{
+  "type": "loadbalance",
+  "tag": "balance",
+  "strategy": "round-robin",
+
+  "outbounds": [
+    "proxy-a",
+    {
+      "tag": "wg",
+      "peer": "peer-b"
+    },
+    {
+      "tag": "ts",
+      "exit_node": "exit-a"
+    }
+  ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
+  "url": "",
+  "interval": "",
+  "idle_timeout": "",
+  "ttl": "10m",
+  "use_all_providers": false
+}
+```
+
+### Pola [#fields]
+
+#### strategy
+
+Strategie równoważenia obciążenia.
+
+* `round-robin`: rozdziela wszystkie żądania między różne węzły proxy w grupie.
+* `consistent-hashing`: przypisuje żądania o tym samym adresie docelowym do tego samego węzła proxy w grupie.
+* `sticky-sessions`: kieruje żądania o tym samym adresie źródłowym i docelowym do tego samego węzła proxy w grupie, z czasem wygasania pamięci podręcznej równym `ttl`.
+
+<Callout type="info">
+
+Gdy adresem docelowym jest domena, stosowane jest dopasowanie domeny najwyższego poziomu.
+
+</Callout>
+
+#### outbounds
+
+Lista tagów połączeń wychodzących lub obiektów [Opcje tagów](/configuration/shared/tag-options/) do testowania (na przykład `peer` w punkcie końcowym WireGuard lub `exit_node` w punkcie końcowym Tailscale). Dowolne parametry nie są akceptowane dla zwykłych połączeń wychodzących ani grup wychodzących, a zduplikowani rozpoznani członkowie są odrzucani. Pole można pominąć, gdy członków grupy dostarczają `providers` lub `use_all_providers`.
+
+#### providers
+
+Lista tagów [Dostawca](/configuration/provider/) (zwykłe ciągi znaków, a nie sparametryzowane obiekty połączeń wychodzących) do testowania.
+
+#### exclude
+
+Wyrażenie regularne wykluczające do filtrowania węzłów z `providers`.
+
+#### include
+
+Wyrażenie regularne uwzględniające do filtrowania węzłów z `providers`.
+
+#### url
+
+Adres URL do testowania. Jeśli pozostanie puste, zostanie użyty `https://www.gstatic.com/generate_204`.
+
+#### interval
+
+Interwał testowania. Jeśli pozostanie puste, zostanie użyta wartość `3m`.
+
+#### idle_timeout
+
+Limit czasu bezczynności. Jeśli pozostanie puste, zostanie użyta wartość `30m`.
+
+#### ttl
+
+Czas życia (TTL) używany dla limitu czasu strategii `sticky-sessions`. Jeśli pozostanie puste, zostanie użyta wartość `10m`.
+
+#### use_all_providers
+
+Czy używać wszystkich dostawców do testowania. Jeśli pozostanie puste, zostanie użyta wartość `false`.

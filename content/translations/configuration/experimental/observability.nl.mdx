@@ -1,0 +1,321 @@
+---
+title: Waarneembaarheid
+---
+
+De waarneembaarheidsservice stelt runtime-metrieken en recente verbindingsgegevens
+beschikbaar zonder een lokale geschiedenisdatabase bij te houden. De service is
+uitgeschakeld tenzij `experimental.observability.enabled` is ingesteld op `true`.
+
+Tijdreeksen voor de lange termijn zijn bedoeld om door Prometheus te worden
+opgeslagen. sing-box bewaart alleen een begrensde verbindingsring in het geheugen
+en maakt geen lokaal databasebestand aan, vult het niet aan en schoont het niet op.
+
+### Structuur [#structure]
+
+```json
+{
+  "enabled": true,
+  "recent_connections": 1000,
+  "recent_ttl": "30m",
+  "top_k_size": 100,
+  "expose_sensitive": false
+}
+```
+
+### Velden [#fields]
+
+#### enabled
+
+Schakel de waarneembaarheidsservice in.
+
+De service is beschikbaar in normale builds en vereist geen build-tag.
+
+#### recent_connections
+
+Maximumaantal gesloten verbindingen dat in het geheugen wordt bewaard voor de
+eindpunten voor recente verbindingen en Top-K. De standaardwaarde is `1000`;
+waarden boven `100000` worden geweigerd. Een grotere waarde verhoogt het
+geheugengebruik, de responstijd van waarneembaarheid en de scankosten van
+bestaande momentopnamen van het totale verkeer. Houd deze waarde op enkele
+duizenden, tenzij metingen een grotere ring rechtvaardigen.
+
+De ring wordt gedeeld met de bestaande verkeerstracker, waardoor deze ook
+beschikbaar is voor de verbindingsstroom van de native sing-box API en
+OOM-rapporten.
+
+#### recent_ttl
+
+Maximale leeftijd die wordt geaccepteerd door query's voor recente verbindingen
+en Top-K. De standaardwaarde is `30m`. Terwijl waarneembaarheid is ingeschakeld,
+verwijdert garbage collection alleen gesloten verbindingen die ouder zijn dan deze
+duur uit de gedeelde geschiedenis. De capaciteitslimiet van `recent_connections`
+kan nieuwere verbindingen nog steeds eerder verwijderen. Dit is een
+queryvenster in het geheugen en geen bewaartermijn op schijf. Alle waarden gaan
+verloren wanneer sing-box opnieuw wordt opgestart.
+
+#### top_k_size
+
+Maximumaantal waarden dat wordt geretourneerd door een Top-K-query. De
+standaardwaarde is `100` en het maximum is `1000`.
+
+Top-K-resultaten worden berekend op basis van de bewaarde ring van recente
+verbindingen. Ze vormen geen vervanging voor een volledige opslag van historische
+gebeurtenissen.
+
+#### expose_sensitive
+
+Stel domeinen, bron- en doel-IP-adressen, procesnamen, gebruikers, overeenkomende
+regels en bronmetadata beschikbaar in JSON-, Top-K- en gebeurtenisreacties. De
+standaardwaarde is `false`.
+
+Prometheus-metrieken bevatten deze waarden nooit als labels. Houd deze optie
+uitgeschakeld wanneer de API bereikbaar is voor andere gebruikers of netwerken.
+
+## Een API-listener inschakelen [#enabling-an-api-listener]
+
+Dezelfde toegewijde API wordt zowel op de Clash Controller als op de native
+sing-box API-service gekoppeld. Gebruik een van beide; configureer geen tweede
+waarneembaarheidslistener.
+
+### Clash Controller [#clash-controller]
+
+```json
+{
+  "experimental": {
+    "clash_api": {
+      "external_controller": "127.0.0.1:9090",
+      "secret": "replace-with-a-long-secret"
+    },
+    "observability": {
+      "enabled": true,
+      "recent_connections": 2000,
+      "recent_ttl": "1h",
+      "top_k_size": 100,
+      "expose_sensitive": false
+    }
+  }
+}
+```
+
+De API is beschikbaar op:
+
+```text
+http://127.0.0.1:9090/observability/v1/
+```
+
+### Native API-service [#native-api-service]
+
+```json
+{
+  "services": [
+    {
+      "type": "api",
+      "listen": "127.0.0.1",
+      "listen_port": 9091,
+      "secret": "replace-with-a-long-secret"
+    }
+  ],
+  "experimental": {
+    "observability": {
+      "enabled": true
+    }
+  }
+}
+```
+
+Dezelfde paden zijn beschikbaar op `http://127.0.0.1:9091/observability/v1/`.
+De TLS-instellingen van de native API beschermen ook de
+waarneembaarheidseindpunten wanneer TLS voor de service is ingeschakeld.
+
+Beide listeners gebruiken `Authorization: Bearer <secret>` wanneer een geheim is
+ingesteld. Configureer altijd een geheim voordat je een van beide listeners aan
+een niet-loopbackadres bindt.
+
+## Eindpunten [#endpoints]
+
+Alle onderstaande paden zijn relatief ten opzichte van `/observability/v1` en
+gebruiken `GET`.
+
+| Pad | Inhoud | Beschrijving |
+|-----|--------|--------------|
+| `/` | JSON | API-versie en eindpuntlijst |
+| `/capabilities` | JSON | Limieten, dimensies en ondersteund API-gedrag |
+| `/metrics` | Prometheus-tekst | Runtime-gauges en -counters |
+| `/status` | JSON | Versie, uptime, geheugen, actieve verbindingen en limieten |
+| `/connections/active` | JSON | Huidige verbindingen, nieuwste eerst |
+| `/connections/recent` | JSON | Bewaarde gesloten verbindingen |
+| `/top` | JSON | Topwaarden uit bewaarde verbindingen |
+| `/events` | Server-Sent Events | Open- en sluitgebeurtenissen met keepalive-opmerkingen |
+
+Fouten bevatten een stabiel `error`-object met `code`, `message` en, indien van
+toepassing, `parameter` en `maximum`. Onbekende queryparameters worden geweigerd.
+
+### Verbindingspaginering [#connection-pagination]
+
+Beide verbindingseindpunten retourneren `data`, `total`, `hasMore` en, wanneer
+er nog een pagina bestaat, `nextCursor`. Actieve verbindingen accepteren
+maximaal 500 rijen per verzoek:
+
+```text
+/connections/active?limit=100
+/connections/active?limit=100&cursor=<nextCursor>
+```
+
+### Recente verbindingen [#recent-connections]
+
+```text
+/connections/recent?window=30m&limit=100
+/connections/recent?window=30m&limit=100&cursor=<nextCursor>
+```
+
+`window` mag `recent_ttl` niet overschrijden. Het resultaat staat met de
+nieuwste bovenaan. `total` is beperkt tot de ring in het geheugen, niet tot alle
+verbindingen sinds het starten van het proces. Cursorpaginering voorkomt dubbele
+of overgeslagen rijen terwijl er nieuwe verbindingen binnenkomen.
+Offsetpaginering wordt niet ondersteund.
+
+### Top-K [#top-k]
+
+```text
+/top?dimension=outbound&window=30m&limit=10
+```
+
+Ondersteunde dimensies zijn `network`, `inbound`, `outbound`, `rule`, `domain`,
+`destination_ip`, `source`, `process` en `user`. De dimensies `rule`, `domain`,
+`destination_ip`, `source`, `process` en `user` vereisen
+`expose_sensitive: true`. Elk item bevat aantallen voor upload, download en
+verbindingen.
+
+### Gebeurtenissenstroom [#event-stream]
+
+```bash
+curl -N \
+  -H 'Authorization: Bearer replace-with-a-long-secret' \
+  'http://127.0.0.1:9090/observability/v1/events?heartbeat=15s'
+```
+
+Gebeurtenissen bevatten een `id` dat oploopt binnen de huidige stroom, gebruiken
+`event: open` of `event: close` en bevatten een JSON-regel met `data`. De ID
+geeft de bezorgvolgorde binnen die stroom aan, maar de stroom kan niet opnieuw
+worden afgespeeld en `Last-Event-ID` wordt niet ondersteund. Deze stroom wordt
+opzettelijk niet door sing-box opgeslagen. Een collector kan deze wegschrijven
+naar Loki, ClickHouse of een andere gebeurtenisopslag wanneer een exacte
+verbindingsgeschiedenis voor de lange termijn vereist is.
+
+## Prometheus [#prometheus]
+
+Prometheus moet sing-box scrapen; sing-box pusht geen samples naar Pushgateway
+of remote-write-eindpunten.
+
+```yaml
+scrape_configs:
+  - job_name: sing-box
+    scrape_interval: 15s
+    metrics_path: /observability/v1/metrics
+    authorization:
+      type: Bearer
+      credentials: replace-with-a-long-secret
+    static_configs:
+      - targets: [127.0.0.1:9090]
+```
+
+De exporter stelt begrensde metrieken beschikbaar, waaronder:
+
+- `singbox_build_info`, `singbox_uptime_seconds`, `singbox_memory_bytes` en
+  `singbox_goroutines`;
+- `singbox_connections_active` en `singbox_connections_total`;
+- `singbox_traffic_upload_bytes_total` en
+  `singbox_traffic_download_bytes_total`;
+- `singbox_outbound_*`-counters en -gauges die alleen zijn gelabeld per
+  uitgaande keten;
+- `singbox_inbound_connections_*` en `singbox_network_connections_*`;
+- nieuwste gauges voor uitgaande URL-testvertraging en tijdstempel;
+- `singbox_recent_connections` en `singbox_recent_connections_capacity`;
+- `singbox_observability_http_*`-counters voor API-verzoeken, antwoordgrootte
+  en -duur, plus huidige SSE-abonnees en verzonden gebeurtenissen.
+
+Gebruik `rate()` of `increase()` voor counters:
+
+```promql
+rate(singbox_traffic_download_bytes_total[5m]) * 8
+topk(10, rate(singbox_outbound_download_bytes_total[5m]))
+```
+
+Prometheus beheert de opslag op lange termijn en verwerkt counter-resets na het
+opnieuw opstarten van sing-box. Als Prometheus niet beschikbaar is, gaan samples
+verloren; dit is opzettelijk om te voorkomen dat monitoringsstoringen
+proxyverkeer blokkeren.
+
+## Grafana-dashboard [#grafana-dashboard]
+
+Een volledig dashboard is beschikbaar als een direct importeerbaar JSON-bestand:
+
+[Download het sing-box Observability-dashboard](/assets/observability/sing-box-grafana-dashboard.json)
+
+Dit vereist Grafana `11.6` of nieuwer en de Infinity-gegevensbronplug-in `4.0`
+of nieuwer. Het dashboard gebruikt bewust twee gegevensbronnen:
+
+- Prometheus levert duurzame tijdreeksen, snelheden, toenames en
+  scrape-status;
+- Infinity roept de toegewijde API aan voor de huidige status, actieve
+  verbindingen, begrensde recente verbindingen en Top-K-resultaten.
+
+### Infinity installeren en configureren [#install-and-configure-infinity]
+
+Installeer de plug-in op de Grafana-server en start Grafana vervolgens opnieuw:
+
+```bash
+grafana cli plugins install yesoreyeram-infinity-datasource
+```
+
+Configureer in **Connections > Data sources > Add new data source > Infinity**:
+
+| Instelling | Waarde |
+|------------|--------|
+| Base URL | `http://127.0.0.1:9090/observability/v1` |
+| Authentication | Bearer Token |
+| Bearer token | de waarde van `clash_api.secret` of de `secret` van de native API |
+| Allowed hosts | het schema en de host die door de Base URL worden gebruikt, als dit veld wordt weergegeven |
+
+Sla het token op in het beveiligde authenticatieveld van de gegevensbron; voeg
+het niet toe aan de dashboard-JSON. Infinity-verzoeken zijn afkomstig van de
+Grafana-server, niet van de browser. Daarom werkt `127.0.0.1` alleen wanneer
+Grafana en sing-box dezelfde netwerknaamruimte delen. Gebruik voor Docker, een
+andere host of een andere Android-naamruimte een adres dat het Grafana-proces
+kan bereiken en beperk dit met een firewall.
+
+Klik op **Save & test** voordat je het dashboard importeert.
+
+### Importeren [#import]
+
+1. Open **Dashboards > New > Import** in Grafana.
+2. Upload `sing-box-grafana-dashboard.json`.
+3. Selecteer de Prometheus-gegevensbron die sing-box scrapt.
+4. Selecteer de hierboven geconfigureerde Infinity-gegevensbron en klik
+   vervolgens op **Import**.
+
+Het dashboard gebruikt standaard een bereik van zes uur en een
+verversingsinterval van 30 seconden. Het bevat een runtime-overzicht, globaal
+verkeer, verbindingsactiviteit, ranglijsten voor uitgaande ketens, inkomende en
+netwerkverdelingen, URLTest-latentie, Prometheus-scrapediagnostiek,
+runtimestatus, actieve verbindingen, recent gesloten verbindingen en
+Top-K-tabellen.
+
+Dashboardvariabelen bepalen de geselecteerde Prometheus-instantie, het
+snelheidsinterval, het API-queryvenster, rijlimieten en de Top-K-dimensie.
+`API Window` mag `recent_ttl` niet overschrijden; `Top Limit` mag `top_k_size`
+niet overschrijden. De dimensies `rule`, `domain`, `destination_ip`, `source`,
+`process` en `user` bevatten alleen waarden wanneer `expose_sensitive` is
+ingeschakeld.
+
+Prometheus-panelen volgen het tijdsbereik van het dashboard en blijven
+beschikbaar gedurende de in Prometheus geconfigureerde bewaartermijn.
+Infinity-tabellen zijn live momentopnamen van de begrensde geheugenring van
+sing-box; het wijzigen van het Grafana-tijdsbereik verlengt hun geschiedenis
+niet en de gegevens worden gewist wanneer sing-box opnieuw wordt opgestart.
+
+Wanneer `expose_sensitive` is ingeschakeld, kunnen de live tabellen
+IP-adressen, domeinen, procesnamen, gebruikers en overeenkomende regels
+bevatten. Beperk de toegang tot Grafana en de API tot vertrouwde gebruikers,
+houd authenticatie ingeschakeld en geef de voorkeur aan TLS wanneer verkeer
+tussen apparaten of over een onbetrouwbaar netwerk gaat.

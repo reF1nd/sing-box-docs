@@ -1,0 +1,20 @@
+---
+title: eBPF sağlama toplamı/offload doğrulaması
+---
+
+Bir gönderim tarafı yakalaması, ağ arabirim kartı (NIC) donanım offload işlemini
+tamamlamadan önce eksik bir sağlama toplamı gösterebilir. Bunu eBPF’ye bağlamadan
+önce alım yükünü ve bir uzak yakalamayı denetleyin.
+
+Yeniden üretilebilir bir rapor için arabirimi, MTU’yu, çekirdeği, NIC sürücüsünü ve
+bellenimini (firmware), gelen bağlantı veri düzlemini ve sorunun yerel trafiği mi
+yoksa paylaşılan trafiği mi etkilediğini kaydedin. Baypas edilen bir akışı yakalanan
+bir akışla karşılaştırın ve testin öncesinde ve sonrasında tanılamaları kaydedin.
+
+Fiziksel NIC test yordamı ve araç seçenekleri
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md)
+deposunda tutulmaktadır. Bu, NIC offload ayarlarını değiştiren bir geliştirici
+testidir. Yalnızca sanal bağlantılar fiziksel bellenim davranışını doğrulayamaz.
+
+Genel rapor toplama için [Sorun giderme](/manual/misc/ebpf-troubleshooting/)
+bölümüne bakın.

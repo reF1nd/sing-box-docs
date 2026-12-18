@@ -1,0 +1,157 @@
+---
+title: Persyaratan kernel eBPF
+---
+
+[Inbound eBPF](/configuration/inbound/ebpf/) memerlukan Linux atau Android root
+dan build dengan `with_ebpf`. Versi kernel saja tidak memastikan dukungan:
+backport vendor, konfigurasi kernel, izin, dan kebijakan keamanan juga
+menentukan.
+
+## Data plane [#data-planes]
+
+| Persyaratan | `cgroup` lokal | `packet_rewrite` shared | `socket_assign`, kedua cakupan |
+| --- | --- | --- | --- |
+| Syscall BPF dan program/map yang diperlukan | Wajib | Wajib | Wajib |
+| cgroup v2 dan `CONFIG_CGROUP_BPF` | Wajib | Tidak diperlukan | Self-bypass/pelacakan proses opsional |
+| Classifier TC dan dukungan attachment | Tidak diperlukan | Wajib | Wajib |
+| Tautan eksternal | Tanpa attachment antarmuka | Ethernet | Ethernet atau tautan raw-IP, PPP, dan tunnel yang didukung |
+| `CONFIG_NET_NS` dan izin namespace | Tidak diperlukan | Tidak diperlukan | Wajib |
+| Pengiriman netkit atau veth | Tidak diperlukan | Tidak diperlukan | Wajib |
+| Helper penugasan soket | Tidak diperlukan | Tidak diperlukan | Wajib |
+
+Pilihan lokal dan shared bersifat independen. Pencocokan MAC sumber selalu
+memerlukan pembingkaian Ethernet. Loopback dan pembingkaian yang tidak dikenali
+bukan input TC yang didukung.
+
+Hook recvmsg UDP cgroup masuk ke mainline pada Linux 5.2; kernel stabil
+4.19.325 yang diuji berisi backport. Penugasan soket memerlukan
+`bpf_sk_assign`, yang diperkenalkan di mainline 5.7. Ini adalah batas fitur
+upstream, bukan janji versi minimum menyeluruh.
+
+Netkit bersifat opsional, tersedia di upstream sejak 6.7 dengan `CONFIG_NETKIT`.
+Penyiapan netkit yang ditolak akan fallback ke veth. TCX bersifat opsional pada
+setiap prioritas TC dan fallback ke clsact. Keduanya tidak meningkatkan
+persyaratan kompatibilitas fallback. Tautan netkit yang dipilih tidak dengan
+sendirinya membuktikan peningkatan performa.
+
+Saat `socket_assign` shared menggunakan veth, sing-box dapat menggunakan
+`bpf_redirect_peer` untuk lalu lintas Ethernet tanpa tag VLAN. Helper ini
+tersedia di Linux upstream mulai 5.10. Jika kernel tidak mendukungnya, pemuatan
+objek gagal, atau pengujian pengiriman soket paket mentah gagal, sing-box akan
+fallback ke `bpf_redirect` secara otomatis; frame bertag VLAN tetap menggunakan
+jalur biasa.
+
+## Linux standar dan OpenWrt [#standard-linux-and-openwrt]
+
+Jalankan sing-box sebagai root. Pengaturan khusus capability harus mengizinkan
+pembuatan BPF, administrasi jaringan, dan semua operasi attachment yang dipilih.
+Pembuatan dan pemasukan namespace memerlukan `CAP_SYS_ADMIN` bahkan di kernel
+yang lebih baru; inspeksi program startup dan pengurutan TCX juga mungkin
+memerlukannya. Kernel yang lebih lama mungkin memerlukan izin untuk menaikkan
+batas memlock. Kebijakan LSM atau lockdown tetap dapat menolak operasi.
+
+Aktifkan `CONFIG_BPF`, `CONFIG_BPF_SYSCALL`, dan fasilitas jalur yang dipilih.
+Untuk TC, pertahankan `CONFIG_NET_CLS_BPF`, `CONFIG_NET_SCH_INGRESS`, dan
+`CONFIG_NET_CLS_ACT` untuk fallback clsact. Penugasan soket juga memerlukan
+`CONFIG_NET_NS` dan tautan `CONFIG_NETKIT` atau `CONFIG_VETH` yang dapat
+digunakan. Aktifkan fasilitas IPv6 saat meminta intersepsi IPv6.
+`CONFIG_BPF_JIT` sangat disarankan.
+
+Mount cgroup2 untuk intersepsi cgroup lokal. bpffs diperlukan untuk integrasi
+berbasis pin, bukan untuk setiap penerapan. Sysctl rute dan antarmuka yang
+diperlukan harus dapat ditulis.
+
+Di OpenWrt, instal modul yang dibangun untuk kernel target dan arsitektur yang
+tepat sedang berjalan. Nama paket umum mencakup `kmod-bpf`, `kmod-sched-core`,
+dan `kmod-veth`, tetapi nama serta classifier yang disediakan bervariasi
+menurut rilis. Verifikasi fasilitas kernel yang sebenarnya alih-alih menginstal
+paket host yang tidak terkait.
+
+Build dan pengoperasian normal tidak memerlukan Android NDK, clang, cgo,
+libbpf, `bpftool`, `tc`, atau `ip`. Perintah inspeksi sistem dalam panduan
+pemecahan masalah hanyalah alat diagnostik opsional.
+
+## Android root [#root-android]
+
+Uji dengan lingkungan root aktual dan domain SELinux layanan. Root dalam shell
+interaktif tidak membuktikan bahwa layanan terkelola dapat memuat BPF, memasang
+hook, atau mengubah jaringan.
+
+cgroup lokal memerlukan akses ke subtree cgroup v2 yang dipilih. Program netd
+vendor dapat menempati hook; runtime mempertahankan program akuntansi dan
+kebijakan serta menolak penggantian yang tidak aman. Hook rilis/proses opsional
+yang ditolak dapat menggunakan fallback-nya tanpa membuat jalur utama tidak
+didukung.
+
+Penugasan soket juga memerlukan izin pembuatan/pemasukan ulang namespace,
+netkit atau veth, TC, soket transparan, rute, dan sysctl. Namespace digunakan
+untuk TCP dan UDP. Kegagalan tidak memilih listener host secara diam-diam.
+cgroup lokal saja tidak memerlukan TC maupun namespace pengiriman ini.
+
+Catat model perangkat, build fingerprint, rilis kernel lengkap, penolakan
+SELinux, dan jalur runtime efektif. Transisi Wi-Fi/seluler/hotspot dan tautan
+raw-IP vendor memerlukan pengujian perangkat.
+
+## Keamanan LPM trie [#lpm-trie-safety]
+
+Linux 6.6.0 hingga 6.6.46 mengandung cacat tata letak kunci LPM trie yang
+dapat mengalami kegagalan pada build UBSAN/fortify yang terdampak selama
+pembaruan. Perbaikan disertakan dalam 6.6.47 dan dapat di-backport.
+
+Sebelum penulisan kebijakan, sing-ebpf memerlukan bukti positif tata letak BTF
+`bpf_lpm_trie_key_u8` yang telah diperbaiki pada rentang rilis tersebut. Tanpa
+itu, startup atau pembaruan kebijakan akan ditolak sebelum penulisan yang tidak
+aman. Tidak ada opsi untuk melewati pemeriksaan keamanan ini.
+
+Pemeriksaan berlaku saat kebijakan memerlukan penulisan LPM, termasuk pemilihan
+UID/sumber, kebijakan prefiks privat/tujuan, prefiks paksa, atau rule set
+bypass eBPF yang dikonfigurasi yang nantinya dapat memublikasikan CIDR. Map
+kosong saja tidak memerlukan penulisan. Rentang FakeIP dapat dihilangkan dari
+kebijakan paksa jika berlebihan; mengaktifkan bypass berprioritas lebih rendah
+atau penjawab ICMP dapat membuatnya diperlukan. Rule set perutean biasa
+bukanlah rule set bypass eBPF.
+
+Perintah status mandiri tidak mengurai konfigurasi inbound dan tidak dapat
+mengesahkan kebijakan LPM-nya. Startup sesungguhnya memvalidasi kebijakan yang
+dikonfigurasi.
+
+## Pengujian dan penerapan [#probe-and-deploy]
+
+Jalankan pengujian untuk jalur yang dituju dengan hak akses yang sama seperti
+layanan:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+sing-box tools ebpf status --local-data-plane socket_assign --shared-data-plane socket_assign --interface br-lan --json
+```
+
+Flag data plane eksplisit menonaktifkan cakupan yang tidak ditentukan. Tanpa
+kedua flag tersebut, `--mode local|shared|all` memilih mekanisme default; mode
+defaultnya adalah `all`. Tambahkan `--ipv6=false` jika sesuai.
+
+`--cgroup-path` memeriksa cgroup yang dipilih; default pengujiannya adalah
+cgroup proses saat ini, sedangkan cakupan intersepsi default inbound adalah root
+yang terlihat. `--local-interface` memeriksa antarmuka TC lokal.
+`--process-tracking` dan `--fakeip-icmp` menyertakan pemeriksaan opsional
+tersebut.
+
+Perintah ini memuat dan menutup objek tetapi tidak memasang program, membuat
+tautan pengiriman, mengonfigurasi rute, atau mengubah sysctl. Hasil `FAIL` atau
+`UNKNOWN` yang diperlukan menyebabkan status keluar bukan nol. Pemeriksaan awal
+yang berhasil tetap memerlukan startup sesungguhnya, uji lalu lintas TCP/UDP,
+dan penonaktifan normal.
+
+Untuk pengoperasian shared, konfigurasikan penerusan OS, firewall, NAT, dan
+pengalamatan klien secara terpisah. Antarmuka yang menjadi upstream default akan
+dikecualikan kecuali `shared.allow_default_upstream_interface` diaktifkan.
+Beberapa runtime dapat berbagi satu antarmuka, tunduk pada batasan kepemilikan
+dan hook; sing-box tetap hanya mengizinkan satu inbound eBPF lokal per proses.
+
+Hook berbasis paket melewatkan fragmen IPv4 eksternal dan fragmen IPv6
+non-atomik; fragmen IPv6 atomik diproses. `udp_fragment` berkaitan dengan
+balasan yang dihasilkan, bukan intersepsi fragmen input.
+
+Untuk detail implementasi dan matriks uji kompatibilitas saat ini, lihat
+[persyaratan platform sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/platforms.md).
+Untuk pengumpulan kegagalan, lihat [Pemecahan masalah](/manual/misc/ebpf-troubleshooting/).

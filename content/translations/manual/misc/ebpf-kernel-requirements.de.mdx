@@ -1,0 +1,169 @@
+---
+title: eBPF-Kernelanforderungen
+---
+
+[eBPF-Eingehend](/configuration/inbound/ebpf/) erfordert Linux oder gerootetes
+Android sowie einen Build mit `with_ebpf`. Die Kernelversion allein garantiert
+keine Unterstützung: Hersteller-Backports, Kernelkonfiguration, Berechtigungen
+und Sicherheitsrichtlinien sind ebenfalls entscheidend.
+
+## Datenebenen [#data-planes]
+
+| Anforderung | Lokales `cgroup` | `shared` `packet_rewrite` | `socket_assign`, beide Bereiche |
+| --- | --- | --- | --- |
+| BPF-Syscall sowie benötigte Programme/Maps | Erforderlich | Erforderlich | Erforderlich |
+| cgroup v2 und `CONFIG_CGROUP_BPF` | Erforderlich | Nicht erforderlich | Optionale Selbstumgehung/Prozessverfolgung |
+| TC-Classifier und Anhängeunterstützung | Nicht erforderlich | Erforderlich | Erforderlich |
+| Externe Verbindung | Keine Schnittstellenanbindung | Ethernet | Ethernet oder unterstützte Raw-IP-, PPP- und Tunnel-Verbindungen |
+| `CONFIG_NET_NS` und Namespace-Berechtigungen | Nicht erforderlich | Nicht erforderlich | Erforderlich |
+| Netkit- oder veth-Auslieferung | Nicht erforderlich | Nicht erforderlich | Erforderlich |
+| Socket-Assignment-Helper | Nicht erforderlich | Nicht erforderlich | Erforderlich |
+
+Die Auswahl für `local` und `shared` ist unabhängig. Quell-MAC-Abgleich
+erfordert immer Ethernet-Framing. Loopback und nicht erkanntes Framing sind
+keine unterstützten TC-Eingaben.
+
+Cgroup-UDP-recvmsg-Hooks wurden in Mainline-Linux 5.2 aufgenommen; der getestete
+stabile Kernel 4.19.325 enthält Backports. Die Socket-Zuweisung benötigt
+`bpf_sk_assign`, das in Mainline-Linux 5.7 eingeführt wurde. Dabei handelt es
+sich um Upstream-Funktionsgrenzen und nicht um pauschale Mindestversionen.
+
+Netkit ist optional und Upstream seit 6.7 mit `CONFIG_NETKIT` verfügbar. Ein
+abgelehntes Netkit-Setup fällt auf veth zurück. TCX ist bei jeder TC-Priorität
+optional und fällt auf clsact zurück. Keines der beiden erhöht die
+Kompatibilitätsanforderungen des Fallbacks. Eine ausgewählte Netkit-Verbindung
+belegt für sich genommen noch keine Leistungsverbesserung.
+
+Wenn `shared` `socket_assign` veth verwendet, kann sing-box `bpf_redirect_peer`
+für Ethernet-Datenverkehr ohne VLAN-Tag nutzen. Der Helper ist in
+Upstream-Linux ab 5.10 verfügbar. Fehlt die Kernel-Unterstützung, schlägt das
+Laden des Objekts fehl oder schlägt der Test der Auslieferung über
+Raw-Packet-Sockets fehl, fällt sing-box automatisch auf `bpf_redirect` zurück;
+Frames mit VLAN-Tag nutzen weiterhin den regulären Pfad.
+
+## Standard-Linux und OpenWrt [#standard-linux-and-openwrt]
+
+Führen Sie sing-box als Root aus. Setups nur mit Capabilities müssen das
+Erstellen von BPF-Objekten, die Netzwerkadministration sowie alle ausgewählten
+Anhängoperationen erlauben. Das Erstellen und Betreten von Namespaces erfordert
+selbst bei neueren Kerneln `CAP_SYS_ADMIN`; auch die Programmprüfung beim Start
+und die TCX-Reihenfolge können dies benötigen. Ältere Kernel erfordern unter
+Umständen die Berechtigung zum Erhöhen des Memlock-Limits. LSM- oder
+Lockdown-Richtlinien können Operationen weiterhin verweigern.
+
+Aktivieren Sie `CONFIG_BPF`, `CONFIG_BPF_SYSCALL` sowie die Funktionen des
+gewählten Pfads. Behalten Sie für TC `CONFIG_NET_CLS_BPF`,
+`CONFIG_NET_SCH_INGRESS` und `CONFIG_NET_CLS_ACT` für den clsact-Fallback bei.
+Die Socket-Zuweisung benötigt außerdem `CONFIG_NET_NS` und eine nutzbare
+`CONFIG_NETKIT`- oder `CONFIG_VETH`-Verbindung. Aktivieren Sie
+IPv6-Funktionen, wenn das Abfangen von IPv6 gewünscht ist. `CONFIG_BPF_JIT`
+wird dringend empfohlen.
+
+Mounten Sie cgroup2 für das lokale cgroup-Abfangen. bpffs wird für pin-basierte
+Integration benötigt, nicht für jede Bereitstellung. Erforderliche Routen- und
+Schnittstellen-Sysctls müssen beschreibbar sein.
+
+Installieren Sie unter OpenWrt Module, die exakt für den laufenden Zielkernel
+und die Architektur gebaut wurden. Übliche Paketnamen sind `kmod-bpf`,
+`kmod-sched-core` und `kmod-veth`, aber Namen und bereitgestellte Classifier
+variieren je nach Release. Prüfen Sie die tatsächlichen Kernelfunktionen,
+anstatt ein unpassendes Host-Paket zu installieren.
+
+Reguläre Builds und der Betrieb benötigen weder Android NDK noch clang, cgo,
+libbpf, `bpftool`, `tc` oder `ip`. Systemprüfbefehle im
+Fehlerbehebungsleitfaden sind optionale Diagnosewerkzeuge.
+
+## Root-Android [#root-android]
+
+Testen Sie in der tatsächlichen Root-Umgebung und SELinux-Domain des Dienstes.
+Root in einer interaktiven Shell beweist nicht, dass ein verwalteter Dienst
+BPF laden, Hooks anhängen oder Netzwerkeinstellungen ändern kann.
+
+Lokales `cgroup` benötigt Zugriff auf den gewählten cgroup-v2-Unterbaum.
+Herstellerprogramme von netd können Hooks belegen; die Laufzeit behält
+Abrechnungs- und Richtlinienprogramme bei und lehnt ein unsicheres Ersetzen ab.
+Ein abgelehnter optionaler Release-/Prozess-Hook kann seinen Fallback nutzen,
+ohne dass der primäre Pfad als nicht unterstützt gilt.
+
+Die Socket-Zuweisung benötigt zusätzlich Berechtigungen für das Erstellen und
+Wiedereintreten in Namespaces, netkit oder veth, TC, transparente Sockets,
+Routen und Sysctls. Der Namespace wird für TCP und UDP verwendet. Ein
+Fehlschlag wählt nicht stillschweigend Host-Listener aus. Lokales `cgroup`
+allein benötigt weder TC noch diesen Auslieferungs-Namespace.
+
+Dokumentieren Sie Gerätemodell, Build-Fingerprint, vollständige Kernelversion,
+SELinux-Ablehnungen und den effektiven Laufzeitpfad. Wechsel zwischen WLAN,
+Mobilfunk und Hotspot sowie Hersteller-Raw-IP-Verbindungen erfordern Tests auf
+dem Gerät.
+
+## LPM-Trie-Sicherheit [#lpm-trie-safety]
+
+Linux 6.6.0 bis einschließlich 6.6.46 enthält einen Defekt im
+LPM-Trie-Key-Layout, der bei Aktualisierungen auf betroffenen
+UBSAN-/Fortify-Builds zu einem Fehler führen kann. Die Korrektur ist in 6.6.47
+enthalten und wurde möglicherweise zurückportiert.
+
+Vor Richtlinienschreibvorgängen verlangt sing-ebpf in diesem Versionsbereich
+einen positiven Nachweis über das korrigierte BTF-Layout von
+`bpf_lpm_trie_key_u8`. Ohne diesen Nachweis werden der Start oder eine
+Richtlinienaktualisierung vor dem unsicheren Schreibvorgang abgelehnt. Es gibt
+keine unsichere Umgehungsoption.
+
+Die Prüfung gilt, wenn eine Richtlinie LPM-Schreibvorgänge erfordert, darunter
+UID-/Quellauswahl, Richtlinien für private/Ziel-Präfixe, Präfixe für
+erzwungenes Abfangen oder konfigurierte eBPF-Umgehungsregelsätze, die später
+CIDRs veröffentlichen können. Leere Maps allein erfordern keine
+Schreibvorgänge. Ein FakeIP-Bereich kann in der Erzwingungsrichtlinie
+weggelassen werden, wenn er redundant ist; die Aktivierung nachrangiger
+Umgehungen oder eines ICMP-Responders kann ihn jedoch erforderlich machen.
+Normale Routing-Regelsätze sind keine eBPF-Umgehungsregelsätze.
+
+Der eigenständige Statusbefehl parst die Eingehend-Konfiguration nicht und kann
+deren LPM-Richtlinie nicht zertifizieren. Erst der tatsächliche Start prüft
+die konfigurierte Richtlinie.
+
+## Prüfen und Bereitstellen [#probe-and-deploy]
+
+Führen Sie eine Prüfung für den geplanten Pfad mit denselben Berechtigungen
+wie der Dienst aus:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+sing-box tools ebpf status --local-data-plane socket_assign --shared-data-plane socket_assign --interface br-lan --json
+```
+
+Ein explizites Datenebenen-Flag deaktiviert den nicht angegebenen Bereich. Ohne
+eines der beiden Flags wählt `--mode local|shared|all` die Standardmechanismen;
+der Standardmodus ist `all`. Fügen Sie bei Bedarf `--ipv6=false` hinzu.
+
+`--cgroup-path` prüft eine ausgewählte cgroup; der Standardwert des
+Prüfbefehls ist die cgroup des aktuellen Prozesses, während der
+Standard-Abfangbereich des Eingehend-Eintrags das sichtbare Wurzelverzeichnis
+ist. `--local-interface` prüft eine lokale TC-Schnittstelle.
+`--process-tracking` und `--fakeip-icmp` beziehen diese optionalen Prüfungen
+ein.
+
+Der Befehl lädt und schließt Objekte, hängt jedoch keine Programme an,
+erstellt keine Auslieferungsverbindungen, konfiguriert keine Routen und ändert
+keine Sysctls. Erforderliche Ergebnisse mit `FAIL` oder `UNKNOWN` führen zu
+einem Rückgabewert ungleich null. Ein erfolgreicher Vorabtest erfordert
+dennoch einen realen Start, einen TCP/UDP-Datenverkehrstest und ein geordnetes
+Herunterfahren.
+
+Konfigurieren Sie für den `shared`-Betrieb die OS-Weiterleitung, Firewall, NAT
+und Client-Adressierung separat. Schnittstellen, die zum Standard-Upstream
+werden, werden ausgeschlossen, sofern `shared.allow_default_upstream_interface`
+nicht aktiviert ist. Mehrere Laufzeitinstanzen können sich eine Schnittstelle
+unter Beachtung der Eigentums- und Hook-Beschränkungen teilen; sing-box
+erlaubt dennoch nur einen lokalen eBPF-Eingehend-Eintrag pro Prozess.
+
+Paketbasierte Hooks leiten externe IPv4-Fragmente und nicht-atomare
+IPv6-Fragmente weiter; atomare IPv6-Fragmente werden verarbeitet.
+`udp_fragment` betrifft generierte Antworten, nicht das Abfangen eingehender
+Fragmente.
+
+Implementierungsdetails und die aktuelle Kompatibilitätstestmatrix finden Sie
+in den [sing-ebpf-Plattformanforderungen](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/platforms.md).
+Hinweise zur Erfassung von Fehlerberichten finden Sie unter
+[Fehlerbehebung](/manual/misc/ebpf-troubleshooting/).

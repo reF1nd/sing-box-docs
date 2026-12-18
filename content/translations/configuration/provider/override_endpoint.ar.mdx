@@ -1,0 +1,25 @@
+---
+title: تجاوز حقول نقطة النهاية
+---
+
+### البنية [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### الحقول [#fields]
+
+#### on_demand
+
+يتجاوز حقل `on_demand` على نقاط نهاية العميل المدعومة في المزود: `wireguard`، و`tailscale`، و`netbird`، و`masque-client`، و`openvpn-client`، و`openconnect`، و`ikev2-client`، و`sstp-client`.
+
+| الإعداد | القيمة الفعلية |
+| --- | --- |
+| محذوف أو `{}` | يحتفظ بقيمة `on_demand` الخاصة بالاشتراك |
+| `true` | يفرض ضبط `on_demand` على `true` |
+| `false` | يفرض ضبط `on_demand` على `false` |
+
+لا تتأثر نقاط نهاية الخادم.

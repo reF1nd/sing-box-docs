@@ -1,0 +1,25 @@
+---
+title: Uç Nokta Alanları Geçersiz Kılma
+---
+
+### Yapı [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Alanlar [#fields]
+
+#### on_demand
+
+Sağlayıcıdaki desteklenen istemci uç noktalarında `on_demand` alanını geçersiz kılar: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` ve `sstp-client`.
+
+| Yapılandırma | Geçerli değer |
+| --- | --- |
+| Belirtilmezse veya `{}` | Aboneliğin `on_demand` değerini korur |
+| `true` | `on_demand` değerini `true` olmaya zorlar |
+| `false` | `on_demand` değerini `false` olmaya zorlar |
+
+Sunucu uç noktaları etkilenmez.

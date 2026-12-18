@@ -1,0 +1,258 @@
+---
+title: Poskytovateľ
+---
+
+<Callout type="info" title="Zmeny v sing-box 1.14.0">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### Štruktúra [#structure]
+
+Zoznam poskytovateľov predplatného.
+
+<Tabs items={["Vložené", "Lokálny súbor", "Vzdialený súbor"]}>
+<Tab value="Vložené">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Lokálny súbor">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Vzdialený súbor">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // alebo {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // Zastarané
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### Polia [#fields]
+
+#### type
+
+**Povinné**
+
+Typ poskytovateľa. `inline`, `local` alebo `remote`.
+
+#### tag
+
+**Povinné**
+
+Tag poskytovateľa.
+
+Uzol `node_name` z poskytovateľa `provider` bude mať tag `provider/node_name`.
+
+<Callout type="info">
+
+Dynamickí poskytovatelia (`local` a `remote`) odmietajú vložené konfigurácie `certificate_provider` na serverových koncových bodoch (ako napríklad server IKEv2 a server SSTP); namiesto toho odkážte na zdieľanú položku `certificate_providers` najvyššej úrovne prostredníctvom tagu. Parametrizované odkazy na odchádzajúce spojenia ([Voľby tagu](/configuration/shared/tag-options/)) môžu odkazovať na statické, vložené alebo vopred zaregistrované koncové body, ale nemožno ich ad-hoc odvodiť pre dynamické uzly poskytovateľa. Pri stavových koncových bodoch (`netbird` a `tailscale`) nie je možné za chodu na mieste znova načítať úpravu efektívnej konfigurácie uzla pri zachovaní rovnakého tagu a `state_directory` (vrátane predvoleného adresára): aktualizácia vráti chybu vyžadujúcu reštart a ponechá bežiacu inštanciu aktívnu, kým sa sing-box nereštartuje.
+
+</Callout>
+
+### Spoločné polia [#common-fields]
+
+#### health_check
+
+Konfigurácia kontroly stavu.
+
+##### health_check.enabled
+
+Zapne kontrolu stavu.
+
+##### health_check.url
+
+URL na kontrolu stavu.
+
+##### health_check.interval
+
+Interval kontroly stavu. Minimálna hodnota je `1m`, predvolená hodnota je `10m`.
+
+##### health_check.timeout
+
+Časový limit kontroly stavu. Predvolená hodnota je `3s`.
+
+### Vložené polia [#inline-fields]
+
+#### outbounds
+
+Zoznam vložených definícií [Odchádzajúce](/configuration/outbound/).
+
+#### endpoints
+
+Zoznam vložených definícií [Koncový bod](/configuration/endpoint/).
+
+### Lokálne alebo vzdialené polia [#local-or-remote-fields]
+
+#### override_anytls
+
+Prepíše polia AnyTLS odchádzajúcich spojení u poskytovateľa, podrobnosti nájdete v časti [Prepísanie polí AnyTLS](/configuration/provider/override_anytls/).
+
+#### override_dialer
+
+Prepíše polia vytáčania odchádzajúcich spojení a podporovaných klientskych koncových bodov u poskytovateľa, podrobnosti nájdete v časti [Prepísanie polí vytáčania](/configuration/provider/override_dialer/).
+
+#### override_endpoint
+
+Prepíše polia koncového bodu podporovaných klientskych koncových bodov u poskytovateľa, podrobnosti nájdete v časti [Prepísanie polí koncového bodu](/configuration/provider/override_endpoint/).
+
+#### override_tls
+
+Prepíše polia TLS odchádzajúcich spojení u poskytovateľa (neuplatňuje sa na koncové body), podrobnosti nájdete v časti [Prepísanie polí TLS](/configuration/provider/override_tls/).
+
+### Lokálne polia [#local-fields]
+
+#### path [#local-path]
+
+**Povinné**
+
+<Callout type="info">
+
+Od verzie sing-box 1.10.0 sa automaticky znova načíta pri úprave súboru (okrem stavových koncových bodov `netbird`/`tailscale` zdieľajúcich rovnaký `state_directory`, ktoré vyžadujú reštart).
+
+</Callout>
+
+Cesta k lokálnemu súboru.
+
+### Vzdialené polia [#remote-fields]
+
+#### url
+
+**Povinné**
+
+URL poskytovateľa.
+
+#### path [#remote-path]
+
+Cesta na uloženie stiahnutého poskytovateľa. Súbory vyrovnávacej pamäte sa zapisujú atomicky (počiatočné oprávnenia `0600`).
+
+Metadáta vyrovnávacej pamäte sú uložené v `cache.db`.
+
+Koliduje s `initial_path`.
+
+#### initial_path
+
+Cesta k počiatočnému obsahu poskytovateľa.
+
+Načíta sa iba vtedy, keď je zapnuté ukladanie poskytovateľov do vyrovnávacej pamäte v `cache.db` a nie je dostupná žiadna uložená verzia. Nepoužíva sa ako trvalá cesta vyrovnávacej pamäte.
+
+Koliduje s `path`.
+
+#### exclude
+
+Regulárny výraz na vylúčenie uzlov.
+
+#### include
+
+Regulárny výraz na zahrnutie uzlov.
+
+#### user_agent
+
+User-Agent používaný na stiahnutie poskytovateľa.
+
+Nemožno kombinovať s neprázdnym poľom `http_client` na tomto poskytovateľovi. Namiesto toho nastavte hlavičku `User-Agent` prostredníctvom `http_client.headers`.
+Hlavička `User-Agent` nakonfigurovaná na predvolenom klientovi HTTP má takisto prednosť pred týmto poľom.
+
+#### http_client
+
+<Callout type="info" title="Od sing-box 1.14.0" />
+
+Klient HTTP na stiahnutie poskytovateľa.
+
+Podrobnosti nájdete v časti [Polia klienta HTTP](/configuration/shared/http-client/).
+
+Ak je prázdne, použije sa predvolený klient HTTP: klient vybraný pomocou
+[`route.default_http_client`](/configuration/route/#default_http_client), alebo prvá položka `http_clients` najvyššej úrovne, ak nie je zadaný žiadny predvolený tag.
+
+Toto pole nemožno kombinovať s `download_detour`.
+
+<Callout type="error" title="Implicitné predvolené nastavenie zastarané v sing-box 1.14.0">
+
+Ak nie je nakonfigurovaný klient ani staršie pole pre detour sťahovania, sťahovanie prejde na implicitného klienta HTTP používajúceho predvolené odchádzajúce spojenie.
+Toto náhradné správanie je zastarané v sing-box 1.14.0 a bude odstránené v sing-box 1.16.0. Definujte `http_clients` alebo toto pole nakonfigurujte explicitne.
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="Zastarané v sing-box 1.14.0">
+
+`download_detour` je zastarané v sing-box 1.14.0 a bude odstránené v sing-box 1.16.0, použite namiesto neho `http_client`.
+
+</Callout>
+
+Tag (alebo statický objekt [Voľby tagu](/configuration/shared/tag-options/)) odchádzajúceho spojenia používaného na sťahovanie od poskytovateľa.
+
+#### update_interval
+
+Interval aktualizácie. Minimálna hodnota je `1h`, predvolená hodnota je `24h`.

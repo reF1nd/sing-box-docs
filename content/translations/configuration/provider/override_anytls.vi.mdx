@@ -1,0 +1,18 @@
+---
+title: Ghi đè trường AnyTLS
+---
+
+### Cấu trúc [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Trường [#fields]
+
+`client_metadata` `disable_reuse` xem [Đầu ra AnyTLS](/configuration/outbound/anytls/).
+
+Các trường bị bỏ qua sẽ giữ nguyên giá trị của đăng ký. Đặt tường minh `client_metadata` thành chuỗi rỗng sẽ xóa siêu dữ liệu (ghi đè siêu dữ liệu máy khách mặc định `sing-box`), và `disable_reuse: false` sẽ bật lại tường minh việc tái sử dụng phiên.

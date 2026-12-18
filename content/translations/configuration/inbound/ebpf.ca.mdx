@@ -1,0 +1,394 @@
+---
+title: eBPF
+---
+
+<Callout type="info" title="Des de sing-box 1.15.0">
+
+Experimental. Disponible a Linux i Android amb l'etiqueta de compilació `with_ebpf`.
+
+</Callout>
+
+L'entrada eBPF intercepta de manera transparent el trànsit TCP/UDP local o descendent
+seleccionat. No utilitza [Camps d’escolta](/configuration/shared/listen/).
+
+### Estructura [#structure]
+
+```json
+{
+  "type": "ebpf",
+  "tag": "ebpf-in",
+  "network": ["tcp", "udp"],
+  "udp_timeout": "5m",
+  "udp_fragment": false,
+  "tc_priority": 1,
+  "fakeip_icmp": "off",
+  "local": {
+    "enabled": true,
+    "data_plane": "cgroup",
+    "cgroup_path": "",
+    "netns_filter": false,
+    "dns_mode": "respect_policy",
+    "ipv6": true,
+    "bypass_mark": [],
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_uid": [],
+    "include_uid_range": [],
+    "exclude_uid": [],
+    "exclude_uid_range": [],
+    "include_android_user": [],
+    "include_package": [],
+    "exclude_package": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  },
+  "shared": {
+    "enabled": true,
+    "allow_default_upstream_interface": false,
+    "data_plane": "packet_rewrite",
+    "dns_mode": "respect_policy",
+    "interface": ["br-lan"],
+    "ipv6": true,
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_source_cidr": [],
+    "exclude_source_cidr": [],
+    "include_mac_address": [],
+    "exclude_mac_address": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  }
+}
+```
+
+L'estructura il·lustra tots dos àmbits. Substituïu `br-lan` per la interfície orientada als
+clients. Per deshabilitar un àmbit, ometeu les seves opcions i establiu només `enabled: false`;
+les opcions per a camins deshabilitats es rebutgen.
+
+### Plans de dades [#data-planes]
+
+| Àmbit | Valor | Comportament |
+| --- | --- | --- |
+| Local | `cgroup` (per defecte) | Intercepta les operacions de sòcol en un subarbre cgroup v2. |
+| Local | `socket_assign` | Intercepta els paquets a la interfície per defecte actual sense canviar les adreces IP ni els ports. |
+| Compartit | `packet_rewrite` (per defecte) | Reescriu els paquets dels clients a les interfícies descendents amb entramat Ethernet i restaura les respostes. |
+| Compartit | `socket_assign` | Intercepta els paquets dels clients sense canviar les adreces IP ni els ports; també admet enllaços raw-IP i de túnel seleccionats. |
+
+Qualsevol dels àmbits pot funcionar per separat. S'admeten totes les combinacions local/compartit,
+amb polítiques IPv6 i d'omissió independents. `cgroup` i `packet_rewrite` prioritzen la
+compatibilitat; `socket_assign` requereix capacitats addicionals del nucli i continua sent
+experimental. Si falten les capacitats necessàries, l'inici falla en lloc de
+canviar silenciosament el pla de dades configurat.
+
+Consulteu [Requisits del nucli](/manual/misc/ebpf-kernel-requirements/) abans del desplegament.
+
+### Coincidència prèvia estàtica [#static-pre-match]
+
+En iniciar-se, l'entrant llegeix les [regles d'encaminament](/configuration/route/rule/) en ordre. Col·loqueu les regles elegibles abans de `sniff`, `resolve` o d'una acció `route` ordinària. Per exemple, aquesta configuració deixa passar el port TCP 22 pel nucli i descarta silenciosament el trànsit seleccionat del port UDP 443 a TC. Per provar el descartament amb TC localment, canvieu `local.data_plane` a l'exemple anterior per `socket_assign`. Amb el valor predeterminat `cgroup`, l'encaminador gestiona el mateix descartament a l'espai d'usuari.
+
+```json
+{
+  "route": {
+    "rules": [
+      { "inbound": "ebpf-in", "network": "tcp", "port": 22, "action": "bypass" },
+      { "inbound": "ebpf-in", "network": "udp", "port": 443, "action": "reject", "method": "drop" },
+      { "inbound": "ebpf-in", "action": "sniff" },
+      { "inbound": "ebpf-in", "protocol": "dns", "action": "hijack-dns" }
+    ]
+  }
+}
+```
+
+- Feu servir `bypass` sense sortint ni sobreescriptura de destinació. Una regla pot coincidir amb ports o intervals de destinació, CIDR de destinació (inclòs `ip_is_private`) o un conjunt de regles format íntegrament per CIDR de destinació simples. Els conjunts de regles mixtos no aporten cap prefix. Les actualitzacions substitueixen o retiren els prefixos anteriors. L'opció d'entrant `bypass_rule_set` continua extraient les entrades IP dels conjunts mixtos.
+- El trànsit compartit també admet CIDR d'origen i adreces MAC d'origen. La coincidència de MAC requereix `packet_rewrite` o un filtre MAC d'Ethernet existent. Amb `respect_policy`, aquestes exclusions d'origen també s'apliquen a DNS.
+- TC admet `reject` amb `"method": "drop"` explícit per a ports i intervals de destinació. El pla de dades local `cgroup` deixa el rebuig a l'encaminador. La coincidència prèvia no genera reinicis TCP ni errors ICMP.
+- Feu servir un únic grup de condicions per regla a més de `inbound` i `network`. Les regles de prefix i MAC han de cobrir tots els protocols habilitats. Les regles lògiques, la inversió, les comprovacions de procés o domini i altres condicions no admeses aturen la compilació per a aquest entrant. Les regles que canviarien l'ordre de decisions anteriors romanen a l'espai d'usuari. Quan una regla de port supera la capacitat restant del mapa, tota la regla de port roman a l'espai d'usuari. Allà s'omet un `bypass` sense sortint.
+
+La selecció d'entrant, la intercepció forçada (inclòs FakeIP) i la política del port 53 continuen aplicant-se. `dns_mode` controla la intercepció. Feu servir `hijack-dns` per enviar les consultes al mòdul DNS. La inspecció UDP pot reutilitzar el primer datagrama en cua i conserva la destinació original per a cada resposta.
+
+En aquest fork, habilitar o deshabilitar temporalment regles d'encaminament i actualitzar conjunts de regles també recompila i actualitza la política estàtica de precoincidència en temps d'execució. Si la recompilació falla, l'última política confirmada roman activa; si falla l'aplicació de la política actualitzada, es fa una reversió a la política anterior.
+
+### Camps [#fields]
+
+#### network
+
+Protocols habilitats: `tcp`, `udp` o tots dos. Tots dos estan habilitats per defecte.
+
+#### udp_timeout
+
+Temps d'espera d'inactivitat UDP. S'utilitza `5m` per defecte.
+
+S'accepten cadenes de durada i números heretats en segons. El mínim és
+`5s`; el temps d'espera del nucli s'arrodoneix cap amunt a segons enters.
+
+#### udp_fragment
+
+Permet fragmentar les respostes UDP massa grans. Deshabilitat per defecte.
+
+Això s'aplica a les respostes generades. No habilita la intercepció de paquets
+ja fragmentats als ganxos TC.
+
+#### tc_priority
+
+Prioritat de TC, d'`1` a `65535`. S'utilitza `1` per defecte.
+
+Es prefereix TCX quan està disponible a qualsevol prioritat; en cas contrari s'utilitza clsact.
+Canvieu la prioritat només quan calgui coordinar-la amb altres programes TC.
+
+#### fakeip_icmp
+
+| Valor | Comportament |
+| --- | --- |
+| `off` | No respon a les sol·licituds Echo ICMP de FakeIP. Per defecte. |
+| `reply` | Respon localment a les sol·licituds Echo segures i no fragmentades cap als prefixos FakeIP configurats. |
+
+Requereix un interval FakeIP configurat i `socket_assign` local o un camí compartit
+habilitat. El `cgroup` local no pot respondre a ICMP. Amb cgroup local i un camí compartit, només
+respon el camí compartit. Una resposta mesura aquest amfitrió, no pas la destinació mapada.
+
+#### local
+
+Opcions d'intercepció local.
+
+#### local.enabled
+
+Intercepta el trànsit generat en aquest amfitrió.
+
+Si cap àmbit té un `enabled` explícit, l'àmbit local s'habilita i el compartit es
+deshabilita. Un cop qualsevol dels dos és explícit, només s'executen els àmbits habilitats explícitament.
+Com a mínim un àmbit ha d'estar habilitat.
+
+Només una entrada per instància de sing-box pot habilitar la intercepció local. Les entrades
+eBPF addicionals han de ser només compartides.
+
+#### local.data_plane
+
+`cgroup` o `socket_assign`. S'utilitza `cgroup` per defecte.
+
+El camí cgroup segueix un subarbre cgroup v2; l'assignació de sòcols segueix la
+interfície de xarxa per defecte actual.
+
+#### local.cgroup_path
+
+Subarbre absolut de cgroup v2 que s'ha d'interceptar. Requereix `local.data_plane: cgroup`.
+
+Quan es deixa buit, s'utilitza l'arrel visible de cgroup v2 i els seus descendents.
+
+#### local.netns_filter
+
+Restringeix la intercepció local als sòcols del mateix espai de noms de xarxa que els
+oients regulars de l'entrada. Deshabilitat per defecte. Compatible amb `cgroup` i
+`socket_assign`; l'espai de noms privat de lliurament TC no s'utilitza per a la comparació.
+
+Habilitar aquesta opció requereix `bpf_get_netns_cookie` per al ganxo seleccionat
+(adreça de sòcol `cgroup` o classificador TC) i compatibilitat amb `SO_NETNS_COOKIE` (Linux
+5.7 o un nucli amb el backport corresponent). Si qualsevol d'aquestes capacitats no està
+disponible, l'inici falla en lloc d'aplicar la intercepció sense el
+filtre d'espai de noms.
+
+#### local.dns_mode
+
+Comportament per al port de destinació 53:
+
+| Valor | Comportament |
+| --- | --- |
+| `hijack` | Intercepta abans de la selecció per UID/paquet. |
+| `respect_policy` | Aplica la selecció per UID/paquet i després intercepta. Per defecte. |
+| `off` | Omet. |
+
+Només afecta els protocols TCP/UDP habilitats. Això no detecta DoH ni DoT.
+El DNS seleccionat s'intercepta abans de l'omissió per adreça de destinació. Les omissions de servei/seguretat
+i els prefixos d'intercepció forçada conserven la seva prioritat.
+
+Per exemple, `hijack` amb `include_package` intercepta tot el trànsit del port 53 que compleixi els
+requisits, mentre que la llista de paquets continua seleccionant el trànsit ordinari. La política d'UID
+coincideix amb el propietari del sòcol; el DNS delegat a un resolvedor del sistema pot pertànyer a
+l'UID del resolvedor.
+
+#### local.ipv6
+
+Intercepta el trànsit IPv6 local. Habilitat per defecte.
+
+#### local.bypass_private_address
+
+Omet les destinacions privades i d'ús especial. Habilitat per defecte.
+
+#### local.bypass_exclude
+
+Prefixos CIDR de destinació per forçar la intercepció abans de la política d'omissió d'UID, port i
+destinació. S'admeten múltiples prefixos IPv4 i IPv6.
+
+Les comprovacions de seguretat, de trànsit de servei i d'omissió pròpia continuen aplicant-se. Els conjunts
+de prefixos locals i compartits són independents. Per exemple, `100.64.0.0/10` pot mantenir el trànsit de la tailnet
+dins del flux d'encaminament en lloc d'ometre'l cap al sistema operatiu.
+
+#### local.bypass_rule_set
+
+Conjunts de regles els CIDR IP de destinació dels quals ometen la intercepció local. Les regles que no són IP
+s'ignoren. Les actualitzacions s'apliquen al camí local independentment de la política compartida.
+
+#### local.include_uid
+
+UID que s'han d'interceptar. Qualsevol selecció d'inclusió per UID, interval, usuari d'Android o paquet
+fa que els UID no coincidents s'ometin.
+
+#### local.include_uid_range
+
+Intervals d'UID que s'han d'interceptar, en format `start:end` inclusiu.
+
+#### local.exclude_uid
+
+UID que s'han d'ometre. Les exclusions tenen prioritat sobre les inclusions a la fase de selecció.
+
+#### local.exclude_uid_range
+
+Intervals d'UID que s'han d'ometre, en format `start:end` inclusiu.
+
+#### local.include_android_user
+
+ID d'usuari d'Android que s'han d'interceptar. Només a Android.
+
+#### local.include_package
+
+Paquets d'Android els UID dels quals s'intercepten. Només a Android.
+
+#### local.exclude_package
+
+Paquets d'Android els UID dels quals ometen la intercepció. Només a Android.
+
+Els paquets que comparteixen un UID no es poden distingir. La feina delegada a un altre UID
+es fa coincidir amb aquest UID.
+
+#### local.bypass_port
+
+Ports de destinació que s'han d'ometre. Els prefixos d'intercepció forçada i la intercepció DNS tenen
+prioritat; una omissió conflictiva del port 53 genera un avís.
+
+#### local.bypass_port_range
+
+Intervals de ports de destinació que s'han d'ometre, en format `start:end` inclusiu.
+
+#### local.bypass_mark
+
+Omet els fluxos locals la marca de paquet dels quals coincideixi amb `(packet_mark & rule.mask) == rule.mark`. Especifiqueu una
+llista d'objectes amb valors de 32 bits `mark` i `mask` no nul (`mark` no pot tenir bits actius fora de `mask`; s'accepten cadenes
+hexadecimals; s'eliminen els duplicats, amb un màxim de 16 regles úniques). Aquesta política s'executa abans de la política habitual
+d'intercepció local i s'aplica tant a `cgroup` (`SO_MARK`) com a `socket_assign` (marca skb de
+TC). No s'aplica al trànsit compartit o reenviat. Utilitzeu una màscara per evitar
+col·lisions amb bits de marca d'encaminament o de tallafoc no relacionats; l'assignació de marques continua sent
+responsabilitat de l'operador. El camí cgroup requereix `bpf_getsockopt` per a
+programes de tipus adreça de sòcol (Linux 5.8 o un nucli amb el backport corresponent);
+si no està disponible, l'inici només falla quan aquesta opció està configurada. TC llegeix la
+marca skb existent i no afegeix cap requisit de funció auxiliar.
+
+#### shared
+
+Opcions d'intercepció descendent.
+
+#### shared.enabled
+
+Intercepta el trànsit que arriba de les interfícies de client configurades.
+
+Això no habilita el reenviament del sistema operatiu, NAT, DHCP, anuncis
+d'encaminador IPv6 ni serveis de punt d'accés (hotspot).
+
+#### shared.allow_default_upstream_interface
+
+Permet que una interfície compartida configurada continuï sent elegible quan també és la
+interfície ascendent per defecte actual. Deshabilitat per defecte.
+
+Habiliteu aquesta opció per a una passarel·la d'una sola interfície on els clients i l'encaminador
+ascendent comparteixen una xarxa. Els clients utilitzen aquest amfitrió com a passarel·la i servidor DNS.
+Encara heu de llistar la interfície a `shared.interface`; aquesta opció no la
+selecciona automàticament. El trànsit local continua regit per `local`.
+
+Configureu les regles de reenviament i de tallafoc per separat. El trànsit IPv4 omès
+normalment necessita SNAT/masquerade perquè les respostes tornin a través d'aquest amfitrió. El punt
+d'accés ha de permetre la comunicació entre clients.
+
+Un punt d'accés (hotspot) que utilitza `wlan0` amb un enllaç ascendent mòbil és un camí descendent ordinari,
+igual que una interfície de punt d'accés separada `wlan2`/`wlan3`. Cap dels dos necessita aquesta opció
+només pel seu nom.
+
+#### shared.data_plane
+
+`packet_rewrite` o `socket_assign`. S'utilitza `packet_rewrite` per defecte.
+
+La reescriptura de paquets requereix entramat Ethernet. L'assignació de sòcols també accepta
+enllaços raw-IP, PPP i de túnel compatibles i requereix permisos d'espai de noms.
+Les eleccions local i compartida són independents.
+
+#### shared.dns_mode
+
+Utilitza els mateixos valors que `local.dns_mode`. `respect_policy` aplica la selecció per
+CIDR/MAC d'origen abans d'interceptar el port 53.
+
+#### shared.interface
+
+**Obligatori quan la intercepció compartida està habilitada**
+
+Noms de les interfícies orientades als clients. S'accepten múltiples noms; es rebutja el bucle local.
+
+Les interfícies que falten es tornen a intentar. Una interfície configurada s'exclou mentre sigui
+l'enllaç ascendent per defecte llevat que `shared.allow_default_upstream_interface` estigui habilitat.
+
+#### shared.ipv6
+
+Intercepta el trànsit IPv6 compartit. Habilitat per defecte.
+
+L'adreçament dels clients, el reenviament i les rutes IPv6 ascendents s'han de configurar
+per separat.
+
+#### shared.bypass_private_address
+
+Omet les destinacions privades i d'ús especial. Habilitat per defecte.
+
+#### shared.bypass_exclude
+
+Com `local.bypass_exclude`, per al trànsit compartit. Independent del conjunt local.
+
+#### shared.bypass_rule_set
+
+Conjunts de regles els CIDR IP de destinació dels quals ometen la intercepció compartida. Les regles que no són IP
+s'ignoren. Les actualitzacions són independents de la política local.
+
+#### shared.include_source_cidr
+
+CIDR d'origen del client que s'han d'interceptar. Si es configura una llista d'inclusió de CIDR o MAC,
+una coincidència en qualsevol de les dues llistes selecciona el client; els clients no coincidents s'ometen.
+
+#### shared.exclude_source_cidr
+
+CIDR d'origen del client que s'han d'ometre. Una exclusió coincident de CIDR o MAC guanya a la
+fase de selecció.
+
+#### shared.include_mac_address
+
+Adreces MAC d'origen de client de 48 bits que s'han d'interceptar. Requereix entramat Ethernet.
+
+Les llistes d'inclusió de MAC i de CIDR són alternatives, no pas un requisit combinat.
+
+#### shared.exclude_mac_address
+
+Adreces MAC d'origen de client de 48 bits que s'han d'ometre. Requereix entramat Ethernet.
+Les exclusions tenen prioritat sobre les inclusions a la fase de selecció.
+
+#### shared.bypass_port
+
+Ports de destinació que s'han d'ometre. La prioritat de la intercepció forçada i del DNS és la mateixa que
+per al trànsit local.
+
+#### shared.bypass_port_range
+
+Intervals de ports de destinació que s'han d'ometre, en format `start:end` inclusiu.
+
+### Diagnòstic [#diagnostics]
+
+Utilitzeu `sing-box tools ebpf status` per a comprovacions de capacitats i de càrrega d'objectes
+sense adjuntar programes, i `sing-box api ebpf` per a la instància en execució. Aquesta última requereix
+el [servei d'API de sing-box](/configuration/service/api/).
+
+Consulteu [Resolució de problemes](/manual/misc/ebpf-troubleshooting/) per a ordres, estats
+operatius i recollida d'informes.

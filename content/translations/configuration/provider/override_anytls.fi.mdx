@@ -1,0 +1,18 @@
+---
+title: AnyTLS-kenttien ylikirjoitus
+---
+
+### Rakenne [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Kentät [#fields]
+
+`client_metadata` `disable_reuse` katso [AnyTLS-lähtevä](/configuration/outbound/anytls/).
+
+Pois jätetyt kentät säilyttävät tilauksen arvot. Eksplisiittisesti tyhjä `client_metadata` tyhjentää metatiedot (ohittaen oletusarvoiset `sing-box`-asiakasmetatiedot), ja `disable_reuse: false` ottaa istunnon uudelleenkäytön eksplisiittisesti uudelleen käyttöön.

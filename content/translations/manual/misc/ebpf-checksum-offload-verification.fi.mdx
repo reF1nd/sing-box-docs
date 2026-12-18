@@ -1,0 +1,21 @@
+---
+title: eBPF:n tarkistussumman/offloadin varmistus
+---
+
+Lähettävän puolen kaappaus voi näyttää keskeneräisen tarkistussumman ennen kuin
+verkkokortti (NIC) viimeistelee laitteisto-offloadin. Tarkista vastaanotettu
+hyötykuorma ja etäkaappaus ennen kuin luet tämän eBPF:n syyksi.
+
+Kirjaa toistettavaa raporttia varten ylös liitäntä, MTU, kernel, verkkokortin
+ajuri ja laiteohjelmisto, saapuvan datataso sekä se, koskeeko ongelma
+paikallista vai jaettua liikennettä. Vertaa ohitettua virtaa kaapattuun virtaan
+ja tallenna diagnostiikka ennen testiä ja sen jälkeen.
+
+Fyysisen verkkokortin testimenettelyä ja työkalun asetuksia ylläpidetään
+projektissa
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md).
+Kyseessä on kehittäjätesti, joka muuttaa verkkokortin offload-asetuksia. Pelkät
+virtuaalilinkit eivät voi varmistaa fyysisen laiteohjelmiston toimintaa.
+
+Katso yleinen raporttien kerääminen kohdasta
+[Vianmääritys](/manual/misc/ebpf-troubleshooting/).

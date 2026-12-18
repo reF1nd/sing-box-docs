@@ -1,0 +1,258 @@
+---
+title: प्रोव्हायडर
+---
+
+<Callout type="info" title="sing-box 1.14.0 मधील बदल">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### रचना [#structure]
+
+सबस्क्रिप्शन प्रोव्हायडरची यादी.
+
+<Tabs items={["इनलाइन", "लोकल फाइल", "रिमोट फाइल"]}>
+<Tab value="इनलाइन">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="लोकल फाइल">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="रिमोट फाइल">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // किंवा {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // कालबाह्य
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### फील्ड [#fields]
+
+#### type
+
+**आवश्यक**
+
+प्रोव्हायडरचा प्रकार. `inline`, `local`, किंवा `remote`.
+
+#### tag
+
+**आवश्यक**
+
+प्रोव्हायडरचा टॅग.
+
+`provider` मधील `node_name` या नोडला `provider/node_name` असा टॅग दिला जाईल.
+
+<Callout type="info">
+
+डायनॅमिक प्रोव्हायडर (`local` आणि `remote`) सर्व्हर एंडपॉइंटवर (जसे की IKEv2 सर्व्हर आणि SSTP सर्व्हर) इनलाइन `certificate_provider` कॉन्फिगरेशन नाकारतात; त्याऐवजी टॅगद्वारे सामायिक टॉप-लेव्हल `certificate_providers` नोंदीचा संदर्भ द्या. पॅरामीटराइज्ड आउटबाउंड संदर्भ ([टॅग पर्याय](/configuration/shared/tag-options/)) स्टॅटिक, इनलाइन किंवा पूर्व-नोंदणीकृत एंडपॉइंटचा संदर्भ देऊ शकतात, परंतु डायनॅमिक प्रोव्हायडर नोड्ससाठी तात्पुरते तयार केले जाऊ शकत नाहीत. स्टेटफुल एंडपॉइंट्ससाठी (`netbird` आणि `tailscale`), समान टॅग आणि `state_directory` (डीफॉल्ट निर्देशिकेसह) कायम ठेवून नोडचे प्रभावी कॉन्फिगरेशन बदलल्यास ते जागीच हॉट-रीलोड केले जाऊ शकत नाही: अद्यतन रीस्टार्ट-आवश्यक त्रुटी देते आणि sing-box रीस्टार्ट होईपर्यंत चालू असलेला इन्स्टन्स सक्रिय ठेवते.
+
+</Callout>
+
+### सामान्य फील्ड [#common-fields]
+
+#### health_check
+
+हेल्थ चेक कॉन्फिगरेशन.
+
+##### health_check.enabled
+
+हेल्थ चेक सक्षम करा.
+
+##### health_check.url
+
+हेल्थ चेक URL.
+
+##### health_check.interval
+
+हेल्थ चेक कालावधी. किमान मूल्य `1m` आहे, डिफॉल्ट मूल्य `10m` आहे.
+
+##### health_check.timeout
+
+हेल्थ चेक टाइमआउट. डिफॉल्ट मूल्य `3s` आहे.
+
+### इनलाइन फील्ड [#inline-fields]
+
+#### outbounds
+
+इनलाइन [आउटबाउंड](/configuration/outbound/) व्याख्यांची यादी.
+
+#### endpoints
+
+इनलाइन [एंडपॉइंट](/configuration/endpoint/) व्याख्यांची यादी.
+
+### लोकल किंवा रिमोट फील्ड [#local-or-remote-fields]
+
+#### override_anytls
+
+प्रोव्हायडरमधील आउटबाउंडचे AnyTLS फील्ड ओव्हरराइड करा, तपशीलांसाठी [AnyTLS फील्ड ओव्हरराइड](/configuration/provider/override_anytls/) पहा.
+
+#### override_dialer
+
+प्रोव्हायडरमधील आउटबाउंड आणि समर्थित क्लायंट एंडपॉइंटचे डायल फील्ड ओव्हरराइड करा, तपशीलांसाठी [डायल फील्ड ओव्हरराइड](/configuration/provider/override_dialer/) पहा.
+
+#### override_endpoint
+
+प्रोव्हायडरमधील समर्थित क्लायंट एंडपॉइंटचे एंडपॉइंट फील्ड ओव्हरराइड करा, तपशीलांसाठी [एंडपॉइंट फील्ड ओव्हरराइड](/configuration/provider/override_endpoint/) पहा.
+
+#### override_tls
+
+प्रोव्हायडरमधील आउटबाउंडचे TLS फील्ड ओव्हरराइड करा (एंडपॉइंटला लागू होत नाही), तपशीलांसाठी [TLS फील्ड ओव्हरराइड](/configuration/provider/override_tls/) पहा.
+
+### लोकल फील्ड [#local-fields]
+
+#### path [#local-path]
+
+**आवश्यक**
+
+<Callout type="info">
+
+sing-box 1.10.0 पासून फाइलमध्ये बदल केल्यास ती स्वयंचलितपणे रीलोड केली जाईल (समान `state_directory` सामायिक करणारे स्टेटफुल `netbird`/`tailscale` एंडपॉइंट्स वगळता, ज्यांना रीस्टार्ट आवश्यक असते).
+
+</Callout>
+
+लोकल फाइल पाथ.
+
+### रिमोट फील्ड [#remote-fields]
+
+#### url
+
+**आवश्यक**
+
+प्रोव्हायडरची URL.
+
+#### path [#remote-path]
+
+डाउनलोड केलेला प्रोव्हायडर साठवण्यासाठी वापरला जाणारा पाथ. कॅश फाइल्स ॲटॉमिक पद्धतीने लिहिल्या जातात (प्रारंभिक परवानग्या `0600`).
+
+कॅश मेटाडेटा `cache.db` मध्ये साठवला जातो.
+
+`initial_path` सोबत विसंगत आहे.
+
+#### initial_path
+
+प्रारंभिक प्रोव्हायडर मजकुराचा पाथ.
+
+तो फक्त `cache.db` मध्ये प्रोव्हायडर कॅशिंग सक्षम असताना आणि कोणताही कॅश्ड प्रोव्हायडर उपलब्ध नसतानाच लोड केला जातो. तो कायमस्वरूपी कॅश पाथ म्हणून वापरला जात नाही.
+
+`path` सोबत विसंगत आहे.
+
+#### exclude
+
+नोड्स फिल्टर करून वगळण्यासाठीचे रेग्युलर एक्स्प्रेशन.
+
+#### include
+
+नोड्स फिल्टर करून समाविष्ट करण्यासाठीचे रेग्युलर एक्स्प्रेशन.
+
+#### user_agent
+
+प्रोव्हायडर डाउनलोड करण्यासाठी वापरला जाणारा User-Agent.
+
+हा या प्रोव्हायडरवरील न रिकाम्या `http_client` सोबत एकत्र वापरता येत नाही. त्याऐवजी `http_client.headers` द्वारे `User-Agent` कॉन्फिगर करा.
+डिफॉल्ट HTTP क्लायंटवर कॉन्फिगर केलेल्या `User-Agent` हेडरलाही या फील्डपेक्षा प्राधान्य दिले जाते.
+
+#### http_client
+
+<Callout type="info" title="sing-box 1.14.0 पासून" />
+
+प्रोव्हायडर डाउनलोड करण्यासाठी HTTP क्लायंट.
+
+तपशीलांसाठी [HTTP क्लायंट फील्ड](/configuration/shared/http-client/) पहा.
+
+रिकामे असल्यास, डिफॉल्ट HTTP क्लायंट वापरला जातो:
+[`route.default_http_client`](/configuration/route/#default_http_client) ने निवडलेला क्लायंट, किंवा कोणताही डिफॉल्ट टॅग निर्दिष्ट नसल्यास पहिली टॉप-लेव्हल `http_clients` नोंद.
+
+हे फील्ड `download_detour` सोबत एकत्र वापरता येत नाही.
+
+<Callout type="error" title="sing-box 1.14.0 मध्ये अंतर्निहित डिफॉल्ट कालबाह्य">
+
+क्लायंट किंवा जुना डाउनलोड detour दोन्ही कॉन्फिगर केलेले नसल्यास, डाउनलोड डिफॉल्ट आउटबाउंड वापरणाऱ्या अंतर्निहित HTTP क्लायंटकडे फॉलबॅक होतात.
+हा फॉलबॅक sing-box 1.14.0 मध्ये कालबाह्य झाला आहे आणि sing-box 1.16.0 मध्ये काढून टाकला जाईल. `http_clients` परिभाषित करा किंवा हे फील्ड स्पष्टपणे कॉन्फिगर करा.
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="sing-box 1.14.0 मध्ये कालबाह्य">
+
+`download_detour` sing-box 1.14.0 मध्ये कालबाह्य झाले आहे आणि sing-box 1.16.0 मध्ये काढून टाकले जाईल, त्याऐवजी `http_client` वापरा.
+
+</Callout>
+
+प्रोव्हायडरवरून डाउनलोड करण्यासाठी वापरल्या जाणाऱ्या आउटबाउंडचा टॅग (किंवा स्थिर [टॅग पर्याय](/configuration/shared/tag-options/) ऑब्जेक्ट).
+
+#### update_interval
+
+अपडेट कालावधी. किमान मूल्य `1h` आहे, डिफॉल्ट मूल्य `24h` आहे.

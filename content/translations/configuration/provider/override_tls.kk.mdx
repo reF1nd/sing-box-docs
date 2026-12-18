@@ -1,0 +1,81 @@
+---
+title: TLS өрістерін қайта анықтау
+---
+
+Провайдер ішіндегі қолдау көрсетілетін шығыстар үшін TLS өрістерін қайта анықтайды (соңғы нүктелерге қолданылмайды).
+
+### Құрылымы [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Өрістер [#fields]
+
+Әр өрістің егжей-тегжейлі сипаттамасын [TLS өрістері](/configuration/shared/tls/#outbound) бөлімінен қараңыз.
+
+#### enabled
+
+Провайдер шығыстарында TLS қосылғанын немесе өшірілгенін басқарады.
+
+* Көрсетілмеген: Қайта анықтаулар тек TLS конфигурациясы бұрыннан бар шығыстарға ғана қолданылады.
+* `true`: TLS-ті қосады және TLS конфигурациясы жоқ шығыстарда оны жасайды.
+* `false`: TLS-ті өшіреді және шығыстың TLS параметрлерін тазартады.
+
+#### fragment
+
+TLS фрагменттеу режимін қайта анықтайды.
+
+| Конфигурация | Нақты әрекеті |
+| --- | --- |
+| Көрсетілмеген | Жазылымның бастапқы `fragment` мәні сақталады |
+| `""` | Фрагменттеуді нақты өшіреді |
+| `"segment"` | TCP сегменттеу |
+| `"disorder"` | Сегменттерді ретсіз жіберумен TCP сегменттеу |
+| `"record"` | TLS жазбаларын фрагменттеу |
+| `true` (ескі) | Ескірген, `"segment"` үшін үйлесімділік лақап аты |
+| `false` (ескі) | `""` үшін үйлесімділік лақап аты (фрагменттеуді нақты өшіреді) |
+| `record_fragment: true` (ескі) | Ескірген, `"record"` үшін үйлесімділік лақап аты |
+
+`fragment_fallback_delay` тек `"segment"` үшін ғана қолданылады. Бос емес `fragment` мәнін `record_fragment: true` параметрімен бірге қолдануға болмайды.
+
+#### certificate_server_name / certificate_pin_sha256
+
+`certificate_pin_sha256` орнатқанда, егер `certificate_public_key_sha256` да нақты көрсетілмесе, шығыстағы бар `certificate_public_key_sha256` мәні тазартылады және керісінше. Қорытынды біріктірілген TLS конфигурациясында `certificate_pin_sha256` өрісі `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` және қосылған `reality` өрістерімен өзара үйлесімсіз болып қалады; қақтығысатын бос емес параметрлерді бірге көрсету тексеруден өтпейді.

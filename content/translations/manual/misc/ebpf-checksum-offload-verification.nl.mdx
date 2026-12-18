@@ -1,0 +1,22 @@
+---
+title: Verificatie van eBPF-controlesom/offload
+---
+
+Een opname aan de zendkant kan een onvolledige controlesom tonen voordat de NIC
+de hardware-offload heeft voltooid. Controleer de ontvangen payload en een opname
+op afstand voordat je dit aan eBPF toeschrijft.
+
+Noteer voor een reproduceerbaar rapport de interface, MTU, kernel,
+NIC-stuurprogramma en -firmware, het inkomende gegevensvlak en of het probleem
+lokaal of gedeeld verkeer betreft. Vergelijk een omzeilde stroom met een
+onderschepte stroom en bewaar diagnostiek vóór en na de test.
+
+De testprocedure voor fysieke NIC's en de opties van het hulpmiddel worden
+bijgehouden in
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md).
+Het is een ontwikkelaarstest die de offload-instellingen van de NIC wijzigt.
+Virtuele koppelingen alleen kunnen het gedrag van fysieke firmware niet
+valideren.
+
+Zie [Probleemoplossing](/manual/misc/ebpf-troubleshooting/) voor het algemeen
+verzamelen van rapporten.

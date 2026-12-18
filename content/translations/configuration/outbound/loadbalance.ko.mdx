@@ -1,0 +1,90 @@
+---
+title: LoadBalance
+---
+
+이 그룹이 참조되면 상태 확인 결과와 관계없이 프로바이더 멤버를 포함한 모든 후보 아웃바운드가 유휴 연결 관리에서 참조된 것으로 간주됩니다. 이를 통해 온디맨드 의존성을 계속 선택할 수 있습니다.
+
+### 구조
+
+```json
+{
+  "type": "loadbalance",
+  "tag": "balance",
+  "strategy": "round-robin",
+
+  "outbounds": [
+    "proxy-a",
+    {
+      "tag": "wg",
+      "peer": "peer-b"
+    },
+    {
+      "tag": "ts",
+      "exit_node": "exit-a"
+    }
+  ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
+  "url": "",
+  "interval": "",
+  "idle_timeout": "",
+  "ttl": "10m",
+  "use_all_providers": false
+}
+```
+
+### 필드
+
+#### strategy
+
+로드 밸런싱 전략입니다.
+
+* `round-robin`: 그룹 내의 서로 다른 프록시 노드에 모든 요청을 분산합니다.
+* `consistent-hashing`: 대상 주소가 동일한 요청을 그룹 내의 동일한 프록시 노드에 할당합니다.
+* `sticky-sessions`: 출발지 주소와 대상 주소가 동일한 요청을 그룹 내의 동일한 프록시 노드로 전달하며, 캐시 만료 시간은 `ttl`입니다.
+
+<Callout type="info">
+
+대상 주소가 도메인인 경우 최상위 도메인 매칭을 사용합니다.
+
+</Callout>
+
+#### outbounds
+
+테스트할 아웃바운드 태그 또는 [태그 옵션](/configuration/shared/tag-options/) 객체 목록입니다(예: WireGuard 엔드포인트의 `peer` 또는 Tailscale 엔드포인트의 `exit_node`). 일반 아웃바운드나 아웃바운드 그룹에서는 임의의 매개변수가 허용되지 않으며, 확인된 중복 멤버는 거부됩니다. `providers` 또는 `use_all_providers`가 그룹 멤버를 제공하는 경우 생략할 수 있습니다.
+
+#### providers
+
+테스트할 [프로바이더](/configuration/provider/) 태그 목록입니다(매개변수화된 아웃바운드 객체가 아닌 일반 문자열).
+
+#### exclude
+
+`providers` 노드를 필터링하기 위한 제외 정규식입니다.
+
+#### include
+
+`providers` 노드를 필터링하기 위한 포함 정규식입니다.
+
+#### url
+
+테스트할 URL입니다. 비어 있으면 `https://www.gstatic.com/generate_204`가 사용됩니다.
+
+#### interval
+
+테스트 간격입니다. 비어 있으면 `3m`이 사용됩니다.
+
+#### idle_timeout
+
+유휴 시간 초과입니다. 비어 있으면 `30m`이 사용됩니다.
+
+#### ttl
+
+`sticky-sessions` 전략 시간 초과에 사용되는 TTL(유효 기간)입니다. 비어 있으면 `10m`이 사용됩니다.
+
+#### use_all_providers
+
+테스트에 모든 프로바이더를 사용할지 여부입니다. 비어 있으면 `false`가 사용됩니다.

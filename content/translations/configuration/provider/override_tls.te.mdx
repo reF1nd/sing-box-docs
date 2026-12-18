@@ -1,0 +1,81 @@
+---
+title: TLS ఫీల్డ్‌ల ఓవర్‌రైడ్
+---
+
+ప్రొవైడర్ లోపల మద్దతు ఉన్న అవుట్‌బౌండ్‌ల కోసం అవుట్‌బౌండ్ TLS ఫీల్డ్‌లను ఓవర్‌రైడ్ చేస్తుంది (ఎండ్‌పాయింట్లకు వర్తించదు).
+
+### నిర్మాణం [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### ఫీల్డ్‌లు [#fields]
+
+ప్రతి ఫీల్డ్ యొక్క వివరణాత్మక వర్ణనల కోసం [TLS ఫీల్డ్‌లు](/configuration/shared/tls/#outbound) చూడండి.
+
+#### enabled
+
+ప్రొవైడర్ అవుట్‌బౌండ్‌లపై TLS ఎనేబుల్ చేయబడిందో లేదో నియంత్రిస్తుంది.
+
+* వదిలివేయబడింది: ఇప్పటికే TLS కాన్ఫిగరేషన్ ఉన్న అవుట్‌బౌండ్‌లకు మాత్రమే ఓవర్‌రైడ్‌లను వర్తింపజేస్తుంది.
+* `true`: TLS ను ఎనేబుల్ చేస్తుంది మరియు TLS కాన్ఫిగరేషన్ లేని అవుట్‌బౌండ్‌లపై TLS కాన్ఫిగరేషన్‌ను సృష్టిస్తుంది.
+* `false`: TLS ను డిసేబుల్ చేస్తుంది మరియు అవుట్‌బౌండ్ యొక్క TLS ఎంపికలను క్లియర్ చేస్తుంది.
+
+#### fragment
+
+TLS ఫ్రాగ్మెంటేషన్ మోడ్‌ను ఓవర్‌రైడ్ చేస్తుంది.
+
+| కాన్ఫిగరేషన్ | ప్రభావవంతమైన ప్రవర్తన |
+| --- | --- |
+| వదిలివేయబడింది | సబ్‌స్క్రిప్షన్ యొక్క అసలు `fragment` విలువను భద్రపరుస్తుంది |
+| `""` | ఫ్రాగ్మెంటేషన్‌ను స్పష్టంగా డిసేబుల్ చేస్తుంది |
+| `"segment"` | TCP సెగ్మెంటేషన్ |
+| `"disorder"` | క్రమం తప్పిన సెగ్మెంట్లతో TCP సెగ్మెంటేషన్ |
+| `"record"` | TLS రికార్డ్ ఫ్రాగ్మెంటేషన్ |
+| `true` (లెగసీ) | `"segment"` కోసం నిలిపివేయబడిన అనుకూలత అలియాస్ |
+| `false` (లెగసీ) | `""` కోసం అనుకూలత అలియాస్ (ఫ్రాగ్మెంటేషన్‌ను స్పష్టంగా డిసేబుల్ చేస్తుంది) |
+| `record_fragment: true` (లెగసీ) | `"record"` కోసం నిలిపివేయబడిన అనుకూలత అలియాస్ |
+
+`fragment_fallback_delay` అనేది `"segment"` కు మాత్రమే వర్తిస్తుంది. ఖాళీగా లేని `fragment` ను `record_fragment: true` తో కలిపి ఉపయోగించలేరు.
+
+#### certificate_server_name / certificate_pin_sha256
+
+`certificate_pin_sha256` ను సెట్ చేస్తే, `certificate_public_key_sha256` కూడా స్పష్టంగా పేర్కొనబడకపోతే అవుట్‌బౌండ్‌పై ఉన్న ఏదైనా `certificate_public_key_sha256` క్లియర్ చేయబడుతుంది, మరియు దీనికి విరుద్ధంగా కూడా జరుగుతుంది. తుది విలీనం చేయబడిన TLS కాన్ఫిగరేషన్‌లో, `certificate_pin_sha256` అనేది `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path`, మరియు ఎనేబుల్ చేయబడిన `reality` తో పరస్పర విరుద్ధంగా ఉంటుంది; విభేదించే ఖాళీగా లేని ఎంపికలను కలిపి పేర్కొంటే ధృవీకరణ విఫలమవుతుంది.

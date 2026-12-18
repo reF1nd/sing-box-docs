@@ -1,0 +1,312 @@
+---
+title: Opazljivost
+---
+
+Storitev opazljivosti izpostavlja metrike med delovanjem in podatke o nedavnih
+povezavah, ne da bi vzdrževala lokalno podatkovno bazo zgodovine. Onemogočena
+je, razen če je `experimental.observability.enabled` nastavljeno na `true`.
+
+Dolgoročne časovne vrste naj shranjuje Prometheus. sing-box hrani le omejen
+obroč povezav v pomnilniku in ne ustvarja, ne dopolnjuje ter ne čisti lokalne
+datoteke podatkovne baze.
+
+### Struktura [#structure]
+
+```json
+{
+  "enabled": true,
+  "recent_connections": 1000,
+  "recent_ttl": "30m",
+  "top_k_size": 100,
+  "expose_sensitive": false
+}
+```
+
+### Polja [#fields]
+
+#### enabled
+
+Omogoči storitev opazljivosti.
+
+Storitev je na voljo v običajnih gradnjah. Ne zahteva oznake gradnje.
+
+#### recent_connections
+
+Največje število zaprtih povezav, ki se hranijo v pomnilniku za končni točki
+nedavnih povezav in Top-K. Privzeta vrednost je `1000`; vrednosti nad `100000`
+se zavrnejo. Večja vrednost poveča porabo pomnilnika, odzivni čas opazljivosti
+in stroške pregleda obstoječih posnetkov skupnega prometa. To vrednost ohranite
+v spodnjem območju tisočic, razen če meritve upravičujejo večji obroč.
+
+Obroč se deli z obstoječim sledilnikom prometa, zato je na voljo tudi za tok
+povezav izvornega API sing-box in poročila OOM.
+
+#### recent_ttl
+
+Največja starost, ki jo sprejemajo poizvedbe za nedavne povezave in Top-K.
+Privzeta vrednost je `30m`. Ko je opazljivost omogočena, zbiralnik smeti iz
+skupne zgodovine odstrani samo zaprte povezave, starejše od tega trajanja.
+Omejitev zmogljivosti `recent_connections` lahko novejše povezave vseeno izloči
+prej. To je poizvedbeno okno v pomnilniku in ne obdobje hrambe na disku. Vse
+vrednosti se izgubijo ob ponovnem zagonu sing-box.
+
+#### top_k_size
+
+Največje število vrednosti, ki jih vrne poizvedba Top-K. Privzeta vrednost je
+`100`, največja pa `1000`.
+
+Rezultati Top-K se izračunajo iz hranjenega obroča nedavnih povezav. Niso
+nadomestilo za popolno shrambo zgodovinskih dogodkov.
+
+#### expose_sensitive
+
+Izpostavi domene, izvorne in ciljne naslove IP, imena procesov, uporabnike,
+ujemajoča se pravila in izvorne metapodatke v odgovorih JSON, Top-K in dogodkih.
+Privzeta vrednost je `false`.
+
+Metrike Prometheus teh vrednosti nikoli ne vsebujejo kot oznak. Kadar je API
+dosegljiv drugim uporabnikom ali omrežjem, pustite to možnost onemogočeno.
+
+## Omogočanje poslušalnika API [#enabling-an-api-listener]
+
+Isti namenski API je nameščen tako na krmilniku Clash Controller kot na izvorni
+storitvi API sing-box. Uporabite enega od njiju; ne nastavljajte drugega
+poslušalnika opazljivosti.
+
+### Clash Controller [#clash-controller]
+
+```json
+{
+  "experimental": {
+    "clash_api": {
+      "external_controller": "127.0.0.1:9090",
+      "secret": "replace-with-a-long-secret"
+    },
+    "observability": {
+      "enabled": true,
+      "recent_connections": 2000,
+      "recent_ttl": "1h",
+      "top_k_size": 100,
+      "expose_sensitive": false
+    }
+  }
+}
+```
+
+API je na voljo spodaj:
+
+```text
+http://127.0.0.1:9090/observability/v1/
+```
+
+### Izvorna storitev API [#native-api-service]
+
+```json
+{
+  "services": [
+    {
+      "type": "api",
+      "listen": "127.0.0.1",
+      "listen_port": 9091,
+      "secret": "replace-with-a-long-secret"
+    }
+  ],
+  "experimental": {
+    "observability": {
+      "enabled": true
+    }
+  }
+}
+```
+
+Enake poti so na voljo na `http://127.0.0.1:9091/observability/v1/`.
+Nastavitve TLS izvornega API ščitijo tudi končne točke opazljivosti, kadar je
+TLS omogočen za storitev.
+
+Oba poslušalnika uporabljata `Authorization: Bearer <secret>`, kadar je skrivnost
+nastavljena. Pred vezavo katerega koli poslušalnika na naslov zunaj povratne
+zanke vedno nastavite skrivnost.
+
+## Končne točke [#endpoints]
+
+Vse spodnje poti so relativne glede na `/observability/v1` in uporabljajo `GET`.
+
+| Pot | Vsebina | Opis |
+|-----|---------|------|
+| `/` | JSON | Različica API in seznam končnih točk |
+| `/capabilities` | JSON | Omejitve, dimenzije in podprto vedenje API |
+| `/metrics` | Besedilo Prometheus | Merilniki in števci med delovanjem |
+| `/status` | JSON | Različica, čas delovanja, pomnilnik, aktivne povezave in omejitve |
+| `/connections/active` | JSON | Trenutne povezave, najnovejše najprej |
+| `/connections/recent` | JSON | Hranjene zaprte povezave |
+| `/top` | JSON | Najvišje vrednosti iz hranjenih povezav |
+| `/events` | Server-Sent Events | Dogodki odprtja in zaprtja s komentarji za ohranjanje povezave |
+
+Napake vsebujejo stabilen objekt `error` s polji `code`, `message` ter, kadar je
+to primerno, `parameter` in `maximum`. Neznani parametri poizvedbe se zavrnejo.
+
+### Ostranjevanje povezav [#connection-pagination]
+
+Obe končni točki za povezave vračata `data`, `total`, `hasMore` in, kadar obstaja
+še ena stran, `nextCursor`. Aktivne povezave sprejmejo največ 500 vrstic na
+zahtevo:
+
+```text
+/connections/active?limit=100
+/connections/active?limit=100&cursor=<nextCursor>
+```
+
+### Nedavne povezave [#recent-connections]
+
+```text
+/connections/recent?window=30m&limit=100
+/connections/recent?window=30m&limit=100&cursor=<nextCursor>
+```
+
+`window` ne sme presegati `recent_ttl`. Rezultat je razvrščen od najnovejšega.
+`total` je omejen na obroč v pomnilniku in ne vključuje vseh povezav od zagona
+procesa. Ostranjevanje s kazalcem preprečuje podvojene ali preskočene vrstice,
+medtem ko prihajajo nove povezave. Ostranjevanje z odmikom ni podprto.
+
+### Top-K [#top-k]
+
+```text
+/top?dimension=outbound&window=30m&limit=10
+```
+
+Podprte dimenzije so `network`, `inbound`, `outbound`, `rule`, `domain`,
+`destination_ip`, `source`, `process` in `user`. Dimenzije `rule`, `domain`,
+`destination_ip`, `source`, `process` in `user` zahtevajo
+`expose_sensitive: true`. Vsak element vsebuje vrednosti pošiljanja, prenosa in
+število povezav.
+
+### Tok dogodkov [#event-stream]
+
+```bash
+curl -N \
+  -H 'Authorization: Bearer replace-with-a-long-secret' \
+  'http://127.0.0.1:9090/observability/v1/events?heartbeat=15s'
+```
+
+Dogodki vključujejo `id`, ki narašča znotraj trenutnega toka, uporabljajo
+`event: open` ali `event: close` in vsebujejo vrstico JSON `data`. ID izraža
+vrstni red dostave v tem toku, vendar toka ni mogoče znova predvajati in
+`Last-Event-ID` ni podprt. sing-box tega toka namenoma ne shranjuje trajno.
+Zbiralnik ga lahko zapiše v Loki, ClickHouse ali drugo shrambo dogodkov, kadar je
+potrebna natančna dolgoročna zgodovina povezav.
+
+## Prometheus [#prometheus]
+
+Prometheus naj zajema podatke iz sing-box; sing-box ne pošilja vzorcev v
+Pushgateway ali končne točke remote-write.
+
+```yaml
+scrape_configs:
+  - job_name: sing-box
+    scrape_interval: 15s
+    metrics_path: /observability/v1/metrics
+    authorization:
+      type: Bearer
+      credentials: replace-with-a-long-secret
+    static_configs:
+      - targets: [127.0.0.1:9090]
+```
+
+Izvoznik izpostavlja omejene metrike, med katerimi so:
+
+- `singbox_build_info`, `singbox_uptime_seconds`, `singbox_memory_bytes` in
+  `singbox_goroutines`;
+- `singbox_connections_active` in `singbox_connections_total`;
+- `singbox_traffic_upload_bytes_total` in
+  `singbox_traffic_download_bytes_total`;
+- števci in merilniki `singbox_outbound_*`, označeni samo z verigo odhodnih
+  povezav;
+- `singbox_inbound_connections_*` in `singbox_network_connections_*`;
+- zadnji merilniki zakasnitve in časovnega žiga preizkusa URL odhodne povezave;
+- `singbox_recent_connections` in `singbox_recent_connections_capacity`;
+- števci zahtev, velikosti odgovorov in trajanja API
+  `singbox_observability_http_*` ter trenutni naročniki SSE in poslani dogodki.
+
+Za števce uporabite `rate()` ali `increase()`:
+
+```promql
+rate(singbox_traffic_download_bytes_total[5m]) * 8
+topk(10, rate(singbox_outbound_download_bytes_total[5m]))
+```
+
+Prometheus skrbi za dolgoročno hrambo in obravnava ponastavitve števcev po
+ponovnem zagonu sing-box. Če Prometheus ni na voljo, so vzorci izgubljeni; to je
+namerno in preprečuje, da bi napake spremljanja blokirale promet posredniškega
+strežnika.
+
+## Nadzorna plošča Grafana [#grafana-dashboard]
+
+Celotna nadzorna plošča je na voljo kot datoteka JSON za neposreden uvoz:
+
+[Prenesite nadzorno ploščo opazljivosti za sing-box](/assets/observability/sing-box-grafana-dashboard.json)
+
+Zahteva Grafano `11.6` ali novejšo različico in vtičnik vira podatkov Infinity
+`4.0` ali novejšo različico. Nadzorna plošča namenoma uporablja dva vira
+podatkov:
+
+- Prometheus zagotavlja trajne časovne vrste, stopnje, prirastke in stanje
+  zajemanja;
+- Infinity kliče namenski API za trenutno stanje, aktivne povezave, omejene
+  nedavne povezave in rezultate Top-K.
+
+### Namestitev in konfiguracija vtičnika Infinity [#install-and-configure-infinity]
+
+Namestite vtičnik na strežniku Grafana in nato znova zaženite Grafano:
+
+```bash
+grafana cli plugins install yesoreyeram-infinity-datasource
+```
+
+V razdelku **Connections > Data sources > Add new data source > Infinity** nastavite:
+
+| Nastavitev | Vrednost |
+|------------|----------|
+| Base URL | `http://127.0.0.1:9090/observability/v1` |
+| Authentication | Bearer Token |
+| Bearer token | vrednost `clash_api.secret` ali `secret` izvornega API |
+| Allowed hosts | shema in gostitelj, uporabljena v Base URL, če je to polje prikazano |
+
+Žeton shranite v varno polje za preverjanje pristnosti vira podatkov; ne
+dodajajte ga v JSON nadzorne plošče. Zahteve Infinity izvirajo s strežnika
+Grafana in ne iz brskalnika. Zato `127.0.0.1` deluje samo, kadar si Grafana in
+sing-box delita isti omrežni imenski prostor. Za Docker, drug gostitelj ali
+drug imenski prostor Android uporabite naslov, ki ga proces Grafana lahko
+doseže, in ga omejite s požarnim zidom.
+
+Pred uvozom nadzorne plošče kliknite **Save & test**.
+
+### Uvoz [#import]
+
+1. V Grafani odprite **Dashboards > New > Import**.
+2. Naložite `sing-box-grafana-dashboard.json`.
+3. Izberite vir podatkov Prometheus, ki zajema podatke iz sing-box.
+4. Izberite zgoraj nastavljeni vir podatkov Infinity in nato kliknite **Import**.
+
+Nadzorna plošča privzeto prikazuje šesturni razpon in se osvežuje vsakih
+30 sekund. Vključuje pregled delovanja, globalni promet, dejavnost povezav,
+razvrstitve verig odhodnih povezav, razčlenitve dohodnih povezav in omrežij,
+zakasnitev URLTest, diagnostiko zajemanja Prometheus, stanje delovanja, aktivne
+povezave, nedavno zaprte povezave in tabele Top-K.
+
+Spremenljivke nadzorne plošče nadzorujejo izbrani primerek Prometheus, interval
+stopnje, poizvedbeno okno API, omejitve vrstic in dimenzijo Top-K. `API Window`
+ne sme presegati `recent_ttl`; `Top Limit` ne sme presegati `top_k_size`.
+Dimenzije `rule`, `domain`, `destination_ip`, `source`, `process` in `user`
+vsebujejo vrednosti le, kadar je omogočeno `expose_sensitive`.
+
+Plošče Prometheus sledijo časovnemu razponu nadzorne plošče in ostanejo na
+voljo v obdobju hrambe, nastavljenem v Prometheusu. Tabele Infinity so sprotni
+posnetki omejenega obroča sing-box v pomnilniku; spreminjanje časovnega razpona
+v Grafani ne podaljša njihove zgodovine, podatki pa se ob ponovnem zagonu
+sing-box počistijo.
+
+Kadar je omogočeno `expose_sensitive`, lahko sprotne tabele vsebujejo naslove
+IP, domene, imena procesov, uporabnike in ujemajoča se pravila. Dostop do
+Grafane in API omejite na zaupanja vredne uporabnike, pustite preverjanje
+pristnosti omogočeno in dajte prednost TLS, kadar promet prečka napravo ali
+nezaupanja vredno omrežje.

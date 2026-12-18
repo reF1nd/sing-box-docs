@@ -1,0 +1,300 @@
+---
+title: Gözlemlenebilirlik
+---
+
+Gözlemlenebilirlik hizmeti, yerel bir geçmiş veritabanı tutmadan çalışma zamanı metriklerini
+ve son bağlantı verilerini sunar. `experimental.observability.enabled` alanı `true` olarak
+ayarlanmadığı sürece devre dışıdır.
+
+Uzun vadeli zaman serileri Prometheus tarafından saklanmak üzere tasarlanmıştır. sing-box
+yalnızca sınırlı bir bellek içi bağlantı halkası tutar ve yerel bir veritabanı dosyası
+oluşturmaz, bu dosyaya ekleme yapmaz veya dosya temizlemez.
+
+### Yapı [#structure]
+
+```json
+{
+  "enabled": true,
+  "recent_connections": 1000,
+  "recent_ttl": "30m",
+  "top_k_size": 100,
+  "expose_sensitive": false
+}
+```
+
+### Alanlar [#fields]
+
+#### enabled
+
+Gözlemlenebilirlik hizmetini etkinleştirir.
+
+Bu hizmet normal derlemelerde kullanılabilir. Herhangi bir derleme etiketi (build tag) gerektirmez.
+
+#### recent_connections
+
+Son bağlantılar ve Top-K uç noktaları için bellekte tutulan en fazla kapalı bağlantı sayısı.
+Varsayılan değer `1000` şeklindedir; `100000` üzeri değerler reddedilir. Daha büyük bir değer
+bellek kullanımını, gözlemlenebilirlik yanıt süresini ve mevcut trafik toplam anlık görüntülerinin
+tarama maliyetini artırır. Ölçümler daha büyük bir halkayı haklı çıkarmadığı sürece bu değeri
+birkaç bin düzeyinde tutun.
+
+Bu halka mevcut trafik izleyicisiyle paylaşılır; bu nedenle yerel sing-box API bağlantı
+akışı ve OOM raporları tarafından da kullanılabilir.
+
+#### recent_ttl
+
+Son bağlantılar ve Top-K sorguları tarafından kabul edilen en yüksek yaş. Varsayılan değer
+`30m` şeklindedir. Gözlemlenebilirlik etkinleştirildiğinde çöp toplama (garbage collection),
+paylaşılan geçmişten yalnızca bu süreden daha eski kapalı bağlantıları kaldırır.
+`recent_connections` kapasite sınırı, daha yeni bağlantıları daha erken çıkarmaya devam edebilir.
+Bu bir disk saklama süresi değil, bellek içi sorgu penceresidir. sing-box yeniden başlatıldığında
+tüm değerler kaybolur.
+
+#### top_k_size
+
+Bir Top-K sorgusunun döndüreceği en fazla değer sayısı. Varsayılan değer `100`, en yüksek
+değer `1000` şeklindedir.
+
+Top-K sonuçları, tutulan son bağlantı halkasından hesaplanır. Eksiksiz bir geçmiş olay
+deposunun yerini almaz.
+
+#### expose_sensitive
+
+JSON, Top-K ve olay yanıtlarında alan adlarını, kaynak ve hedef IP adreslerini, işlem adlarını,
+kullanıcıları, eşleşen kuralları ve kaynak üst verilerini açığa çıkarır. Varsayılan değer
+`false` şeklindedir.
+
+Prometheus metrikleri bu değerleri hiçbir zaman etiket olarak içermez. API başka kullanıcılar
+veya ağlar tarafından erişilebilir olduğunda bu seçeneği devre dışı bırakın.
+
+## API dinleyicisini etkinleştirme [#enabling-an-api-listener]
+
+Aynı özel API hem Clash Controller hem de yerel sing-box API hizmeti üzerinde bağlanır.
+İkisinden birini kullanın; ikinci bir gözlemlenebilirlik dinleyicisi yapılandırmayın.
+
+### Clash Controller [#clash-controller]
+
+```json
+{
+  "experimental": {
+    "clash_api": {
+      "external_controller": "127.0.0.1:9090",
+      "secret": "replace-with-a-long-secret"
+    },
+    "observability": {
+      "enabled": true,
+      "recent_connections": 2000,
+      "recent_ttl": "1h",
+      "top_k_size": 100,
+      "expose_sensitive": false
+    }
+  }
+}
+```
+
+API aşağıdaki adresten erişilebilir:
+
+```text
+http://127.0.0.1:9090/observability/v1/
+```
+
+### Yerel API hizmeti [#native-api-service]
+
+```json
+{
+  "services": [
+    {
+      "type": "api",
+      "listen": "127.0.0.1",
+      "listen_port": 9091,
+      "secret": "replace-with-a-long-secret"
+    }
+  ],
+  "experimental": {
+    "observability": {
+      "enabled": true
+    }
+  }
+}
+```
+
+Aynı yollar `http://127.0.0.1:9091/observability/v1/` adresinde kullanılabilir.
+Hizmet için TLS etkinleştirildiğinde yerel API’nin TLS ayarları gözlemlenebilirlik
+uç noktalarını da korur.
+
+Gizli anahtar ayarlandığında her iki dinleyici de `Authorization: Bearer <secret>` kullanır.
+Dinleyicilerden herhangi birini geri döngü dışı bir adrese bağlamadan önce her zaman bir
+gizli anahtar yapılandırın.
+
+## Uç noktalar [#endpoints]
+
+Aşağıdaki tüm yollar `/observability/v1` yoluna görecelidir ve `GET` kullanır.
+
+| Yol | İçerik | Açıklama |
+|------|---------|-------------|
+| `/` | JSON | API sürümü ve uç nokta listesi |
+| `/capabilities` | JSON | Sınırlar, boyutlar ve desteklenen API davranışı |
+| `/metrics` | Prometheus metni | Çalışma zamanı göstergeleri (gauge) ve sayaçları (counter) |
+| `/status` | JSON | Sürüm, çalışma süresi, bellek, etkin bağlantılar ve sınırlar |
+| `/connections/active` | JSON | Geçerli bağlantılar, en yeniden eskiye |
+| `/connections/recent` | JSON | Tutulan kapalı bağlantılar |
+| `/top` | JSON | Tutulan bağlantılardan en üst değerler |
+| `/events` | Server-Sent Events | Canlı tutma yorumlarıyla açılış ve kapanış olayları |
+
+Hatalar; `code`, `message` ve geçerli olduğunda `parameter` ile `maximum` içeren kararlı
+bir `error` nesnesi döndürür. Bilinmeyen sorgu parametreleri reddedilir.
+
+### Bağlantı sayfalama [#connection-pagination]
+
+Her iki bağlantı uç noktası da `data`, `total`, `hasMore` ve başka bir sayfa varsa
+`nextCursor` döndürür. Etkin bağlantılar istek başına en fazla 500 satır kabul eder:
+
+```text
+/connections/active?limit=100
+/connections/active?limit=100&cursor=<nextCursor>
+```
+
+### Son bağlantılar [#recent-connections]
+
+```text
+/connections/recent?window=30m&limit=100
+/connections/recent?window=30m&limit=100&cursor=<nextCursor>
+```
+
+`window` değeri `recent_ttl` değerini aşamaz. Sonuçlar en yeniden eskiye sıralanır.
+`total`, işlemin başlangıcından bu yana tüm bağlantıları değil, bellek içi halkayla sınırlı
+sayıyı gösterir. İmleç (cursor) sayfalama, yeni bağlantılar gelirken yinelenen veya atlanan
+satırları önler. Ofset (offset) sayfalama desteklenmez.
+
+### Top-K [#top-k]
+
+```text
+/top?dimension=outbound&window=30m&limit=10
+```
+
+Desteklenen boyutlar `network`, `inbound`, `outbound`, `rule`, `domain`,
+`destination_ip`, `source`, `process` ve `user` şeklindedir. `rule`, `domain`,
+`destination_ip`, `source`, `process` ve `user` boyutları `expose_sensitive: true`
+gerektirir. Her öğe yükleme, indirme ve bağlantı sayılarını içerir.
+
+### Olay akışı [#event-stream]
+
+```bash
+curl -N \
+  -H 'Authorization: Bearer replace-with-a-long-secret' \
+  'http://127.0.0.1:9090/observability/v1/events?heartbeat=15s'
+```
+
+Olaylar, geçerli akış içinde artan bir `id` içerir, `event: open` veya `event: close`
+kullanır ve bir JSON `data` satırı taşır. Kimlik (ID), o akış içindeki teslim sırasını
+ifade eder; ancak akış yeniden oynatılamaz ve `Last-Event-ID` desteklenmez. Bu akış
+bilinçli olarak sing-box tarafından kalıcı olarak saklanmaz. Kesin ve uzun vadeli bağlantı
+geçmişi gerektiğinde bir toplayıcı bu akışı Loki, ClickHouse veya başka bir olay deposuna
+yazabilir.
+
+## Prometheus [#prometheus]
+
+Prometheus, sing-box’ı taramalı (scrape) ve verileri çekmelidir; sing-box örnekleri
+Pushgateway veya remote-write uç noktalarına göndermez.
+
+```yaml
+scrape_configs:
+  - job_name: sing-box
+    scrape_interval: 15s
+    metrics_path: /observability/v1/metrics
+    authorization:
+      type: Bearer
+      credentials: replace-with-a-long-secret
+    static_configs:
+      - targets: [127.0.0.1:9090]
+```
+
+Dışa aktarılan sınırlı metrikler şunları içerir:
+
+- `singbox_build_info`, `singbox_uptime_seconds`, `singbox_memory_bytes` ve
+  `singbox_goroutines`;
+- `singbox_connections_active` ve `singbox_connections_total`;
+- `singbox_traffic_upload_bytes_total` ve
+  `singbox_traffic_download_bytes_total`;
+- yalnızca giden bağlantı zinciriyle etiketlenen `singbox_outbound_*` sayaçları ve göstergeleri;
+- `singbox_inbound_connections_*` ve `singbox_network_connections_*`;
+- en son giden bağlantı URL testi gecikmesi ve zaman damgası göstergeleri;
+- `singbox_recent_connections` ve `singbox_recent_connections_capacity`;
+- `singbox_observability_http_*` API istek, yanıt boyutu ve süre sayaçları ile
+  geçerli SSE aboneleri ve gönderilen olaylar.
+
+Sayaçlar için `rate()` veya `increase()` kullanın:
+
+```promql
+rate(singbox_traffic_download_bytes_total[5m]) * 8
+topk(10, rate(singbox_outbound_download_bytes_total[5m]))
+```
+
+Uzun vadeli saklamadan Prometheus sorumludur ve sing-box yeniden başlatıldıktan sonraki sayaç
+sıfırlamalarını yönetir. Prometheus kullanılamıyorsa örnekler kaçırılır; bu kasıtlıdır ve
+izleme hatalarının proxy trafiğini engellemesini önler.
+
+## Grafana panosu [#grafana-dashboard]
+
+Eksiksiz bir pano doğrudan içe aktarılabilir bir JSON dosyası olarak sunulmaktadır:
+
+[sing-box Gözlemlenebilirlik panosunu indirin](/assets/observability/sing-box-grafana-dashboard.json)
+
+Grafana `11.6` veya üzeri ile Infinity veri kaynağı eklentisi `4.0` veya üzeri gerekir.
+Pano kasıtlı olarak iki veri kaynağı kullanır:
+
+- Prometheus; kalıcı zaman serileri, oranlar, artışlar ve tarama sağlığını sağlar;
+- Infinity; geçerli durum, etkin bağlantılar, sınırlı son bağlantılar ve Top-K sonuçları
+  için özel API’yi çağırır.
+
+### Infinity’yi yükleme ve yapılandırma [#install-and-configure-infinity]
+
+Eklentiyi Grafana sunucusuna yükleyin ve ardından Grafana’yı yeniden başlatın:
+
+```bash
+grafana cli plugins install yesoreyeram-infinity-datasource
+```
+
+**Connections > Data sources > Add new data source > Infinity** bölümünde şunları yapılandırın:
+
+| Ayar | Değer |
+|---------|-------|
+| Base URL | `http://127.0.0.1:9090/observability/v1` |
+| Authentication | Bearer Token |
+| Bearer token | `clash_api.secret` veya yerel API `secret` değeri |
+| Allowed hosts | Bu alan gösteriliyorsa Base URL tarafından kullanılan şema ve ana bilgisayar |
+
+Belirteci pano JSON’una eklemeyin; veri kaynağının güvenli kimlik doğrulama alanında saklayın.
+Infinity istekleri tarayıcıdan değil Grafana sunucusundan kaynaklanır. Bu nedenle `127.0.0.1`
+yalnızca Grafana ve sing-box aynı ağ ad alanını paylaştığında çalışır. Docker, başka bir ana
+bilgisayar veya başka bir Android ad alanı için Grafana işleminin erişebileceği bir adres
+kullanın ve bu adresi bir güvenlik duvarıyla kısıtlayın.
+
+Panoyu içe aktarmadan önce **Save & test** düğmesine tıklayın.
+
+### İçe aktarma [#import]
+
+1. Grafana’da **Dashboards > New > Import** bölümünü açın.
+2. `sing-box-grafana-dashboard.json` dosyasını yükleyin.
+3. sing-box’ı tarayan Prometheus veri kaynağını seçin.
+4. Yukarıda yapılandırılan Infinity veri kaynağını seçin ve **Import** düğmesine tıklayın.
+
+Pano varsayılan olarak altı saatlik bir aralık ve 30 saniyelik yenileme kullanır. Çalışma
+zamanı genel bakışı, genel trafik, bağlantı etkinliği, giden bağlantı zinciri sıralamaları,
+gelen ve ağ dökümleri, URLTest gecikmesi, Prometheus tarama tanılaması, çalışma zamanı durumu,
+etkin bağlantılar, son kapalı bağlantılar ve Top-K tablolarını içerir.
+
+Pano değişkenleri seçili Prometheus örneğini, oran aralığını, API sorgu penceresini, satır
+sınırlarını ve Top-K boyutunu denetler. `API Window`, `recent_ttl` değerini; `Top Limit` ise
+`top_k_size` değerini aşmamalıdır. `rule`, `domain`, `destination_ip`, `source`, `process`
+ve `user` boyutları yalnızca `expose_sensitive` etkinleştirildiğinde değer içerir.
+
+Prometheus panelleri pano zaman aralığını izler ve Prometheus’ta yapılandırılan saklama süresi
+boyunca kullanılabilir kalır. Infinity tabloları, sing-box’ın sınırlı bellek içi halkasının
+canlı anlık görüntüleridir; Grafana zaman aralığını değiştirmek geçmişlerini uzatmaz ve
+sing-box yeniden başlatıldığında veriler temizlenir.
+
+`expose_sensitive` etkinleştirildiğinde canlı tablolar IP adresleri, alan adları, işlem adları,
+kullanıcılar ve eşleşen kurallar içerebilir. Grafana ve API erişimini güvenilir kullanıcılarla
+sınırlandırın, kimlik doğrulamayı etkin tutun ve trafik bir cihazdan veya güvenilmeyen bir
+ağdan geçtiğinde TLS’i tercih edin.

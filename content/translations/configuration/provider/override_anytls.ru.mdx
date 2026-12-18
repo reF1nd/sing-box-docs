@@ -1,0 +1,18 @@
+---
+title: Переопределение полей AnyTLS
+---
+
+### Структура [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Поля [#fields]
+
+`client_metadata` `disable_reuse` см. в разделе [Исходящее подключение AnyTLS](/configuration/outbound/anytls/).
+
+Неуказанные поля сохраняют значения из подписки. Явно заданное пустое значение `client_metadata` очищает метаданные (переопределяя метаданные клиента `sing-box` по умолчанию), а `disable_reuse: false` явно повторно включает повторное использование сессий.

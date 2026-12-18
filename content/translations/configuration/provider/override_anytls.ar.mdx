@@ -1,0 +1,18 @@
+---
+title: تجاوز حقول AnyTLS
+---
+
+### البنية [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### الحقول [#fields]
+
+`client_metadata` `disable_reuse` راجع [صادر AnyTLS](/configuration/outbound/anytls/).
+
+تحتفظ الحقول المحذوفة بقيم الاشتراك. يؤدي تعيين `client_metadata` صراحةً إلى سلسلة فارغة إلى مسح البيانات الوصفية (متجاوزًا البيانات الوصفية الافتراضية للعميل `sing-box`)، كما يعيد `disable_reuse: false` تفعيل إعادة استخدام الجلسة صراحةً.

@@ -1,0 +1,25 @@
+---
+title: Végpontmezők felülírása
+---
+
+### Struktúra [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Mezők [#fields]
+
+#### on_demand
+
+Felülírja az `on_demand` mezőt a szolgáltatóban lévő támogatott kliensvégpontokon: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` és `sstp-client`.
+
+| Konfiguráció | Tényleges érték |
+| --- | --- |
+| Elhagyva vagy `{}` | Megőrzi az előfizetés `on_demand` értékét |
+| `true` | `true` értékre kényszeríti az `on_demand` mezőt |
+| `false` | `false` értékre kényszeríti az `on_demand` mezőt |
+
+A szervervégpontokat nem érinti.

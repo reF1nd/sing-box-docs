@@ -1,0 +1,244 @@
+---
+title: مشاہداتی صلاحیت
+---
+
+مشاہداتی صلاحیت کی سروس مقامی ہسٹری ڈیٹا بیس برقرار رکھے بغیر رن ٹائم میٹرکس اور حالیہ کنکشن ڈیٹا فراہم کرتی ہے۔ یہ اس وقت تک غیر فعال رہتی ہے جب تک `experimental.observability.enabled` کو `true` پر سیٹ نہ کیا جائے۔
+
+طویل مدتی ٹائم سیریز Prometheus کے ذریعے محفوظ کرنے کے لیے بنائی گئی ہیں۔ sing-box صرف ایک محدود ان میموری کنکشن رنگ رکھتا ہے اور کوئی مقامی ڈیٹا بیس فائل بناتا، اس میں اضافہ کرتا، یا صاف نہیں کرتا۔
+
+### ساخت [#structure]
+
+```json
+{
+  "enabled": true,
+  "recent_connections": 1000,
+  "recent_ttl": "30m",
+  "top_k_size": 100,
+  "expose_sensitive": false
+}
+```
+
+### فیلڈز [#fields]
+
+#### enabled
+
+مشاہداتی صلاحیت کی سروس فعال کریں۔
+
+یہ سروس عام بلڈز میں دستیاب ہے۔ اسے کسی بلڈ ٹیگ کی ضرورت نہیں ہے۔
+
+#### recent_connections
+
+حالیہ کنکشن اور Top-K اینڈ پوائنٹس کے لیے میموری میں برقرار رکھے جانے والے بند کنکشنز کی زیادہ سے زیادہ تعداد۔ ڈیفالٹ `1000` ہے؛ `100000` سے زیادہ کی اقدار مسترد کر دی جاتی ہیں۔ بڑی قدر میموری کے استعمال، مشاہداتی صلاحیت کے جوابی وقت، اور موجودہ ٹریفک کے مجموعی اسنیپ شاٹس کی اسکین لاگت کو بڑھا دیتی ہے۔ اس قدر کو چند ہزار تک ہی رکھیں جب تک پیمائشیں کسی بڑے رنگ کا جواز پیش نہ کریں۔
+
+یہ رنگ موجودہ ٹریفک ٹریکر کے ساتھ مشترکہ ہے، اس لیے یہ نیٹو sing-box API کنکشن اسٹریم اور OOM رپورٹس کے لیے بھی دستیاب رہتا ہے۔
+
+#### recent_ttl
+
+حالیہ اور Top-K کیوریز کے لیے قابل قبول زیادہ سے زیادہ مدت۔ ڈیفالٹ `30m` ہے۔
+مشاہداتی صلاحیت فعال ہونے کے دوران، گاربیج کلیکشن مشترکہ ہسٹری سے صرف اس مدت سے پرانے بند کنکشنز کو ہٹاتا ہے۔ `recent_connections` کی گنجائش کی حد اب بھی نئے کنکشنز کو پہلے باہر نکال سکتی ہے۔
+یہ ایک ان میموری کیوری ونڈو ہے، ڈسک پر برقرار رکھنے کی مدت نہیں۔ sing-box کے دوبارہ شروع ہونے پر تمام اقدار ضائع ہو جاتی ہیں۔
+
+#### top_k_size
+
+کسی Top-K کیوری کے ذریعے واپس کی جانے والی اقدار کی زیادہ سے زیادہ تعداد۔ ڈیفالٹ `100` اور زیادہ سے زیادہ حد `1000` ہے۔
+
+Top-K نتائج برقرار رکھے گئے حالیہ کنکشن رنگ سے اخذ کیے جاتے ہیں۔ یہ مکمل تاریخی ایونٹ اسٹور کا متبادل نہیں ہیں۔
+
+#### expose_sensitive
+
+JSON، Top-K اور ایونٹ جوابات میں ڈومینز، ماخذ اور منزل کے IP پتے، پراسیس نام، صارفین، مماثل اصول اور ماخذ میٹا ڈیٹا ظاہر کریں۔ ڈیفالٹ `false` ہے۔
+
+Prometheus میٹرکس ان اقدار کو کبھی بھی لیبلز کے طور پر شامل نہیں کرتے۔ جب API دیگر صارفین یا نیٹ ورکس کے لیے قابل رسائی ہو تو اس اختیار کو غیر فعال رکھیں۔
+
+## API لسنر فعال کرنا [#enabling-an-api-listener]
+
+وہی مخصوص API Clash Controller اور نیٹو sing-box API سروس دونوں پر ماؤنٹ ہوتا ہے۔ ان میں سے کوئی ایک استعمال کریں؛ دوسرا مشاہداتی صلاحیت لسنر کنفیگر نہ کریں۔
+
+### Clash Controller [#clash-controller]
+
+```json
+{
+  "experimental": {
+    "clash_api": {
+      "external_controller": "127.0.0.1:9090",
+      "secret": "replace-with-a-long-secret"
+    },
+    "observability": {
+      "enabled": true,
+      "recent_connections": 2000,
+      "recent_ttl": "1h",
+      "top_k_size": 100,
+      "expose_sensitive": false
+    }
+  }
+}
+```
+
+API ذیل میں دستیاب ہے:
+
+```text
+http://127.0.0.1:9090/observability/v1/
+```
+
+### نیٹو API سروس [#native-api-service]
+
+```json
+{
+  "services": [
+    {
+      "type": "api",
+      "listen": "127.0.0.1",
+      "listen_port": 9091,
+      "secret": "replace-with-a-long-secret"
+    }
+  ],
+  "experimental": {
+    "observability": {
+      "enabled": true
+    }
+  }
+}
+```
+
+یہی پاتھس `http://127.0.0.1:9091/observability/v1/` پر دستیاب ہیں۔
+جب سروس کے لیے TLS فعال ہو تو نیٹو API کی TLS سیٹنگز مشاہداتی صلاحیت کے اینڈ پوائنٹس کو بھی محفوظ بناتی ہیں۔
+
+جب کوئی سیکریٹ سیٹ ہو تو دونوں لسنرز `Authorization: Bearer <secret>` استعمال کرتے ہیں۔
+کسی بھی لسنر کو نان لوپ بیک پتے سے بائنڈ کرنے سے پہلے ہمیشہ ایک سیکریٹ کنفیگر کریں۔
+
+## اینڈ پوائنٹس [#endpoints]
+
+نیچے دیے گئے تمام پاتھس `/observability/v1` کے لحاظ سے اضافی ہیں اور `GET` استعمال کرتے ہیں۔
+
+| پاتھ | مواد | تفصیل |
+|------|---------|-------------|
+| `/` | JSON | API ورژن اور اینڈ پوائنٹ کی فہرست |
+| `/capabilities` | JSON | حدود، ڈائمینشنز اور حمایت یافتہ API رویہ |
+| `/metrics` | Prometheus ٹیکسٹ | رن ٹائم گیجز اور کاؤنٹرز |
+| `/status` | JSON | ورژن، اپ ٹائم، میموری، فعال کنکشنز اور حدود |
+| `/connections/active` | JSON | موجودہ کنکشنز، تازہ ترین پہلے |
+| `/connections/recent` | JSON | برقرار رکھے گئے بند کنکشنز |
+| `/top` | JSON | برقرار رکھے گئے کنکشنز سے اعلیٰ اقدار |
+| `/events` | Server-Sent Events | کیپ الائیو تبصروں کے ساتھ اوپن اور کلوز ایونٹس |
+
+خرابیوں میں ایک مستحکم `error` آبجیکٹ شامل ہوتا ہے جس میں `code`، `message`، اور جہاں قابل اطلاق ہو وہاں `parameter` اور `maximum` ہوتا ہے۔ نامعلوم کیوری پیرامیٹرز مسترد کر دیے جاتے ہیں۔
+
+### کنکشن پیجینیشن [#connection-pagination]
+
+دونوں کنکشن اینڈ پوائنٹس `data`، `total`، `hasMore` اور، جب کوئی اور صفحہ موجود ہو، `nextCursor` واپس کرتے ہیں۔ فعال کنکشنز فی درخواست زیادہ سے زیادہ 500 قطاریں قبول کرتے ہیں:
+
+```text
+/connections/active?limit=100
+/connections/active?limit=100&cursor=<nextCursor>
+```
+
+### حالیہ کنکشنز [#recent-connections]
+
+```text
+/connections/recent?window=30m&limit=100
+/connections/recent?window=30m&limit=100&cursor=<nextCursor>
+```
+
+`window` کی قدر `recent_ttl` سے زیادہ نہیں ہو سکتی۔ نتیجہ تازہ ترین پہلے کی ترتیب میں ہوتا ہے۔ `total` صرف ان میموری رنگ تک محدود ہے، پراسیس شروع ہونے کے بعد کے تمام کنکشنز تک نہیں۔
+نئے کنکشنز آنے کے دوران کرسر پیجینیشن قطاروں کی تکرار یا چھوٹ جانے سے بچاتا ہے۔ آف سیٹ پیجینیشن حمایت یافتہ نہیں ہے۔
+
+### Top-K [#top-k]
+
+```text
+/top?dimension=outbound&window=30m&limit=10
+```
+
+حمایت یافتہ ڈائمینشنز `network`، `inbound`، `outbound`، `rule`، `domain`، `destination_ip`، `source`، `process` اور `user` ہیں۔ `rule`، `domain`، `destination_ip`، `source`، `process` اور `user` ڈائمینشنز کے لیے `expose_sensitive: true` درکار ہوتا ہے۔ ہر آئٹم میں اپ لوڈ، ڈاؤن لوڈ اور کنکشن کی تعداد شامل ہوتی ہے۔
+
+### ایونٹ اسٹریم [#event-stream]
+
+```bash
+curl -N \
+  -H 'Authorization: Bearer replace-with-a-long-secret' \
+  'http://127.0.0.1:9090/observability/v1/events?heartbeat=15s'
+```
+
+ایونٹس میں ایک `id` شامل ہوتا ہے جو موجودہ اسٹریم کے اندر بڑھتا ہے، یہ `event: open` یا `event: close` استعمال کرتے ہیں، اور ان میں ایک JSON `data` لائن ہوتی ہے۔ ID اس اسٹریم کے اندر ترسیل کی ترتیب ظاہر کرتا ہے، لیکن اسٹریم دوبارہ چلانے کے قابل نہیں ہے اور `Last-Event-ID` حمایت یافتہ نہیں ہے۔ یہ اسٹریم sing-box کے ذریعے جان بوجھ کر مستقل محفوظ نہیں کیا جاتا۔ جب درست طویل مدتی کنکشن ہسٹری درکار ہو تو کوئی کلیکٹر اسے Loki، ClickHouse یا کسی دوسرے ایونٹ اسٹور میں لکھ سکتا ہے۔
+
+## Prometheus [#prometheus]
+
+Prometheus کو sing-box سے ڈیٹا اسکریپ کرنا چاہیے؛ sing-box Pushgateway یا remote-write اینڈ پوائنٹس کو سیمپلز پش نہیں کرتا۔
+
+```yaml
+scrape_configs:
+  - job_name: sing-box
+    scrape_interval: 15s
+    metrics_path: /observability/v1/metrics
+    authorization:
+      type: Bearer
+      credentials: replace-with-a-long-secret
+    static_configs:
+      - targets: [127.0.0.1:9090]
+```
+
+ایکسپورٹر محدود میٹرکس ظاہر کرتا ہے، جن میں شامل ہیں:
+
+- `singbox_build_info`، `singbox_uptime_seconds`، `singbox_memory_bytes` اور `singbox_goroutines`؛
+- `singbox_connections_active` اور `singbox_connections_total`؛
+- `singbox_traffic_upload_bytes_total` اور `singbox_traffic_download_bytes_total`؛
+- `singbox_outbound_*` کاؤنٹرز اور گیجز جن پر صرف آؤٹ باؤنڈ چین کا لیبل ہوتا ہے؛
+- `singbox_inbound_connections_*` اور `singbox_network_connections_*`؛
+- تازہ ترین آؤٹ باؤنڈ URL ٹیسٹ تاخیر اور ٹائم اسٹیمپ گیجز؛
+- `singbox_recent_connections` اور `singbox_recent_connections_capacity`؛
+- `singbox_observability_http_*` API درخواست، جوابی سائز اور مدت کے کاؤنٹرز، اور موجودہ SSE سبسکرائبرز اور بھیجے گئے ایونٹس۔
+
+کاؤنٹرز کے لیے `rate()` یا `increase()` استعمال کریں:
+
+```promql
+rate(singbox_traffic_download_bytes_total[5m]) * 8
+topk(10, rate(singbox_outbound_download_bytes_total[5m]))
+```
+
+Prometheus طویل مدتی برقرار رکھنے کا مالک ہے اور sing-box کے دوبارہ شروع ہونے کے بعد کاؤنٹر ری سیٹس کو سنبھالتا ہے۔ اگر Prometheus دستیاب نہ ہو تو سیمپلز ضائع ہو جاتے ہیں؛ یہ جان بوجھ کر ایسا رکھا گیا ہے تاکہ مانیٹرنگ کی ناکامیاں پراکسی ٹریفک کو نہ روکیں۔
+
+## Grafana ڈیش بورڈ [#grafana-dashboard]
+
+ایک مکمل ڈیش بورڈ براہ راست امپورٹ کے قابل JSON فائل کے طور پر دستیاب ہے:
+
+[sing-box مشاہداتی صلاحیت ڈیش بورڈ ڈاؤن لوڈ کریں](/assets/observability/sing-box-grafana-dashboard.json)
+
+اس کے لیے Grafana `11.6` یا بعد کا ورژن اور Infinity ڈیٹا سورس پلگ ان `4.0` یا بعد کا ورژن درکار ہے۔ ڈیش بورڈ جان بوجھ کر دو ڈیٹا سورسز استعمال کرتا ہے:
+
+- Prometheus پائیدار ٹائم سیریز، ریٹس، اضافے اور اسکریپ ہیلتھ فراہم کرتا ہے؛
+- Infinity موجودہ اسٹیٹس، فعال کنکشنز، محدود حالیہ کنکشنز اور Top-K نتائج کے لیے مخصوص API کو کال کرتا ہے۔
+
+### Infinity انسٹال اور کنفیگر کریں [#install-and-configure-infinity]
+
+Grafana سرور پر پلگ ان انسٹال کریں، پھر Grafana کو دوبارہ شروع کریں:
+
+```bash
+grafana cli plugins install yesoreyeram-infinity-datasource
+```
+
+**Connections > Data sources > Add new data source > Infinity** میں، درج ذیل کنفیگر کریں:
+
+| سیٹنگ | قدر |
+|---------|-------|
+| Base URL | `http://127.0.0.1:9090/observability/v1` |
+| Authentication | Bearer Token |
+| Bearer token | `clash_api.secret` یا نیٹو API کے `secret` کی قدر |
+| Allowed hosts | Base URL کی جانب سے استعمال کردہ اسکیم اور ہوسٹ، اگر یہ فیلڈ ظاہر ہو |
+
+ٹوکن کو ڈیٹا سورس کے محفوظ تصدیقی فیلڈ میں محفوظ کریں؛ اسے ڈیش بورڈ JSON میں شامل نہ کریں۔ Infinity درخواستیں براؤزر سے نہیں بلکہ Grafana سرور سے جاری ہوتی ہیں۔ اس لیے `127.0.0.1` صرف اس وقت کام کرتا ہے جب Grafana اور sing-box ایک ہی نیٹ ورک نیم اسپیس کا اشتراک کریں۔ Docker، کسی دوسرے ہوسٹ، یا کسی دوسرے Android نیم اسپیس کے لیے، ایسا پتہ استعمال کریں جس تک Grafana پراسیس رسائی حاصل کر سکے اور اسے فائر وال سے محدود کریں۔
+
+ڈیش بورڈ امپورٹ کرنے سے پہلے **Save & test** پر کلک کریں۔
+
+### امپورٹ [#import]
+
+1. Grafana میں **Dashboards > New > Import** کھولیں۔
+2. `sing-box-grafana-dashboard.json` اپ لوڈ کریں۔
+3. وہ Prometheus ڈیٹا سورس منتخب کریں جو sing-box کو اسکریپ کرتا ہے۔
+4. اوپر کنفیگر کردہ Infinity ڈیٹا سورس منتخب کریں، پھر **Import** پر کلک کریں۔
+
+ڈیش بورڈ ڈیفالٹ طور پر چھ گھنٹے کی رینج اور 30 سیکنڈ کا ریفریش استعمال کرتا ہے۔ اس میں رن ٹائم کا جائزہ، عالمی ٹریفک، کنکشن سرگرمی، آؤٹ باؤنڈ چین رینکنگز، ان باؤنڈ اور نیٹ ورک کی تفصیلات، URLTest لیٹنسی، Prometheus اسکریپ تشخیص، رن ٹائم اسٹیٹس، فعال کنکشنز، حالیہ بند کنکشنز اور Top-K ٹیبلز شامل ہیں۔
+
+ڈیش بورڈ متغیرات منتخب کردہ Prometheus انسٹنس، ریٹ وقفہ، API کیوری ونڈو، قطار کی حدود اور Top-K ڈائمینشن کو کنٹرول کرتے ہیں۔ `API Window` کی قدر `recent_ttl` سے زیادہ نہیں ہونی چاہیے؛ `Top Limit` کی قدر `top_k_size` سے زیادہ نہیں ہونی چاہیے۔ `rule`، `domain`، `destination_ip`، `source`، `process` اور `user` ڈائمینشنز میں اقدار صرف اس وقت شامل ہوتی ہیں جب `expose_sensitive` فعال ہو۔
+
+Prometheus پینلز ڈیش بورڈ کی ٹائم رینج کی پیروی کرتے ہیں اور Prometheus میں کنفیگر کردہ برقرار رکھنے کی مدت تک دستیاب رہتے ہیں۔ Infinity ٹیبلز sing-box کے محدود ان میموری رنگ کے لائیو اسنیپ شاٹس ہیں؛ Grafana کی ٹائم رینج تبدیل کرنے سے ان کی ہسٹری نہیں بڑھتی، اور sing-box کے دوبارہ شروع ہونے پر ڈیٹا صاف ہو جاتا ہے۔
+
+جب `expose_sensitive` فعال ہو، تو لائیو ٹیبلز میں IP پتے، ڈومینز، پراسیس نام، صارفین اور مماثل اصول شامل ہو سکتے ہیں۔ Grafana اور API تک رسائی کو قابل اعتماد صارفین تک محدود رکھیں، تصدیق کو فعال رکھیں، اور جب ٹریفک کسی ڈیوائس یا غیر قابل اعتماد نیٹ ورک سے گزرے تو TLS کو ترجیح دیں۔

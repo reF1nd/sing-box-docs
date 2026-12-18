@@ -1,0 +1,425 @@
+---
+title: eBPF
+---
+
+<Callout type="info" title="Sinds sing-box 1.15.0">
+
+Experimenteel. Beschikbaar op Linux en Android met de build-tag `with_ebpf`.
+
+</Callout>
+
+De eBPF-inkomende verbinding onderschept transparant geselecteerd lokaal of
+downstream TCP/UDP-verkeer. Er worden geen
+[Luistervelden](/configuration/shared/listen/) gebruikt.
+
+### Structuur [#structure]
+
+```json
+{
+  "type": "ebpf",
+  "tag": "ebpf-in",
+  "network": ["tcp", "udp"],
+  "udp_timeout": "5m",
+  "udp_fragment": false,
+  "tc_priority": 1,
+  "fakeip_icmp": "off",
+  "local": {
+    "enabled": true,
+    "data_plane": "cgroup",
+    "cgroup_path": "",
+    "netns_filter": false,
+    "dns_mode": "respect_policy",
+    "ipv6": true,
+    "bypass_mark": [],
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_uid": [],
+    "include_uid_range": [],
+    "exclude_uid": [],
+    "exclude_uid_range": [],
+    "include_android_user": [],
+    "include_package": [],
+    "exclude_package": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  },
+  "shared": {
+    "enabled": true,
+    "allow_default_upstream_interface": false,
+    "data_plane": "packet_rewrite",
+    "dns_mode": "respect_policy",
+    "interface": ["br-lan"],
+    "ipv6": true,
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_source_cidr": [],
+    "exclude_source_cidr": [],
+    "include_mac_address": [],
+    "exclude_mac_address": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  }
+}
+```
+
+De structuur illustreert beide bereiken. Vervang `br-lan` door de op clients
+gerichte interface. Om een bereik uit te schakelen, laat je de bijbehorende
+opties weg en stel je alleen `enabled: false` in; opties voor uitgeschakelde
+paden worden geweigerd.
+
+### Gegevensvlakken [#data-planes]
+
+| Bereik | Waarde | Gedrag |
+| --- | --- | --- |
+| Lokaal | `cgroup` (standaard) | Onderschept socketbewerkingen in een cgroup v2-subboom. |
+| Lokaal | `socket_assign` | Onderschept pakketten op de huidige standaardinterface zonder IP-adressen of poorten te wijzigen. |
+| Gedeeld | `packet_rewrite` (standaard) | Herschrijft clientpakketten op Ethernet-geframede downstream-interfaces en herstelt antwoorden. |
+| Gedeeld | `socket_assign` | Onderschept clientpakketten zonder IP-adressen of poorten te wijzigen; ondersteunt ook geselecteerde raw-IP- en tunnelkoppelingen. |
+
+Beide bereiken kunnen afzonderlijk draaien. Alle lokale/gedeelde combinaties
+worden ondersteund, met onafhankelijke IPv6- en omzeilingsbeleidsregels.
+`cgroup` en `packet_rewrite` geven voorrang aan compatibiliteit;
+`socket_assign` vereist aanvullende kernelfaciliteiten en blijft experimenteel.
+Ontbrekende vereiste mogelijkheden zorgen ervoor dat het opstarten mislukt in
+plaats van dat het geconfigureerde gegevensvlak stilzwijgend wordt gewijzigd.
+
+Zie [Kernelvereisten](/manual/misc/ebpf-kernel-requirements/) vóór de uitrol.
+
+### Statische pre-match [#static-pre-match]
+
+Bij het opstarten leest de inbound de [routeringsregels](/configuration/route/rule/) in volgorde. Plaats in aanmerking komende regels vóór `sniff`, `resolve` of een gewone `route`-actie. Deze configuratie laat bijvoorbeeld TCP-poort 22 door de kernel gaan en dropt geselecteerd UDP-poort 443-verkeer stilzwijgend op TC. Om de TC-drop lokaal te testen, wijzigt u `local.data_plane` in het bovenstaande voorbeeld naar `socket_assign`. Met de standaardwaarde `cgroup` handelt de router dezelfde drop af in userspace.
+
+```json
+{
+  "route": {
+    "rules": [
+      { "inbound": "ebpf-in", "network": "tcp", "port": 22, "action": "bypass" },
+      { "inbound": "ebpf-in", "network": "udp", "port": 443, "action": "reject", "method": "drop" },
+      { "inbound": "ebpf-in", "action": "sniff" },
+      { "inbound": "ebpf-in", "protocol": "dns", "action": "hijack-dns" }
+    ]
+  }
+}
+```
+
+- Gebruik `bypass` zonder een outbound of bestemmingsoverschrijving. Een regel kan overeenkomen met bestemmingspoorten of -bereiken, bestemmings-CIDR's (inclusief `ip_is_private`), of een regelset die volledig bestaat uit gewone bestemmings-CIDR's. Gemengde regelsets leveren geen prefixen op. Updates vervangen of trekken de eerdere prefixen in. De inbound-optie `bypass_rule_set` extraheert nog steeds IP-vermeldingen uit gemengde sets.
+- Gedeeld verkeer ondersteunt ook bron-CIDR's en bron-MAC-adressen. MAC-matching vereist `packet_rewrite` of een bestaand Ethernet-MAC-filter. Met `respect_policy` gelden deze bronuitsluitingen ook voor DNS.
+- TC ondersteunt `reject` met expliciete `"method": "drop"` voor bestemmingspoorten en -bereiken. Het lokale `cgroup`-datavlak laat weigering over aan de router. Pre-match genereert geen TCP-resets of ICMP-fouten.
+- Gebruik één enkele voorwaardengroep per regel naast `inbound` en `network`. Prefix- en MAC-regels moeten alle ingeschakelde protocollen dekken. Logische regels, inversie, proces- of domeincontroles en andere niet-ondersteunde voorwaarden stoppen de compilatie voor deze inbound. Regels die de volgorde van eerdere beslissingen zouden wijzigen, blijven in userspace. Wanneer een poortregel de resterende mapcapaciteit overschrijdt, blijft de volledige poortregel in userspace. Een `bypass` zonder outbound wordt daar overgeslagen.
+
+Inbound-selectie, geforceerde interceptie (inclusief FakeIP) en het poort 53-beleid blijven van toepassing. `dns_mode` bepaalt de interceptie. Gebruik `hijack-dns` om query's naar de DNS-module te sturen. UDP-sniffing kan het eerste in de wachtrij geplaatste datagram hergebruiken en behoudt de oorspronkelijke bestemming voor elk antwoord.
+
+In deze fork wordt bij het tijdelijk in- of uitschakelen van routeregels en het bijwerken van regelsets ook het statische pre-match-beleid tijdens runtime opnieuw gecompileerd en bijgewerkt. Als hercompilatie mislukt, blijft het laatst bevestigde beleid actief; als het toepassen van het bijgewerkte beleid mislukt, wordt teruggevallen op het vorige beleid.
+
+### Velden [#fields]
+
+#### network
+
+Ingeschakelde protocollen: `tcp`, `udp`, of beide. Standaard zijn beide
+ingeschakeld.
+
+#### udp_timeout
+
+UDP-time-out bij inactiviteit. Standaard wordt `5m` gebruikt.
+
+Duurtekenreeksen en verouderde getallen in seconden worden geaccepteerd. Het
+minimum is `5s`; de kerneltime-out wordt naar boven afgerond op hele seconden.
+
+#### udp_fragment
+
+Sta toe dat te grote UDP-antwoorden worden gefragmenteerd. Standaard
+uitgeschakeld.
+
+Dit geldt voor gegenereerde antwoorden. Het schakelt geen onderschepping in
+van reeds gefragmenteerde pakketten bij TC-hooks.
+
+#### tc_priority
+
+TC-prioriteit, van `1` tot en met `65535`. Standaard wordt `1` gebruikt.
+
+TCX heeft bij elke prioriteit de voorkeur wanneer beschikbaar; anders wordt
+clsact gebruikt. Wijzig de prioriteit alleen wanneer je afstemt met andere
+TC-programma's.
+
+#### fakeip_icmp
+
+| Waarde | Gedrag |
+| --- | --- |
+| `off` | Beantwoord geen FakeIP ICMP Echo Requests. Standaard. |
+| `reply` | Beantwoord veilige, niet-gefragmenteerde Echo Requests naar geconfigureerde FakeIP-prefixen lokaal. |
+
+Vereist een geconfigureerd FakeIP-bereik en lokale `socket_assign` of een
+ingeschakeld gedeeld pad. Lokale `cgroup` kan geen ICMP beantwoorden. Bij lokale
+cgroup en een gedeeld pad antwoordt alleen het gedeelde pad. Een antwoord meet
+deze host, niet de toegewezen bestemming.
+
+#### local
+
+Opties voor lokale onderschepping.
+
+#### local.enabled
+
+Onderschep verkeer dat op deze host wordt gegenereerd.
+
+Als geen van beide bereiken een expliciete `enabled` heeft, is lokaal
+ingeschakeld en gedeeld uitgeschakeld. Zodra een van beide expliciet is, worden
+alleen expliciet ingeschakelde bereiken uitgevoerd. Ten minste één bereik moet
+zijn ingeschakeld.
+
+Slechts één inkomende verbinding per sing-box-instantie kan lokale
+onderschepping inschakelen. Extra eBPF-inkomende verbindingen mogen alleen
+gedeeld zijn.
+
+#### local.data_plane
+
+`cgroup` of `socket_assign`. Standaard wordt `cgroup` gebruikt.
+
+Het cgroup-pad volgt een cgroup v2-subboom; socket-toewijzing volgt de huidige
+standaardnetwerkinterface.
+
+#### local.cgroup_path
+
+Absolute cgroup v2-subboom om te onderscheppen. Vereist
+`local.data_plane: cgroup`.
+
+Indien leeg worden de zichtbare cgroup v2-root en de onderliggende niveaus
+gebruikt.
+
+#### local.netns_filter
+
+Beperk lokale onderschepping tot sockets in dezelfde netwerknaamruimte als de
+reguliere listeners van de inkomende verbinding. Standaard uitgeschakeld.
+Ondersteund met `cgroup` en `socket_assign`; de privé TC-leveringsnaamruimte
+wordt niet gebruikt voor vergelijking.
+
+Het inschakelen van deze optie vereist `bpf_get_netns_cookie` voor de
+geselecteerde hook (`cgroup` socket-address of TC classifier) en ondersteuning
+voor `SO_NETNS_COOKIE` (Linux 5.7 of een kernel met de bijbehorende backport).
+Als een van beide mogelijkheden niet beschikbaar is, mislukt het opstarten in
+plaats van dat onderschepping zonder het naamruimtefilter wordt toegepast.
+
+#### local.dns_mode
+
+Gedrag voor bestemmingspoort 53:
+
+| Waarde | Gedrag |
+| --- | --- |
+| `hijack` | Onderschep vóór UID-/pakketselectie. |
+| `respect_policy` | Pas UID-/pakketselectie toe en onderschep daarna. Standaard. |
+| `off` | Omzeilen. |
+
+Alleen ingeschakelde TCP/UDP-protocollen worden beïnvloed. Dit detecteert geen
+DoH of DoT. Geselecteerde DNS wordt onderschept vóór omzeiling op
+bestemmingsadres. Service-/veiligheidsomzeilingen en prefixen voor geforceerde
+onderschepping behouden hun voorrang.
+
+Zo onderschept `hijack` met `include_package` al het in aanmerking komende
+poort-53-verkeer, terwijl de pakketlijst nog steeds gewoon verkeer selecteert.
+UID-beleid komt overeen met de eigenaar van de socket; DNS die wordt gedelegeerd
+aan een systeemresolver kan tot de UID van de resolver behoren.
+
+#### local.ipv6
+
+Onderschep lokaal IPv6-verkeer. Standaard ingeschakeld.
+
+#### local.bypass_private_address
+
+Omzeil privé- en speciaal-gebruiksbestemmingen. Standaard ingeschakeld.
+
+#### local.bypass_exclude
+
+Doel-CIDR-prefixen om geforceerd te onderscheppen vóór UID-, poort- en
+bestemmingsomzeilingsbeleid. Meerdere IPv4- en IPv6-prefixen worden
+ondersteund.
+
+Veiligheids-, serviceverkeer- en zelfomzeilingscontroles blijven van kracht.
+Lokale en gedeelde prefixsets zijn onafhankelijk. Zo kan `100.64.0.0/10`
+tailnet-verkeer in de routeringspijplijn houden in plaats van het te omzeilen
+naar het besturingssysteem.
+
+#### local.bypass_rule_set
+
+Regelsets waarvan de doel-IP-CIDR's lokale onderschepping omzeilen. Niet-IP-regels
+worden genegeerd. Updates gelden voor het lokale pad, onafhankelijk van het
+gedeelde beleid.
+
+#### local.include_uid
+
+UID's om te onderscheppen. Elke opgegeven include-UID, -bereik,
+Android-gebruiker of pakketselectie zorgt ervoor dat niet-overeenkomende UID's
+worden omzeild.
+
+#### local.include_uid_range
+
+UID-bereiken om te onderscheppen, in inclusieve `start:end`-vorm.
+
+#### local.exclude_uid
+
+UID's om te omzeilen. Uitsluitingen krijgen in de selectiefase voorrang op
+opnames.
+
+#### local.exclude_uid_range
+
+UID-bereiken om te omzeilen, in inclusieve `start:end`-vorm.
+
+#### local.include_android_user
+
+Android-gebruikers-ID's om te onderscheppen. Alleen Android.
+
+#### local.include_package
+
+Android-pakketten waarvan de UID's worden onderschept. Alleen Android.
+
+#### local.exclude_package
+
+Android-pakketten waarvan de UID's onderschepping omzeilen. Alleen Android.
+
+Pakketten die een UID delen kunnen niet worden onderscheiden. Werk dat aan een
+andere UID wordt gedelegeerd wordt onder die UID gematcht.
+
+#### local.bypass_port
+
+Bestemmingspoorten om te omzeilen. Prefixen voor geforceerde onderschepping en
+DNS-onderschepping hebben voorrang; een conflicterende poort-53-omzeiling levert
+een waarschuwing op.
+
+#### local.bypass_port_range
+
+Bestemmingspoortbereiken om te omzeilen, in inclusieve `start:end`-vorm.
+
+#### local.bypass_mark
+
+Omzeil lokale verkeersstromen waarvan de pakketmarkering overeenkomt met
+`(packet_mark & rule.mask) == rule.mark`. Geef een lijst met objecten op met
+een 32-bits `mark` en een niet-nul `mask` (`mark` mag geen bits buiten `mask`
+zetten; hexadecimale tekenreeksen worden geaccepteerd; dubbele regels worden
+gededupliceerd, met maximaal 16 unieke regels). Dit beleid wordt uitgevoerd vóór
+het reguliere lokale onderscheppingsbeleid en geldt voor zowel `cgroup`
+(`SO_MARK`) als `socket_assign` (TC skb-markering). Het geldt niet voor
+gedeeld/doorgestuurd verkeer. Gebruik een masker om botsingen met niet-verwante
+routerings- of firewallmarkeringsbits te voorkomen; toewijzing van markeringen
+blijft de verantwoordelijkheid van de beheerder. Het cgroup-pad vereist
+`bpf_getsockopt` voor socket-address-programma's (Linux 5.8 of een kernel met
+de bijbehorende backport); indien niet beschikbaar, mislukt het opstarten alleen
+wanneer deze optie is geconfigureerd. TC leest de bestaande skb-markering en
+voegt geen helper-vereiste toe.
+
+#### shared
+
+Opties voor downstream-onderschepping.
+
+#### shared.enabled
+
+Onderschep verkeer dat binnenkomt via geconfigureerde clientinterfaces.
+
+Dit schakelt geen doorsturen op besturingssysteemniveau, NAT, DHCP,
+IPv6-routeradvertenties of hotspotservices in.
+
+#### shared.allow_default_upstream_interface
+
+Sta toe dat een geconfigureerde gedeelde interface in aanmerking blijft komen
+wanneer deze ook de huidige standaard upstream-interface is. Standaard
+uitgeschakeld.
+
+Schakel dit in voor een gateway met één interface waarop clients en de
+upstream-router een netwerk delen. Clients gebruiken deze host als hun gateway
+en DNS-server. Je moet de interface nog steeds vermelden in `shared.interface`;
+deze optie selecteert deze niet automatisch. Lokaal verkeer blijft onderhevig
+aan `local`.
+
+Configureer doorstuur- en firewallregels afzonderlijk. Omzeild IPv4-verkeer
+heeft doorgaans SNAT/masquerade nodig zodat antwoorden via deze host
+terugkeren. Het toegangspunt moet communicatie tussen clients toestaan.
+
+Een hotspot die `wlan0` gebruikt met een mobiele upstream is een gewoon
+downstream-pad, net als een aparte `wlan2`/`wlan3`-hotspotinterface. Geen van
+beide heeft deze optie nodig louter vanwege de naam.
+
+#### shared.data_plane
+
+`packet_rewrite` of `socket_assign`. Standaard wordt `packet_rewrite` gebruikt.
+
+Pakket-herschrijving vereist Ethernet-framing. Socket-toewijzing accepteert ook
+ondersteunde raw-IP-, PPP- en tunnelkoppelingen en vereist naamruimterechten.
+De lokale en gedeelde keuzes zijn onafhankelijk.
+
+#### shared.dns_mode
+
+Gebruikt dezelfde waarden als `local.dns_mode`. `respect_policy` past
+bron-CIDR-/MAC-selectie toe voordat poort 53 wordt onderschept.
+
+#### shared.interface
+
+**Vereist wanneer gedeelde onderschepping is ingeschakeld**
+
+Op clients gerichte interfacenamen. Meerdere namen worden geaccepteerd;
+loopback wordt geweigerd.
+
+Ontbrekende interfaces worden opnieuw geprobeerd. Een geconfigureerde
+interface wordt uitgesloten zolang deze de standaard upstream is, tenzij
+`shared.allow_default_upstream_interface` is ingeschakeld.
+
+#### shared.ipv6
+
+Onderschep gedeeld IPv6-verkeer. Standaard ingeschakeld.
+
+Clientadressering, doorsturen en upstream IPv6-routes moeten afzonderlijk
+worden geconfigureerd.
+
+#### shared.bypass_private_address
+
+Omzeil privé- en speciaal-gebruiksbestemmingen. Standaard ingeschakeld.
+
+#### shared.bypass_exclude
+
+Zoals `local.bypass_exclude`, voor gedeeld verkeer. Onafhankelijk van de lokale
+set.
+
+#### shared.bypass_rule_set
+
+Regelsets waarvan de doel-IP-CIDR's gedeelde onderschepping omzeilen.
+Niet-IP-regels worden genegeerd. Updates zijn onafhankelijk van het lokale
+beleid.
+
+#### shared.include_source_cidr
+
+Clientbron-CIDR's om te onderscheppen. Als een CIDR- of MAC-opnamelijst is
+geconfigureerd, selecteert een overeenkomst in een van beide lijsten de client;
+niet-overeenkomende clients worden omzeild.
+
+#### shared.exclude_source_cidr
+
+Clientbron-CIDR's om te omzeilen. Een overeenkomende CIDR- of MAC-uitsluiting
+wint in de selectiefase.
+
+#### shared.include_mac_address
+
+48-bits clientbron-MAC-adressen om te onderscheppen. Vereist Ethernet-framing.
+
+MAC- en CIDR-opnamelijsten zijn alternatieven, geen gecombineerde vereiste.
+
+#### shared.exclude_mac_address
+
+48-bits clientbron-MAC-adressen om te omzeilen. Vereist Ethernet-framing.
+Uitsluitingen krijgen in de selectiefase voorrang op opnames.
+
+#### shared.bypass_port
+
+Bestemmingspoorten om te omzeilen. De voorrang van geforceerde onderschepping
+en DNS is dezelfde als voor lokaal verkeer.
+
+#### shared.bypass_port_range
+
+Bestemmingspoortbereiken om te omzeilen, in inclusieve `start:end`-vorm.
+
+### Diagnostiek [#diagnostics]
+
+Gebruik `sing-box tools ebpf status` voor controles van mogelijkheden en het
+laden van objecten zonder te koppelen, en `sing-box api ebpf` voor de actieve
+instantie. Die laatste vereist de
+[sing-box API-service](/configuration/service/api/).
+
+Zie [Probleemoplossing](/manual/misc/ebpf-troubleshooting/) voor opdrachten,
+operationele statussen en het verzamelen van rapporten.

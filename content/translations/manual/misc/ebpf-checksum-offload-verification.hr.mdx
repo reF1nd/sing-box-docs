@@ -1,0 +1,20 @@
+---
+title: Provjera kontrolnog zbroja/offloada za eBPF
+---
+
+Snimka na strani slanja može prikazivati nepotpun kontrolni zbroj prije nego što
+mrežna kartica (NIC) dovrši hardverski offload. Provjerite primljeni korisni
+sadržaj (payload) i udaljenu snimku prije nego što to pripišete eBPF-u.
+
+Za reproducibilno izvješće zabilježite sučelje, MTU, jezgru, upravljački program
+i firmver mrežne kartice, podatkovnu ravninu dolazne veze te utječe li problem
+na lokalni ili dijeljeni promet. Usporedite zaobiđeni tok s presretnutim tokom
+i spremite dijagnostiku prije i poslije testa.
+
+Postupak testiranja fizičke mrežne kartice i opcije alata održavaju se u
+repozitoriju [sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md).
+To je test za razvojne programere koji mijenja postavke offloada mrežne
+kartice. Same virtualne veze ne mogu potvrditi ponašanje fizičkog firmvera.
+
+Za općenito prikupljanje izvješća pogledajte
+[Rješavanje problema](/manual/misc/ebpf-troubleshooting/).

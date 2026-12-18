@@ -1,0 +1,18 @@
+---
+title: Sovrascrittura campi AnyTLS
+---
+
+### Struttura [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Campi [#fields]
+
+`client_metadata` `disable_reuse` vedere [In uscita AnyTLS](/configuration/outbound/anytls/).
+
+I campi omessi preservano i valori della sottoscrizione. Un `client_metadata` esplicitamente vuoto cancella i metadati (sovrascrivendo i metadati client predefiniti di `sing-box`), e `disable_reuse: false` riabilita esplicitamente il riutilizzo della sessione.

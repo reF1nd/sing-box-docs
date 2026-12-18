@@ -1,0 +1,18 @@
+---
+title: AnyTLS फील्ड ओव्हरराइड
+---
+
+### रचना [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### फील्ड [#fields]
+
+`client_metadata` `disable_reuse` साठी [AnyTLS आउटबाउंड](/configuration/outbound/anytls/) पहा.
+
+वगळलेली फील्ड सबस्क्रिप्शनची मूल्ये जतन करतात. स्पष्टपणे रिकामा `client_metadata` मेटाडेटा साफ करतो (डिफॉल्ट `sing-box` क्लायंट मेटाडेटा ओव्हरराइड करून), आणि `disable_reuse: false` स्पष्टपणे सत्र पुनर्वापर पुन्हा सक्षम करते.

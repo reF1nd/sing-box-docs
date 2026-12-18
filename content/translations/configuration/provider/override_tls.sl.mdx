@@ -1,0 +1,81 @@
+---
+title: Preglasitev polj TLS
+---
+
+Preglasi odhodna polja TLS za podprte odhodne povezave pri ponudniku (ne velja za končne točke).
+
+### Struktura [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Polja [#fields]
+
+Za podroben opis posameznega polja glejte [Polja TLS](/configuration/shared/tls/#outbound).
+
+#### enabled
+
+Nadzoruje, ali je TLS omogočen na odhodnih povezavah ponudnika.
+
+* Izpuščeno: Uporabi preglasitve samo za odhodne povezave, ki že imajo konfiguracijo TLS.
+* `true`: Omogoči TLS in ustvari konfiguracijo TLS na odhodnih povezavah, ki je še nimajo.
+* `false`: Onemogoči TLS in počisti možnosti TLS odhodne povezave.
+
+#### fragment
+
+Preglasi način fragmentacije TLS.
+
+| Konfiguracija | Dejansko delovanje |
+| --- | --- |
+| Izpuščeno | Ohrani prvotno vrednost `fragment` iz naročnine |
+| `""` | Izrecno onemogoči fragmentacijo |
+| `"segment"` | Segmentacija TCP |
+| `"disorder"` | Segmentacija TCP z napačnim vrstnim redom segmentov |
+| `"record"` | Fragmentacija zapisov TLS |
+| `true` (zastarelo) | Opuščen združljivostni vzdevek za `"segment"` |
+| `false` (zastarelo) | Združljivostni vzdevek za `""` (izrecno onemogoči fragmentacijo) |
+| `record_fragment: true` (zastarelo) | Opuščen združljivostni vzdevek za `"record"` |
+
+`fragment_fallback_delay` velja samo za `"segment"`. Nepraznega polja `fragment` ni mogoče kombinirati z `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+Nastavitev `certificate_pin_sha256` počisti morebitno obstoječe polje `certificate_public_key_sha256` na odhodni povezavi, razen če je izrecno navedeno tudi polje `certificate_public_key_sha256`, in obratno. V končni združeni konfiguraciji TLS ostaja polje `certificate_pin_sha256` vzajemno izključujoče s `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` in omogočenim `reality`; hkratna navedba nezdružljivih nepraznih možnosti povzroči neuspešno preverjanje veljavnosti.

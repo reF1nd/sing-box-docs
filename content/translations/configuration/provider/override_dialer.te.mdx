@@ -1,0 +1,50 @@
+---
+title: డయల్ ఫీల్డ్‌ల ఓవర్‌రైడ్
+---
+
+### నిర్మాణం [#structure]
+
+<Callout type="info">
+
+దిగువ స్నిపెట్ ఒకే సంయుక్త కాన్ఫిగరేషన్‌కు బదులుగా రిఫరెన్స్ కోసం మద్దతు ఉన్న అన్ని ఓవర్‌రైడ్ ఫీల్డ్‌లను జాబితా చేస్తుంది. ఉదాహరణకు, `detour` ను సెట్ చేస్తే ఇతర సాకెట్ డయల్ ఫీల్డ్‌లు విస్మరించబడతాయి (quic-go కోసం `udp_gso` మినహా), మరియు `network_strategy` అనేది `bind_interface`, `inet4_bind_address`, మరియు `inet6_bind_address` తో విభేదిస్తుంది. `tailscale` మరియు `netbird` endpoint-ల కోసం, `override_dialer` నెస్టెడ్ డయలర్‌లకు (`derp_dialer`/`relay_dialer` మరియు `wireguard_dialer`, ఇక్కడ `wireguard_dialer.udp_gso` స్వతంత్రంగా కాన్ఫిగర్ చేయబడుతుంది మరియు నెస్టెడ్ `detour` రిఫరెన్స్‌లు ప్రత్యేక tag రీరైటింగ్ మరియు డిపెండెన్సీ ధృవీకరణకు లోనవుతాయి) కాకుండా టాప్-లెవల్ control-plane డయలర్‌కు వర్తిస్తుంది.
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // లేదా {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // నిలిపివేయబడింది
+
+  "domain_strategy": ""
+}
+```
+
+### ఫీల్డ్‌లు [#fields]
+
+ప్రొవైడర్ లోపల ఉన్న అవుట్‌బౌండ్‌లు మరియు మద్దతు ఉన్న క్లయింట్ ఎండ్‌పాయింట్లకు (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, మరియు `sstp-client`) వర్తిస్తుంది.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` [డయల్ ఫీల్డ్‌లు](/configuration/shared/dial/) చూడండి.
+
+`inet4_bind_address` మరియు `inet6_bind_address` ఒకే IP చిరునామా మరియు CIDR ప్రిఫిక్స్ రెండింటినీ అంగీకరిస్తాయి.
+
+ఒక నోడ్ ఇప్పటికే అదే ప్రొవైడర్‌లోని మరొక నోడ్‌ను రిఫర్ చేసే `detour` ను (సాధారణ ట్యాగ్‌గా) నిర్వచించినప్పుడు, ఆ ఇంట్రా-ప్రొవైడర్ రిఫరెన్స్ `provider/` ప్రిఫిక్స్‌తో మళ్లీ వ్రాయబడుతుంది మరియు `override_dialer.detour` ద్వారా ఓవర్‌రైట్ చేయబడకుండా భద్రపరచబడుతుంది. స్టాటిక్ లేదా ముందుగా నమోదు చేసిన ఎండ్‌పాయింట్లను లక్ష్యంగా చేసుకునే పారామీటరైజ్డ్ `detour` రిఫరెన్స్‌లు ([ట్యాగ్ ఎంపికలు](/configuration/shared/tag-options/)) ప్రిఫిక్స్ రీరైటింగ్ లేకుండా భద్రపరచబడతాయి. `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, మరియు `sstp-client` ఎండ్‌పాయింట్ల కోసం, ఎండ్‌పాయింట్‌పై ఉన్న స్పష్టమైన బాహ్య `detour` కూడా భద్రపరచబడుతుంది.

@@ -1,0 +1,392 @@
+---
+title: eBPF
+---
+
+<Callout type="info" title="Od sing-box 1.15.0">
+
+Experimentálne. Dostupné v Linuxe a Androide so zostavovacou značkou `with_ebpf`.
+
+</Callout>
+
+Prichádzajúce spojenie eBPF transparentne zachytáva vybranú lokálnu alebo downstream prevádzku TCP/UDP.
+Nepoužíva [Polia počúvania](/configuration/shared/listen/).
+
+### Štruktúra [#structure]
+
+```json
+{
+  "type": "ebpf",
+  "tag": "ebpf-in",
+  "network": ["tcp", "udp"],
+  "udp_timeout": "5m",
+  "udp_fragment": false,
+  "tc_priority": 1,
+  "fakeip_icmp": "off",
+  "local": {
+    "enabled": true,
+    "data_plane": "cgroup",
+    "cgroup_path": "",
+    "netns_filter": false,
+    "dns_mode": "respect_policy",
+    "ipv6": true,
+    "bypass_mark": [],
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_uid": [],
+    "include_uid_range": [],
+    "exclude_uid": [],
+    "exclude_uid_range": [],
+    "include_android_user": [],
+    "include_package": [],
+    "exclude_package": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  },
+  "shared": {
+    "enabled": true,
+    "allow_default_upstream_interface": false,
+    "data_plane": "packet_rewrite",
+    "dns_mode": "respect_policy",
+    "interface": ["br-lan"],
+    "ipv6": true,
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_source_cidr": [],
+    "exclude_source_cidr": [],
+    "include_mac_address": [],
+    "exclude_mac_address": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  }
+}
+```
+
+Štruktúra znázorňuje oba rozsahy. Nahraďte `br-lan` rozhraním smerujúcim ku klientom.
+Ak chcete rozsah vypnúť, vynechajte jeho voľby a nastavte iba `enabled: false`;
+voľby pre vypnuté cesty sú odmietnuté.
+
+### Dátové roviny [#data-planes]
+
+| Rozsah | Hodnota | Správanie |
+| --- | --- | --- |
+| Lokálny | `cgroup` (predvolené) | Zachytáva operácie soketov v podstrome cgroup v2. |
+| Lokálny | `socket_assign` | Zachytáva pakety na aktuálnom predvolenom rozhraní bez zmeny IP adries alebo portov. |
+| Zdieľaný | `packet_rewrite` (predvolené) | Prepisuje klientske pakety na downstream rozhraniach s ethernetovým rámcovaním a obnovuje odpovede. |
+| Zdieľaný | `socket_assign` | Zachytáva klientske pakety bez zmeny IP adries alebo portov; podporuje aj vybrané raw-IP a tunelové linky. |
+
+Ktorýkoľvek rozsah môže bežať samostatne. Podporované sú všetky kombinácie local/shared
+s nezávislými pravidlami pre IPv6 a obchádzanie. `cgroup` a `packet_rewrite` uprednostňujú
+kompatibilitu; `socket_assign` vyžaduje dodatočné funkcie jadra a zostáva
+experimentálne. Chýbajúce vyžadované schopnosti spôsobia zlyhanie spustenia namiesto
+tichej zmeny nakonfigurovanej dátovej roviny.
+
+Pred nasadením pozrite [Požiadavky na jadro](/manual/misc/ebpf-kernel-requirements/).
+
+### Statická predbežná zhoda [#static-pre-match]
+
+Pri spustení inbound načíta [smerovacie pravidlá](/configuration/route/rule/) v uvedenom poradí. Umiestnite vyhovujúce pravidlá pred `sniff`, `resolve` alebo bežnú akciu `route`. Napríklad táto konfigurácia prepustí TCP port 22 cez jadro a potichu zahodí vybranú prevádzku UDP portu 443 v TC. Na lokálne otestovanie zahodenia v TC zmeňte `local.data_plane` v príklade vyššie na `socket_assign`. S predvoleným `cgroup` spracuje rovnaké zahodenie smerovač v používateľskom priestore.
+
+```json
+{
+  "route": {
+    "rules": [
+      { "inbound": "ebpf-in", "network": "tcp", "port": 22, "action": "bypass" },
+      { "inbound": "ebpf-in", "network": "udp", "port": 443, "action": "reject", "method": "drop" },
+      { "inbound": "ebpf-in", "action": "sniff" },
+      { "inbound": "ebpf-in", "protocol": "dns", "action": "hijack-dns" }
+    ]
+  }
+}
+```
+
+- Použite `bypass` bez outboundu alebo prepisu cieľa. Pravidlo môže porovnávať cieľové porty alebo rozsahy portov, cieľové CIDR (vrátane `ip_is_private`) alebo sadu pravidiel tvorenú výlučne obyčajnými cieľovými CIDR. Zmiešané sady pravidiel neprispievajú žiadnymi prefixami. Aktualizácie nahradia alebo stiahnu predchádzajúce prefixy. Možnosť inboundu `bypass_rule_set` naďalej extrahuje IP záznamy zo zmiešaných sád.
+- Zdieľaná prevádzka podporuje aj zdrojové CIDR a zdrojové MAC adresy. Porovnávanie MAC vyžaduje `packet_rewrite` alebo existujúci ethernetový MAC filter. S `respect_policy` sa tieto zdrojové výnimky vzťahujú aj na DNS.
+- TC podporuje `reject` s explicitným `"method": "drop"` pre cieľové porty a rozsahy portov. Lokálna dátová rovina `cgroup` ponecháva odmietnutie na smerovač. Predbežná zhoda negeneruje TCP resety ani chyby ICMP.
+- Použite jednu skupinu podmienok na pravidlo okrem `inbound` a `network`. Prefixové a MAC pravidlá musia pokrývať všetky povolené protokoly. Logické pravidlá, inverzia, kontroly procesov alebo domén a iné nepodporované podmienky zastavia kompiláciu pre tento inbound. Pravidlá, ktoré by zmenili poradie skorších rozhodnutí, zostávajú v používateľskom priestore. Keď portové pravidlo prekročí zostávajúcu kapacitu mapy, celé portové pravidlo zostane v používateľskom priestore. Tam sa `bypass` bez outboundu preskočí.
+
+Výber inboundu, vynútené zachytávanie (vrátane FakeIP) a politika pre port 53 sa uplatňujú naďalej. Zachytávanie riadi `dns_mode`. Použite `hijack-dns` na odoslanie dopytov do modulu DNS. Detekcia UDP môže znova použiť prvý datagram vo fronte a pre každú odpoveď zachováva pôvodný cieľ.
+
+V tomto forku dočasné povolenie alebo zakázanie pravidiel smerovania a aktualizácia sád pravidiel taktiež za behu prekompilujú a aktualizujú statickú politiku predbežnej zhody (pre-match). Ak prekompilácia zlyhá, zostane aktívna posledná potvrdená politika; ak zlyhá uplatnenie aktualizovanej politiky, vráti sa späť k predchádzajúcej politike.
+
+### Polia [#fields]
+
+#### network
+
+Povolené protokoly: `tcp`, `udp` alebo oba. Predvolene sú povolené oba.
+
+#### udp_timeout
+
+Časový limit nečinnosti UDP. Predvolene sa používa `5m`.
+
+Akceptované sú reťazce trvania aj staršie čísla v sekundách. Minimum je
+`5s`; časový limit v jadre sa zaokrúhľuje nahor na celé sekundy.
+
+#### udp_fragment
+
+Povolí fragmentáciu nadmerne veľkých odpovedí UDP. Predvolene vypnuté.
+
+Vzťahuje sa to na generované odpovede. Nezapína to zachytávanie už
+fragmentovaných paketov na TC hookoch.
+
+#### tc_priority
+
+Priorita TC v rozsahu od `1` do `65535`. Predvolene sa používa `1`.
+
+Ak je dostupný TCX, uprednostní sa pri ľubovoľnej priorite; inak sa použije clsact.
+Prioritu meňte iba pri koordinácii s inými programami TC.
+
+#### fakeip_icmp
+
+| Hodnota | Správanie |
+| --- | --- |
+| `off` | Neodpovedá na požiadavky FakeIP ICMP Echo Request. Predvolené. |
+| `reply` | Lokálne odpovie na bezpečné, nefragmentované požiadavky Echo Request na nakonfigurované prefixy FakeIP. |
+
+Vyžaduje nakonfigurovaný rozsah FakeIP a lokálny `socket_assign` alebo zapnutú zdieľanú
+cestu. Lokálny `cgroup` nedokáže odpovedať na ICMP. Pri kombinácii lokálneho cgroup a zdieľanej
+cesty odpovedá iba zdieľaná cesta. Odpoveď meria tohto hostiteľa, nie mapovaný cieľ.
+
+#### local
+
+Možnosti lokálneho zachytávania.
+
+#### local.enabled
+
+Zachytáva prevádzku generovanú na tomto hostiteľovi.
+
+Ak ani jeden rozsah nemá explicitne nastavené `enabled`, lokálny je zapnutý a zdieľaný je
+vypnutý. Akonáhle je ktorékoľvek nastavenie explicitné, bežia iba explicitne zapnuté rozsahy.
+Aspoň jeden rozsah musí byť zapnutý.
+
+Lokálne zachytávanie môže zapnúť iba jedno prichádzajúce spojenie na inštanciu sing-box. Ďalšie
+prichádzajúce spojenia eBPF musia byť iba zdieľané.
+
+#### local.data_plane
+
+`cgroup` alebo `socket_assign`. Predvolene sa používa `cgroup`.
+
+Cesta cgroup sleduje podstrom cgroup v2; priradenie soketu sleduje
+aktuálne predvolené sieťové rozhranie.
+
+#### local.cgroup_path
+
+Absolútna cesta k podstromu cgroup v2 na zachytávanie. Vyžaduje `local.data_plane: cgroup`.
+
+Ak je prázdna, použije sa viditeľný koreň cgroup v2 a jeho potomkovia.
+
+#### local.netns_filter
+
+Obmedzí lokálne zachytávanie na sokety v rovnakom sieťovom mennom priestore ako
+bežné poslucháče prichádzajúceho spojenia. Predvolene vypnuté. Podporované pre `cgroup` aj
+`socket_assign`; súkromný doručovací menný priestor TC sa na porovnanie nepoužíva.
+
+Zapnutie tejto voľby vyžaduje podporu `bpf_get_netns_cookie` pre vybraný hook
+(socket-address v `cgroup` alebo klasifikátor TC) a podporu `SO_NETNS_COOKIE` (Linux
+5.7 alebo jadro s príslušným spätným portom). Ak ktorákoľvek z týchto schopností nie je
+dostupná, spustenie zlyhá namiesto uplatnenia zachytávania bez filtra menného priestoru.
+
+#### local.dns_mode
+
+Správanie pre cieľový port 53:
+
+| Hodnota | Správanie |
+| --- | --- |
+| `hijack` | Zachytí pred výberom UID/balíka. |
+| `respect_policy` | Uplatní výber UID/balíka a potom zachytí. Predvolené. |
+| `off` | Obíde. |
+
+Ovplyvňuje iba povolené protokoly TCP/UDP. Nedetekuje DoH ani DoT.
+Vybraná prevádzka DNS sa zachytí pred obchádzaním podľa cieľovej adresy. Servisné/bezpečnostné
+obídenia a prefixy vynúteného zachytávania si zachovávajú svoju prioritu.
+
+Napríklad kombinácia `hijack` s `include_package` zachytí všetku vyhovujúcu prevádzku
+na porte 53, pričom zoznam balíkov naďalej vyberá bežnú prevádzku. Politika UID
+porovnáva vlastníka soketu; DNS delegované na systémový prekladač môže patriť
+UID tohto prekladača.
+
+#### local.ipv6
+
+Zachytáva lokálnu prevádzku IPv6. Predvolene zapnuté.
+
+#### local.bypass_private_address
+
+Obchádza súkromné a špeciálne ciele. Predvolene zapnuté.
+
+#### local.bypass_exclude
+
+Cieľové CIDR prefixy, ktoré sa majú vynútene zachytiť pred politikou obchádzania podľa UID,
+portu a cieľa. Podporovaných je viacero prefixov IPv4 aj IPv6.
+
+Kontroly bezpečnosti, servisnej prevádzky a vlastného obchádzania sa naďalej uplatňujú.
+Množiny lokálnych a zdieľaných prefixov sú nezávislé. Napríklad `100.64.0.0/10` môže
+udržať prevádzku tailnet v smerovacom potrubí namiesto jej obídenia do operačného systému.
+
+#### local.bypass_rule_set
+
+Sady pravidiel, ktorých cieľové IP CIDR obchádzajú lokálne zachytávanie. Pravidlá, ktoré
+nie sú založené na IP, sa ignorujú. Aktualizácie sa uplatňujú na lokálnu cestu nezávisle
+od zdieľanej politiky.
+
+#### local.include_uid
+
+UID, ktoré sa majú zachytávať. Akýkoľvek výber zahrnutého UID, rozsahu, používateľa Android
+alebo balíka spôsobí, že nezhodné UID sa obídu.
+
+#### local.include_uid_range
+
+Rozsahy UID, ktoré sa majú zachytávať, v inkluzívnom tvare `start:end`.
+
+#### local.exclude_uid
+
+UID, ktoré sa majú obísť. Vylúčenia majú vo fáze výberu prednosť pred zahrnutiami.
+
+#### local.exclude_uid_range
+
+Rozsahy UID, ktoré sa majú obísť, v inkluzívnom tvare `start:end`.
+
+#### local.include_android_user
+
+ID používateľov Android na zachytávanie. Iba pre Android.
+
+#### local.include_package
+
+Balíky Android, ktorých UID sa zachytávajú. Iba pre Android.
+
+#### local.exclude_package
+
+Balíky Android, ktorých UID obchádzajú zachytávanie. Iba pre Android.
+
+Balíky zdieľajúce rovnaké UID nemožno rozlíšiť. Práca delegovaná na iné UID
+sa porovnáva podľa daného UID.
+
+#### local.bypass_port
+
+Cieľové porty, ktoré sa majú obísť. Prefixy vynúteného zachytávania a zachytávanie DNS majú
+prednosť; konfliktné obídenie portu 53 vyvolá upozornenie.
+
+#### local.bypass_port_range
+
+Rozsahy cieľových portov, ktoré sa majú obísť, v inkluzívnom tvare `start:end`.
+
+#### local.bypass_mark
+
+Obíde lokálne toky, ktorých značka paketu zodpovedá podmienke `(packet_mark & rule.mask) == rule.mark`.
+Zadajte zoznam objektov s 32-bitovou hodnotou `mark` a nenulovou hodnotou `mask` (`mark` nesmie mať
+nastavené bity mimo `mask`; akceptujú sa aj hexadecimálne reťazce; duplicitné pravidlá sa odstránia,
+pričom maximálny počet jedinečných pravidiel je 16). Táto politika sa spúšťa pred bežnou lokálnou
+politikou zachytávania a vzťahuje sa na `cgroup` (`SO_MARK`) aj `socket_assign` (TC skb mark).
+Nevzťahuje sa na zdieľanú/preposielanú prevádzku. Použite masku, aby ste sa vyhli kolízii s
+nesúvisiacimi smerovacími alebo firewallovými značkami; prideľovanie značiek zostáva zodpovednosťou
+prevádzkovateľa. Cesta cgroup vyžaduje `bpf_getsockopt` pre programy socket-address (Linux 5.8 alebo
+jadro s príslušným spätným portom); ak nie je dostupné, spustenie zlyhá iba vtedy, keď je táto voľba
+nakonfigurovaná. TC číta existujúcu značku skb a nevyžaduje žiadny ďalší helper.
+
+#### shared
+
+Možnosti downstream zachytávania.
+
+#### shared.enabled
+
+Zachytáva prevádzku prichádzajúcu z nakonfigurovaných klientskych rozhraní.
+
+Nezapína preposielanie na úrovni operačného systému, NAT, DHCP, smerovačové oznámenia IPv6
+ani služby hotspotu.
+
+#### shared.allow_default_upstream_interface
+
+Povolí nakonfigurovanému zdieľanému rozhraniu zostať spôsobilým aj vtedy, keď je zároveň
+aktuálnym predvoleným upstream rozhraním. Predvolene vypnuté.
+
+Zapnite túto voľbu pre jednorozhraniovú bránu, kde klienti a nadradený smerovač zdieľajú
+jednu sieť. Klienti používajú tohto hostiteľa ako svoju bránu a server DNS. Rozhranie musíte
+naďalej uviesť v `shared.interface`; táto voľba ho nevyberá automaticky. Lokálna prevádzka sa
+naďalej riadi časťou `local`.
+
+Pravidlá preposielania a firewallu konfigurujte samostatne. Obídená prevádzka IPv4 zvyčajne
+vyžaduje SNAT/masquerade, aby sa odpovede vracali cez tohto hostiteľa. Prístupový bod musí
+povoľovať komunikáciu medzi klientmi.
+
+Hotspot používajúci `wlan0` s mobilným pripojením ako upstreamom je bežná downstream cesta,
+rovnako ako samostatné hotspotové rozhranie `wlan2`/`wlan3`. Ani jedno z nich túto voľbu
+nepotrebuje len kvôli svojmu názvu.
+
+#### shared.data_plane
+
+`packet_rewrite` alebo `socket_assign`. Predvolene sa používa `packet_rewrite`.
+
+Prepisovanie paketov vyžaduje ethernetové rámcovanie. Priradenie soketu prijíma aj podporované
+raw-IP, PPP a tunelové linky a vyžaduje oprávnenia pre menné priestory.
+Voľby pre lokálny a zdieľaný rozsah sú nezávislé.
+
+#### shared.dns_mode
+
+Používa rovnaké hodnoty ako `local.dns_mode`. Režim `respect_policy` uplatní výber podľa
+zdrojovej CIDR/MAC pred zachytením portu 53.
+
+#### shared.interface
+
+**Povinné pri zapnutom zdieľanom zachytávaní**
+
+Názvy rozhraní smerujúcich ku klientom. Akceptovaných je viacero názvov; loopback je odmietnutý.
+
+Chýbajúce rozhrania sa skúšajú znova. Nakonfigurované rozhranie sa vylúči, kým je
+predvoleným upstreamom, pokiaľ nie je zapnuté `shared.allow_default_upstream_interface`.
+
+#### shared.ipv6
+
+Zachytáva zdieľanú prevádzku IPv6. Predvolene zapnuté.
+
+Adresovanie klientov, preposielanie a upstream smerovanie IPv6 musia byť nakonfigurované
+samostatne.
+
+#### shared.bypass_private_address
+
+Obchádza súkromné a špeciálne ciele. Predvolene zapnuté.
+
+#### shared.bypass_exclude
+
+Rovnaké ako `local.bypass_exclude`, ale pre zdieľanú prevádzku. Nezávislé od lokálnej množiny.
+
+#### shared.bypass_rule_set
+
+Sady pravidiel, ktorých cieľové IP CIDR obchádzajú zdieľané zachytávanie. Pravidlá, ktoré nie sú
+založené na IP, sa ignorujú. Aktualizácie sú nezávislé od lokálnej politiky.
+
+#### shared.include_source_cidr
+
+Zdrojové CIDR klientov na zachytávanie. Ak je nakonfigurovaný zoznam zahrnutých CIDR alebo MAC,
+zhoda v ktoromkoľvek zozname vyberie klienta; nezhodní klienti sa obídu.
+
+#### shared.exclude_source_cidr
+
+Zdrojové CIDR klientov na obídenie. Zhodné vylúčenie CIDR alebo MAC vyhráva vo fáze výberu.
+
+#### shared.include_mac_address
+
+48-bitové zdrojové MAC adresy klientov na zachytávanie. Vyžaduje ethernetové rámcovanie.
+
+Zoznamy zahrnutých MAC a CIDR sú alternatívami, nie kombinovanou požiadavkou.
+
+#### shared.exclude_mac_address
+
+48-bitové zdrojové MAC adresy klientov na obídenie. Vyžaduje ethernetové rámcovanie.
+Vylúčenia majú vo fáze výberu prednosť pred zahrnutiami.
+
+#### shared.bypass_port
+
+Cieľové porty na obídenie. Priorita vynúteného zachytávania a DNS je rovnaká ako
+pri lokálnej prevádzke.
+
+#### shared.bypass_port_range
+
+Rozsahy cieľových portov na obídenie, v inkluzívnom tvare `start:end`.
+
+### Diagnostika [#diagnostics]
+
+Na kontroly schopností a načítania objektov bez pripojenia použite `sing-box tools ebpf status`
+a pre bežiacu inštanciu použite `sing-box api ebpf`. Druhý príkaz vyžaduje
+[službu API sing-box](/configuration/service/api/).
+
+Príkazy, prevádzkové stavy a zber správ nájdete v časti [Riešenie problémov](/manual/misc/ebpf-troubleshooting/).

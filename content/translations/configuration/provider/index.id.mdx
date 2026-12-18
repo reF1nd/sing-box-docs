@@ -1,0 +1,258 @@
+---
+title: Penyedia
+---
+
+<Callout type="info" title="Perubahan di sing-box 1.14.0">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### Struktur [#structure]
+
+Daftar penyedia langganan.
+
+<Tabs items={["Inline", "Berkas Lokal", "Berkas Jarak Jauh"]}>
+<Tab value="Inline">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Berkas Lokal">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Berkas Jarak Jauh">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // atau {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // Usang
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### Field [#fields]
+
+#### type
+
+**Wajib**
+
+Jenis penyedia. `inline`, `local`, atau `remote`.
+
+#### tag
+
+**Wajib**
+
+Tag penyedia.
+
+Node `node_name` dari `provider` akan diberi tag `provider/node_name`.
+
+<Callout type="info">
+
+Penyedia dinamis (`local` dan `remote`) menolak konfigurasi `certificate_provider` inline pada endpoint server (seperti server IKEv2 dan server SSTP); referensikan entri `certificate_providers` tingkat atas bersama melalui tag sebagai gantinya. Referensi outbound berparameter ([Opsi Tag](/configuration/shared/tag-options/)) dapat mereferensikan endpoint statis, inline, atau yang sudah terdaftar sebelumnya, tetapi tidak dapat diturunkan secara ad-hoc terhadap node penyedia dinamis. Untuk endpoint stateful (`netbird` dan `tailscale`), mengubah konfigurasi efektif sebuah node sambil mempertahankan tag dan `state_directory` yang sama (termasuk direktori default) tidak dapat di-hot-reload di tempat: pembaruan mengembalikan galat yang memerlukan restart dan mempertahankan instans yang berjalan tetap aktif hingga sing-box dimulai ulang.
+
+</Callout>
+
+### Field Umum [#common-fields]
+
+#### health_check
+
+Konfigurasi pemeriksaan kesehatan.
+
+##### health_check.enabled
+
+Mengaktifkan pemeriksaan kesehatan.
+
+##### health_check.url
+
+URL pemeriksaan kesehatan.
+
+##### health_check.interval
+
+Interval pemeriksaan kesehatan. Nilai minimumnya adalah `1m`, nilai defaultnya adalah `10m`.
+
+##### health_check.timeout
+
+Batas waktu pemeriksaan kesehatan. Nilai defaultnya adalah `3s`.
+
+### Field Inline [#inline-fields]
+
+#### outbounds
+
+Daftar definisi [Keluar](/configuration/outbound/) inline.
+
+#### endpoints
+
+Daftar definisi [Endpoint](/configuration/endpoint/) inline.
+
+### Field Lokal atau Jarak Jauh [#local-or-remote-fields]
+
+#### override_anytls
+
+Menimpa field AnyTLS pada outbound di dalam penyedia, lihat [Penimpaan Field AnyTLS](/configuration/provider/override_anytls/) untuk detailnya.
+
+#### override_dialer
+
+Menimpa field dial pada outbound dan endpoint klien yang didukung di dalam penyedia, lihat [Penimpaan Field Dial](/configuration/provider/override_dialer/) untuk detailnya.
+
+#### override_endpoint
+
+Menimpa field endpoint pada endpoint klien yang didukung di dalam penyedia, lihat [Penimpaan Field Endpoint](/configuration/provider/override_endpoint/) untuk detailnya.
+
+#### override_tls
+
+Menimpa field TLS pada outbound di dalam penyedia (tidak diterapkan ke endpoint), lihat [Penimpaan Field TLS](/configuration/provider/override_tls/) untuk detailnya.
+
+### Field Lokal [#local-fields]
+
+#### path [#local-path]
+
+**Wajib**
+
+<Callout type="info">
+
+Akan dimuat ulang secara otomatis jika berkas dimodifikasi sejak sing-box 1.10.0 (kecuali endpoint stateful `netbird`/`tailscale` yang berbagi `state_directory` yang sama, yang memerlukan restart).
+
+</Callout>
+
+Jalur berkas lokal.
+
+### Field Jarak Jauh [#remote-fields]
+
+#### url
+
+**Wajib**
+
+URL ke penyedia.
+
+#### path [#remote-path]
+
+Jalur yang digunakan untuk menyimpan penyedia yang telah diunduh. Berkas cache ditulis secara atomik (izin awal `0600`).
+
+Metadata cache disimpan di `cache.db`.
+
+Bertentangan dengan `initial_path`.
+
+#### initial_path
+
+Jalur ke konten penyedia awal.
+
+Hanya dimuat ketika caching penyedia di `cache.db` diaktifkan dan tidak ada penyedia yang di-cache yang tersedia. Jalur ini tidak digunakan sebagai jalur cache persisten.
+
+Bertentangan dengan `path`.
+
+#### exclude
+
+Ekspresi reguler pengecualian untuk memfilter node.
+
+#### include
+
+Ekspresi reguler penyertaan untuk memfilter node.
+
+#### user_agent
+
+User agent yang digunakan untuk mengunduh penyedia.
+
+Tidak dapat digabungkan dengan `http_client` yang tidak kosong pada penyedia ini. Konfigurasikan `User-Agent` melalui `http_client.headers` sebagai gantinya.
+Header `User-Agent` yang dikonfigurasi pada klien HTTP default juga diprioritaskan di atas field ini.
+
+#### http_client
+
+<Callout type="info" title="Sejak sing-box 1.14.0" />
+
+Klien HTTP untuk mengunduh penyedia.
+
+Lihat [Field HTTP Client](/configuration/shared/http-client/) untuk detailnya.
+
+Jika kosong, klien HTTP default akan digunakan: klien yang dipilih oleh
+[`route.default_http_client`](/configuration/route/#default_http_client), atau entri tingkat atas `http_clients` pertama jika tidak ada tag default yang ditentukan.
+
+Field ini tidak dapat digabungkan dengan `download_detour`.
+
+<Callout type="error" title="Default implisit tidak lagi digunakan di sing-box 1.14.0">
+
+Jika baik klien maupun detour unduhan lama tidak dikonfigurasi, unduhan akan fallback ke klien HTTP implisit menggunakan outbound default.
+Fallback ini tidak lagi digunakan di sing-box 1.14.0 dan akan dihapus di sing-box 1.16.0. Definisikan `http_clients` atau konfigurasikan field ini secara eksplisit.
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="Tidak lagi digunakan di sing-box 1.14.0">
+
+`download_detour` tidak lagi digunakan di sing-box 1.14.0 dan akan dihapus di sing-box 1.16.0, gunakan `http_client` sebagai gantinya.
+
+</Callout>
+
+Tag (atau objek [Opsi Tag](/configuration/shared/tag-options/) statis) dari outbound yang digunakan untuk mengunduh dari penyedia.
+
+#### update_interval
+
+Interval pembaruan. Nilai minimumnya adalah `1h`, nilai defaultnya adalah `24h`.

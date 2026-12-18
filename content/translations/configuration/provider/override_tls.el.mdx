@@ -1,0 +1,81 @@
+---
+title: Παράκαμψη πεδίων TLS
+---
+
+Παρακάμπτει τα πεδία TLS εξερχομένων για υποστηριζόμενα εξερχόμενα εντός ενός παρόχου (δεν εφαρμόζεται σε τελικά σημεία).
+
+### Δομή [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Πεδία [#fields]
+
+Δείτε [Πεδία TLS](/configuration/shared/tls/#outbound) για λεπτομερείς περιγραφές κάθε πεδίου.
+
+#### enabled
+
+Ελέγχει αν το TLS είναι ενεργοποιημένο στα εξερχόμενα του παρόχου.
+
+* Παραλείπεται: Εφαρμόζει παρακάμψεις μόνο σε εξερχόμενα που διαθέτουν ήδη διαμόρφωση TLS.
+* `true`: Ενεργοποιεί το TLS και δημιουργεί διαμόρφωση TLS σε εξερχόμενα που δεν διαθέτουν.
+* `false`: Απενεργοποιεί το TLS και εκκαθαρίζει τις επιλογές TLS του εξερχομένου.
+
+#### fragment
+
+Παρακάμπτει τη λειτουργία κατακερματισμού TLS.
+
+| Διαμόρφωση | Πραγματική συμπεριφορά |
+| --- | --- |
+| Παραλείπεται | Διατηρεί την αρχική τιμή `fragment` της συνδρομής |
+| `""` | Απενεργοποιεί ρητά τον κατακερματισμό |
+| `"segment"` | Κατάτμηση TCP |
+| `"disorder"` | Κατάτμηση TCP με τμήματα εκτός σειράς |
+| `"record"` | Κατακερματισμός εγγραφών TLS |
+| `true` (παλαιότερο) | Παρωχημένο ψευδώνυμο συμβατότητας για `"segment"` |
+| `false` (παλαιότερο) | Ψευδώνυμο συμβατότητας για `""` (απενεργοποιεί ρητά τον κατακερματισμό) |
+| `record_fragment: true` (παλαιότερο) | Παρωχημένο ψευδώνυμο συμβατότητας για `"record"` |
+
+Το `fragment_fallback_delay` ισχύει μόνο για `"segment"`. Ένα μη κενό `fragment` δεν μπορεί να συνδυαστεί με `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+Ο ορισμός του `certificate_pin_sha256` εκκαθαρίζει οποιοδήποτε υπάρχον `certificate_public_key_sha256` στο εξερχόμενο, εκτός αν έχει καθοριστεί ρητά και το `certificate_public_key_sha256`, και αντίστροφα. Στην τελική συγχωνευμένη διαμόρφωση TLS, το `certificate_pin_sha256` παραμένει αμοιβαία αποκλειόμενο με τα `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` και το ενεργοποιημένο `reality`· ο ταυτόχρονος καθορισμός αντικρουόμενων μη κενών επιλογών αποτυγχάνει κατά την επικύρωση.

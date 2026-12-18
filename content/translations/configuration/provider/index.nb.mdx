@@ -1,0 +1,258 @@
+---
+title: Leverandør
+---
+
+<Callout type="info" title="Endringer i sing-box 1.14.0">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### Struktur [#structure]
+
+Liste over abonnementsleverandører.
+
+<Tabs items={["Innebygd", "Lokal fil", "Ekstern fil"]}>
+<Tab value="Innebygd">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Lokal fil">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Ekstern fil">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // eller {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // Avviklet
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### Felt [#fields]
+
+#### type
+
+**Påkrevd**
+
+Type leverandør. `inline`, `local` eller `remote`.
+
+#### tag
+
+**Påkrevd**
+
+Tagg for leverandøren.
+
+Noden `node_name` fra `provider` får taggen `provider/node_name`.
+
+<Callout type="info">
+
+Dynamiske leverandører (`local` og `remote`) avviser innebygde `certificate_provider`-konfigurasjoner på serverendepunkter (som IKEv2 Server og SSTP Server). Referer i stedet til en delt `certificate_providers`-oppføring på toppnivå med tagg. Parameteriserte referanser til utgående ([Taggalternativer](/configuration/shared/tag-options/)) kan peke på statiske, innebygde eller forhåndsregistrerte endepunkter, men kan ikke avledes ad hoc mot noder fra dynamiske leverandører. For tilstandsfulle endepunkter (`netbird` og `tailscale`) kan ikke endring av en nodes effektive konfigurasjon mens samme tagg og `state_directory` (inkludert standardkatalogen) beholdes, hurtiglastes på nytt på stedet: oppdateringen returnerer en feil som krever omstart, og holder den kjørende instansen aktiv til sing-box starter på nytt.
+
+</Callout>
+
+### Fellesfelt [#common-fields]
+
+#### health_check
+
+Konfigurasjon for helsesjekk.
+
+##### health_check.enabled
+
+Om helsesjekk er aktivert.
+
+##### health_check.url
+
+URL for helsesjekk.
+
+##### health_check.interval
+
+Intervall for helsesjekk. Minimumsverdien er `1m`, og standardverdien er `10m`.
+
+##### health_check.timeout
+
+Tidsavbrudd for helsesjekk. Standardverdien er `3s`.
+
+### Innebygde felt [#inline-fields]
+
+#### outbounds
+
+Liste over innebygde [Utgående](/configuration/outbound/)-definisjoner.
+
+#### endpoints
+
+Liste over innebygde [Endepunkt](/configuration/endpoint/)-definisjoner.
+
+### Lokale eller eksterne felt [#local-or-remote-fields]
+
+#### override_anytls
+
+Overstyrer AnyTLS-felt på utgående oppføringer i leverandøren, se [Overstyring av AnyTLS-felt](/configuration/provider/override_anytls/) for detaljer.
+
+#### override_dialer
+
+Overstyrer Dial-felt på utgående oppføringer og støttede klientendepunkter i leverandøren, se [Overstyring av Dial-felt](/configuration/provider/override_dialer/) for detaljer.
+
+#### override_endpoint
+
+Overstyrer endepunktfelt på støttede klientendepunkter i leverandøren, se [Overstyring av endepunktfelt](/configuration/provider/override_endpoint/) for detaljer.
+
+#### override_tls
+
+Overstyrer TLS-felt på utgående oppføringer i leverandøren (gjelder ikke endepunkter), se [Overstyring av TLS-felt](/configuration/provider/override_tls/) for detaljer.
+
+### Lokale felt [#local-fields]
+
+#### path [#local-path]
+
+**Påkrevd**
+
+<Callout type="info">
+
+Lastes automatisk inn på nytt hvis filen endres siden sing-box 1.10.0 (unntatt tilstandsfulle `netbird`/`tailscale`-endepunkter som deler samme `state_directory`, som krever omstart).
+
+</Callout>
+
+Lokal filbane.
+
+### Eksterne felt [#remote-fields]
+
+#### url
+
+**Påkrevd**
+
+URL til leverandøren.
+
+#### path [#remote-path]
+
+Filbane som brukes til å lagre den nedlastede leverandøren. Hurtigbufferfiler skrives atomisk (opprinnelige rettigheter `0600`).
+
+Metadata for hurtigbufferen lagres i `cache.db`.
+
+Er i konflikt med `initial_path`.
+
+#### initial_path
+
+Filbane til startinnholdet for leverandøren.
+
+Den lastes bare inn når hurtigbufring av leverandører i `cache.db` er aktivert og det ikke finnes noen hurtigbufret leverandør tilgjengelig. Den brukes ikke som varig hurtigbufferbane.
+
+Er i konflikt med `path`.
+
+#### exclude
+
+Ekskluderende regulært uttrykk for å filtrere noder.
+
+#### include
+
+Inkluderende regulært uttrykk for å filtrere noder.
+
+#### user_agent
+
+User-Agent som brukes til å laste ned leverandøren.
+
+Kan ikke kombineres med en ikke-tom `http_client` på denne leverandøren. Konfigurer `User-Agent` via `http_client.headers` i stedet.
+En `User-Agent`-header konfigurert på standard HTTP-klient har også prioritet over dette feltet.
+
+#### http_client
+
+<Callout type="info" title="Siden sing-box 1.14.0" />
+
+HTTP-klient for nedlasting av leverandøren.
+
+Se [HTTP-klientfelt](/configuration/shared/http-client/) for detaljer.
+
+Hvis feltet er tomt, brukes standard HTTP-klient: klienten som er valgt av
+[`route.default_http_client`](/configuration/route/#default_http_client), eller den første `http_clients`-oppføringen på toppnivå hvis ingen standardtagg er angitt.
+
+Dette feltet kan ikke kombineres med `download_detour`.
+
+<Callout type="error" title="Implisitt standard avviklet i sing-box 1.14.0">
+
+Hvis verken en klient eller den eldre nedlastings-detouren er konfigurert, faller nedlastinger tilbake på den implisitte HTTP-klienten som bruker standard utgående.
+Denne tilbakefallsmetoden er avviklet i sing-box 1.14.0 og fjernes i sing-box 1.16.0. Definer `http_clients` eller konfigurer dette feltet eksplisitt.
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="Avviklet i sing-box 1.14.0">
+
+`download_detour` er avviklet i sing-box 1.14.0 og fjernes i sing-box 1.16.0, bruk `http_client` i stedet.
+
+</Callout>
+
+Tagg (eller et statisk [Taggalternativer](/configuration/shared/tag-options/)-objekt) for den utgående oppføringen som brukes til å laste ned fra leverandøren.
+
+#### update_interval
+
+Oppdateringsintervall. Minimumsverdien er `1h`, og standardverdien er `24h`.

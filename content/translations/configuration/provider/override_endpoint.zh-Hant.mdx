@@ -1,0 +1,25 @@
+---
+title: 端點欄位覆寫
+---
+
+### 結構
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### 欄位
+
+#### on_demand
+
+覆寫訂閱提供者中受支援客戶端端點的 `on_demand` 欄位：`wireguard`、`tailscale`、`netbird`、`masque-client`、`openvpn-client`、`openconnect`、`ikev2-client` 及 `sstp-client`。
+
+| 設定 | 實際生效值 |
+| --- | --- |
+| 省略或 `{}` | 保留訂閱原本的 `on_demand` 值 |
+| `true` | 強制將 `on_demand` 設為 `true` |
+| `false` | 強制將 `on_demand` 設為 `false` |
+
+伺服器端點不受影響。

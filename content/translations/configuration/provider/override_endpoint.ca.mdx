@@ -1,0 +1,25 @@
+---
+title: Sobreescriptura de camps de punt final
+---
+
+### Estructura [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Camps [#fields]
+
+#### on_demand
+
+Sobreescriu el camp `on_demand` dels punts finals de client compatibles del proveïdor: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` i `sstp-client`.
+
+| Configuració | Valor efectiu |
+| --- | --- |
+| Omès o `{}` | Conserva el valor `on_demand` de la subscripció |
+| `true` | Força `on_demand` a `true` |
+| `false` | Força `on_demand` a `false` |
+
+Els punts finals de servidor no es veuen afectats.

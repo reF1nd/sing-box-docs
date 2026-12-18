@@ -1,0 +1,25 @@
+---
+title: Surcharge des champs de point de terminaison
+---
+
+### Structure
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Champs [#fields]
+
+#### on_demand
+
+Surcharge le champ `on_demand` sur les points de terminaison clients pris en charge dans le fournisseur : `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` et `sstp-client`.
+
+| Configuration | Valeur effective |
+| --- | --- |
+| Omis ou `{}` | Conserve la valeur `on_demand` de l’abonnement |
+| `true` | Force `on_demand` à `true` |
+| `false` | Force `on_demand` à `false` |
+
+Les points de terminaison serveur ne sont pas affectés.

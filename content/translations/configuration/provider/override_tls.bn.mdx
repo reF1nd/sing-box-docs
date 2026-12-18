@@ -1,0 +1,81 @@
+---
+title: TLS ফিল্ড ওভাররাইড
+---
+
+প্রোভাইডারের ভেতরে থাকা সমর্থিত আউটবাউন্ডগুলোর জন্য আউটবাউন্ড TLS ফিল্ড ওভাররাইড করে (এন্ডপয়েন্টগুলোতে প্রযোজ্য নয়)।
+
+### কাঠামো [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### ফিল্ড [#fields]
+
+প্রতিটি ফিল্ডের বিস্তারিত বিবরণের জন্য [TLS ফিল্ড](/configuration/shared/tls/#outbound) দেখুন।
+
+#### enabled
+
+প্রোভাইডারের আউটবাউন্ডগুলোতে TLS সক্রিয় থাকবে কি না তা নিয়ন্ত্রণ করে।
+
+* বাদ দেওয়া হয়েছে: শুধুমাত্র যেসব আউটবাউন্ডে ইতিমধ্যেই TLS কনফিগারেশন আছে, সেগুলোতে ওভাররাইড প্রয়োগ করে।
+* `true`: TLS সক্রিয় করে এবং যেসব আউটবাউন্ডে TLS কনফিগারেশন নেই, সেগুলোতে একটি তৈরি করে।
+* `false`: TLS নিষ্ক্রিয় করে এবং আউটবাউন্ডের TLS অপশনগুলো মুছে ফেলে।
+
+#### fragment
+
+TLS ফ্র্যাগমেন্টেশন মোড ওভাররাইড করে।
+
+| কনফিগারেশন | কার্যকর আচরণ |
+| --- | --- |
+| বাদ দেওয়া হয়েছে | সাবস্ক্রিপশনের মূল `fragment` মান সংরক্ষণ করে |
+| `""` | স্পষ্টভাবে ফ্র্যাগমেন্টেশন নিষ্ক্রিয় করে |
+| `"segment"` | TCP সেগমেন্টেশন |
+| `"disorder"` | ক্রমবিহীন (out-of-order) সেগমেন্টসহ TCP সেগমেন্টেশন |
+| `"record"` | TLS রেকর্ড ফ্র্যাগমেন্টেশন |
+| `true` (পুরোনো) | `"segment"`-এর জন্য অপ্রচলিত সামঞ্জস্য উপনাম (alias) |
+| `false` (পুরোনো) | `""`-এর সামঞ্জস্য উপনাম (স্পষ্টভাবে ফ্র্যাগমেন্টেশন নিষ্ক্রিয় করে) |
+| `record_fragment: true` (পুরোনো) | `"record"`-এর জন্য অপ্রচলিত সামঞ্জস্য উপনাম |
+
+`fragment_fallback_delay` শুধুমাত্র `"segment"`-এর ক্ষেত্রে প্রযোজ্য। অ-খালি `fragment`-এর সাথে `record_fragment: true` একত্রে ব্যবহার করা যাবে না।
+
+#### certificate_server_name / certificate_pin_sha256
+
+`certificate_pin_sha256` সেট করলে আউটবাউন্ডে বিদ্যমান যেকোনো `certificate_public_key_sha256` মুছে ফেলা হয় যদি না `certificate_public_key_sha256`-ও স্পষ্টভাবে নির্দিষ্ট করা হয়, এবং এর বিপরীতটিও সত্য। চূড়ান্ত একীভূত (merged) TLS কনফিগারেশনে, `certificate_pin_sha256` ফিল্ডটি `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path`, এবং সক্রিয় `reality`-এর সাথে পরস্পর-বর্জনশীল থাকে; পরস্পরবিরোধী অ-খালি অপশনগুলো একসাথে নির্দিষ্ট করলে যাচাইকরণ (validation) ব্যর্থ হয়।

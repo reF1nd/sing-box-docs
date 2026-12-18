@@ -1,0 +1,21 @@
+---
+title: Preverjanje kontrolne vsote/razbremenitve eBPF
+---
+
+Zajem na strani pošiljatelja lahko prikaže nedokončano kontrolno vsoto, preden
+omrežna kartica zaključi strojno razbremenitev. Preden to pripišete eBPF,
+preverite sprejeto vsebino in oddaljeni zajem.
+
+Za ponovljivo poročilo zabeležite vmesnik, MTU, jedro, gonilnik in vdelano
+programsko opremo omrežne kartice, dohodno podatkovno ravnino ter ali težava
+prizadene lokalni ali skupni promet. Primerjajte obvozni tok s prestreženim
+tokom in shranite diagnostiko pred preskusom in po njem.
+
+Postopek preskušanja fizične omrežne kartice in možnosti orodja se vzdržujejo v
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md).
+Gre za razvijalski preskus, ki spreminja nastavitve razbremenitve omrežne
+kartice. Same navidezne povezave ne morejo preveriti delovanja fizične vdelane
+programske opreme.
+
+Za splošno zbiranje poročil glejte
+[Odpravljanje težav](/manual/misc/ebpf-troubleshooting/).

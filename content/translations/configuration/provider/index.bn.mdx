@@ -1,0 +1,258 @@
+---
+title: প্রোভাইডার
+---
+
+<Callout type="info" title="sing-box 1.14.0-এ পরিবর্তন">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### কাঠামো [#structure]
+
+সাবস্ক্রিপশন প্রোভাইডারগুলোর তালিকা।
+
+<Tabs items={["ইনলাইন", "লোকাল ফাইল", "রিমোট ফাইল"]}>
+<Tab value="ইনলাইন">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="লোকাল ফাইল">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="রিমোট ফাইল">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // অথবা {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // অপ্রচলিত
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### ফিল্ড [#fields]
+
+#### type
+
+**বাধ্যতামূলক**
+
+প্রোভাইডারের ধরন। `inline`, `local`, অথবা `remote`।
+
+#### tag
+
+**বাধ্যতামূলক**
+
+প্রোভাইডারের ট্যাগ।
+
+`provider` থেকে আসা `node_name` নোডটি `provider/node_name` হিসেবে ট্যাগ করা হবে।
+
+<Callout type="info">
+
+ডায়নামিক প্রোভাইডারগুলো (`local` এবং `remote`) সার্ভার এন্ডপয়েন্টগুলোতে (যেমন IKEv2 Server এবং SSTP Server) ইনলাইন `certificate_provider` কনফিগারেশন প্রত্যাখ্যান করে; এর পরিবর্তে ট্যাগের মাধ্যমে একটি শেয়ার্ড টপ-লেভেল `certificate_providers` এন্ট্রি রেফারেন্স করুন। প্যারামিটারাইজড আউটবাউন্ড রেফারেন্সগুলো ([ট্যাগ অপশন](/configuration/shared/tag-options/)) স্ট্যাটিক, ইনলাইন, অথবা পূর্বে নিবন্ধিত এন্ডপয়েন্ট রেফারেন্স করতে পারে, তবে ডায়নামিক প্রোভাইডার নোডের বিপরীতে তাৎক্ষণিকভাবে (ad-hoc) তৈরি করা যায় না। স্টেটফুল এন্ডপয়েন্টগুলির (`netbird` এবং `tailscale`) জন্য, একই ট্যাগ এবং `state_directory` (ডিফল্ট ডিরেক্টরি সহ) বজায় রেখে কোনো নোডের কার্যকর কনফিগারেশন পরিবর্তন করলে তা সরাসরি হট-রিলোড করা যায় না: আপডেটটি রিস্টার্ট-প্রয়োজনীয় ত্রুটি ফেরত দেয় এবং sing-box রিস্টার্ট না হওয়া পর্যন্ত চলমান ইনস্ট্যান্সটিকে সক্রিয় রাখে।
+
+</Callout>
+
+### সাধারণ ফিল্ড [#common-fields]
+
+#### health_check
+
+হেলথ চেক কনফিগারেশন।
+
+##### health_check.enabled
+
+হেলথ চেক সক্রিয় করা হয়েছে কি না।
+
+##### health_check.url
+
+হেলথ চেক URL।
+
+##### health_check.interval
+
+হেলথ চেকের ব্যবধান। ন্যূনতম মান `1m`, ডিফল্ট মান `10m`।
+
+##### health_check.timeout
+
+হেলথ চেকের টাইমআউট। ডিফল্ট মান `3s`।
+
+### ইনলাইন ফিল্ড [#inline-fields]
+
+#### outbounds
+
+ইনলাইন [আউটবাউন্ড](/configuration/outbound/) সংজ্ঞাগুলোর তালিকা।
+
+#### endpoints
+
+ইনলাইন [এন্ডপয়েন্ট](/configuration/endpoint/) সংজ্ঞাগুলোর তালিকা।
+
+### লোকাল বা রিমোট ফিল্ড [#local-or-remote-fields]
+
+#### override_anytls
+
+প্রোভাইডারে থাকা আউটবাউন্ডগুলোর AnyTLS ফিল্ড ওভাররাইড করে; বিস্তারিত জানতে [AnyTLS ফিল্ড ওভাররাইড](/configuration/provider/override_anytls/) দেখুন।
+
+#### override_dialer
+
+প্রোভাইডারে থাকা আউটবাউন্ড এবং সমর্থিত ক্লায়েন্ট এন্ডপয়েন্টগুলোর ডায়াল ফিল্ড ওভাররাইড করে; বিস্তারিত জানতে [ডায়াল ফিল্ড ওভাররাইড](/configuration/provider/override_dialer/) দেখুন।
+
+#### override_endpoint
+
+প্রোভাইডারে থাকা সমর্থিত ক্লায়েন্ট এন্ডপয়েন্টগুলোর এন্ডপয়েন্ট ফিল্ড ওভাররাইড করে; বিস্তারিত জানতে [এন্ডপয়েন্ট ফিল্ড ওভাররাইড](/configuration/provider/override_endpoint/) দেখুন।
+
+#### override_tls
+
+প্রোভাইডারে থাকা আউটবাউন্ডগুলোর TLS ফিল্ড ওভাররাইড করে (এন্ডপয়েন্টগুলোতে প্রযোজ্য নয়); বিস্তারিত জানতে [TLS ফিল্ড ওভাররাইড](/configuration/provider/override_tls/) দেখুন।
+
+### লোকাল ফিল্ড [#local-fields]
+
+#### path [#local-path]
+
+**বাধ্যতামূলক**
+
+<Callout type="info">
+
+sing-box 1.10.0 থেকে ফাইলটি পরিবর্তিত হলে স্বয়ংক্রিয়ভাবে পুনরায় লোড হবে (একই `state_directory` শেয়ার করা স্টেটফুল `netbird`/`tailscale` এন্ডপয়েন্ট বাদে, যেগুলির জন্য রিস্টার্ট প্রয়োজন)।
+
+</Callout>
+
+লোকাল ফাইলের পাথ।
+
+### রিমোট ফিল্ড [#remote-fields]
+
+#### url
+
+**বাধ্যতামূলক**
+
+প্রোভাইডারের URL।
+
+#### path [#remote-path]
+
+ডাউনলোড করা প্রোভাইডার সংরক্ষণের জন্য ব্যবহৃত পাথ। ক্যাশ ফাইলগুলো অ্যাটমিকভাবে লেখা হয় (প্রাথমিক অনুমতি `0600`)।
+
+ক্যাশ মেটাডেটা `cache.db`-তে সংরক্ষিত থাকে।
+
+`initial_path`-এর সাথে দ্বন্দ্ব সৃষ্টি করে।
+
+#### initial_path
+
+প্রাথমিক প্রোভাইডার কনটেন্টের পাথ।
+
+এটি শুধুমাত্র তখনই লোড করা হয় যখন `cache.db`-তে প্রোভাইডার ক্যাশিং সক্রিয় থাকে এবং কোনো ক্যাশ করা প্রোভাইডার উপলব্ধ না থাকে। এটি স্থায়ী ক্যাশ পাথ হিসেবে ব্যবহৃত হয় না।
+
+`path`-এর সাথে দ্বন্দ্ব সৃষ্টি করে।
+
+#### exclude
+
+নোড ফিল্টার করার জন্য বাদ দেওয়ার (exclude) রেগুলার এক্সপ্রেশন।
+
+#### include
+
+নোড ফিল্টার করার জন্য অন্তর্ভুক্ত করার (include) রেগুলার এক্সপ্রেশন।
+
+#### user_agent
+
+প্রোভাইডার ডাউনলোড করতে ব্যবহৃত User-Agent।
+
+এই প্রোভাইডারে একটি অ-খালি `http_client`-এর সাথে এটি একত্রে ব্যবহার করা যাবে না। এর পরিবর্তে `http_client.headers`-এর মাধ্যমে `User-Agent` কনফিগার করুন।
+ডিফল্ট HTTP ক্লায়েন্টে কনফিগার করা একটি `User-Agent` হেডারও এই ফিল্ডের ওপর অগ্রাধিকার পায়।
+
+#### http_client
+
+<Callout type="info" title="sing-box 1.14.0 থেকে" />
+
+প্রোভাইডার ডাউনলোড করার জন্য HTTP ক্লায়েন্ট।
+
+বিস্তারিত জানতে [HTTP ক্লায়েন্ট ফিল্ড](/configuration/shared/http-client/) দেখুন।
+
+খালি থাকলে ডিফল্ট HTTP ক্লায়েন্ট ব্যবহৃত হয়:
+[`route.default_http_client`](/configuration/route/#default_http_client) দ্বারা নির্বাচিত ক্লায়েন্ট, অথবা কোনো ডিফল্ট ট্যাগ নির্দিষ্ট না থাকলে প্রথম টপ-লেভেল `http_clients` এন্ট্রি।
+
+এই ফিল্ডটি `download_detour`-এর সাথে একত্রে ব্যবহার করা যাবে না।
+
+<Callout type="error" title="sing-box 1.14.0-এ অন্তর্নিহিত ডিফল্ট অপ্রচলিত">
+
+যদি কোনো ক্লায়েন্ট বা পুরোনো ডাউনলোড detour কনফিগার করা না থাকে, তবে ডাউনলোডগুলো ডিফল্ট আউটবাউন্ড ব্যবহার করে অন্তর্নিহিত HTTP ক্লায়েন্টে ফলব্যাক করে।
+এই ফলব্যাকটি sing-box 1.14.0-এ অপ্রচলিত এবং sing-box 1.16.0-এ সরিয়ে ফেলা হবে। `http_clients` সংজ্ঞায়িত করুন অথবা এই ফিল্ডটি স্পষ্টভাবে কনফিগার করুন।
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="sing-box 1.14.0-এ অপ্রচলিত">
+
+`download_detour` sing-box 1.14.0-এ অপ্রচলিত এবং sing-box 1.16.0-এ সরিয়ে ফেলা হবে; এর পরিবর্তে `http_client` ব্যবহার করুন।
+
+</Callout>
+
+প্রোভাইডার থেকে ডাউনলোড করতে ব্যবহৃত আউটবাউন্ডের ট্যাগ (অথবা স্ট্যাটিক [ট্যাগ অপশন](/configuration/shared/tag-options/) অবজেক্ট)।
+
+#### update_interval
+
+আপডেটের ব্যবধান। ন্যূনতম মান `1h`, ডিফল্ট মান `24h`।

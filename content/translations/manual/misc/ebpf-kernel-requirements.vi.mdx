@@ -1,0 +1,79 @@
+---
+title: Yêu cầu kernel cho eBPF
+---
+
+[Đầu vào eBPF](/configuration/inbound/ebpf/) yêu cầu Linux hoặc Android đã root và bản dựng có `with_ebpf`. Chỉ riêng phiên bản kernel không đủ để khẳng định khả năng hỗ trợ: các bản backport của nhà sản xuất, cấu hình kernel, quyền hạn và chính sách bảo mật đều có ảnh hưởng.
+
+## Mặt phẳng dữ liệu [#data-planes]
+
+| Yêu cầu | `cgroup` cục bộ | `packet_rewrite` shared | `socket_assign`, cả hai phạm vi |
+| --- | --- | --- | --- |
+| Lệnh gọi hệ thống BPF và các chương trình/map bắt buộc | Bắt buộc | Bắt buộc | Bắt buộc |
+| cgroup v2 và `CONFIG_CGROUP_BPF` | Bắt buộc | Không bắt buộc | Tùy chọn cho tự bỏ qua/theo dõi tiến trình |
+| Hỗ trợ bộ phân loại và gắn hook TC | Không bắt buộc | Bắt buộc | Bắt buộc |
+| Liên kết ngoài | Không gắn giao diện | Ethernet | Ethernet hoặc các liên kết raw-IP, PPP và đường hầm được hỗ trợ |
+| `CONFIG_NET_NS` và quyền không gian tên | Không bắt buộc | Không bắt buộc | Bắt buộc |
+| Chuyển tiếp netkit hoặc veth | Không bắt buộc | Không bắt buộc | Bắt buộc |
+| Các helper gán socket | Không bắt buộc | Không bắt buộc | Bắt buộc |
+
+Lựa chọn cục bộ và shared độc lập với nhau. Khớp địa chỉ MAC nguồn luôn yêu cầu đóng khung Ethernet. Loopback và các kiểu đóng khung không nhận dạng được không được hỗ trợ làm đầu vào TC.
+
+Các hook recvmsg UDP của cgroup đã được đưa vào mainline ở Linux 5.2; kernel ổn định 4.19.325 được kiểm thử có chứa các bản backport. Socket assignment cần `bpf_sk_assign`, được giới thiệu trong mainline 5.7. Đây là các ranh giới tính năng ở thượng nguồn, không phải cam kết phiên bản tối thiểu áp dụng cho mọi trường hợp.
+
+Netkit là tùy chọn, khả dụng ở thượng nguồn từ 6.7 với `CONFIG_NETKIT`. Thiết lập netkit bị từ chối sẽ quay về veth. TCX là tùy chọn ở mọi mức ưu tiên TC và quay về clsact. Cả hai đều không làm tăng yêu cầu tương thích của đường dẫn dự phòng. Việc một liên kết netkit được chọn tự thân không chứng minh hiệu năng đã cải thiện.
+
+Khi `socket_assign` shared sử dụng veth, sing-box có thể sử dụng `bpf_redirect_peer` cho lưu lượng Ethernet không gắn thẻ VLAN. Helper này khả dụng trong Linux thượng nguồn từ 5.10. Nếu kernel thiếu hỗ trợ, việc nạp đối tượng thất bại hoặc phép thăm dò chuyển tiếp gói tin raw socket thất bại, sing-box sẽ tự động quay về `bpf_redirect`; các khung gắn thẻ VLAN tiếp tục sử dụng đường dẫn thông thường.
+
+## Linux tiêu chuẩn và OpenWrt [#standard-linux-and-openwrt]
+
+Chạy sing-box với quyền root. Các thiết lập chỉ cấp capability phải cho phép tạo BPF, quản trị mạng và tất cả các thao tác gắn hook đã chọn. Việc tạo và truy cập không gian tên cần `CAP_SYS_ADMIN` ngay cả trên các kernel mới hơn; kiểm tra chương trình khi khởi động và sắp xếp TCX cũng có thể cần quyền này. Các kernel cũ hơn có thể yêu cầu quyền tăng giới hạn memlock. Chính sách LSM hoặc lockdown vẫn có thể từ chối các thao tác.
+
+Bật `CONFIG_BPF`, `CONFIG_BPF_SYSCALL` và các tính năng của đường dẫn đã chọn. Đối với TC, giữ lại `CONFIG_NET_CLS_BPF`, `CONFIG_NET_SCH_INGRESS` và `CONFIG_NET_CLS_ACT` cho đường dẫn dự phòng clsact. Socket assignment cũng cần `CONFIG_NET_NS` và liên kết `CONFIG_NETKIT` hoặc `CONFIG_VETH` khả dụng. Bật các tính năng IPv6 khi yêu cầu chặn bắt IPv6. `CONFIG_BPF_JIT` được khuyến nghị mạnh mẽ.
+
+Gắn kết cgroup2 cho chặn bắt cgroup cục bộ. bpffs chỉ cần cho tích hợp dựa trên pin, không phải cho mọi triển khai. Các sysctl tuyến và giao diện bắt buộc phải có quyền ghi.
+
+Trên OpenWrt, cài đặt các mô-đun được biên dịch đúng cho kernel đích và kiến trúc đang chạy. Tên gói phổ biến bao gồm `kmod-bpf`, `kmod-sched-core` và `kmod-veth`, nhưng tên và các bộ phân loại đi kèm thay đổi theo phiên bản. Hãy xác minh các tính năng kernel thực tế thay vì cài một gói máy chủ không liên quan.
+
+Các bản dựng và vận hành thông thường không cần Android NDK, clang, cgo, libbpf, `bpftool`, `tc` hoặc `ip`. Các lệnh kiểm tra hệ thống trong hướng dẫn khắc phục sự cố chỉ là công cụ chẩn đoán tùy chọn.
+
+## Android đã root [#root-android]
+
+Kiểm thử bằng môi trường root thực tế và miền SELinux của dịch vụ. Quyền root trong shell tương tác không chứng minh được rằng một dịch vụ được quản lý có thể nạp BPF, gắn hook hoặc thay đổi cấu hình mạng.
+
+Cgroup cục bộ cần quyền truy cập vào cây con cgroup v2 đã chọn. Các chương trình netd của nhà sản xuất có thể chiếm dụng hook; runtime giữ nguyên các chương trình tính toán lưu lượng và chính sách, đồng thời từ chối thay thế không an toàn. Một hook release/tiến trình tùy chọn bị từ chối có thể sử dụng cơ chế dự phòng mà không khiến đường dẫn chính mất hỗ trợ.
+
+Socket assignment còn yêu cầu quyền tạo/vào lại không gian tên, netkit hoặc veth, TC, socket trong suốt, tuyến đường và sysctl. Không gian tên được sử dụng cho cả TCP và UDP. Lỗi sẽ không âm thầm chuyển sang dùng trình lắng nghe trên máy chủ. Riêng cgroup cục bộ không cần TC hay không gian tên chuyển tiếp này.
+
+Ghi lại model thiết bị, build fingerprint, phiên bản kernel đầy đủ, các lần từ chối SELinux và đường dẫn thời gian chạy thực tế. Các lần chuyển đổi Wi-Fi/di động/điểm phát sóng và các liên kết raw-IP của nhà sản xuất cần được kiểm thử trên thiết bị thực.
+
+## An toàn LPM trie [#lpm-trie-safety]
+
+Linux 6.6.0 đến 6.6.46 chứa lỗi bố cục khóa LPM trie có thể gây sự cố trên các bản dựng UBSAN/fortify bị ảnh hưởng khi cập nhật. Bản sửa lỗi được đưa vào 6.6.47 và có thể đã được backport.
+
+Trước khi ghi chính sách, sing-ebpf yêu cầu bằng chứng xác thực về bố cục BTF `bpf_lpm_trie_key_u8` đã được sửa lỗi trong dải phiên bản đó. Nếu không có, quá trình khởi động hoặc cập nhật chính sách sẽ bị từ chối trước khi thực hiện thao tác ghi không an toàn. Không có tùy chọn ghi đè không an toàn nào.
+
+Kiểm tra này áp dụng khi chính sách yêu cầu ghi LPM, bao gồm chọn lọc UID/nguồn, chính sách tiền tố riêng tư/đích, tiền tố bắt buộc, hoặc các bộ quy tắc bỏ qua eBPF đã cấu hình có thể phát hành CIDR sau đó. Chỉ riêng các map rỗng không yêu cầu ghi. Một dải FakeIP có thể bị lược bỏ khỏi chính sách bắt buộc khi dư thừa; việc bật bỏ qua có độ ưu tiên thấp hơn hoặc trình phản hồi ICMP có thể khiến nó trở nên cần thiết. Các bộ quy tắc định tuyến thông thường không phải là bộ quy tắc bỏ qua eBPF.
+
+Lệnh status độc lập không phân tích cấu hình đầu vào và không thể chứng nhận chính sách LPM của nó. Quá trình khởi động thực tế sẽ xác thực chính sách đã cấu hình.
+
+## Thăm dò và triển khai [#probe-and-deploy]
+
+Chạy phép thăm dò cho đường dẫn dự kiến với cùng quyền hạn như dịch vụ:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+sing-box tools ebpf status --local-data-plane socket_assign --shared-data-plane socket_assign --interface br-lan --json
+```
+
+Một cờ mặt phẳng dữ liệu tường minh sẽ tắt phạm vi không được chỉ định. Khi không có cờ nào được truyền, `--mode local|shared|all` chọn các cơ chế mặc định; chế độ mặc định là `all`. Thêm `--ipv6=false` khi thích hợp.
+
+`--cgroup-path` kiểm tra một cgroup đã chọn; mặc định thăm dò của nó là cgroup của tiến trình hiện tại, trong khi phạm vi chặn bắt mặc định của đầu vào là gốc hiển thị. `--local-interface` kiểm tra một giao diện TC cục bộ. `--process-tracking` và `--fakeip-icmp` đưa thêm các kiểm tra tùy chọn tương ứng.
+
+Lệnh này nạp và đóng các đối tượng nhưng không gắn chương trình, tạo liên kết chuyển tiếp, cấu hình tuyến hay thay đổi sysctl. Kết quả bắt buộc là `FAIL` hoặc `UNKNOWN` sẽ khiến lệnh thoát với mã khác 0. Quá trình kiểm tra trước thành công vẫn cần một lần khởi động thực tế, kiểm thử lưu lượng TCP/UDP và tắt dịch vụ an toàn.
+
+Đối với vận hành shared, hãy cấu hình riêng chuyển tiếp hệ điều hành, tường lửa, NAT và địa chỉ máy khách. Các giao diện trở thành thượng nguồn mặc định sẽ bị loại trừ trừ khi `shared.allow_default_upstream_interface` được bật. Nhiều runtime có thể dùng chung một giao diện, tùy thuộc vào các ràng buộc về quyền sở hữu và hook; sing-box vẫn chỉ cho phép một đầu vào eBPF cục bộ trên mỗi tiến trình.
+
+Các hook dựa trên gói tin cho đi qua các phân mảnh IPv4 bên ngoài và các phân mảnh IPv6 không nguyên tử; các phân mảnh IPv6 nguyên tử được xử lý. `udp_fragment` liên quan đến các phản hồi được tạo ra, không phải chặn bắt phân mảnh đầu vào.
+
+Để biết chi tiết triển khai và ma trận kiểm thử tương thích hiện tại, xem [Yêu cầu nền tảng sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/platforms.md). Để biết cách thu thập thông tin lỗi, xem [Khắc phục sự cố](/manual/misc/ebpf-troubleshooting/).

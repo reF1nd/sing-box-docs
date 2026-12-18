@@ -1,0 +1,50 @@
+---
+title: Prepísanie polí vytáčania
+---
+
+### Štruktúra [#structure]
+
+<Callout type="info">
+
+Nižšie uvedený úryvok slúži iba ako prehľad všetkých podporovaných polí prepísania, nie ako jedna spoločná konfigurácia. Napríklad nastavenie `detour` spôsobí ignorovanie ostatných polí vytáčania soketu (okrem `udp_gso` pre quic-go) a `network_strategy` koliduje s `bind_interface`, `inet4_bind_address` a `inet6_bind_address`. Pre koncové body `tailscale` a `netbird` sa `override_dialer` vzťahuje na vytáčač riadiacej roviny najvyššej úrovne namiesto vnorených vytáčačov (`derp_dialer`/`relay_dialer` a `wireguard_dialer`, kde sa `wireguard_dialer.udp_gso` konfiguruje nezávisle a vnorené odkazy `detour` prechádzajú samostatným prepisovaním značiek a overením závislostí).
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // alebo {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // Zastarané
+
+  "domain_strategy": ""
+}
+```
+
+### Polia [#fields]
+
+Vzťahuje sa na odchádzajúce spojenia a podporované klientske koncové body (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` a `sstp-client`) v rámci poskytovateľa.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` pozrite [Polia vytáčania](/configuration/shared/dial/).
+
+`inet4_bind_address` a `inet6_bind_address` prijímajú jednu IP adresu aj CIDR prefix.
+
+Ak uzol už definuje `detour` odkazujúci na iný uzol v tom istom poskytovateľovi (ako obyčajný tag), tento vnútorný odkaz sa prepíše s prefixom `provider/` a zachová sa namiesto prepísania hodnotou `override_dialer.detour`. Parametrizované odkazy `detour` ([Voľby tagu](/configuration/shared/tag-options/)) smerujúce na statické alebo vopred zaregistrované koncové body sa zachovajú bez prepisovania prefixu. Pri koncových bodoch `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` a `sstp-client` sa zachová aj explicitný externý `detour` na koncovom bode.

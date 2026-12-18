@@ -1,0 +1,81 @@
+---
+title: TLS ഫീൽഡുകളുടെ ഓവർറൈഡ്
+---
+
+ഒരു പ്രൊവൈഡറിനുള്ളിലെ പിന്തുണയ്ക്കുന്ന ഔട്ട്‌ബൗണ്ടുകളുടെ TLS ഫീൽഡുകൾ ഓവർറൈഡ് ചെയ്യുന്നു (എൻഡ്‌പോയിന്റുകൾക്ക് ബാധകമല്ല).
+
+### ഘടന [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### ഫീൽഡുകൾ [#fields]
+
+ഓരോ ഫീൽഡിന്റെയും വിശദമായ വിവരണങ്ങൾക്ക് [TLS ഫീൽഡുകൾ](/configuration/shared/tls/#outbound) കാണുക.
+
+#### enabled
+
+പ്രൊവൈഡർ ഔട്ട്‌ബൗണ്ടുകളിൽ TLS പ്രവർത്തനക്ഷമമാണോ എന്ന് നിയന്ത്രിക്കുന്നു.
+
+* ഒഴിവാക്കിയത്: ഇതിനകം TLS കോൺഫിഗറേഷൻ ഉള്ള ഔട്ട്‌ബൗണ്ടുകളിൽ മാത്രം ഓവർറൈഡുകൾ ബാധകമാക്കുന്നു.
+* `true`: TLS പ്രവർത്തനക്ഷമമാക്കുകയും TLS കോൺഫിഗറേഷൻ ഇല്ലാത്ത ഔട്ട്‌ബൗണ്ടുകളിൽ ഒരെണ്ണം സൃഷ്ടിക്കുകയും ചെയ്യുന്നു.
+* `false`: TLS പ്രവർത്തനരഹിതമാക്കുകയും ഔട്ട്‌ബൗണ്ടിന്റെ TLS ഓപ്ഷനുകൾ മായ്ക്കുകയും ചെയ്യുന്നു.
+
+#### fragment
+
+TLS ഫ്രാഗ്‌മെന്റേഷൻ മോഡ് ഓവർറൈഡ് ചെയ്യുന്നു.
+
+| കോൺഫിഗറേഷൻ | പ്രാബല്യത്തിലുള്ള സ്വഭാവം |
+| --- | --- |
+| ഒഴിവാക്കിയത് | സബ്‌സ്‌ക്രിപ്‌ഷനിലെ യഥാർത്ഥ `fragment` മൂല്യം നിലനിർത്തുന്നു |
+| `""` | ഫ്രാഗ്‌മെന്റേഷൻ വ്യക്തമായി പ്രവർത്തനരഹിതമാക്കുന്നു |
+| `"segment"` | TCP സെഗ്‌മെന്റേഷൻ |
+| `"disorder"` | ക്രമരഹിതമായ സെഗ്‌മെന്റുകളോടുകൂടിയ TCP സെഗ്‌മെന്റേഷൻ |
+| `"record"` | TLS റെക്കോർഡ് ഫ്രാഗ്‌മെന്റേഷൻ |
+| `true` (പഴയത്) | `"segment"`-നുള്ള ഒഴിവാക്കിയ അനുയോജ്യതാ അപരനാമം |
+| `false` (പഴയത്) | `""`-നുള്ള അനുയോജ്യതാ അപരനാമം (ഫ്രാഗ്‌മെന്റേഷൻ വ്യക്തമായി പ്രവർത്തനരഹിതമാക്കുന്നു) |
+| `record_fragment: true` (പഴയത്) | `"record"`-നുള്ള ഒഴിവാക്കിയ അനുയോജ്യതാ അപരനാമം |
+
+`fragment_fallback_delay` എന്നത് `"segment"`-ന് മാത്രമേ ബാധകമാകൂ. ശൂന്യമല്ലാത്ത `fragment` എന്നത് `record_fragment: true`-നൊപ്പം സംയോജിപ്പിക്കാനാവില്ല.
+
+#### certificate_server_name / certificate_pin_sha256
+
+`certificate_public_key_sha256` കൂടി വ്യക്തമായി നൽകിയിട്ടില്ലെങ്കിൽ `certificate_pin_sha256` സജ്ജമാക്കുന്നത് ഔട്ട്‌ബൗണ്ടിൽ നിലവിലുള്ള `certificate_public_key_sha256` മായ്ക്കും, തിരിച്ചും അതുപോലെ തന്നെ. ലയിപ്പിച്ച അന്തിമ TLS കോൺഫിഗറേഷനിൽ, `certificate_pin_sha256` എന്നത് `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path`, പ്രവർത്തനക്ഷമമാക്കിയ `reality` എന്നിവയുമായി പരസ്പരം പൊരുത്തപ്പെടാത്തതായി തുടരും; പൊരുത്തപ്പെടാത്തതും ശൂന്യമല്ലാത്തതുമായ ഓപ്ഷനുകൾ ഒരുമിച്ച് നൽകിയാൽ സാധൂകരണം പരാജയപ്പെടും.

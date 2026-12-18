@@ -1,0 +1,275 @@
+---
+title: eBPF trikčių šalinimas
+---
+
+Surinkite žurnalus ir diagnostikos duomenis nuo paleidimo per problemos
+atkartojimą iki tvarkingo išjungimo. Vien paleidimo žurnalas retai paaiškina
+protarpinį paketų praradimą ar išteklių augimą.
+
+## Ataskaitos kontrolinis sąrašas [#report-checklist]
+
+Įtraukite:
+
+1. Visą `sing-box version` išvestį, commit ir build žymas.
+2. eBPF konfigūraciją ir susijusias maršrutizavimo/DNS taisykles, pašalinus prisijungimo duomenis.
+3. Įrenginį, OS ir visą branduolio versiją. Android sistemoje pridėkite build fingerprint
+   ir susijusius SELinux draudimus; OpenWrt sistemoje pridėkite `ubus call system board`.
+4. Derinimo (debug) žurnalus, apimančius paleidimą, pirmąją klaidą, atkartojimą ir išjungimą.
+5. Paveiktą protokolą, vietinę/bendrinamą sritį, šaltinio UID arba klientą, atkartojimo
+   veiksmus ir tai, ar paleidimas iš naujo pakeičia rezultatą.
+6. Galimybių ataskaitą, atitinkančią sukonfigūruotas duomenų plokštumas, ir vykdymo laiko
+   ataskaitą prieš gedimą ir po jo.
+
+Bandymui naudokite tas pačias teises ir paslaugos aplinką:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+```
+
+Kombinuotai konfigūracijai perduokite abi duomenų plokštumų vėliavėles. Kai
+tikslinga, pridėkite `--ipv6=false`. Bandymas įkelia objektus, bet neprijungia
+srauto kablių (hooks) ir netikrina visos įeinančio ryšio politikos; sėkmingas
+išankstinis patikrinimas nėra srauto testas.
+
+Įjungus [sing-box API paslaugą](/configuration/service/api/):
+
+```sh
+sing-box api ebpf --url http://127.0.0.1:9090
+sing-box api ebpf --url http://127.0.0.1:9090 --deep
+```
+
+Jei įjungtas autentifikavimas, naudokite `--secret` arba `BOX_API_SECRET`.
+Naudokite API paslaugos adresą, kuris nebūtinai sutampa su Clash API adresu.
+Gilusis tikrinimas pagal poreikį išvardija turimus branduolio išteklius ir gali
+pakartotinai naudoti rezultatą iki penkių sekundžių. Įprastam būsenos
+stebėjimui nereikia kartoti giliojo tikrinimo.
+
+## Vykdymo laiko būsena [#runtime-status]
+
+| Būsena | Reikšmė | Veiksmas |
+| --- | --- | --- |
+| `normal` | Sukonfigūruoti keliai yra prijungti ir nelaukia joks atkūrimas. | Palyginkite skaitiklius vykdydami valdomą srautą. |
+| `waiting_for_interface` | Sukonfigūruotas TC kelias neturi tinkamos sąsajos. | Patikrinkite sąsajų pavadinimus ir numatytosios sąsajos politiką. |
+| `recovering` | Atkuriamas pakeitimas nepavyko ir suplanuotas pakartotinis bandymas. | Išsaugokite klaidą ir dar vieną ataskaitą po `nextRetryAt`. |
+| `needs_attention` | Saugus suderinimas arba grąžinimas negali tęstis. | Išsaugokite įrodymus ir iš naujo paleiskite įeinantį ryšį. |
+
+`recovery.currentIssue` aprašo neišspręstą problemą. `lastError` gali likti
+po atkūrimo ir nėra esamo gedimo įrodymas. Veikiančiame įeinančiame ryšyje
+trūkstamas vietinis cgroup posistemis nėra sąsajos laukimo būsena.
+
+Paleidžiant sugeneruojamas trumpas Info įvykis. Derinimo įvykiai, tokie kaip
+`tc_runtime` ir `cgroup_runtime`, apima faktinį kelią. Prijungimo pakeitimai
+registruoja ankstesnius ir dabartinius išteklius. Įspėjimai apie trūkstamą
+numatytąją sąsają įvyksta keičiantis būsenoms, o ne kiekvieno pakartotinio
+bandymo metu.
+
+`selections` aprašo prašomus ir faktinius posistemius. Vien sėkmingas
+preliminarus bandymas dar nereiškia naudojimo: patikrinkite `verified`,
+`selected` ir faktinį prijungimą. Atsarginio varianto priežastis paaiškina
+pasirinkimą; tai nebūtinai reiškia, kad pasirinktas atsarginis variantas
+neveikia.
+
+### Žemėlapiai ir skaitikliai [#maps-and-counters]
+
+- Nestebimas map, įskaitant socket saugyklą, nėra sugedęs vien todėl, kad
+  užimtumas nepasiekiamas. Sukonfigūruoti politikos žemėlapiai gali teisėtai
+  būti pilni.
+- Dalinis arba nepavykęs patikrinimas nereiškia nulinio užimtumo ir negali
+  įrodyti atkūrimo. Atrinktos smailės gali praleisti trumpus šuolius.
+- Kaupiamuosius skaitiklius lyginkite tik tarp prieinamų mėginių su nepakitusiu
+  `instanceID` ir šaltinio tapatybe. Trūkstami mėginiai nėra nulis.
+- Branduolio išleidimo įvykių praradimas, naudotojo erdvės eilės perpildymas ir
+  skaitytuvo klaida yra atskiros būsenos. Išsaugokite ataskaitą, o ne
+  grupuokite jų visų kaip map sugadinimo.
+- `recovery.cgroupReclaim`, kai yra, praneša apie atlaisvintų socket
+  nuskaitymo darbą, atgautus socket, praleistus nuskaitymus, klaidas ir
+  dabartinį atlaisvinimo spaudimą. Trūkstama grupė nėra išmatuotas nulis.
+  Paskutinė praleidimo priežastis yra istorinė; spaudimo režimas rodo
+  pagreitintą priežiūrą, nebūtinai paketų praradimą.
+- Didėjantys UDP eilės praradimai rodo eilės spaudimą. Eilės ribojamos
+  baitais: 208 KiB vienam seansui ir 32 MiB vienai eBPF UDP NAT paslaugai, be
+  naudotojo derinimo.
+- `sendBusyDrops` skaičiuoja atsakymus, atmestus dėl socket spaudimo;
+  `sendTooLargeDrops` skaičiuoja per didelius atsakymus; `replyRejectedDrops`
+  (branduolio JSON `reply_rejected_drops`, tekste `reply_rejected`) skaičiuoja
+  atsakymus, atmestus branduolio arba partnerio maršrutizavimo patikrų. Tai
+  skiriasi nuo priėmimo praradimų ir seanso sukūrimo klaidų. Jei jie toliau
+  auga, patikrinkite MTU, socket spaudimą ir grįžtamojo kelio maršrutizavimą.
+- Kai `inbounds[].selections["tc.udp_delivery"].selected` yra `private_sk_lookup`,
+  `sb_tc_udplook` veidrodinis map gali likti tuščias, kol vyksta aktyvus UDP
+  srautas (senesni veidrodiniai įrašai taip pat gali trumpam likti, kol senieji
+  priskyrimai išseks). Norėdami patvirtinti aktyvų srautą, patikrinkite to
+  paties egzemplioriaus UDP priėmimo skaitiklius ir `sb_tc_assign` užimtumą.
+
+API pateikia `schemaVersion`; naudokite atitinkamas serverio ir valdymo skydo
+versijas. API JSON naudoja tokius pavadinimus kaip `counterSamples` ir
+`recovery.currentIssue`. Atskiras bibliotekos JSON turi kitokią laukų
+įvardijimo tvarką. Išsamios kūrėjų sutartys pateikiamos
+[sing-ebpf diagnostikos dokumentacijoje](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/diagnostics.md).
+
+## Paleidimo klaidos [#startup-failures]
+
+Patikrinkite [branduolio reikalavimus](/manual/misc/ebpf-kernel-requirements/)
+ir išsaugokite visą klaidą, įskaitant tikrintuvo (verifier) išvestį.
+
+| Klaida | Patikra |
+| --- | --- |
+| Objekto įkėlimas atmestas | BPF galimybės, tikrintuvas, lockdown ir SELinux/LSM politika |
+| cgroup prijungimas atmestas arba užimtas | Pasirinktas pomedis, esamas kablio savininkas ir paslaugos teisės |
+| TC prijungimas nepavyksta po sėkmingo išankstinio patikrinimo | Tikrasis sąsajos kadravimas, TC būsena, nuosavybė ir netlink klaida |
+| Vardų srities/pristatymo sąranka nepavyksta | Vardų srities teisės, netkit/veth, maršrutai ir įrašomi sysctl |
+| LPM politika atmesta | Visa branduolio versija ir dokumentuotas LPM saugos apribojimas |
+
+Nešalinkite gamintojo politikos/apskaitos programų, kad apeitumėte užimto
+kablio klaidą. Atmestas pasirenkamas išleidimo, klausytojo sparčiojo kelio
+arba procesų sekimo kablys gali teisėtai pasirinkti palaikomą atsarginį
+variantą.
+
+## Sąsajų ir tinklo pakeitimai [#interface-and-network-changes]
+
+Vietinis cgroup seka savo cgroup pomedį. Vietinis socket priskyrimas seka
+numatytąją sąsają. Bendrinamas kelias seka sukonfigūruotas klientų sąsajas,
+iš naujo bandydamas trūkstamas. Bendrinama sąsaja, tapusi numatytąja
+priešsrovine (upstream) sąsaja, išskiriama, nebent įjungta
+`shared.allow_default_upstream_interface`.
+
+Jei įrankiai pasiekiami, prieš įvykį ir po jo užfiksuokite sąsajų ir maršrutų
+būseną:
+
+```sh
+ip -details link show
+ip route show table all
+ip -6 route show table all
+tc -details qdisc show
+tc -statistics -details filter show dev wlan0 ingress
+tc -statistics -details filter show dev wlan0 egress
+```
+
+Pakeiskite `wlan0` į tikrąją sąsają. clsact filtrų išvestis nepilnai aprašo
+TCX prijungimus; taip pat išsaugokite API prijungimų ataskaitą. Kol sing-box
+veikia, nešalinkite vidinių pristatymo sąsajų ar filtrų.
+
+Palyginkite tinklo kartos ir ifindex pakeitimus su pirmuoju įspėjimu.
+Paskutinis vietinis prijungimas gali likti, kol pakaitinė numatytoji sąsaja
+nepasiekiama. Atkūrimas iš naujo nesukuria persiuntimo, NAT, DHCP, prieigos
+taško prefiksų ar maršrutų, kuriuos pašalino Android. Šias operacinės
+sistemos paslaugas sukonfigūruokite atskirai.
+
+## UDP klaidos ir apeinamas srautas [#udp-errors-and-bypassed-traffic]
+
+`lookup TC eBPF UDP assignment: no such file or directory` reiškia, kad
+paieškai nerastas galiojantis priskyrimas. Galimos priežastys yra galiojimo
+pabaiga, paskelbimo klaida arba tinklo kartos pakeitimas. UDP paieška
+paprastai nėra suvartojantis skaitymas. Prieš priskirdami tai map klaidai,
+palyginkite paskelbimo, paieškos ir kartos skaitiklius vykdydami valdomą
+srautą.
+
+Esant `bind ...: address already in use`, patikrinkite nepavykusį socket, jo
+vardų sritį, sukonfigūruotą duomenų plokštumą ir kitus veikiančius
+egzempliorius. Socket priskyrimas naudoja izoliuotus TCP/UDP klausytojus;
+neišvalykite pagrindinio kompiuterio conntrack ir netrinkite nesusijusių
+socket.
+
+Jei srautas apeinamas, patikrinkite tikrąjį prijungimą ir išbandykite
+paskirties adresą, kuris neatitinka UID/šaltinio, prievado ar paskirties
+adreso apėjimo taisyklių. Testuodami perduotą DNS atsižvelkite į DNS režimą ir
+socket savininką. Paketais pagrįsti kabliai pagal sumanymą praleidžia IPv4
+fragmentus ir neatominius IPv6 fragmentus. Įvesties fragmentų elgesys skiriasi
+nuo generuojamų UDP atsakymų fragmentavimo.
+
+Jei įtariamos kontrolinės sumos, pirmenybę teikite gaunamam turiniui (payload)
+ir nuotoliniams paketų fiksavimams: siunčiamosios pusės fiksavimas gali įvykti
+prieš techninės įrangos kontrolinės sumos užbaigimą. Žr.
+[kontrolinės sumos/offload patikrą](/manual/misc/ebpf-checksum-offload-verification/).
+
+## CPU ir atmintis [#cpu-and-memory]
+
+Derinimo galinis taškas gali pateikti Go profilius:
+
+```json
+{
+  "experimental": {
+    "debug": {
+      "listen": "127.0.0.1:6060"
+    }
+  }
+}
+```
+
+```sh
+curl -o cpu.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+curl -o heap.pprof 'http://127.0.0.1:6060/debug/pprof/heap?gc=1'
+curl -o goroutine.txt 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=2'
+go tool pprof -top cpu.pprof
+go tool pprof -top heap.pprof
+```
+
+Go profiliai neapima BPF vykdymo ar branduolio map atminties. Pranešdami apie
+nuolatinį augimą, įtraukite seansų skaičių, eilės naudojimą ir turimų
+žemėlapių diagnostiką.
+
+## Branduolio strigtys [#kernel-crashes]
+
+Po perkrovimo nukopijuokite `/sys/fs/pstore`, kol jo neperrašė kita strigtis.
+Įtraukite esamus `console-ramoops-*`, `dmesg-ramoops-*` ir `pmsg-ramoops-*`
+failus, taip pat branduolio žurnalus ir visą branduolio versiją. Vien staiga
+nutrūkę naudotojo erdvės žurnalai negali nustatyti branduolio gedimo.
+
+## Išjungimas [#shutdown]
+
+Teikite pirmenybę įprastam paslaugos sustabdymui arba `SIGTERM`. `SIGKILL`
+praleidžia naudotojo erdvės valymą; FD valdomos sąsajos gali išnykti, o
+maršrutai, įrenginiai ar sysctl gali likti. Nesitikėkite, kad kitas paleidimas
+automatiškai atkurs visus išorinius išteklius.
+
+Išsaugokite valymo klaidas ir tikslias išteklių tapatybes. Šalinkite tik
+aiškiai identifikuotą savo būseną; nesusiję filtrai ir gamintojo programos
+turi likti. Kai klaidą galima atkurti, surinkite įrodymus prieš paleisdami iš
+naujo.
+
+### Pasenusi eBPF būsena [#stale-ebpf-state]
+
+Po netvarkingo išėjimo patikrinkite ir atlaisvinkite egzemplioriaus paliktą
+būseną šia komanda:
+
+```sh
+sing-box tools ebpf reclaim
+```
+
+Komanda pateikia rezultatus JSON formatu. Pagal numatytuosius nustatymus ji
+tikrina matomą cgroup v2 šaknį ir jos palikuonis, pasenusius eBPF nukreipimo
+maršrutus ir bendrinamą `route_localnet` būseną. Aktyvių egzempliorių lizdai
+išsaugomi. Jei įeinantis ryšys naudoja aiškų `local.cgroup_path`, perduokite
+tą patį kelią su `--cgroup-path`, kad būtų patikrintas atitinkamas cgroup
+pomedis:
+
+```sh
+sing-box tools ebpf reclaim --cgroup-path /sys/fs/cgroup/sing-box
+```
+
+Jei sąsajoje liko klasikinis TC filtras, pirmiausia peržiūrėkite tikslius
+kandidatus:
+
+```sh
+sing-box tools ebpf cleanup-tc --interface wlan0
+```
+
+`--apply` pridėkite tik patikrinę ataskaitą, kad pašalintumėte atitinkančius
+pasenusius sing-ebpf filtrus. Komanda nešalina nežinomų filtrų, `clsact`
+qdisc ar TCX sąsajų. Ji praleidžia užimtus egzempliorių lizdus. Nevykdykite
+jos sąsajoje, kol sing-box aktyviai ją perkonfigūruoja.
+
+Pagrindiniuose paketuose pateikiami systemd vienetai
+(`Wants=network-online.target`) paslaugos procesui išėjus iš `ExecStopPost`
+paleidžia `tools ebpf reclaim`; valymo klaidos registruojamos, bet neblokuoja
+išjungimo. Tai taikoma pagrindiniams systemd vienetams (ne darbalaukio demono
+vienetams) ir nevykdo `cleanup-tc`, nes tam reikia aiškiai pasirinktos sąsajos
+ir aiškios `--apply` vėliavėlės, kad ką nors ištrintų. Jei nustatyta
+`local.cgroup_path`, pakoreguokite vieneto `ExecStopPost` komandą, kad būtų
+perduotas tas pats kelias.
+
+Žurnaluose, profiliuose ir paketų fiksavimuose gali būti adresų, domenų,
+paketų pavadinimų ir kelių. Prieš bendrindami pašalinkite prisijungimo
+duomenis, tačiau išsaugokite laiko žymas, klaidas, išteklių ID ir įvykių
+tvarką.

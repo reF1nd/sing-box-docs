@@ -1,0 +1,93 @@
+---
+title: LoadBalance
+---
+
+Kadar se drugi deli konfiguracije sklicujejo na to skupino, se vse kandidatne
+odhodne povezave, vključno s člani ponudnikov, pri upravljanju nedejavnih
+povezav obravnavajo kot referencirane, ne glede na rezultate preverjanja
+delovanja. Tako ostanejo njihove odvisnosti na zahtevo na voljo za izbiro.
+
+### Struktura [#structure]
+
+```json
+{
+  "type": "loadbalance",
+  "tag": "balance",
+  "strategy": "round-robin",
+
+  "outbounds": [
+    "proxy-a",
+    {
+      "tag": "wg",
+      "peer": "peer-b"
+    },
+    {
+      "tag": "ts",
+      "exit_node": "exit-a"
+    }
+  ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
+  "url": "",
+  "interval": "",
+  "idle_timeout": "",
+  "ttl": "10m",
+  "use_all_providers": false
+}
+```
+
+### Polja [#fields]
+
+#### strategy
+
+Strategije uravnoteženja obremenitve.
+
+* `round-robin`: Porazdeli vse zahteve med različna posredniška vozlišča v skupini.
+* `consistent-hashing`: Zahteve z istim ciljnim naslovom dodeli istemu posredniškemu vozlišču v skupini.
+* `sticky-sessions`: Zahteve z istim izvornim in ciljnim naslovom usmeri na isto posredniško vozlišče v skupini, pri čemer predpomnilnik poteče po `ttl`.
+
+<Callout type="info">
+
+Kadar je ciljni naslov domena, se uporablja ujemanje vrhnje domene.
+
+</Callout>
+
+#### outbounds
+
+Seznam oznak odhodnih povezav ali objektov [Možnosti oznake](/configuration/shared/tag-options/) za preizkušanje (na primer `peer` na končni točki WireGuard ali `exit_node` na končni točki Tailscale). Pri običajnih odhodnih povezavah ali odhodnih skupinah poljubni parametri niso dovoljeni, podvojeni razrešeni člani pa se zavrnejo. Polje je mogoče izpustiti, kadar člane skupine zagotavljata `providers` ali `use_all_providers`.
+
+#### providers
+
+Seznam oznak [Ponudnik](/configuration/provider/) (navadni nizi, ne parametrizirani objekti odhodnih povezav) za preizkušanje.
+
+#### exclude
+
+Regularni izraz za izključitev pri filtriranju vozlišč `providers`.
+
+#### include
+
+Regularni izraz za vključitev pri filtriranju vozlišč `providers`.
+
+#### url
+
+URL za preizkušanje. Če je prazen, se uporabi `https://www.gstatic.com/generate_204`.
+
+#### interval
+
+Interval preizkušanja. Če je prazen, se uporabi `3m`.
+
+#### idle_timeout
+
+Časovna omejitev nedejavnosti. Če je prazna, se uporabi `30m`.
+
+#### ttl
+
+Čas veljavnosti, uporabljen za časovno omejitev strategije `sticky-sessions`. Če je prazen, se uporabi `10m`.
+
+#### use_all_providers
+
+Ali naj se za preizkušanje uporabijo vsi ponudniki. Če je prazno, se uporabi `false`.

@@ -1,0 +1,287 @@
+---
+title: eBPF-Fehlerbehebung
+---
+
+Sammeln Sie Protokolle und Diagnosedaten vom Start über die Reproduktion bis
+zum geordneten Herunterfahren. Ein Startprotokoll allein erklärt selten
+sporadische Paketverluste oder Ressourcenwachstum.
+
+## Berichts-Checkliste [#report-checklist]
+
+Fügen Sie Folgendes bei:
+
+1. Vollständige Ausgabe von `sing-box version`, Commit und Build-Tags.
+2. Die eBPF-Konfiguration sowie relevante Route-/DNS-Regeln, ohne Zugangsdaten.
+3. Gerät, Betriebssystem und vollständige Kernelversion. Fügen Sie unter
+   Android den Build-Fingerprint und relevante SELinux-Ablehnungen bei; unter
+   OpenWrt `ubus call system board`.
+4. Debug-Protokolle, die Start, ersten Fehler, Reproduktion und Herunterfahren
+   abdecken.
+5. Das betroffene Protokoll, den Bereich (`local`/`shared`), Quell-UID oder
+   Client, Reproduktionsschritte und ob ein Neustart das Ergebnis ändert.
+6. Einen Fähigkeitsbericht passend zu den konfigurierten Datenebenen sowie
+   einen Laufzeitbericht vor und nach dem Fehler.
+
+Verwenden Sie für die Prüfung dieselben Berechtigungen und dieselbe
+Dienstumgebung:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+```
+
+Übergeben Sie bei einer kombinierten Konfiguration beide Datenebenen-Flags.
+Fügen Sie bei Bedarf `--ipv6=false` hinzu. Die Prüfung lädt Objekte, hängt
+aber keine Verkehrs-Hooks an und prüft nicht die vollständige
+Eingehend-Richtlinie; ein erfolgreicher Vorabtest ist kein Verkehrstest.
+
+Bei aktiviertem [sing-box-API-Dienst](/configuration/service/api/):
+
+```sh
+sing-box api ebpf --url http://127.0.0.1:9090
+sing-box api ebpf --url http://127.0.0.1:9090 --deep
+```
+
+Verwenden Sie `--secret` oder `BOX_API_SECRET`, wenn die Authentifizierung
+aktiviert ist. Verwenden Sie die Adresse des API-Dienstes, die nicht
+zwangsläufig mit der Clash-API-Adresse übereinstimmt. Eine Tiefenprüfung
+listet eigene Kernel-Ressourcen bei Bedarf auf und kann ein Ergebnis bis zu
+fünf Sekunden lang wiederverwenden. Wiederholtes Deep-Polling ist für die
+normale Statusüberwachung nicht erforderlich.
+
+## Laufzeitstatus [#runtime-status]
+
+| Zustand | Bedeutung | Maßnahme |
+| --- | --- | --- |
+| `normal` | Konfigurierte Pfade sind angehängt und es steht keine Wiederherstellung aus. | Zähler rund um einen kontrollierten Flow vergleichen. |
+| `waiting_for_interface` | Ein konfigurierter TC-Pfad hat keine geeignete Schnittstelle. | Schnittstellennamen und Richtlinie für die Standardschnittstelle prüfen. |
+| `recovering` | Eine behebbare Änderung ist fehlgeschlagen und ein neuer Versuch ist geplant. | Fehler sowie einen weiteren Bericht nach `nextRetryAt` speichern. |
+| `needs_attention` | Sichere Bereinigung oder Rollback können nicht fortgesetzt werden. | Belege sichern und den Eingehend-Eintrag neu starten. |
+
+`recovery.currentIssue` beschreibt ein offenes Problem. `lastError` kann nach
+einer Wiederherstellung erhalten bleiben und beweist keinen aktuellen Fehler.
+Ein fehlendes lokales cgroup-Backend in einem laufenden Eingehend-Eintrag ist
+kein Zustand des Wartens auf eine Schnittstelle.
+
+Der Start erzeugt ein kurzes Info-Ereignis. Debug-Ereignisse wie `tc_runtime`
+und `cgroup_runtime` enthalten den effektiven Pfad. Änderungen an Anhängen
+protokollieren frühere und aktuelle Ressourcen. Warnungen über eine fehlende
+Standardschnittstelle treten bei Zustandsübergängen auf, nicht bei jedem
+Wiederholungsversuch.
+
+`selections` beschreibt angeforderte und effektive Backends. Eine
+erfolgreiche Vorabprüfung allein bedeutet noch keine Nutzung: Prüfen Sie
+`verified`, `selected` und den tatsächlichen Anhang. Ein Fallback-Grund
+erklärt die Auswahl; er bedeutet nicht zwingend, dass der gewählte Fallback
+fehlschlägt.
+
+### Maps und Zähler [#maps-and-counters]
+
+- Eine nicht beobachtbare Map, einschließlich Socket-Storage, ist nicht allein
+  deshalb fehlerhaft, weil die Belegung nicht verfügbar ist. Konfigurierte
+  Richtlinien-Maps dürfen regulär voll sein.
+- Eine unvollständige oder fehlgeschlagene Prüfung entspricht keiner
+  Nullbelegung und beweist keine Wiederherstellung. Abgetastete Spitzenwerte
+  können kurze Lastspitzen verpassen.
+- Vergleichen Sie kumulative Zähler nur zwischen verfügbaren Messungen mit
+  unveränderter `instanceID` und Quellidentität. Fehlende Messungen sind
+  nicht null.
+- Verlust von Kernel-Release-Ereignissen, Überlauf der Userspace-Warteschlange
+  und Lesefehler sind unterschiedliche Bedingungen. Bewahren Sie den Bericht
+  auf, statt alles pauschal als Map-Beschädigung einzuordnen.
+- `recovery.cgroupReclaim` meldet, sofern vorhanden, die Scan-Arbeit für
+  freigegebene Sockets, zurückgewonnene Sockets, übersprungene Scans, Fehler
+  und den aktuellen Rückgewinnungsdruck. Eine fehlende Gruppe ist keine
+  gemessene Null. Der letzte Überspringungsgrund ist historisch; der
+  Druckmodus zeigt eine beschleunigte Wartung an, nicht zwingend Paketverlust.
+- Steigende UDP-Warteschlangen-Verwürfe deuten auf Warteschlangendruck hin.
+  Warteschlangen sind in Bytes begrenzt: 208 KiB pro Sitzung und 32 MiB pro
+  eBPF-UDP-NAT-Dienst, ohne Benutzeranpassung.
+- `sendBusyDrops` zählt Antworten, die unter Socket-Druck verworfen wurden;
+  `sendTooLargeDrops` zählt überlange Antworten; `replyRejectedDrops`
+  (Core-JSON `reply_rejected_drops`, Text `reply_rejected`) zählt Antworten,
+  die von Kernel-/Peer-Routing-Prüfungen abgelehnt wurden. Diese unterscheiden
+  sich von Empfangsverwürfen und Fehlern beim Sitzungsaufbau. Prüfen Sie MTU,
+  Socket-Druck und das Rückweg-Routing, wenn sie weiter ansteigen.
+- Wenn `inbounds[].selections["tc.udp_delivery"].selected` auf
+  `private_sk_lookup` steht, kann die Spiegel-Map `sb_tc_udplook` leer bleiben,
+  während UDP-Datenverkehr aktiv ist (ältere Spiegeleinträge können ebenfalls
+  kurz verbleiben, bis ausrangierte Zuweisungen ablaufen). Prüfen Sie die
+  UDP-Empfangszähler derselben Instanz und die Belegung von `sb_tc_assign`, um
+  aktiven Datenverkehr zu bestätigen.
+
+Die API enthält `schemaVersion`; verwenden Sie zueinander passende
+Server-/Dashboard-Versionen. API-JSON verwendet Namen wie `counterSamples` und
+`recovery.currentIssue`. Eigenständiges Bibliotheks-JSON nutzt eine andere
+Feldnamenskonvention. Detaillierte Entwicklerverträge finden sich in der
+[sing-ebpf-Diagnosedokumentation](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/diagnostics.md).
+
+## Startfehler [#startup-failures]
+
+Prüfen Sie die [Kernel-Anforderungen](/manual/misc/ebpf-kernel-requirements/)
+und bewahren Sie die vollständige Fehlermeldung einschließlich der
+Verifier-Ausgabe auf.
+
+| Fehler | Prüfung |
+| --- | --- |
+| Laden des Objekts verweigert | BPF-Capabilities, Verifier, Lockdown und SELinux-/LSM-Richtlinie |
+| Cgroup-Anhang verweigert oder belegt | Ausgewählter Unterbaum, bestehender Hook-Eigentümer und Dienstberechtigungen |
+| TC-Anhang schlägt nach erfolgreicher Vorabprüfung fehl | Tatsächliches Schnittstellen-Framing, TC-Zustand, Eigentum und Netlink-Fehler |
+| Namespace-/Auslieferungseinrichtung schlägt fehl | Namespace-Berechtigungen, netkit/veth, Routen und beschreibbare Sysctls |
+| LPM-Richtlinie abgelehnt | Vollständige Kernelversion und die dokumentierte LPM-Sicherheitsbeschränkung |
+
+Entfernen Sie keine Richtlinien- oder Abrechnungsprogramme des Herstellers,
+um einen Fehler wegen eines belegten Hooks zu umgehen. Ein abgelehnter
+optionaler Release-, Listener-Fast-Path- oder Prozessverfolgungs-Hook kann
+legitimerweise einen unterstützten Fallback auswählen.
+
+## Schnittstellen- und Netzwerkänderungen [#interface-and-network-changes]
+
+Lokales `cgroup` folgt seinem cgroup-Unterbaum. Lokale Socket-Zuweisung folgt
+der Standardschnittstelle. `shared` folgt den konfigurierten
+Client-Schnittstellen und versucht fehlende erneut. Eine `shared`-Schnittstelle,
+die zum Standard-Upstream wird, wird ausgeschlossen, sofern
+`shared.allow_default_upstream_interface` nicht aktiviert ist.
+
+Erfassen Sie, sofern die Werkzeuge verfügbar sind, den Schnittstellen- und
+Routenzustand vor und nach dem Ereignis:
+
+```sh
+ip -details link show
+ip route show table all
+ip -6 route show table all
+tc -details qdisc show
+tc -statistics -details filter show dev wlan0 ingress
+tc -statistics -details filter show dev wlan0 egress
+```
+
+Ersetzen Sie `wlan0` durch die tatsächliche Schnittstelle. TCX-Anhänge werden
+von der clsact-Filterausgabe nicht vollständig beschrieben; bewahren Sie
+deshalb auch den API-Anhangsbericht auf. Entfernen Sie keine internen
+Auslieferungsverbindungen oder Filter, während sing-box läuft.
+
+Vergleichen Sie Änderungen der Netzwerkgeneration und von `ifindex` mit der
+ersten Warnung. Der letzte lokale Anhang kann bestehen bleiben, solange keine
+Ersatz-Standardschnittstelle verfügbar ist. Die Wiederherstellung erstellt
+weder Weiterleitung noch NAT, DHCP, Hotspot-Präfixe oder Routen neu, die von
+Android entfernt wurden. Konfigurieren Sie diese Betriebssystemdienste separat.
+
+## UDP-Fehler und umgangener Datenverkehr [#udp-errors-and-bypassed-traffic]
+
+`lookup TC eBPF UDP assignment: no such file or directory` bedeutet, dass für
+die Abfrage keine gültige Zuweisung gefunden wurde. Mögliche Ursachen sind
+Ablauf, Fehler beim Veröffentlichen oder eine Änderung der Netzwerkgeneration.
+Die UDP-Abfrage ist normalerweise kein konsumierendes Lesen. Vergleichen Sie
+Veröffentlichungs-, Abfrage- und Generationszähler rund um einen
+kontrollierten Flow, bevor Sie dies einem Map-Fehler zuschreiben.
+
+Prüfen Sie bei `bind ...: address already in use` den fehlschlagenden Socket,
+seinen Namespace, die konfigurierte Datenebene und weitere laufende Instanzen.
+Die Socket-Zuweisung verwendet isolierte TCP-/UDP-Listener; leeren Sie nicht
+das Host-Conntrack und löschen Sie keine fremden Sockets.
+
+Prüfen Sie bei umgangenem Datenverkehr den tatsächlichen Anhang und testen Sie
+ein Ziel, das keiner UID-/Quell-, Port- oder Zielumgehungsregel entspricht.
+Berücksichtigen Sie beim Testen delegierter DNS-Anfragen den DNS-Modus und den
+Socket-Eigentümer. Paketbasierte Hooks leiten IPv4-Fragmente und nicht-atomare
+IPv6-Fragmente konstruktionsbedingt weiter. Das Verhalten bei
+Eingangsfragmenten unterscheidet sich von der Fragmentierung generierter
+UDP-Antworten.
+
+Besteht Verdacht auf Prüfsummenprobleme, haben empfangene Nutzdaten und
+Aufzeichnungen auf der Gegenseite Vorrang: Eine sendeseitige Aufzeichnung kann
+vor Abschluss der Hardware-Prüfsummenberechnung erfolgen. Siehe
+[Prüfsummen-/Offload-Verifizierung](/manual/misc/ebpf-checksum-offload-verification/).
+
+## CPU und Speicher [#cpu-and-memory]
+
+Der Debug-Endpunkt kann Go-Profile bereitstellen:
+
+```json
+{
+  "experimental": {
+    "debug": {
+      "listen": "127.0.0.1:6060"
+    }
+  }
+}
+```
+
+```sh
+curl -o cpu.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+curl -o heap.pprof 'http://127.0.0.1:6060/debug/pprof/heap?gc=1'
+curl -o goroutine.txt 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=2'
+go tool pprof -top cpu.pprof
+go tool pprof -top heap.pprof
+```
+
+Go-Profile enthalten weder BPF-Ausführung noch Kernel-Map-Speicher. Fügen Sie
+Sitzungszahlen, Warteschlangenbelegung und Diagnosen eigener Maps bei, wenn
+Sie anhaltendes Wachstum melden.
+
+## Kernel-Abstürze [#kernel-crashes]
+
+Kopieren Sie nach einem Neustart `/sys/fs/pstore`, bevor ein weiterer Absturz
+das Verzeichnis überschreibt. Fügen Sie verfügbare `console-ramoops-*`-,
+`dmesg-ramoops-*`- und `pmsg-ramoops-*`-Dateien sowie Kernelprotokolle und die
+vollständige Kernelversion bei. Plötzlich abbrechende Userspace-Protokolle
+können einen Kernelfehler allein nicht identifizieren.
+
+## Herunterfahren [#shutdown]
+
+Bevorzugen Sie das normale Stoppen des Dienstes oder `SIGTERM`. `SIGKILL`
+überspringt die Bereinigung im Userspace; von Dateideskriptoren gehaltene
+Verbindungen können verschwinden, während Routen, Geräte oder Sysctls
+bestehen bleiben können. Gehen Sie nicht davon aus, dass der nächste Start
+jede externe Ressource automatisch wiederherstellen kann.
+
+Bewahren Sie Bereinigungsfehler und genaue Ressourcenidentitäten auf.
+Entfernen Sie nur eindeutig identifizierten eigenen Zustand; fremde Filter
+und Herstellerprogramme müssen erhalten bleiben. Sichern Sie Belege vor einem
+Neustart, wenn ein Fehler reproduzierbar ist.
+
+### Veralteter eBPF-Zustand [#stale-ebpf-state]
+
+Nach einem unsauberen Beenden können Sie von einer Instanz hinterlassenen
+Zustand prüfen und zurückgewinnen:
+
+```sh
+sing-box tools ebpf reclaim
+```
+
+Der Befehl meldet seine Ergebnisse als JSON. Standardmäßig prüft er das
+sichtbare cgroup-v2-Wurzelverzeichnis und seine Untergruppen, veraltete
+eBPF-Redirect-Routen sowie den gemeinsamen `route_localnet`-Zustand. Aktive
+Instanz-Slots bleiben erhalten. Wenn der Eingehend-Eintrag einen expliziten
+`local.cgroup_path` verwendet, übergeben Sie denselben Pfad mit
+`--cgroup-path`, damit der passende cgroup-Unterbaum geprüft wird:
+
+```sh
+sing-box tools ebpf reclaim --cgroup-path /sys/fs/cgroup/sing-box
+```
+
+Für einen klassischen TC-Filter, der auf einer Schnittstelle zurückgeblieben
+ist, zeigen Sie zuerst die genauen Kandidaten als Vorschau an:
+
+```sh
+sing-box tools ebpf cleanup-tc --interface wlan0
+```
+
+Fügen Sie `--apply` erst nach Prüfung des Berichts hinzu, um passende
+veraltete sing-ebpf-Filter zu entfernen. Der Befehl entfernt weder unbekannte
+Filter noch eine `clsact`-qdisc oder TCX-Links. Er überspringt belegte
+Instanz-Slots. Führen Sie ihn nicht auf einer Schnittstelle aus, während
+sing-box diese Schnittstelle aktiv neu konfiguriert.
+
+Die mitgelieferten Kern-systemd-Units (`Wants=network-online.target`) führen
+`tools ebpf reclaim` nach dem Beenden des Dienstprozesses über `ExecStopPost`
+aus; Bereinigungsfehler werden protokolliert, blockieren aber das
+Herunterfahren nicht. Dies gilt für die Kern-systemd-Units (nicht für
+Desktop-Daemon-Units) und führt `cleanup-tc` nicht aus, da dieses zum Löschen
+eine explizit gewählte Schnittstelle sowie ein explizites `--apply` erfordert.
+Wenn `local.cgroup_path` gesetzt ist, passen Sie den `ExecStopPost`-Befehl
+der Unit so an, dass derselbe Pfad übergeben wird.
+
+Protokolle, Profile und Aufzeichnungen können Adressen, Domains, Paketnamen
+und Pfade enthalten. Entfernen Sie Zugangsdaten vor der Weitergabe, behalten
+Sie jedoch Zeitstempel, Fehler, Ressourcen-IDs und die Ereignisreihenfolge bei.

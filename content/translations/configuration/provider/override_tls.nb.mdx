@@ -1,0 +1,81 @@
+---
+title: Overstyring av TLS-felt
+---
+
+Overstyrer TLS-felt for utgående på støttede utgående oppføringer i en leverandør (gjelder ikke endepunkter).
+
+### Struktur [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Felt [#fields]
+
+Se [TLS-felt](/configuration/shared/tls/#outbound) for detaljerte beskrivelser av hvert felt.
+
+#### enabled
+
+Styrer om TLS er aktivert på utgående oppføringer i leverandøren.
+
+* Utelatt: Bruker overstyringer bare på utgående oppføringer som allerede har en TLS-konfigurasjon.
+* `true`: Aktiverer TLS og oppretter en TLS-konfigurasjon på utgående oppføringer som ikke har en.
+* `false`: Deaktiverer TLS og fjerner TLS-alternativene fra utgående oppføringer.
+
+#### fragment
+
+Overstyrer modusen for TLS-fragmentering.
+
+| Konfigurasjon | Effektiv virkemåte |
+| --- | --- |
+| Utelatt | Beholder abonnementets opprinnelige `fragment`-verdi |
+| `""` | Deaktiverer fragmentering eksplisitt |
+| `"segment"` | TCP-segmentering |
+| `"disorder"` | TCP-segmentering med segmenter utenfor rekkefølge |
+| `"record"` | TLS-record-fragmentering |
+| `true` (eldre) | Avviklet kompatibilitetsalias for `"segment"` |
+| `false` (eldre) | Kompatibilitetsalias for `""` (deaktiverer fragmentering eksplisitt) |
+| `record_fragment: true` (eldre) | Avviklet kompatibilitetsalias for `"record"` |
+
+`fragment_fallback_delay` gjelder bare for `"segment"`. En ikke-tom `fragment` kan ikke kombineres med `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+Hvis du angir `certificate_pin_sha256`, tømmes enhver eksisterende `certificate_public_key_sha256` på den utgående oppføringen med mindre `certificate_public_key_sha256` også er eksplisitt angitt, og omvendt. I den endelige sammenslåtte TLS-konfigurasjonen forblir `certificate_pin_sha256` gjensidig utelukkende med `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` og aktivert `reality`; å angi motstridende ikke-tomme alternativer sammen fører til at valideringen feiler.

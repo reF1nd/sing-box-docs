@@ -1,0 +1,81 @@
+---
+title: TLS फील्ड ओव्हरराइड
+---
+
+प्रोव्हायडरमधील समर्थित आउटबाउंडसाठी आउटबाउंड TLS फील्ड ओव्हरराइड करते (एंडपॉइंटला लागू होत नाही).
+
+### रचना [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### फील्ड [#fields]
+
+प्रत्येक फील्डच्या तपशीलवार वर्णनासाठी [TLS फील्ड](/configuration/shared/tls/#outbound) पहा.
+
+#### enabled
+
+प्रोव्हायडर आउटबाउंडवर TLS सक्षम करायचे की नाही हे नियंत्रित करते.
+
+* वगळलेले: फक्त आधीच TLS कॉन्फिगरेशन असलेल्या आउटबाउंडवरच ओव्हरराइड लागू करते.
+* `true`: TLS सक्षम करते आणि ज्या आउटबाउंडमध्ये TLS कॉन्फिगरेशन नाही त्यावर ते तयार करते.
+* `false`: TLS अक्षम करते आणि आउटबाउंडचे TLS पर्याय साफ करते.
+
+#### fragment
+
+TLS फ्रॅगमेंटेशन मोड ओव्हरराइड करते.
+
+| कॉन्फिगरेशन | प्रभावी वर्तन |
+| --- | --- |
+| वगळलेले | सबस्क्रिप्शनचे मूळ `fragment` मूल्य जतन करते |
+| `""` | फ्रॅगमेंटेशन स्पष्टपणे अक्षम करते |
+| `"segment"` | TCP सेगमेंटेशन |
+| `"disorder"` | क्रमरहित सेगमेंटसह TCP सेगमेंटेशन |
+| `"record"` | TLS रेकॉर्ड फ्रॅगमेंटेशन |
+| `true` (जुने) | `"segment"` साठी कालबाह्य सुसंगतता उपनाव |
+| `false` (जुने) | `""` साठी सुसंगतता उपनाव (फ्रॅगमेंटेशन स्पष्टपणे अक्षम करते) |
+| `record_fragment: true` (जुने) | `"record"` साठी कालबाह्य सुसंगतता उपनाव |
+
+`fragment_fallback_delay` फक्त `"segment"` ला लागू होते. न रिकामा `fragment` हा `record_fragment: true` सोबत एकत्र वापरता येत नाही.
+
+#### certificate_server_name / certificate_pin_sha256
+
+`certificate_pin_sha256` सेट केल्यास, जोपर्यंत `certificate_public_key_sha256` देखील स्पष्टपणे निर्दिष्ट केलेले नाही, तोपर्यंत आउटबाउंडवरील कोणतेही विद्यमान `certificate_public_key_sha256` साफ केले जाते, आणि याच्या उलटही तसेच होते. अंतिम एकत्रित TLS कॉन्फिगरेशनमध्ये, `certificate_pin_sha256` हे `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path`, आणि सक्षम केलेल्या `reality` सोबत परस्पर विसंगत राहते; परस्परविरोधी न रिकामे पर्याय एकत्र निर्दिष्ट केल्यास पडताळणी अयशस्वी होते.

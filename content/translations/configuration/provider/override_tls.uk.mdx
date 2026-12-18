@@ -1,0 +1,81 @@
+---
+title: Перевизначення полів TLS
+---
+
+Перевизначає поля вихідного TLS для підтримуваних вихідних у провайдері (не застосовується до кінцевих точок).
+
+### Структура [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Поля [#fields]
+
+Докладний опис кожного поля див. у розділі [Поля TLS](/configuration/shared/tls/#outbound).
+
+#### enabled
+
+Керує тим, чи ввімкнено TLS для вихідних провайдера.
+
+* Пропущено: застосовує перевизначення лише до вихідних, які вже мають конфігурацію TLS.
+* `true`: вмикає TLS і створює конфігурацію TLS для вихідних, у яких її немає.
+* `false`: вимикає TLS і очищає параметри TLS для вихідних.
+
+#### fragment
+
+Перевизначає режим фрагментації TLS.
+
+| Конфігурація | Фактична поведінка |
+| --- | --- |
+| Пропущено | Зберігає початкове значення `fragment` з підписки |
+| `""` | Явно вимикає фрагментацію |
+| `"segment"` | Сегментація TCP |
+| `"disorder"` | Сегментація TCP із невпорядкованими сегментами |
+| `"record"` | Фрагментація записів TLS |
+| `true` (старий формат) | Застарілий псевдонім сумісності для `"segment"` |
+| `false` (старий формат) | Псевдонім сумісності для `""` (явно вимикає фрагментацію) |
+| `record_fragment: true` (старий формат) | Застарілий псевдонім сумісності для `"record"` |
+
+`fragment_fallback_delay` застосовується лише до `"segment"`. Непорожнє значення `fragment` не можна поєднувати з `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+Задання `certificate_pin_sha256` очищає будь-яке наявне значення `certificate_public_key_sha256` у вихідних, якщо `certificate_public_key_sha256` також не вказано явно, і навпаки. У фінальній об'єднаній конфігурації TLS поле `certificate_pin_sha256` залишається взаємовиключним із `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` та ввімкненим `reality`; одночасне зазначення конфліктних непорожніх параметрів призведе до помилки валідації.

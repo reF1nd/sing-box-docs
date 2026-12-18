@@ -1,0 +1,306 @@
+---
+title: Stebimumas
+---
+
+Stebimumo paslauga pateikia vykdymo laiko metrikas ir naujausių ryšių duomenis,
+nepalaikydama vietinės istorijos duomenų bazės. Ji yra išjungta, nebent
+`experimental.observability.enabled` nustatyta į `true`.
+
+Ilgalaikes laiko eilutes skirta saugoti Prometheus. sing-box laiko
+tik ribotą atmintyje esantį ryšių žiedą ir nekuria, nepapildo bei
+nevalo vietinio duomenų bazės failo.
+
+### Struktūra [#structure]
+
+```json
+{
+  "enabled": true,
+  "recent_connections": 1000,
+  "recent_ttl": "30m",
+  "top_k_size": 100,
+  "expose_sensitive": false
+}
+```
+
+### Laukai [#fields]
+
+#### enabled
+
+Įjungti stebimumo paslaugą.
+
+Paslauga pasiekiama įprastuose kompiliavimuose. Jai nereikia build žymos.
+
+#### recent_connections
+
+Maksimalus uždarytų ryšių, laikomų atmintyje naujausių ryšių ir Top-K galiniams
+taškams, skaičius. Numatytoji reikšmė yra `1000`; reikšmės, viršijančios
+`100000`, atmetamos. Didesnė reikšmė padidina atminties naudojimą, stebimumo
+atsakymo laiką ir esamų srauto bendrų sumų momentinių kopijų nuskaitymo sąnaudas.
+Laikykite šią reikšmę kelių tūkstančių ribose, nebent matavimai pagrindžia didesnį žiedą.
+
+Žiedas bendrinamas su esamu srauto sekikliu, todėl jis taip pat pasiekiamas
+savosios sing-box API ryšių srautui ir OOM ataskaitoms.
+
+#### recent_ttl
+
+Maksimalus naujausių ir Top-K užklausų priimamas amžius. Numatytoji reikšmė yra `30m`.
+Kai stebimumas įjungtas, šiukšlių surinkimas iš bendros istorijos pašalina tik
+už šią trukmę senesnius uždarytus ryšius. `recent_connections` talpos riba
+vis tiek gali anksčiau išmesti naujesnius ryšius. Tai yra atmintyje esantis
+užklausų langas, o ne saugojimo diske laikotarpis. Visos reikšmės prarandamos
+iš naujo paleidus sing-box.
+
+#### top_k_size
+
+Maksimalus Top-K užklausos grąžinamų reikšmių skaičius. Numatytoji reikšmė yra
+`100`, o maksimali – `1000`.
+
+Top-K rezultatai apskaičiuojami iš išlaikyto naujausių ryšių žiedo. Jie
+nepakeičia išsamios istorinių įvykių saugyklos.
+
+#### expose_sensitive
+
+JSON, Top-K ir įvykių atsakymuose atskleisti domenus, šaltinio ir paskirties IP
+adresus, procesų pavadinimus, naudotojus, atitikusias taisykles ir šaltinio
+metaduomenis. Numatytoji reikšmė yra `false`.
+
+Prometheus metrikose šios reikšmės niekada nenaudojamos kaip etiketės. Laikykite
+šią parinktį išjungtą, kai API gali pasiekti kiti naudotojai ar tinklai.
+
+## API klausytojo įjungimas [#enabling-an-api-listener]
+
+Ta pati skirtoji API prijungta tiek prie Clash Controller, tiek prie savosios
+sing-box API paslaugos. Naudokite vieną iš jų; nekonfigūruokite antro stebimumo
+klausytojo.
+
+### Clash Controller [#clash-controller]
+
+```json
+{
+  "experimental": {
+    "clash_api": {
+      "external_controller": "127.0.0.1:9090",
+      "secret": "replace-with-a-long-secret"
+    },
+    "observability": {
+      "enabled": true,
+      "recent_connections": 2000,
+      "recent_ttl": "1h",
+      "top_k_size": 100,
+      "expose_sensitive": false
+    }
+  }
+}
+```
+
+API pasiekiama šiuo adresu:
+
+```text
+http://127.0.0.1:9090/observability/v1/
+```
+
+### Savoji API paslauga [#native-api-service]
+
+```json
+{
+  "services": [
+    {
+      "type": "api",
+      "listen": "127.0.0.1",
+      "listen_port": 9091,
+      "secret": "replace-with-a-long-secret"
+    }
+  ],
+  "experimental": {
+    "observability": {
+      "enabled": true
+    }
+  }
+}
+```
+
+Tie patys keliai pasiekiami adresu `http://127.0.0.1:9091/observability/v1/`.
+Savosios API TLS nustatymai taip pat apsaugo stebimumo galinius taškus, kai
+paslaugai įjungtas TLS.
+
+Abiejuose klausytojuose naudojama `Authorization: Bearer <secret>`, kai nustatyta
+paslaptis. Prieš susiedami bet kurį klausytoją su ne grįžtamojo ryšio (non-loopback)
+adresu, visada sukonfigūruokite paslaptį.
+
+## Galiniai taškai [#endpoints]
+
+Visi toliau pateikti keliai yra santykiniai `/observability/v1` atžvilgiu ir naudoja `GET`.
+
+| Kelias | Turinys | Aprašymas |
+|------|---------|-------------|
+| `/` | JSON | API versija ir galinių taškų sąrašas |
+| `/capabilities` | JSON | Ribos, dimensijos ir palaikomas API elgesys |
+| `/metrics` | Prometheus tekstas | Vykdymo laiko matuokliai ir skaitikliai |
+| `/status` | JSON | Versija, veikimo laikas, atmintis, aktyvūs ryšiai ir ribos |
+| `/connections/active` | JSON | Dabartiniai ryšiai, naujausi pirmiausia |
+| `/connections/recent` | JSON | Išlaikyti uždaryti ryšiai |
+| `/top` | JSON | Populiariausios reikšmės iš išlaikytų ryšių |
+| `/events` | Server-Sent Events | Atidarymo ir uždarymo įvykiai su keepalive komentarais |
+
+Klaidose pateikiamas stabilus `error` objektas su `code`, `message` ir, kai
+taikoma, `parameter` bei `maximum`. Nežinomi užklausos parametrai atmetami.
+
+### Ryšių puslapiavimas [#connection-pagination]
+
+Abiejuose ryšių galiniuose taškuose grąžinami `data`, `total`, `hasMore` ir, kai
+yra dar vienas puslapis, `nextCursor`. Aktyvių ryšių užklausa priima ne daugiau
+kaip 500 eilučių:
+
+```text
+/connections/active?limit=100
+/connections/active?limit=100&cursor=<nextCursor>
+```
+
+### Naujausi ryšiai [#recent-connections]
+
+```text
+/connections/recent?window=30m&limit=100
+/connections/recent?window=30m&limit=100&cursor=<nextCursor>
+```
+
+`window` negali viršyti `recent_ttl`. Rezultatai pateikiami nuo naujausių. `total`
+apsiriboja atmintyje esančiu žiedu, o ne visais ryšiais nuo proceso paleidimo.
+Žymeklio puslapiavimas apsaugo nuo pasikartojančių ar praleistų eilučių gaunant
+naujus ryšius. Poslinkio puslapiavimas nepalaikomas.
+
+### Top-K [#top-k]
+
+```text
+/top?dimension=outbound&window=30m&limit=10
+```
+
+Palaikomos dimensijos yra `network`, `inbound`, `outbound`, `rule`, `domain`,
+`destination_ip`, `source`, `process` ir `user`. Dimensijoms `rule`, `domain`,
+`destination_ip`, `source`, `process` ir `user` reikalingas
+`expose_sensitive: true`. Kiekvienas elementas apima išsiųstų, atsisiųstų
+duomenų ir ryšių skaičių.
+
+### Įvykių srautas [#event-stream]
+
+```bash
+curl -N \
+  -H 'Authorization: Bearer replace-with-a-long-secret' \
+  'http://127.0.0.1:9090/observability/v1/events?heartbeat=15s'
+```
+
+Įvykiai turi dabartiniame sraute didėjantį `id`, naudoja `event: open` arba
+`event: close` ir perduoda JSON `data` eilutę. ID nurodo pristatymo tvarką
+tame sraute, tačiau srauto negalima atkurti pakartotinai ir `Last-Event-ID`
+nepalaikomas. sing-box tyčia nesaugo šio srauto nuolatinėje atmintyje. Kai
+reikalinga tiksli ilgalaikė ryšių istorija, surinkėjas gali jį įrašyti į Loki,
+ClickHouse ar kitą įvykių saugyklą.
+
+## Prometheus [#prometheus]
+
+Prometheus turėtų nuskaityti sing-box; sing-box nesiunčia mėginių į
+Pushgateway ar remote-write galinius taškus.
+
+```yaml
+scrape_configs:
+  - job_name: sing-box
+    scrape_interval: 15s
+    metrics_path: /observability/v1/metrics
+    authorization:
+      type: Bearer
+      credentials: replace-with-a-long-secret
+    static_configs:
+      - targets: [127.0.0.1:9090]
+```
+
+Eksportuotojas pateikia ribotas metrikas, įskaitant:
+
+- `singbox_build_info`, `singbox_uptime_seconds`, `singbox_memory_bytes` ir
+  `singbox_goroutines`;
+- `singbox_connections_active` ir `singbox_connections_total`;
+- `singbox_traffic_upload_bytes_total` ir
+  `singbox_traffic_download_bytes_total`;
+- `singbox_outbound_*` skaitiklius ir matuoklius, pažymėtus tik pagal išeinančių ryšių grandinę;
+- `singbox_inbound_connections_*` ir `singbox_network_connections_*`;
+- naujausio išeinančio ryšio URL testo delsos ir laiko žymos matuoklius;
+- `singbox_recent_connections` ir `singbox_recent_connections_capacity`;
+- `singbox_observability_http_*` API užklausų, atsakymo dydžio ir trukmės
+  skaitiklius, taip pat dabartinius SSE prenumeratorius ir išsiųstus įvykius.
+
+Skaitikliams naudokite `rate()` arba `increase()`:
+
+```promql
+rate(singbox_traffic_download_bytes_total[5m]) * 8
+topk(10, rate(singbox_outbound_download_bytes_total[5m]))
+```
+
+Prometheus valdo ilgalaikį saugojimą ir apdoroja skaitiklių atstatymus iš naujo
+paleidus sing-box. Jei Prometheus nepasiekiamas, mėginiai prarandami; tai yra
+tyčia, kad stebėjimo sutrikimai neblokuotų tarpinio serverio srauto.
+
+## Grafana valdymo skydas [#grafana-dashboard]
+
+Visas valdymo skydas pateikiamas kaip tiesiogiai importuojamas JSON failas:
+
+[Atsisiųsti sing-box stebimumo valdymo skydą](/assets/observability/sing-box-grafana-dashboard.json)
+
+Tam reikalinga Grafana `11.6` arba naujesnė versija ir Infinity duomenų šaltinio
+įskiepio `4.0` arba naujesnė versija. Valdymo skydas tyčia naudoja du duomenų šaltinius:
+
+- Prometheus teikia ilgalaikes laiko eilutes, spartas, padidėjimus ir nuskaitymo būklę;
+- Infinity kviečia skirtąją API, kad gautų dabartinę būseną, aktyvius ryšius,
+  ribotus naujausius ryšius ir Top-K rezultatus.
+
+### Infinity įdiegimas ir konfigūravimas [#install-and-configure-infinity]
+
+Įdiekite įskiepį Grafana serveryje, tada iš naujo paleiskite Grafana:
+
+```bash
+grafana cli plugins install yesoreyeram-infinity-datasource
+```
+
+Skiltyje **Connections > Data sources > Add new data source > Infinity** sukonfigūruokite:
+
+| Nustatymas | Reikšmė |
+|---------|-------|
+| Base URL | `http://127.0.0.1:9090/observability/v1` |
+| Authentication | Bearer Token |
+| Bearer token | `clash_api.secret` arba savosios API `secret` reikšmė |
+| Allowed hosts | Base URL naudojama schema ir pagrindinis kompiuteris, jei šis laukas rodomas |
+
+Žetoną saugokite duomenų šaltinio saugiame autentifikavimo lauke; neįtraukite jo
+į valdymo skydo JSON. Infinity užklausos siunčiamos iš Grafana serverio, o ne iš
+naršyklės. Todėl `127.0.0.1` veikia tik tada, kai Grafana ir sing-box dalijasi
+ta pačia tinklo vardų sritimi. Naudodami Docker, kitą pagrindinį kompiuterį ar
+kitą Android vardų sritį, naudokite adresą, kurį gali pasiekti Grafana procesas,
+ir apribokite jį užkarda.
+
+Prieš importuodami valdymo skydą spustelėkite **Save & test**.
+
+### Importavimas [#import]
+
+1. Grafana atidarykite **Dashboards > New > Import**.
+2. Įkelkite `sing-box-grafana-dashboard.json`.
+3. Pasirinkite Prometheus duomenų šaltinį, kuris nuskaito sing-box.
+4. Pasirinkite aukščiau sukonfigūruotą Infinity duomenų šaltinį, tada spustelėkite **Import**.
+
+Valdymo skydas pagal numatytuosius nustatymus rodo šešių valandų intervalą ir
+atnaujinamas kas 30 sekundžių. Jame pateikiama vykdymo laiko apžvalga, bendras
+srautas, ryšių veikla, išeinančių ryšių grandinių reitingai, įeinančių ryšių ir
+tinklo pasiskirstymas, URLTest delsa, Prometheus nuskaitymo diagnostika, vykdymo
+laiko būsena, aktyvūs ryšiai, naujausi uždaryti ryšiai ir Top-K lentelės.
+
+Valdymo skydo kintamieji valdo pasirinktą Prometheus egzempliorių, spartos
+intervalą, API užklausos langą, eilučių ribas ir Top-K dimensiją. `API Window`
+neturi viršyti `recent_ttl`; `Top Limit` neturi viršyti `top_k_size`. Dimensijos
+`rule`, `domain`, `destination_ip`, `source`, `process` ir `user` turi reikšmių
+tik tada, kai įjungta `expose_sensitive`.
+
+Prometheus skydeliai atitinka valdymo skydo laiko intervalą ir lieka pasiekiami
+Prometheus sukonfigūruotu saugojimo laikotarpiu. Infinity lentelės yra tiesioginės
+riboto sing-box atmintyje esančio žiedo momentinės kopijos; pakeitus Grafana laiko
+intervalą jų istorija nepratęsiama, o iš naujo paleidus sing-box duomenys išvalomi.
+
+Kai įjungta `expose_sensitive`, tiesioginėse lentelėse gali būti IP adresų,
+domenų, procesų pavadinimų, naudotojų ir atitikusių taisyklių. Apribokite Grafana
+ir API prieigą patikimiems naudotojams, palikite įjungtą autentifikavimą ir
+teikite pirmenybę TLS, kai srautas keliauja tarp įrenginių arba nepatikimu tinklu.

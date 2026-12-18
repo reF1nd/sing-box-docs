@@ -1,0 +1,50 @@
+---
+title: Surcharge des champs de connexion
+---
+
+### Structure
+
+<Callout type="info">
+
+L’extrait ci-dessous énumère tous les champs de surcharge pris en charge à titre de référence, et non comme une configuration combinée unique. Par exemple, définir `detour` entraîne l’ignorance des autres champs de connexion socket (à l’exception de `udp_gso` pour quic-go), et `network_strategy` est incompatible avec `bind_interface`, `inet4_bind_address` et `inet6_bind_address`. Pour les terminaisons `tailscale` et `netbird`, `override_dialer` s'applique au dialer du plan de contrôle de premier niveau plutôt qu'aux dialers imbriqués (`derp_dialer`/`relay_dialer` et `wireguard_dialer`, où `wireguard_dialer.udp_gso` est configuré indépendamment et où les références `detour` imbriquées font l'objet d'une réécriture d'étiquette et d'une validation de dépendance distinctes).
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // ou {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // Obsolète
+
+  "domain_strategy": ""
+}
+```
+
+### Champs [#fields]
+
+S’applique aux sortants et aux points de terminaison clients pris en charge (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` et `sstp-client`) dans le fournisseur.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` : voir [Champs de connexion](/configuration/shared/dial/).
+
+`inet4_bind_address` et `inet6_bind_address` acceptent aussi bien une adresse IP unique qu’un préfixe CIDR.
+
+Lorsqu’un nœud définit déjà un `detour` référençant un autre nœud du même fournisseur (sous forme d’étiquette simple), cette référence interne au fournisseur est réécrite avec le préfixe `provider/` et conservée au lieu d’être écrasée par `override_dialer.detour`. Les références `detour` paramétrées ([Options d’étiquette](/configuration/shared/tag-options/)) ciblant des points de terminaison statiques ou préenregistrés sont conservées sans réécriture de préfixe. Pour les points de terminaison `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` et `sstp-client`, un `detour` externe explicite défini sur le point de terminaison est également conservé.

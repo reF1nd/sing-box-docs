@@ -1,0 +1,23 @@
+---
+title: eBPF kontrolinės sumos/offload patikra
+---
+
+Siunčiamosios pusės paketų fiksavimas gali parodyti nebaigtą kontrolinę sumą
+prieš tinklo plokštei (NIC) užbaigiant techninės įrangos offload. Prieš
+priskirdami tai eBPF, patikrinkite gaunamą turinį (payload) ir nuotolinį paketų
+fiksavimą.
+
+Norėdami parengti atkartojamą ataskaitą, užfiksuokite sąsają, MTU, branduolį,
+tinklo plokštės tvarkyklę ir programinę-aparatinę įrangą, įeinančio ryšio
+duomenų plokštumą ir tai, ar problema paveikia vietinį ar bendrinamą srautą.
+Palyginkite apeinamą srautą su perimamu srautu ir išsaugokite diagnostikos
+duomenis prieš testą ir po jo.
+
+Fizinės tinklo plokštės testo procedūra ir įrankio parinktys palaikomos
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md)
+repozitorijoje. Tai kūrėjų testas, kuris keičia tinklo plokštės offload
+nustatymus. Vien virtualios sąsajos negali patvirtinti fizinės
+programinės-aparatinės įrangos elgesio.
+
+Bendrąjį ataskaitų rinkimą žr.
+[trikčių šalinimo vadove](/manual/misc/ebpf-troubleshooting/).

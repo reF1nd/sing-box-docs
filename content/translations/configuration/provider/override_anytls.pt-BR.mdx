@@ -1,0 +1,18 @@
+---
+title: Substituição de campos AnyTLS
+---
+
+### Estrutura [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Campos [#fields]
+
+`client_metadata` `disable_reuse` consulte [Saída AnyTLS](/configuration/outbound/anytls/).
+
+Campos omitidos preservam os valores da assinatura. Um `client_metadata` explicitamente vazio limpa os metadados (substituindo os metadados de cliente padrão `sing-box`), e `disable_reuse: false` reabilita explicitamente a reutilização de sessão.

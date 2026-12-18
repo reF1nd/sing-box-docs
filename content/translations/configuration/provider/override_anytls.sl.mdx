@@ -1,0 +1,18 @@
+---
+title: Preglasitev polj AnyTLS
+---
+
+### Struktura [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Polja [#fields]
+
+`client_metadata` `disable_reuse` glejte [Odhodno AnyTLS](/configuration/outbound/anytls/).
+
+Izpuščena polja ohranijo vrednosti iz naročnine. Izrecno prazno polje `client_metadata` počisti metapodatke (in preglasi privzete metapodatke odjemalca `sing-box`), `disable_reuse: false` pa izrecno znova omogoči ponovno uporabo sej.

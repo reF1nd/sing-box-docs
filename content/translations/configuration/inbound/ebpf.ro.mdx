@@ -1,0 +1,421 @@
+---
+title: eBPF
+---
+
+<Callout type="info" title="Începând cu sing-box 1.15.0">
+
+Experimental. Disponibil pe Linux și Android cu eticheta de compilare `with_ebpf`.
+
+</Callout>
+
+Intrarea eBPF interceptează transparent traficul TCP/UDP local sau din aval
+selectat. Nu utilizează [Câmpuri de ascultare](/configuration/shared/listen/).
+
+### Structură [#structure]
+
+```json
+{
+  "type": "ebpf",
+  "tag": "ebpf-in",
+  "network": ["tcp", "udp"],
+  "udp_timeout": "5m",
+  "udp_fragment": false,
+  "tc_priority": 1,
+  "fakeip_icmp": "off",
+  "local": {
+    "enabled": true,
+    "data_plane": "cgroup",
+    "cgroup_path": "",
+    "netns_filter": false,
+    "dns_mode": "respect_policy",
+    "ipv6": true,
+    "bypass_mark": [],
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_uid": [],
+    "include_uid_range": [],
+    "exclude_uid": [],
+    "exclude_uid_range": [],
+    "include_android_user": [],
+    "include_package": [],
+    "exclude_package": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  },
+  "shared": {
+    "enabled": true,
+    "allow_default_upstream_interface": false,
+    "data_plane": "packet_rewrite",
+    "dns_mode": "respect_policy",
+    "interface": ["br-lan"],
+    "ipv6": true,
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_source_cidr": [],
+    "exclude_source_cidr": [],
+    "include_mac_address": [],
+    "exclude_mac_address": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  }
+}
+```
+
+Structura ilustrează ambele domenii de aplicare. Înlocuiți `br-lan` cu
+interfața orientată către clienți. Pentru a dezactiva un domeniu, omiteți
+opțiunile acestuia și setați doar `enabled: false`; opțiunile pentru căile
+dezactivate sunt respinse.
+
+### Planuri de date [#data-planes]
+
+| Domeniu | Valoare | Comportament |
+| --- | --- | --- |
+| Local | `cgroup` (implicit) | Interceptează operațiile pe socket într-un subarbore cgroup v2. |
+| Local | `socket_assign` | Interceptează pachetele pe interfața implicită curentă fără a modifica adresele IP sau porturile. |
+| Shared | `packet_rewrite` (implicit) | Rescrie pachetele clienților pe interfețele din aval cu încadrare Ethernet și restaurează răspunsurile. |
+| Shared | `socket_assign` | Interceptează pachetele clienților fără a modifica adresele IP sau porturile; acceptă și anumite legături raw-IP și de tunel. |
+
+Oricare dintre domenii poate rula singur. Toate combinațiile `local`/`shared`
+sunt acceptate, cu politici IPv6 și de ocolire independente. `cgroup` și
+`packet_rewrite` prioritizează compatibilitatea; `socket_assign` necesită
+facilități suplimentare de kernel și rămâne experimental. Lipsa capacităților
+necesare face ca pornirea să eșueze, în loc să schimbe silențios planul de date
+configurat.
+
+Consultați [Cerințe de kernel](/manual/misc/ebpf-kernel-requirements/) înainte
+de implementare.
+
+### Pre-potrivire statică [#static-pre-match]
+
+La pornire, inbound-ul citește în ordine [regulile de rutare](/configuration/route/rule/). Plasați regulile eligibile înainte de `sniff`, `resolve` sau o acțiune obișnuită `route`. De exemplu, această configurație permite portului TCP 22 să treacă prin kernel și elimină silențios traficul selectat pe portul UDP 443 în TC. Pentru a testa local eliminarea TC, schimbați `local.data_plane` din exemplul de mai sus în `socket_assign`. Cu valoarea implicită `cgroup`, routerul gestionează aceeași eliminare în spațiul utilizatorului.
+
+```json
+{
+  "route": {
+    "rules": [
+      { "inbound": "ebpf-in", "network": "tcp", "port": 22, "action": "bypass" },
+      { "inbound": "ebpf-in", "network": "udp", "port": 443, "action": "reject", "method": "drop" },
+      { "inbound": "ebpf-in", "action": "sniff" },
+      { "inbound": "ebpf-in", "protocol": "dns", "action": "hijack-dns" }
+    ]
+  }
+}
+```
+
+- Utilizați `bypass` fără un outbound sau o suprascriere de destinație. O regulă poate potrivi porturi sau intervale de porturi de destinație, CIDR-uri de destinație (inclusiv `ip_is_private`) sau un set de reguli format exclusiv din CIDR-uri de destinație simple. Seturile de reguli mixte nu contribuie cu prefixe. Actualizările înlocuiesc sau retrag prefixele anterioare. Opțiunea inbound `bypass_rule_set` extrage în continuare intrările IP din seturile mixte.
+- Traficul partajat acceptă și CIDR-uri sursă și adrese MAC sursă. Potrivirea MAC necesită `packet_rewrite` sau un filtru MAC Ethernet existent. Cu `respect_policy`, aceste excluderi sursă se aplică și pentru DNS.
+- TC acceptă `reject` cu `"method": "drop"` explicit pentru porturi și intervale de porturi de destinație. Planul de date local `cgroup` lasă respingerea în seama routerului. Pre-potrivirea nu generează resetări TCP sau erori ICMP.
+- Utilizați un singur grup de condiții per regulă, pe lângă `inbound` și `network`. Regulile de prefix și MAC trebuie să acopere toate protocoalele activate. Regulile logice, inversarea, verificările de proces sau domeniu și alte condiții neacceptate opresc compilarea pentru acest inbound. Regulile care ar modifica ordinea deciziilor anterioare rămân în spațiul utilizatorului. Când o regulă de port depășește capacitatea rămasă a hărții, întreaga regulă de port rămâne în spațiul utilizatorului. Acolo, un `bypass` fără outbound este omis.
+
+Selecția inbound, interceptarea forțată (inclusiv FakeIP) și politica pentru portul 53 continuă să se aplice. `dns_mode` controlează interceptarea. Utilizați `hijack-dns` pentru a trimite interogările către modulul DNS. Detectarea UDP poate reutiliza prima datagramă din coadă și păstrează destinația originală pentru fiecare răspuns.
+
+În acest fork, activarea sau dezactivarea temporară a regulilor de rutare și actualizarea seturilor de reguli recompilează și actualizează, de asemenea, politica statică de pre-potrivire în timpul execuției. Dacă recompilarea eșuează, ultima politică confirmată rămâne activă; dacă aplicarea politicii actualizate eșuează, se revine la politica anterioară.
+
+### Câmpuri [#fields]
+
+#### network
+
+Protocoalele activate: `tcp`, `udp` sau ambele. Ambele sunt activate implicit.
+
+#### udp_timeout
+
+Timpul de expirare la inactivitate pentru UDP. Implicit se utilizează `5m`.
+
+Sunt acceptate șirurile de durată și numerele moștenite în secunde. Valoarea
+minimă este `5s`; timpul de expirare din kernel este rotunjit în sus la secunde
+întregi.
+
+#### udp_fragment
+
+Permite fragmentarea răspunsurilor UDP supradimensionate. Dezactivat implicit.
+
+Se aplică răspunsurilor generate. Nu activează interceptarea pachetelor deja
+fragmentate în hook-urile TC.
+
+#### tc_priority
+
+Prioritatea TC, între `1` și `65535`. Implicit se utilizează `1`.
+
+TCX este preferat atunci când este disponibil la orice prioritate; altfel se
+utilizează clsact. Modificați prioritatea doar la coordonarea cu alte programe
+TC.
+
+#### fakeip_icmp
+
+| Valoare | Comportament |
+| --- | --- |
+| `off` | Nu răspunde la cererile ICMP Echo către FakeIP. Implicit. |
+| `reply` | Răspunde local la cererile Echo sigure, nefragmentate către prefixele FakeIP configurate. |
+
+Necesită un interval FakeIP configurat și `socket_assign` local sau o cale
+`shared` activată. Opțiunea `cgroup` locală nu poate răspunde la ICMP. Cu
+`cgroup` local și o cale `shared`, doar calea `shared` răspunde. Un răspuns
+măsoară această gazdă, nu destinația mapată.
+
+#### local
+
+Opțiuni de interceptare locală.
+
+#### local.enabled
+
+Interceptează traficul generat pe această gazdă.
+
+Dacă niciun domeniu nu are un `enabled` explicit, `local` este activat și
+`shared` este dezactivat. Odată ce oricare dintre ele este explicit, rulează
+doar domeniile activate explicit. Cel puțin un domeniu trebuie activat.
+
+O singură intrare per instanță sing-box poate activa interceptarea locală.
+Intrările eBPF suplimentare trebuie să fie doar `shared`.
+
+#### local.data_plane
+
+`cgroup` sau `socket_assign`. Implicit se utilizează `cgroup`.
+
+Calea `cgroup` urmărește un subarbore cgroup v2; `socket_assign` urmărește
+interfața de rețea implicită curentă.
+
+#### local.cgroup_path
+
+Calea absolută a subarborelui cgroup v2 de interceptat. Necesită
+`local.data_plane: cgroup`.
+
+Când este gol, se utilizează rădăcina cgroup v2 vizibilă și descendenții săi.
+
+#### local.netns_filter
+
+Restricționează interceptarea locală la socket-urile aflate în același spațiu
+de nume de rețea cu ascultătorii obișnuiți ai intrării. Dezactivat implicit.
+Acceptat cu `cgroup` și `socket_assign`; spațiul de nume privat de livrare TC
+nu este folosit pentru comparație.
+
+Activarea acestei opțiuni necesită `bpf_get_netns_cookie` pentru hook-ul
+selectat (`cgroup` socket-address sau clasificator TC) și suport
+`SO_NETNS_COOKIE` (Linux 5.7 sau un kernel cu backport-ul corespunzător). Dacă
+oricare dintre capacități este indisponibilă, pornirea eșuează în loc să aplice
+interceptarea fără filtrul de spațiu de nume.
+
+#### local.dns_mode
+
+Comportament pentru portul destinație 53:
+
+| Valoare | Comportament |
+| --- | --- |
+| `hijack` | Interceptează înaintea selecției UID/pachet. |
+| `respect_policy` | Aplică selecția UID/pachet, apoi interceptează. Implicit. |
+| `off` | Ocolește. |
+
+Sunt afectate doar protocoalele TCP/UDP activate. Aceasta nu detectează DoH
+sau DoT. Traficul DNS selectat este interceptat înaintea ocolirii după adresa
+destinație. Ocolirile de serviciu/siguranță și prefixele de interceptare
+forțată își păstrează prioritatea.
+
+De exemplu, `hijack` cu `include_package` interceptează tot traficul eligibil
+pe portul 53, în timp ce lista de pachete continuă să selecteze traficul
+obișnuit. Politica UID se potrivește cu proprietarul socket-ului; traficul DNS
+delegat unui resolver de sistem poate aparține UID-ului acelui resolver.
+
+#### local.ipv6
+
+Interceptează traficul IPv6 local. Activat implicit.
+
+#### local.bypass_private_address
+
+Ocolește destinațiile private și cu utilizare specială. Activat implicit.
+
+#### local.bypass_exclude
+
+Prefixe CIDR destinație pentru interceptare forțată înaintea politicii de
+ocolire după UID, port și destinație. Sunt acceptate mai multe prefixe IPv4 și
+IPv6.
+
+Verificările de siguranță, trafic de serviciu și auto-ocolire continuă să se
+aplice. Seturile de prefixe `local` și `shared` sunt independente. De exemplu,
+`100.64.0.0/10` poate păstra traficul tailnet în fluxul de rutare în loc să îl
+ocolească către sistemul de operare.
+
+#### local.bypass_rule_set
+
+Seturi de reguli ale căror CIDR-uri IP destinație ocolesc interceptarea
+locală. Regulile care nu sunt IP sunt ignorate. Actualizările se aplică pe calea
+locală independent de politica `shared`.
+
+#### local.include_uid
+
+UID-uri de interceptat. Orice selecție de includere după UID, interval,
+utilizator Android sau pachet face ca UID-urile nepotrivite să fie ocolite.
+
+#### local.include_uid_range
+
+Intervale UID de interceptat, în forma inclusivă `start:end`.
+
+#### local.exclude_uid
+
+UID-uri de ocolit. Excluderile au prioritate față de includeri în etapa de
+selecție.
+
+#### local.exclude_uid_range
+
+Intervale UID de ocolit, în forma inclusivă `start:end`.
+
+#### local.include_android_user
+
+ID-uri de utilizator Android de interceptat. Doar pe Android.
+
+#### local.include_package
+
+Pachete Android ale căror UID-uri sunt interceptate. Doar pe Android.
+
+#### local.exclude_package
+
+Pachete Android ale căror UID-uri ocolesc interceptarea. Doar pe Android.
+
+Pachetele care partajează același UID nu pot fi distinse. Activitatea delegată
+unui alt UID este potrivită sub acel UID.
+
+#### local.bypass_port
+
+Porturi destinație de ocolit. Prefixele de interceptare forțată și
+interceptarea DNS au prioritate; o ocolire conflictuală a portului 53 generează
+un avertisment.
+
+#### local.bypass_port_range
+
+Intervale de porturi destinație de ocolit, în forma inclusivă `start:end`.
+
+#### local.bypass_mark
+
+Ocolește fluxurile locale al căror marcaj de pachet corespunde expresiei
+`(packet_mark & rule.mask) == rule.mark`. Specificați o listă de obiecte cu
+valori `mark` pe 32 de biți și `mask` nenulă (`mark` nu trebuie să seteze biți
+în afara lui `mask`; șirurile hexazecimale sunt acceptate; regulile duplicate
+sunt deduplicate, cu cel mult 16 reguli unice). Această politică rulează
+înaintea politicii obișnuite de interceptare locală și se aplică atât pentru
+`cgroup` (`SO_MARK`), cât și pentru `socket_assign` (marcajul skb TC). Nu se
+aplică traficului `shared`/redirecționat. Folosiți o mască pentru a evita
+coliziunile cu biții de marcaj necorelați de rutare sau firewall; alocarea
+marcajelor rămâne responsabilitatea operatorului. Calea cgroup necesită
+`bpf_getsockopt` pentru programele socket-address (Linux 5.8 sau un kernel cu
+backport-ul corespunzător); dacă nu este disponibil, pornirea eșuează doar
+atunci când această opțiune este configurată. TC citește marcajul skb existent
+și nu adaugă nicio cerință privind funcțiile helper.
+
+#### shared
+
+Opțiuni de interceptare din aval.
+
+#### shared.enabled
+
+Interceptează traficul care sosește de pe interfețele client configurate.
+
+Aceasta nu activează redirecționarea sistemului de operare, NAT, DHCP,
+anunțurile de router IPv6 sau serviciile de hotspot.
+
+#### shared.allow_default_upstream_interface
+
+Permite ca o interfață `shared` configurată să rămână eligibilă și atunci când
+este interfața implicită curentă din amonte. Dezactivat implicit.
+
+Activați această opțiune pentru un gateway cu o singură interfață unde clienții
+și routerul din amonte partajează aceeași rețea. Clienții folosesc această
+gazdă drept gateway și server DNS. Trebuie în continuare să enumerați interfața
+în `shared.interface`; această opțiune nu o selectează automat. Traficul local
+rămâne guvernat de `local`.
+
+Configurați separat regulile de redirecționare și de firewall. Traficul IPv4
+ocolit necesită de obicei SNAT/masquerade astfel încât răspunsurile să se
+întoarcă prin această gazdă. Punctul de acces trebuie să permită comunicarea
+între clienți.
+
+Un hotspot care folosește `wlan0` cu o legătură celulară în amonte este o cale
+obișnuită în aval, la fel ca o interfață de hotspot separată `wlan2`/`wlan3`.
+Niciuna nu necesită această opțiune doar din cauza numelui său.
+
+#### shared.data_plane
+
+`packet_rewrite` sau `socket_assign`. Implicit se utilizează `packet_rewrite`.
+
+Rescrierea de pachete necesită încadrare Ethernet. `socket_assign` acceptă și
+legăturile raw-IP, PPP și de tunel acceptate și necesită permisiuni pentru
+spațiul de nume. Opțiunile pentru `local` și `shared` sunt independente.
+
+#### shared.dns_mode
+
+Utilizează aceleași valori ca `local.dns_mode`. `respect_policy` aplică
+selecția CIDR/MAC sursă înainte de interceptarea portului 53.
+
+#### shared.interface
+
+**Obligatoriu când interceptarea `shared` este activată**
+
+Numele interfețelor orientate către clienți. Sunt acceptate mai multe nume;
+loopback este respins.
+
+Interfețele lipsă sunt reîncercate. O interfață configurată este exclusă cât
+timp este legătura implicită din amonte, cu excepția cazului în care
+`shared.allow_default_upstream_interface` este activat.
+
+#### shared.ipv6
+
+Interceptează traficul IPv6 `shared`. Activat implicit.
+
+Adresarea clienților, redirecționarea și rutele IPv6 din amonte trebuie
+configurate separat.
+
+#### shared.bypass_private_address
+
+Ocolește destinațiile private și cu utilizare specială. Activat implicit.
+
+#### shared.bypass_exclude
+
+Similar cu `local.bypass_exclude`, pentru traficul `shared`. Independent de
+setul local.
+
+#### shared.bypass_rule_set
+
+Seturi de reguli ale căror CIDR-uri IP destinație ocolesc interceptarea
+`shared`. Regulile care nu sunt IP sunt ignorate. Actualizările sunt
+independente de politica locală.
+
+#### shared.include_source_cidr
+
+CIDR-uri sursă ale clienților de interceptat. Dacă este configurată o listă de
+includere CIDR sau MAC, o potrivire în oricare dintre liste selectează
+clientul; clienții nepotriviți sunt ocoliți.
+
+#### shared.exclude_source_cidr
+
+CIDR-uri sursă ale clienților de ocolit. O excludere CIDR sau MAC potrivită are
+prioritate în etapa de selecție.
+
+#### shared.include_mac_address
+
+Adrese MAC sursă pe 48 de biți ale clienților de interceptat. Necesită
+încadrare Ethernet.
+
+Listele de includere MAC și CIDR sunt alternative, nu o cerință combinată.
+
+#### shared.exclude_mac_address
+
+Adrese MAC sursă pe 48 de biți ale clienților de ocolit. Necesită încadrare
+Ethernet. Excluderile au prioritate față de includeri în etapa de selecție.
+
+#### shared.bypass_port
+
+Porturi destinație de ocolit. Prioritatea interceptării forțate și DNS este
+aceeași ca pentru traficul local.
+
+#### shared.bypass_port_range
+
+Intervale de porturi destinație de ocolit, în forma inclusivă `start:end`.
+
+### Diagnosticare [#diagnostics]
+
+Utilizați `sing-box tools ebpf status` pentru verificări de capacitate și
+încărcare a obiectelor fără atașare și `sing-box api ebpf` pentru instanța
+care rulează. Aceasta din urmă necesită
+[serviciul API sing-box](/configuration/service/api/).
+
+Consultați [Depanare](/manual/misc/ebpf-troubleshooting/) pentru comenzi, stări
+operaționale și colectarea rapoartelor.

@@ -1,0 +1,258 @@
+---
+title: Fournisseur
+---
+
+<Callout type="info" title="Modifications dans sing-box 1.14.0">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### Structure
+
+Liste des fournisseurs d’abonnement.
+
+<Tabs items={["Intégré", "Fichier local", "Fichier distant"]}>
+<Tab value="Intégré">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Fichier local">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Fichier distant">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // ou {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // Obsolète
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### Champs [#fields]
+
+#### type
+
+**Obligatoire**
+
+Type de fournisseur : `inline`, `local` ou `remote`.
+
+#### tag
+
+**Obligatoire**
+
+Étiquette du fournisseur.
+
+Le nœud `node_name` provenant de `provider` recevra l’étiquette `provider/node_name`.
+
+<Callout type="info">
+
+Les fournisseurs dynamiques (`local` et `remote`) rejettent les configurations `certificate_provider` intégrées sur les points de terminaison serveur (tels que les serveurs IKEv2 et SSTP); référencez plutôt une entrée `certificate_providers` partagée de premier niveau par son étiquette. Les références de sortant paramétrées ([options d’étiquette](/configuration/shared/tag-options/)) peuvent cibler des points de terminaison statiques, intégrés ou préenregistrés, mais ne peuvent pas être dérivées de façon ponctuelle à partir de nœuds de fournisseurs dynamiques. Pour les points de terminaison avec état (`netbird` et `tailscale`), la modification de la configuration effective d'un nœud tout en conservant la même étiquette (tag) et le même `state_directory` (y compris le répertoire par défaut) ne peut pas être rechargée à chaud sur place : la mise à jour retourne une erreur exigeant un redémarrage et maintient l'instance en cours d'exécution active jusqu'au redémarrage de sing-box.
+
+</Callout>
+
+### Champs communs [#common-fields]
+
+#### health_check
+
+Configuration de la vérification de santé.
+
+##### health_check.enabled
+
+Active la vérification de santé.
+
+##### health_check.url
+
+URL de vérification de santé.
+
+##### health_check.interval
+
+Intervalle de vérification de santé. La valeur minimale est `1m`, la valeur par défaut est `10m`.
+
+##### health_check.timeout
+
+Délai d’expiration de la vérification de santé. La valeur par défaut est `3s`.
+
+### Champs intégrés [#inline-fields]
+
+#### outbounds
+
+Liste de définitions de [sortants](/configuration/outbound/) intégrées.
+
+#### endpoints
+
+Liste de définitions de [points de terminaison](/configuration/endpoint/) intégrées.
+
+### Champs locaux ou distants [#local-or-remote-fields]
+
+#### override_anytls
+
+Surcharge les champs AnyTLS des sortants du fournisseur; voir [Surcharge des champs AnyTLS](/configuration/provider/override_anytls/) pour plus de détails.
+
+#### override_dialer
+
+Surcharge les champs de connexion des sortants et des points de terminaison clients pris en charge dans le fournisseur; voir [Surcharge des champs de connexion](/configuration/provider/override_dialer/) pour plus de détails.
+
+#### override_endpoint
+
+Surcharge les champs de point de terminaison des points de terminaison clients pris en charge dans le fournisseur; voir [Surcharge des champs de point de terminaison](/configuration/provider/override_endpoint/) pour plus de détails.
+
+#### override_tls
+
+Surcharge les champs TLS des sortants du fournisseur (ne s’applique pas aux points de terminaison); voir [Surcharge des champs TLS](/configuration/provider/override_tls/) pour plus de détails.
+
+### Champs locaux [#local-fields]
+
+#### path [#local-path]
+
+**Obligatoire**
+
+<Callout type="info">
+
+Sera rechargé automatiquement si le fichier est modifié depuis sing-box 1.10.0 (à l'exception des points de terminaison avec état `netbird`/`tailscale` partageant le même `state_directory`, qui nécessitent un redémarrage).
+
+</Callout>
+
+Chemin du fichier local.
+
+### Champs distants [#remote-fields]
+
+#### url
+
+**Obligatoire**
+
+URL du fournisseur.
+
+#### path [#remote-path]
+
+Chemin utilisé pour stocker le fournisseur téléchargé. Les fichiers de cache sont écrits de manière atomique (permissions initiales `0600`).
+
+Les métadonnées du cache sont stockées dans `cache.db`.
+
+Incompatible avec `initial_path`.
+
+#### initial_path
+
+Chemin du contenu initial du fournisseur.
+
+Il n’est chargé que lorsque la mise en cache des fournisseurs dans `cache.db` est activée et qu’aucun fournisseur en cache n’est disponible. Il n’est pas utilisé comme chemin de cache persistant.
+
+Incompatible avec `path`.
+
+#### exclude
+
+Expression régulière d’exclusion pour filtrer les nœuds.
+
+#### include
+
+Expression régulière d’inclusion pour filtrer les nœuds.
+
+#### user_agent
+
+Agent utilisateur utilisé pour télécharger le fournisseur.
+
+Ne peut pas être combiné avec un champ `http_client` non vide sur ce fournisseur. Configurez plutôt `User-Agent` via `http_client.headers`.
+Un en-tête `User-Agent` configuré sur le client HTTP par défaut a également préséance sur ce champ.
+
+#### http_client
+
+<Callout type="info" title="Depuis sing-box 1.14.0" />
+
+Client HTTP utilisé pour télécharger le fournisseur.
+
+Voir [Champs du client HTTP](/configuration/shared/http-client/) pour plus de détails.
+
+S’il est vide, le client HTTP par défaut est utilisé : le client sélectionné par
+[`route.default_http_client`](/configuration/route/#default_http_client), ou la première entrée `http_clients` de premier niveau si aucune étiquette par défaut n’est spécifiée.
+
+Ce champ ne peut pas être combiné avec `download_detour`.
+
+<Callout type="error" title="Valeur par défaut implicite obsolète depuis sing-box 1.14.0">
+
+Si ni client ni ancien détour de téléchargement n’est configuré, les téléchargements se replient sur le client HTTP implicite utilisant le sortant par défaut.
+Ce comportement de repli est obsolète depuis sing-box 1.14.0 et sera supprimé dans sing-box 1.16.0. Définissez `http_clients` ou configurez ce champ explicitement.
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="Obsolète depuis sing-box 1.14.0">
+
+`download_detour` est obsolète depuis sing-box 1.14.0 et sera supprimé dans sing-box 1.16.0; utilisez plutôt `http_client`.
+
+</Callout>
+
+Étiquette (ou objet statique d’[options d’étiquette](/configuration/shared/tag-options/)) du sortant utilisé pour télécharger depuis le fournisseur.
+
+#### update_interval
+
+Intervalle de mise à jour. La valeur minimale est `1h`, la valeur par défaut est `24h`.

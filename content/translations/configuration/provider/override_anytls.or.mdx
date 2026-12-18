@@ -1,0 +1,18 @@
+---
+title: AnyTLS ଫିଲ୍ଡଗୁଡ଼ିକ ଓଭରରାଇଡ୍
+---
+
+### ଗଠନ
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### ଫିଲ୍ଡଗୁଡ଼ିକ
+
+`client_metadata` `disable_reuse` ପାଇଁ [AnyTLS ଆଉଟବାଉଣ୍ଡ](/configuration/outbound/anytls/) ଦେଖନ୍ତୁ।
+
+ଉଲ୍ଲେଖ ନଥିବା ଫିଲ୍ଡଗୁଡ଼ିକ ସବସ୍କ୍ରିପ୍ସନ୍‌ର ମୂଲ୍ୟଗୁଡ଼ିକୁ ସଂରକ୍ଷିତ ରଖେ। ଏକ ସ୍ପଷ୍ଟ ଖାଲି `client_metadata` ମେଟାଡାଟାକୁ ଖାଲି କରିଦିଏ (ଡିଫଲ୍ଟ `sing-box` କ୍ଲାଏଣ୍ଟ ମେଟାଡାଟାକୁ ଓଭରରାଇଡ୍ କରି), ଏବଂ `disable_reuse: false` ସ୍ପଷ୍ଟ ଭାବରେ ସେସନ୍ ପୁନଃବ୍ୟବହାରକୁ ପୁନଃସକ୍ଷମ କରେ।

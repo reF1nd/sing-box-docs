@@ -1,0 +1,38 @@
+---
+title: Group
+---
+
+### Cấu trúc [#structure]
+
+```json
+{
+  "dns": {
+    "servers": [
+      {
+        "type": "group",
+        "tag": "dns-group",
+
+        "servers": [
+          "dns-a",
+          "dns-b"
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Trường [#fields]
+
+#### servers
+
+**Bắt buộc**
+
+Danh sách các nhãn máy chủ DNS sẽ đưa vào nhóm này.
+
+Hạn chế:
+
+- Một nhóm không thể chứa một nhóm khác.
+- Một nhóm không thể chứa máy chủ `fakeip`.
+
+Khi được truy vấn, tất cả máy chủ trong nhóm sẽ được truy vấn đồng thời và phản hồi thành công đầu tiên sẽ được trả về.

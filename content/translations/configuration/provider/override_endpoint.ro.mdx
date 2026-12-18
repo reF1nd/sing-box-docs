@@ -1,0 +1,25 @@
+---
+title: Suprascriere câmpuri punct final
+---
+
+### Structură [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Câmpuri [#fields]
+
+#### on_demand
+
+Suprascrie câmpul `on_demand` pe punctele finale client acceptate din furnizor: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` și `sstp-client`.
+
+| Configurație | Valoare efectivă |
+| --- | --- |
+| Omis sau `{}` | Păstrează valoarea `on_demand` a abonamentului |
+| `true` | Forțează `on_demand` la `true` |
+| `false` | Forțează `on_demand` la `false` |
+
+Punctele finale de tip server nu sunt afectate.

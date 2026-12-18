@@ -1,0 +1,20 @@
+---
+title: Verificering af kontrolsum/offload for eBPF
+---
+
+En opsamling på afsendersiden kan vise en ufuldstændig kontrolsum, før
+netværkskortet afslutter hardware-offload. Kontrollér modtagne nyttedata og en
+fjernopsamling, før du tilskriver dette eBPF.
+
+For en reproducerbar rapport skal du registrere grænsefladen, MTU, kernen,
+netværkskortets driver og firmware, den indgåendes dataplan og om problemet
+påvirker lokal eller delt trafik. Sammenlign et omgået flow med et opsnappet
+flow, og gem diagnostik før og efter testen.
+
+Testproceduren for fysiske netværkskort og værktøjsindstillinger vedligeholdes i
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md).
+Det er en udviklertest, der ændrer netværkskortets offload-indstillinger.
+Virtuelle links alene kan ikke validere fysisk firmwareadfærd.
+
+For generel rapportindsamling, se
+[Fejlfinding](/manual/misc/ebpf-troubleshooting/).

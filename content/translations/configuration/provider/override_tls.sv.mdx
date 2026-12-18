@@ -1,0 +1,81 @@
+---
+title: Åsidosättning av TLS-fält
+---
+
+Åsidosätter TLS-fält för utgående anslutningar som stöds i en leverantör (tillämpas inte på slutpunkter).
+
+### Struktur [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Fält [#fields]
+
+Se [TLS-fält](/configuration/shared/tls/#outbound) för detaljerade beskrivningar av varje fält.
+
+#### enabled
+
+Styr om TLS är aktiverat på leverantörens utgående.
+
+* Utelämnad: Tillämpar endast åsidosättningar på utgående som redan har en TLS-konfiguration.
+* `true`: Aktiverar TLS och skapar en TLS-konfiguration på utgående som inte har någon.
+* `false`: Inaktiverar TLS och rensar TLS-alternativen på den utgående anslutningen.
+
+#### fragment
+
+Åsidosätter TLS-fragmenteringsläget.
+
+| Konfiguration | Faktiskt beteende |
+| --- | --- |
+| Utelämnad | Bevarar prenumerationens ursprungliga `fragment`-värde |
+| `""` | Inaktiverar fragmentering explicit |
+| `"segment"` | TCP-segmentering |
+| `"disorder"` | TCP-segmentering med segment i oordning |
+| `"record"` | TLS-record-fragmentering |
+| `true` (äldre) | Föråldrat kompatibilitetsalias för `"segment"` |
+| `false` (äldre) | Kompatibilitetsalias för `""` (inaktiverar fragmentering explicit) |
+| `record_fragment: true` (äldre) | Föråldrat kompatibilitetsalias för `"record"` |
+
+`fragment_fallback_delay` gäller endast för `"segment"`. Ett icke-tomt `fragment` kan inte kombineras med `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+Om du anger `certificate_pin_sha256` rensas eventuell befintlig `certificate_public_key_sha256` på den utgående anslutningen om inte `certificate_public_key_sha256` också anges explicit, och vice versa. I den slutliga sammanslagna TLS-konfigurationen fortsätter `certificate_pin_sha256` att vara ömsesidigt uteslutande med `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` och aktiverad `reality`; att ange motstridiga icke-tomma alternativ tillsammans misslyckas vid valideringen.

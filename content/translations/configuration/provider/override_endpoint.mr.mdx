@@ -1,0 +1,25 @@
+---
+title: एंडपॉइंट फील्ड ओव्हरराइड
+---
+
+### रचना [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### फील्ड [#fields]
+
+#### on_demand
+
+प्रोव्हायडरमधील समर्थित क्लायंट एंडपॉइंटवर `on_demand` फील्ड ओव्हरराइड करते: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, आणि `sstp-client`.
+
+| कॉन्फिगरेशन | प्रभावी मूल्य |
+| --- | --- |
+| वगळलेले किंवा `{}` | सबस्क्रिप्शनचे `on_demand` मूल्य जतन करते |
+| `true` | `on_demand` सक्तीने `true` करते |
+| `false` | `on_demand` सक्तीने `false` करते |
+
+सर्व्हर एंडपॉइंटवर याचा परिणाम होत नाही.

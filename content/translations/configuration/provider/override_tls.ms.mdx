@@ -1,0 +1,81 @@
+---
+title: Penggantian Medan TLS
+---
+
+Menggantikan medan TLS keluar bagi keluar yang disokong di dalam pembekal (tidak digunakan pada titik akhir).
+
+### Struktur [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Medan [#fields]
+
+Lihat [Medan TLS](/configuration/shared/tls/#outbound) untuk penerangan terperinci setiap medan.
+
+#### enabled
+
+Mengawal sama ada TLS didayakan pada keluar pembekal.
+
+* Ditinggalkan: Menggunakan penggantian hanya pada keluar yang sudah mempunyai konfigurasi TLS.
+* `true`: Mendayakan TLS dan mencipta konfigurasi TLS pada keluar yang tidak mempunyainya.
+* `false`: Melumpuhkan TLS dan mengosongkan pilihan TLS keluar tersebut.
+
+#### fragment
+
+Menggantikan mod pemecahan TLS.
+
+| Konfigurasi | Tingkah laku berkesan |
+| --- | --- |
+| Ditinggalkan | Mengekalkan nilai `fragment` asal langganan |
+| `""` | Melumpuhkan pemecahan secara eksplisit |
+| `"segment"` | Segmentasi TCP |
+| `"disorder"` | Segmentasi TCP dengan segmen tidak mengikut urutan |
+| `"record"` | Pemecahan rekod TLS |
+| `true` (warisan) | Alias keserasian lapuk bagi `"segment"` |
+| `false` (warisan) | Alias keserasian bagi `""` (melumpuhkan pemecahan secara eksplisit) |
+| `record_fragment: true` (warisan) | Alias keserasian lapuk bagi `"record"` |
+
+`fragment_fallback_delay` hanya terpakai pada `"segment"`. `fragment` yang tidak kosong tidak boleh digabungkan dengan `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+Menetapkan `certificate_pin_sha256` akan mengosongkan sebarang `certificate_public_key_sha256` sedia ada pada keluar melainkan `certificate_public_key_sha256` juga dinyatakan secara eksplisit, dan begitu juga sebaliknya. Dalam konfigurasi TLS akhir yang digabungkan, `certificate_pin_sha256` kekal saling eksklusif dengan `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path`, dan `reality` yang didayakan; menyatakan pilihan tidak kosong yang bercanggah bersama-sama akan menggagalkan pengesahan.

@@ -1,0 +1,257 @@
+---
+title: پرووائیڈر
+---
+
+<Callout type="info" title="sing-box 1.14.0 میں تبدیلیاں">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### ساخت [#structure]
+
+سبسکرپشن پرووائیڈرز کی فہرست۔
+
+<Tabs items={["ان لائن", "مقامی فائل", "ریموٹ فائل"]}>
+<Tab value="ان لائن">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="مقامی فائل">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="ریموٹ فائل">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // یا {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // متروک
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### فیلڈز [#fields]
+
+#### type
+
+**لازمی**
+
+پرووائیڈر کی قسم۔ `inline`، `local`، یا `remote`۔
+
+#### tag
+
+**لازمی**
+
+پرووائیڈر کا ٹیگ۔
+
+`provider` سے آنے والے نوڈ `node_name` کا ٹیگ `provider/node_name` رکھا جائے گا۔
+
+<Callout type="info">
+
+ڈائنامک پرووائیڈرز (`local` اور `remote`) سرور اینڈ پوائنٹس (جیسے IKEv2 سرور اور SSTP سرور) پر ان لائن `certificate_provider` کنفیگریشنز کو مسترد کرتے ہیں؛ اس کے بجائے ٹیگ کے ذریعے مشترکہ اعلیٰ سطحی `certificate_providers` اندراج کا حوالہ دیں۔ پیرامیٹرائزڈ آؤٹ باؤنڈ حوالہ جات ([ٹیگ اختیارات](/configuration/shared/tag-options/)) اسٹیٹک، ان لائن، یا پہلے سے رجسٹرڈ اینڈ پوائنٹس کا حوالہ دے سکتے ہیں، لیکن ڈائنامک پرووائیڈر نوڈز کے لیے عارضی طور پر اخذ نہیں کیے جا سکتے۔ اسٹیٹ فل اینڈ پوائنٹس (`netbird` اور `tailscale`) کے لیے، ایک ہی ٹیگ اور `state_directory` (بشمول ڈیفالٹ ڈائریکٹری) کو برقرار رکھتے ہوئے کسی نوڈ کی مؤثر کنفیگریشن میں ترمیم کو موقع پر ہاٹ ری لوڈ نہیں کیا جا سکتا: اپ ڈیٹ دوبارہ شروع کرنے کی ضرورت کا ایرر واپس کرتی ہے اور sing-box کے دوبارہ شروع ہونے تک چلنے والے انسٹینس کو فعال رکھتی ہے۔
+
+</Callout>
+
+### مشترکہ فیلڈز [#common-fields]
+
+#### health_check
+
+صحت کی جانچ کی کنفیگریشن۔
+
+##### health_check.enabled
+
+صحت کی جانچ فعال ہے۔
+
+##### health_check.url
+
+صحت کی جانچ کا URL۔
+
+##### health_check.interval
+
+صحت کی جانچ کا وقفہ۔ کم از کم قدر `1m`، ڈیفالٹ قدر `10m` ہے۔
+
+##### health_check.timeout
+
+صحت کی جانچ کا ٹائم آؤٹ۔ ڈیفالٹ قدر `3s` ہے۔
+
+### ان لائن فیلڈز [#inline-fields]
+
+#### outbounds
+
+ان لائن [آؤٹ باؤنڈ](/configuration/outbound/) تعریفات کی فہرست۔
+
+#### endpoints
+
+ان لائن [اینڈ پوائنٹ](/configuration/endpoint/) تعریفات کی فہرست۔
+
+### مقامی یا ریموٹ فیلڈز [#local-or-remote-fields]
+
+#### override_anytls
+
+پرووائیڈر میں آؤٹ باؤنڈز کے AnyTLS فیلڈز کو اوور رائیڈ کریں، تفصیلات کے لیے [AnyTLS فیلڈز اوور رائیڈ](/configuration/provider/override_anytls/) دیکھیں۔
+
+#### override_dialer
+
+پرووائیڈر میں آؤٹ باؤنڈز اور حمایت یافتہ کلائنٹ اینڈ پوائنٹس کے ڈائلر فیلڈز کو اوور رائیڈ کریں، تفصیلات کے لیے [ڈائل فیلڈز اوور رائیڈ](/configuration/provider/override_dialer/) دیکھیں۔
+
+#### override_endpoint
+
+پرووائیڈر میں حمایت یافتہ کلائنٹ اینڈ پوائنٹس کے اینڈ پوائنٹ فیلڈز کو اوور رائیڈ کریں، تفصیلات کے لیے [اینڈ پوائنٹ فیلڈز اوور رائیڈ](/configuration/provider/override_endpoint/) دیکھیں۔
+
+#### override_tls
+
+پرووائیڈر میں آؤٹ باؤنڈز کے TLS فیلڈز کو اوور رائیڈ کریں (اینڈ پوائنٹس پر لاگو نہیں ہوتا)، تفصیلات کے لیے [TLS فیلڈز اوور رائیڈ](/configuration/provider/override_tls/) دیکھیں۔
+
+### مقامی فیلڈز [#local-fields]
+
+#### path [#local-path]
+
+**لازمی**
+
+<Callout type="info">
+
+اگر فائل میں ترمیم کی جائے تو sing-box 1.10.0 سے یہ خودکار طور پر دوبارہ لوڈ ہو جائے گی (سوائے ایک ہی `state_directory` شیئر کرنے والے اسٹیٹ فل `netbird`/`tailscale` اینڈ پوائنٹس کے، جنہیں دوبارہ شروع کرنے کی ضرورت ہوتی ہے)۔
+
+</Callout>
+
+مقامی فائل کا پاتھ۔
+
+### ریموٹ فیلڈز [#remote-fields]
+
+#### url
+
+**لازمی**
+
+پرووائیڈر کا URL۔
+
+#### path [#remote-path]
+
+ڈاؤن لوڈ کردہ پرووائیڈر کو محفوظ کرنے کے لیے استعمال ہونے والا پاتھ۔ کیش فائلیں ایٹمی طور پر لکھی جاتی ہیں (ابتدائی اجازتیں `0600`)۔
+
+کیش میٹا ڈیٹا `cache.db` میں محفوظ ہوتا ہے۔
+
+`initial_path` کے ساتھ متصادم۔
+
+#### initial_path
+
+ابتدائی پرووائیڈر مواد کا پاتھ۔
+
+یہ صرف اس وقت لوڈ کیا جاتا ہے جب `cache.db` میں پرووائیڈر کیشنگ فعال ہو اور کوئی کیش شدہ پرووائیڈر دستیاب نہ ہو۔ اسے مستقل کیش پاتھ کے طور پر استعمال نہیں کیا جاتا۔
+
+`path` کے ساتھ متصادم۔
+
+#### exclude
+
+نوڈز کو فلٹر کرنے کے لیے خارج کرنے کا ریگولر ایکسپریشن۔
+
+#### include
+
+نوڈز کو فلٹر کرنے کے لیے شامل کرنے کا ریگولر ایکسپریشن۔
+
+#### user_agent
+
+پرووائیڈر ڈاؤن لوڈ کرنے کے لیے استعمال ہونے والا User-Agent۔
+
+اسے اس پرووائیڈر پر غیر خالی `http_client` کے ساتھ یکجا نہیں کیا جا سکتا۔ اس کے بجائے `http_client.headers` کے ذریعے `User-Agent` کنفیگر کریں۔
+ڈیفالٹ HTTP کلائنٹ پر کنفیگر کردہ `User-Agent` ہیڈر کو بھی اس فیلڈ پر فوقیت حاصل ہوتی ہے۔
+
+#### http_client
+
+<Callout type="info" title="sing-box 1.14.0 سے" />
+
+پرووائیڈر ڈاؤن لوڈ کرنے کے لیے HTTP کلائنٹ۔
+
+تفصیلات کے لیے [HTTP کلائنٹ فیلڈز](/configuration/shared/http-client/) دیکھیں۔
+
+خالی ہونے پر، ڈیفالٹ HTTP کلائنٹ استعمال ہوتا ہے: یعنی [`route.default_http_client`](/configuration/route/#default_http_client) سے منتخب کردہ کلائنٹ، یا اگر کوئی ڈیفالٹ ٹیگ متعین نہ ہو تو اعلیٰ سطحی `http_clients` کا پہلا اندراج۔
+
+اس فیلڈ کو `download_detour` کے ساتھ یکجا نہیں کیا جا سکتا۔
+
+<Callout type="error" title="sing-box 1.14.0 میں مضمر ڈیفالٹ فرسودہ">
+
+اگر نہ کوئی کلائنٹ اور نہ ہی پرانا ڈاؤن لوڈ detour کنفیگر کیا گیا ہو، تو ڈاؤن لوڈز ڈیفالٹ آؤٹ باؤنڈ استعمال کرنے والے مضمر HTTP کلائنٹ پر فال بیک کرتے ہیں۔
+یہ فال بیک sing-box 1.14.0 میں فرسودہ ہو چکا ہے اور sing-box 1.16.0 میں ہٹا دیا جائے گا۔ `http_clients` متعین کریں یا اس فیلڈ کو واضح طور پر کنفیگر کریں۔
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="sing-box 1.14.0 میں فرسودہ">
+
+`download_detour` sing-box 1.14.0 میں فرسودہ ہو چکا ہے اور sing-box 1.16.0 میں ہٹا دیا جائے گا، اس کے بجائے `http_client` استعمال کریں۔
+
+</Callout>
+
+پرووائیڈر سے ڈاؤن لوڈ کرنے کے لیے استعمال ہونے والے آؤٹ باؤنڈ کا ٹیگ (یا اسٹیٹک [ٹیگ اختیارات](/configuration/shared/tag-options/) آبجیکٹ)۔
+
+#### update_interval
+
+اپ ڈیٹ وقفہ۔ کم از کم قدر `1h`، ڈیفالٹ قدر `24h` ہے۔

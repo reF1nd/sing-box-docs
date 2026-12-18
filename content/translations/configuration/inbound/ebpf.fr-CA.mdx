@@ -1,0 +1,414 @@
+---
+title: eBPF
+---
+
+<Callout type="info" title="Depuis sing-box 1.15.0">
+
+Expérimental. Disponible sur Linux et Android avec l’étiquette de compilation `with_ebpf`.
+
+</Callout>
+
+L’entrant eBPF intercepte de manière transparente le trafic TCP/UDP local ou en
+aval sélectionné. Il n’utilise pas les [Champs d’écoute](/configuration/shared/listen/).
+
+### Structure
+
+```json
+{
+  "type": "ebpf",
+  "tag": "ebpf-in",
+  "network": ["tcp", "udp"],
+  "udp_timeout": "5m",
+  "udp_fragment": false,
+  "tc_priority": 1,
+  "fakeip_icmp": "off",
+  "local": {
+    "enabled": true,
+    "data_plane": "cgroup",
+    "cgroup_path": "",
+    "netns_filter": false,
+    "dns_mode": "respect_policy",
+    "ipv6": true,
+    "bypass_mark": [],
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_uid": [],
+    "include_uid_range": [],
+    "exclude_uid": [],
+    "exclude_uid_range": [],
+    "include_android_user": [],
+    "include_package": [],
+    "exclude_package": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  },
+  "shared": {
+    "enabled": true,
+    "allow_default_upstream_interface": false,
+    "data_plane": "packet_rewrite",
+    "dns_mode": "respect_policy",
+    "interface": ["br-lan"],
+    "ipv6": true,
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_source_cidr": [],
+    "exclude_source_cidr": [],
+    "include_mac_address": [],
+    "exclude_mac_address": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  }
+}
+```
+
+Cette structure illustre les deux portées. Remplacez `br-lan` par l’interface
+orientée vers les clients. Pour désactiver une portée, omettez ses options et
+définissez uniquement `enabled: false`; les options des chemins désactivés sont rejetées.
+
+### Plans de données [#data-planes]
+
+| Portée | Valeur | Comportement |
+| --- | --- | --- |
+| Locale | `cgroup` (par défaut) | Intercepte les opérations de socket dans une sous-arborescence cgroup v2. |
+| Locale | `socket_assign` | Intercepte les paquets sur l’interface par défaut actuelle sans modifier les adresses IP ni les ports. |
+| Partagée | `packet_rewrite` (par défaut) | Réécrit les paquets des clients sur les interfaces en aval à trames Ethernet et restaure les réponses. |
+| Partagée | `socket_assign` | Intercepte les paquets des clients sans modifier les adresses IP ni les ports; prend aussi en charge certains liens raw-IP et tunnels. |
+
+Chaque portée peut fonctionner seule. Toutes les combinaisons locales/partagées
+sont prises en charge, avec des politiques IPv6 et de contournement indépendantes.
+`cgroup` et `packet_rewrite` privilégient la compatibilité; `socket_assign`
+nécessite des fonctionnalités supplémentaires du noyau et demeure expérimental.
+L’absence des capacités requises provoque l’échec du démarrage au lieu de modifier
+silencieusement le plan de données configuré.
+
+Consultez [Prérequis du noyau pour eBPF](/manual/misc/ebpf-kernel-requirements/) avant le déploiement.
+
+### Précorrespondance statique [#static-pre-match]
+
+Au démarrage, l'entrée lit les [règles de routage](/configuration/route/rule/) dans l'ordre. Placez les règles admissibles avant `sniff`, `resolve` ou une action `route` ordinaire. Par exemple, cette configuration laisse le port TCP 22 passer par le noyau et abandonne silencieusement le trafic sélectionné sur le port UDP 443 au niveau TC. Pour tester l'abandon TC localement, remplacez `local.data_plane` par `socket_assign` dans l'exemple ci-dessus. Avec `cgroup` par défaut, le routeur gère le même abandon dans l'espace utilisateur.
+
+```json
+{
+  "route": {
+    "rules": [
+      { "inbound": "ebpf-in", "network": "tcp", "port": 22, "action": "bypass" },
+      { "inbound": "ebpf-in", "network": "udp", "port": 443, "action": "reject", "method": "drop" },
+      { "inbound": "ebpf-in", "action": "sniff" },
+      { "inbound": "ebpf-in", "protocol": "dns", "action": "hijack-dns" }
+    ]
+  }
+}
+```
+
+- Utilisez `bypass` sans remplacement de sortie ni de destination. Une règle peut correspondre à des ports ou plages de ports de destination, à des CIDR de destination (incluant `ip_is_private`) ou à un ensemble de règles composé uniquement de CIDR de destination simples. Les ensembles de règles mixtes n'ajoutent aucun préfixe. Les mises à jour remplacent ou retirent les préfixes précédents. L'option d'entrée `bypass_rule_set` extrait tout de même les entrées IP des ensembles mixtes.
+- Le trafic partagé prend également en charge les CIDR source et les adresses MAC source. La correspondance MAC exige `packet_rewrite` ou un filtre MAC Ethernet existant. Avec `respect_policy`, ces exclusions source s'appliquent aussi au DNS.
+- TC prend en charge `reject` avec `"method": "drop"` explicite pour les ports et plages de ports de destination. Le plan de données local `cgroup` confie le rejet au routeur. La précorrespondance ne génère pas de réinitialisations TCP ni d'erreurs ICMP.
+- Utilisez un seul groupe de conditions par règle en plus de `inbound` et `network`. Les règles de préfixe et MAC doivent couvrir tous les protocoles activés. Les règles logiques, l'inversion, les vérifications de processus ou de domaine et les autres conditions non prises en charge arrêtent la compilation pour cette entrée. Les règles qui modifieraient l'ordre des décisions antérieures demeurent dans l'espace utilisateur. Lorsqu'une règle de port dépasse la capacité restante de la table, toute la règle de port reste dans l'espace utilisateur. Un `bypass` sans sortie y est ignoré.
+
+La sélection d'entrée, l'interception forcée (incluant FakeIP) et la politique du port 53 s'appliquent toujours. `dns_mode` contrôle l'interception. Utilisez `hijack-dns` pour envoyer les requêtes au module DNS. L'inspection UDP peut réutiliser le premier datagramme en file et conserve la destination d'origine pour chaque réponse.
+
+Dans cet embranchement (fork), l'activation ou la désactivation temporaire des règles de routage et la mise à jour des ensembles de règles recompilent et mettent également à jour la politique statique de pré-correspondance à l'exécution. Si la recompilation échoue, la dernière politique confirmée demeure active; si l'application de la politique mise à jour échoue, le système revient à la politique précédente.
+
+### Champs [#fields]
+
+#### network
+
+Protocoles activés : `tcp`, `udp`, ou les deux. Les deux sont activés par défaut.
+
+#### udp_timeout
+
+Délai d’inactivité UDP. `5m` est utilisé par défaut.
+
+Les chaînes de durée et les anciens nombres en secondes sont acceptés. Le minimum
+est `5s`; le délai du noyau est arrondi à la seconde entière supérieure.
+
+#### udp_fragment
+
+Autorise la fragmentation des réponses UDP trop volumineuses. Désactivé par défaut.
+
+Cela s’applique aux réponses générées. Cela n’active pas l’interception des
+paquets déjà fragmentés aux hooks TC.
+
+#### tc_priority
+
+Priorité TC, de `1` à `65535`. `1` est utilisé par défaut.
+
+TCX est privilégié lorsqu’il est disponible, quelle que soit la priorité; sinon,
+clsact est utilisé. Ne modifiez la priorité que pour vous coordonner avec
+d’autres programmes TC.
+
+#### fakeip_icmp
+
+| Valeur | Comportement |
+| --- | --- |
+| `off` | Ne répond pas aux requêtes ICMP Echo Request vers FakeIP. Par défaut. |
+| `reply` | Répond localement aux requêtes Echo Request sûres et non fragmentées vers les préfixes FakeIP configurés. |
+
+Nécessite une plage FakeIP configurée et soit `socket_assign` local, soit un
+chemin partagé activé. Le chemin local `cgroup` ne peut pas répondre à ICMP.
+Avec cgroup local et un chemin partagé, seul le chemin partagé répond. Une
+réponse mesure cet hôte, et non la destination mappée.
+
+#### local
+
+Options d’interception locale.
+
+#### local.enabled
+
+Intercepte le trafic généré sur cet hôte.
+
+Si aucune des deux portées ne définit explicitement `enabled`, la portée locale
+est activée et la portée partagée est désactivée. Dès que l’une est explicite,
+seules les portées explicitement activées s’exécutent. Au moins une portée doit
+être activée.
+
+Un seul entrant par instance sing-box peut activer l’interception locale. Les
+entrants eBPF supplémentaires doivent être exclusivement partagés.
+
+#### local.data_plane
+
+`cgroup` ou `socket_assign`. `cgroup` est utilisé par défaut.
+
+Le chemin cgroup suit une sous-arborescence cgroup v2; l’assignation de socket
+suit l’interface réseau par défaut actuelle.
+
+#### local.cgroup_path
+
+Sous-arborescence cgroup v2 absolue à intercepter. Nécessite `local.data_plane: cgroup`.
+
+Lorsque ce champ est vide, la racine cgroup v2 visible et ses descendants sont utilisés.
+
+#### local.netns_filter
+
+Limite l’interception locale aux sockets situés dans le même espace de noms
+réseau que les écouteurs normaux de l’entrant. Désactivé par défaut. Pris en
+charge avec `cgroup` et `socket_assign`; l’espace de noms privé de livraison TC
+n’est pas utilisé pour la comparaison.
+
+L’activation de cette option nécessite `bpf_get_netns_cookie` pour le hook
+sélectionné (socket-address `cgroup` ou classificateur TC) et la prise en charge
+de `SO_NETNS_COOKIE` (Linux 5.7 ou un noyau doté du rétroportage correspondant).
+Si l’une de ces capacités n’est pas disponible, le démarrage échoue au lieu
+d’appliquer l’interception sans le filtre d’espace de noms.
+
+#### local.dns_mode
+
+Comportement pour le port de destination 53 :
+
+| Valeur | Comportement |
+| --- | --- |
+| `hijack` | Intercepte avant la sélection par UID/paquet. |
+| `respect_policy` | Applique la sélection par UID/paquet, puis intercepte. Par défaut. |
+| `off` | Contourne. |
+
+Seuls les protocoles TCP/UDP activés sont touchés. Cela ne détecte ni DoH ni DoT.
+Le trafic DNS sélectionné est intercepté avant le contournement par adresse de
+destination. Les contournements de service/sécurité et les préfixes d’interception
+forcée conservent leur préséance.
+
+Par exemple, `hijack` avec `include_package` intercepte tout le trafic admissible
+vers le port 53, tandis que la liste de paquets continue de sélectionner le trafic
+ordinaire. La politique UID correspond au propriétaire du socket; le DNS délégué
+à un résolveur système peut appartenir à l’UID du résolveur.
+
+#### local.ipv6
+
+Intercepte le trafic IPv6 local. Activé par défaut.
+
+#### local.bypass_private_address
+
+Contourne les destinations privées et à usage spécial. Activé par défaut.
+
+#### local.bypass_exclude
+
+Préfixes CIDR de destination à intercepter de force avant les politiques de
+contournement par UID, port et destination. Plusieurs préfixes IPv4 et IPv6 sont
+pris en charge.
+
+Les vérifications de sécurité, de trafic de service et d’autocontournement
+continuent de s’appliquer. Les ensembles de préfixes locaux et partagés sont
+indépendants. Par exemple, `100.64.0.0/10` peut garder le trafic tailnet dans le
+pipeline de routage au lieu de le contourner vers le système d’exploitation.
+
+#### local.bypass_rule_set
+
+Ensembles de règles dont les CIDR IP de destination contournent l’interception
+locale. Les règles non IP sont ignorées. Les mises à jour s’appliquent au chemin
+local indépendamment de la politique partagée.
+
+#### local.include_uid
+
+UID à intercepter. Toute sélection d’inclusion par UID, plage, utilisateur
+Android ou paquet entraîne le contournement des UID non correspondants.
+
+#### local.include_uid_range
+
+Plages d’UID à intercepter, sous la forme inclusive `start:end`.
+
+#### local.exclude_uid
+
+UID à contourner. Les exclusions ont préséance sur les inclusions à l’étape de sélection.
+
+#### local.exclude_uid_range
+
+Plages d’UID à contourner, sous la forme inclusive `start:end`.
+
+#### local.include_android_user
+
+ID d’utilisateurs Android à intercepter. Android uniquement.
+
+#### local.include_package
+
+Paquets Android dont les UID sont interceptés. Android uniquement.
+
+#### local.exclude_package
+
+Paquets Android dont les UID contournent l’interception. Android uniquement.
+
+Les paquets partageant un même UID ne peuvent pas être distingués. Le travail
+délégué à un autre UID correspond à cet UID.
+
+#### local.bypass_port
+
+Ports de destination à contourner. Les préfixes d’interception forcée et
+l’interception DNS ont préséance; un contournement conflictuel du port 53 produit
+un avertissement.
+
+#### local.bypass_port_range
+
+Plages de ports de destination à contourner, sous la forme inclusive `start:end`.
+
+#### local.bypass_mark
+
+Contourne les flux locaux dont la marque de paquet correspond à
+`(packet_mark & rule.mask) == rule.mark`. Indiquez une liste d’objets contenant
+des valeurs 32 bits `mark` et `mask` non nulle (`mark` ne doit pas activer de
+bits hors de `mask`; les chaînes hexadécimales sont acceptées; les règles en
+double sont dédupliquées, avec un maximum de 16 règles uniques). Cette politique
+s’exécute avant la politique d’interception locale habituelle et s’applique tant
+à `cgroup` (`SO_MARK`) qu’à `socket_assign` (marque skb TC). Elle ne s’applique
+pas au trafic partagé/relayé. Utilisez un masque pour éviter toute collision avec
+des bits de marque de routage ou de pare-feu sans rapport; l’attribution des
+marques demeure sous la responsabilité de l’exploitant. Le chemin cgroup
+nécessite `bpf_getsockopt` pour les programmes socket-address (Linux 5.8 ou un
+noyau doté du rétroportage correspondant); s’il n’est pas disponible, le
+démarrage échoue uniquement lorsque cette option est configurée. TC lit la marque
+skb existante et n’ajoute aucune exigence de helper.
+
+#### shared
+
+Options d’interception en aval.
+
+#### shared.enabled
+
+Intercepte le trafic arrivant depuis les interfaces clientes configurées.
+
+Cela n’active pas le routage/transfert du système d’exploitation, la NAT, DHCP,
+les annonces de routeur IPv6 ni les services de point d’accès sans fil.
+
+#### shared.allow_default_upstream_interface
+
+Autorise une interface partagée configurée à demeurer admissible lorsqu’elle est
+aussi l’interface amont par défaut actuelle. Désactivé par défaut.
+
+Activez cette option pour une passerelle à interface unique où les clients et le
+routeur amont partagent un même réseau. Les clients utilisent cet hôte comme
+passerelle et serveur DNS. Vous devez tout de même indiquer l’interface dans
+`shared.interface`; cette option ne la sélectionne pas automatiquement. Le trafic
+local demeure régi par `local`.
+
+Configurez séparément les règles de transfert et de pare-feu. Le trafic IPv4
+contourné nécessite normalement SNAT/masquerade pour que les réponses reviennent
+par cet hôte. Le point d’accès doit autoriser la communication entre clients.
+
+Un point d’accès utilisant `wlan0` avec une liaison cellulaire amont est un
+chemin en aval ordinaire, tout comme une interface de point d’accès distincte
+`wlan2`/`wlan3`. Aucun des deux n’a besoin de cette option simplement en raison
+de son nom.
+
+#### shared.data_plane
+
+`packet_rewrite` ou `socket_assign`. `packet_rewrite` est utilisé par défaut.
+
+La réécriture de paquets nécessite des trames Ethernet. L’assignation de socket
+accepte également les liens raw-IP, PPP et tunnels pris en charge, et nécessite
+des permissions d’espace de noms. Les choix locaux et partagés sont indépendants.
+
+#### shared.dns_mode
+
+Utilise les mêmes valeurs que `local.dns_mode`. `respect_policy` applique la
+sélection par CIDR/MAC source avant d’intercepter le port 53.
+
+#### shared.interface
+
+**Obligatoire lorsque l’interception partagée est activée**
+
+Noms des interfaces orientées vers les clients. Plusieurs noms sont acceptés;
+l’interface de bouclage est rejetée.
+
+Les interfaces manquantes font l’objet de nouvelles tentatives. Une interface
+configurée est exclue tant qu’elle constitue l’interface amont par défaut, sauf
+si `shared.allow_default_upstream_interface` est activé.
+
+#### shared.ipv6
+
+Intercepte le trafic IPv6 partagé. Activé par défaut.
+
+L’adressage client, le transfert et les routes IPv6 en amont doivent être
+configurés séparément.
+
+#### shared.bypass_private_address
+
+Contourne les destinations privées et à usage spécial. Activé par défaut.
+
+#### shared.bypass_exclude
+
+Comme `local.bypass_exclude`, pour le trafic partagé. Indépendant de l’ensemble local.
+
+#### shared.bypass_rule_set
+
+Ensembles de règles dont les CIDR IP de destination contournent l’interception
+partagée. Les règles non IP sont ignorées. Les mises à jour sont indépendantes de
+la politique locale.
+
+#### shared.include_source_cidr
+
+CIDR source des clients à intercepter. Si une liste d’inclusion CIDR ou MAC est
+configurée, une correspondance dans l’une ou l’autre sélectionne le client; les
+clients non correspondants sont contournés.
+
+#### shared.exclude_source_cidr
+
+CIDR source des clients à contourner. Une exclusion CIDR ou MAC correspondante
+l’emporte à l’étape de sélection.
+
+#### shared.include_mac_address
+
+Adresses MAC source client sur 48 bits à intercepter. Nécessite des trames Ethernet.
+
+Les listes d’inclusion MAC et CIDR sont des alternatives, et non une exigence combinée.
+
+#### shared.exclude_mac_address
+
+Adresses MAC source client sur 48 bits à contourner. Nécessite des trames Ethernet.
+Les exclusions ont préséance sur les inclusions à l’étape de sélection.
+
+#### shared.bypass_port
+
+Ports de destination à contourner. La préséance d’interception forcée et DNS est
+la même que pour le trafic local.
+
+#### shared.bypass_port_range
+
+Plages de ports de destination à contourner, sous la forme inclusive `start:end`.
+
+### Diagnostics
+
+Utilisez `sing-box tools ebpf status` pour les vérifications de capacités et de
+chargement d’objets sans attachement, et `sing-box api ebpf` pour l’instance en
+cours d’exécution. Ce dernier nécessite le [service API sing-box](/configuration/service/api/).
+
+Consultez [Dépannage eBPF](/manual/misc/ebpf-troubleshooting/) pour les commandes,
+les états opérationnels et la collecte de rapports.

@@ -1,0 +1,50 @@
+---
+title: ଡାଏଲ୍ ଫିଲ୍ଡଗୁଡ଼ିକ ଓଭରରାଇଡ୍
+---
+
+### ଗଠନ
+
+<Callout type="info">
+
+ନିମ୍ନଲିଖିତ ସ୍ନିପେଟ୍ ଏକ ଏକକ ମିଶ୍ରିତ କନଫିଗରେସନ୍ ପରିବର୍ତ୍ତେ ସନ୍ଦର୍ଭ ପାଇଁ ସମସ୍ତ ସମର୍ଥିତ ଓଭରରାଇଡ୍ ଫିଲ୍ଡଗୁଡ଼ିକୁ ତାଲିକାଭୁକ୍ତ କରେ। ଉଦାହରଣ ସ୍ୱରୂପ, `detour` ସେଟ୍ କଲେ ଅନ୍ୟ ସକେଟ୍ ଡାଏଲ୍ ଫିଲ୍ଡଗୁଡ଼ିକ ଅଣଦେଖା କରାଯାଏ (quic-go ପାଇଁ `udp_gso` ବ୍ୟତୀତ), ଏବଂ `network_strategy` ଫିଲ୍ଡ `bind_interface`, `inet4_bind_address`, ଏବଂ `inet6_bind_address` ସହିତ ପରସ୍ପର ବିରୋଧୀ ଅଟେ। `tailscale` ଏବଂ `netbird` ଏଣ୍ଡପଏଣ୍ଟଗୁଡ଼ିକ ପାଇଁ, `override_dialer` ନେଷ୍ଟେଡ୍ ଡାଏଲର୍ (`derp_dialer`/`relay_dialer` ଏବଂ `wireguard_dialer`, ଯେଉଁଠାରେ `wireguard_dialer.udp_gso` ସ୍ୱାଧୀନ ଭାବରେ କନଫିଗର୍ ହୁଏ ଏବଂ ନେଷ୍ଟେଡ୍ `detour` ରେଫରେନ୍ସଗୁଡ଼ିକ ପୃଥକ ଟ୍ୟାଗ୍ ରିରਾਈଟିଂ ଏବଂ ଡିପେଣ୍ଡେନ୍ସି ବୈଧତା ଦେଇ ଗତି କରେ) ପରିବର୍ତ୍ତେ ଶୀର୍ଷ-ସ୍ତରୀୟ control-plane ଡାଏଲର୍ ରେ ପ୍ରଯୁଜ୍ୟ ହୁଏ।
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // କିମ୍ବା {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // ଅପ୍ରଚଳିତ
+
+  "domain_strategy": ""
+}
+```
+
+### ଫିଲ୍ଡଗୁଡ଼ିକ
+
+ପ୍ରଦାନକାରୀ ଭିତରେ ଥିବା ଆଉଟବାଉଣ୍ଡ ଏବଂ ସମର୍ଥିତ କ୍ଲାଏଣ୍ଟ ଏଣ୍ଡପଏଣ୍ଟଗୁଡ଼ିକ (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, ଏବଂ `sstp-client`) ପାଇଁ ପ୍ରଯୁଜ୍ୟ।
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` ପାଇଁ [ଡାଏଲ୍ ଫିଲ୍ଡଗୁଡ଼ିକ](/configuration/shared/dial/) ଦେଖନ୍ତୁ।
+
+`inet4_bind_address` ଏବଂ `inet6_bind_address` ଉଭୟ ଏକକ IP ଠିକଣା ଏବଂ CIDR ପ୍ରିଫିକ୍ସ ଗ୍ରହଣ କରନ୍ତି।
+
+ଯେତେବେଳେ ଏକ ନୋଡ୍ ପୂର୍ବରୁ ସମାନ ପ୍ରଦାନକାରୀରେ ଥିବା ଅନ୍ୟ ଏକ ନୋଡ୍‌କୁ ସନ୍ଦର୍ଭିତ କରି (ଏକ ସାଧାରଣ ଟ୍ୟାଗ୍ ଭାବରେ) ଏକ `detour` ପରିଭାଷିତ କରିଥାଏ, ସେତେବେଳେ ସେହି ପ୍ରଦାନକାରୀ-ଅନ୍ତର୍ଗତ ସନ୍ଦର୍ଭଟିକୁ `provider/` ପ୍ରିଫିକ୍ସ ସହିତ ପୁନଃଲେଖାଯାଏ ଏବଂ `override_dialer.detour` ଦ୍ୱାରା ଓଭରରାଇଟ୍ ହେବା ପରିବର୍ତ୍ତେ ସଂରକ୍ଷିତ ରଖାଯାଏ। ଷ୍ଟାଟିକ୍ କିମ୍ବା ପୂର୍ବ-ପଞ୍ଜିକୃତ ଏଣ୍ଡପଏଣ୍ଟଗୁଡ଼ିକୁ ଲକ୍ଷ୍ୟ କରୁଥିବା ପାରାମିଟରଯୁକ୍ତ `detour` ସନ୍ଦର୍ଭଗୁଡ଼ିକ ([ଟ୍ୟାଗ୍ ବିକଳ୍ପଗୁଡ଼ିକ](/configuration/shared/tag-options/)) ପ୍ରିଫିକ୍ସ ପୁନଃଲେଖନ ବିନା ସଂରକ୍ଷିତ ରଖାଯାଏ। `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, ଏବଂ `sstp-client` ଏଣ୍ଡପଏଣ୍ଟଗୁଡ଼ିକ ପାଇଁ, ଏଣ୍ଡପଏଣ୍ଟରେ ଥିବା ଏକ ସ୍ପଷ୍ଟ ବାହ୍ୟ `detour` ମଧ୍ୟ ସଂରକ୍ଷିତ ରଖାଯାଏ।

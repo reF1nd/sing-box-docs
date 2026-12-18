@@ -1,0 +1,50 @@
+---
+title: Dial өрістерін қайта анықтау
+---
+
+### Құрылымы [#structure]
+
+<Callout type="info">
+
+Төмендегі үзіндіде біріктірілген бір конфигурация емес, қолдау көрсетілетін барлық қайта анықтау өрістері анықтама ретінде келтірілген. Мысалы, `detour` орнату басқа сокет dial өрістерінің еленбеуіне әкеледі (quic-go үшін `udp_gso` өрісінен басқа), ал `network_strategy` өрісі `bind_interface`, `inet4_bind_address` және `inet6_bind_address` өрістерімен қақтығысады. `tailscale` және `netbird` соңғы нүктелері үшін `override_dialer` кірістірілген dialer-лерге (`derp_dialer`/`relay_dialer` және `wireguard_dialer`, мұнда `wireguard_dialer.udp_gso` тәуелсіз бапталады, ал кірістірілген `detour` сілтемелері бөлек тег қайта жазуы мен тәуелділік тексерісінен өтеді) емес, жоғарғы деңгейдегі басқару жазықтығының dialer-іне қолданылады.
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // немесе {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // Ескірген
+
+  "domain_strategy": ""
+}
+```
+
+### Өрістер [#fields]
+
+Провайдер ішіндегі шығыстарға және қолдау көрсетілетін клиенттік соңғы нүктелерге (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` және `sstp-client`) қолданылады.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` өрістері бойынша [Dial өрістері](/configuration/shared/dial/) бөлімін қараңыз.
+
+`inet4_bind_address` және `inet6_bind_address` жеке IP мекенжайын да, CIDR префиксін де қабылдайды.
+
+Түйінде сол провайдердегі басқа түйінге сілтеме жасайтын `detour` (қарапайым тег ретінде) бұрыннан анықталған болса, бұл провайдерішілік сілтеме `provider/` префиксімен қайта жазылады және `override_dialer.detour` арқылы алмастырылмай сақталады. Статикалық немесе алдын ала тіркелген соңғы нүктелерге бағытталған параметрленген `detour` сілтемелері ([Тег параметрлері](/configuration/shared/tag-options/)) префикс қайта жазылмай сақталады. `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` және `sstp-client` соңғы нүктелері үшін соңғы нүктеде нақты көрсетілген сыртқы `detour` да сақталады.

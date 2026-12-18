@@ -1,0 +1,25 @@
+---
+title: Galinio taško laukų perrašymas
+---
+
+### Struktūra [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Laukai [#fields]
+
+#### on_demand
+
+Perrašo tiekėjo palaikomų kliento galinių taškų `on_demand` lauką: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` ir `sstp-client`.
+
+| Konfigūracija | Galiojanti reikšmė |
+| --- | --- |
+| Praleista arba `{}` | Išsaugoma prenumeratos `on_demand` reikšmė |
+| `true` | Priverstinai nustatoma `on_demand` reikšmė `true` |
+| `false` | Priverstinai nustatoma `on_demand` reikšmė `false` |
+
+Serverio galiniams taškams tai netaikoma.

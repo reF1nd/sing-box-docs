@@ -1,0 +1,92 @@
+---
+title: LoadBalance
+---
+
+Bu gruba başvurulduğunda, sağlayıcı üyeleri de dahil olmak üzere tüm aday giden bağlantılar,
+sağlık denetimi sonuçlarından bağımsız olarak boşta bağlantı yönetimi için başvurulmuş sayılır.
+Bu, talep üzerine (on-demand) bağımlılıklarının seçilebilir durumda kalmasını sağlar.
+
+### Yapı [#structure]
+
+```json
+{
+  "type": "loadbalance",
+  "tag": "balance",
+  "strategy": "round-robin",
+
+  "outbounds": [
+    "proxy-a",
+    {
+      "tag": "wg",
+      "peer": "peer-b"
+    },
+    {
+      "tag": "ts",
+      "exit_node": "exit-a"
+    }
+  ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
+  "url": "",
+  "interval": "",
+  "idle_timeout": "",
+  "ttl": "10m",
+  "use_all_providers": false
+}
+```
+
+### Alanlar [#fields]
+
+#### strategy
+
+Yük dengeleme stratejileri.
+
+* `round-robin`: Tüm istekleri gruptaki farklı proxy düğümleri arasında dağıtır.
+* `consistent-hashing`: Aynı hedef adrese sahip istekleri gruptaki aynı proxy düğümüne atar.
+* `sticky-sessions`: Aynı kaynak ve hedef adrese sahip istekleri, önbellek sona erme süresi `ttl` olacak şekilde gruptaki aynı proxy düğümüne yönlendirir.
+
+<Callout type="info">
+
+Hedef adres bir alan adı olduğunda üst düzey alan adı eşleştirmesi kullanılır.
+
+</Callout>
+
+#### outbounds
+
+Sınanacak giden bağlantı etiketlerinin veya [Etiket Seçenekleri](/configuration/shared/tag-options/) nesnelerinin listesi (örneğin bir WireGuard uç noktasında `peer` veya bir Tailscale uç noktasında `exit_node`). Sıradan giden bağlantılarda ve giden bağlantı gruplarında rastgele ek parametreler kabul edilmez ve çözümlenmiş yinelenen üyeler reddedilir. Grup üyeleri `providers` veya `use_all_providers` tarafından sağlandığında bu alan belirtilmeyebilir.
+
+#### providers
+
+Sınanacak [Sağlayıcı](/configuration/provider/) etiketlerinin listesi (parametreli giden bağlantı nesneleri değil, düz dizeler).
+
+#### exclude
+
+`providers` düğümlerini filtrelemek için hariç tutma düzenli ifadesi.
+
+#### include
+
+`providers` düğümlerini filtrelemek için dahil etme düzenli ifadesi.
+
+#### url
+
+Sınanacak URL. Boş bırakılırsa `https://www.gstatic.com/generate_204` kullanılır.
+
+#### interval
+
+Sınama aralığı. Boş bırakılırsa `3m` kullanılır.
+
+#### idle_timeout
+
+Boşta kalma zaman aşımı. Boş bırakılırsa `30m` kullanılır.
+
+#### ttl
+
+`sticky-sessions` stratejisi zaman aşımı için kullanılan yaşam süresi. Boş bırakılırsa `10m` kullanılır.
+
+#### use_all_providers
+
+Sınama için tüm sağlayıcıların kullanılıp kullanılmayacağı. Boş bırakılırsa `false` kullanılır.

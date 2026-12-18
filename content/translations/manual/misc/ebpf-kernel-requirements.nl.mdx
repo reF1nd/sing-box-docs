@@ -1,0 +1,164 @@
+---
+title: eBPF-kernelvereisten
+---
+
+De [eBPF-inkomende verbinding](/configuration/inbound/ebpf/) vereist Linux of
+root-Android en een build met `with_ebpf`. De kernelversie alleen garandeert
+geen ondersteuning: backports van leveranciers, kernelconfiguratie, rechten en
+beveiligingsbeleid spelen allemaal een rol.
+
+## Gegevensvlakken [#data-planes]
+
+| Vereiste | Lokaal `cgroup` | Gedeeld `packet_rewrite` | `socket_assign`, beide bereiken |
+| --- | --- | --- | --- |
+| BPF-syscall en vereiste programma's/maps | Vereist | Vereist | Vereist |
+| cgroup v2 en `CONFIG_CGROUP_BPF` | Vereist | Niet vereist | Optionele zelfomzeiling/procestracking |
+| TC classifier en koppelingsondersteuning | Niet vereist | Vereist | Vereist |
+| Externe koppeling | Geen interfacekoppeling | Ethernet | Ethernet of ondersteunde raw-IP-, PPP- en tunnelkoppelingen |
+| `CONFIG_NET_NS` en naamruimterechten | Niet vereist | Niet vereist | Vereist |
+| Netkit- of veth-levering | Niet vereist | Niet vereist | Vereist |
+| Helpers voor socket-toewijzing | Niet vereist | Niet vereist | Vereist |
+
+De lokale en gedeelde keuzes zijn onafhankelijk. Matching op bron-MAC vereist
+altijd Ethernet-framing. Loopback en niet-herkende framing zijn geen
+ondersteunde TC-invoer.
+
+Cgroup UDP recvmsg-hooks kwamen in mainline Linux 5.2; de geteste stabiele
+kernel 4.19.325 bevat backports. Socket-toewijzing vereist `bpf_sk_assign`, dat
+is geïntroduceerd in mainline 5.7. Dit zijn upstream-functiegrenzen, geen
+algemene minimumversiebeloften.
+
+Netkit is optioneel en upstream beschikbaar sinds 6.7 met `CONFIG_NETKIT`. Een
+geweigerde netkit-configuratie valt terug op veth. TCX is optioneel bij elke
+TC-prioriteit en valt terug op clsact. Beide verhogen de compatibiliteitsvereiste
+van de terugvaloptie niet. Een geselecteerde netkit-koppeling bewijst op
+zichzelf geen prestatieverbetering.
+
+Wanneer gedeelde `socket_assign` gebruikmaakt van veth, kan sing-box
+`bpf_redirect_peer` gebruiken voor Ethernet-verkeer zonder VLAN-tag. De helper
+is beschikbaar in upstream Linux vanaf 5.10. Als de kernel ondersteuning mist,
+het laden van het object mislukt of de raw-pakketsocket-leveringsprobe mislukt,
+valt sing-box automatisch terug op `bpf_redirect`; frames met VLAN-tag blijven
+het gewone pad gebruiken.
+
+## Standaard Linux en OpenWrt [#standard-linux-and-openwrt]
+
+Voer sing-box uit als root. Configuraties met alleen capabilities moeten het
+aanmaken van BPF, netwerkbeheer en alle geselecteerde koppelingsbewerkingen
+toestaan. Het aanmaken en binnengaan van naamruimten vereist `CAP_SYS_ADMIN`,
+zelfs op nieuwere kernels; inspectie van opstartprogramma's en TCX-ordening
+kunnen dit ook vereisen. Oudere kernels vereisen mogelijk toestemming om de
+memlock-limiet te verhogen. LSM- of lockdown-beleid kan bewerkingen alsnog
+weigeren.
+
+Schakel `CONFIG_BPF`, `CONFIG_BPF_SYSCALL` en de faciliteiten van het
+geselecteerde pad in. Behoud voor TC `CONFIG_NET_CLS_BPF`,
+`CONFIG_NET_SCH_INGRESS` en `CONFIG_NET_CLS_ACT` voor de clsact-terugvaloptie.
+Socket-toewijzing vereist ook `CONFIG_NET_NS` en een bruikbare `CONFIG_NETKIT`-
+of `CONFIG_VETH`-koppeling. Schakel IPv6-faciliteiten in wanneer je
+IPv6-onderschepping aanvraagt. `CONFIG_BPF_JIT` wordt sterk aanbevolen.
+
+Koppel cgroup2 voor lokale cgroup-onderschepping. bpffs is nodig voor
+integratie op basis van pins, niet voor elke uitrol. Vereiste route- en
+interface-sysctl's moeten beschrijfbaar zijn.
+
+Installeer op OpenWrt modules die zijn gebouwd voor precies de actieve
+doelkernel en -architectuur. Gebruikelijke pakketnamen zijn `kmod-bpf`,
+`kmod-sched-core` en `kmod-veth`, maar namen en geleverde classifiers variëren
+per uitgave. Controleer de werkelijke kernelfaciliteiten in plaats van een
+niet-gerelateerd hostpakket te installeren.
+
+Normale builds en gebruik vereisen geen Android NDK, clang, cgo, libbpf,
+`bpftool`, `tc` of `ip`. Systeeminspectieopdrachten in de gids voor
+probleemoplossing zijn optionele diagnostische hulpmiddelen.
+
+## Root-Android [#root-android]
+
+Test met de werkelijke rootomgeving en het SELinux-domein van de service. Root
+in een interactieve shell bewijst niet dat een beheerde service BPF kan laden,
+hooks kan koppelen of netwerkinstellingen kan wijzigen.
+
+Lokale cgroup vereist toegang tot de geselecteerde cgroup v2-subboom.
+Netd-programma's van de leverancier kunnen hooks bezet houden; de runtime
+behoudt boekhoud- en beleidsprogramma's en weigert onveilige vervanging. Een
+geweigerde optionele release-/proces-hook kan zijn terugvaloptie gebruiken
+zonder het primaire pad onondersteund te maken.
+
+Socket-toewijzing vereist bovendien rechten voor het aanmaken en opnieuw
+binnengaan van naamruimten, netkit of veth, TC, transparante sockets, routes
+en sysctl's. De naamruimte wordt gebruikt voor TCP en UDP. Bij falen worden
+niet stilzwijgend hostlisteners geselecteerd. Lokale cgroup alleen vereist noch
+TC, noch deze leveringsnaamruimte.
+
+Noteer apparaatmodel, build-vingerafdruk, volledige kernelversie,
+SELinux-weigeringen en het effectieve runtimepad. Overgangen tussen
+wifi/mobiel/hotspot en raw-IP-koppelingen van de leverancier vereisen testen op
+het apparaat zelf.
+
+## LPM-trie-veiligheid [#lpm-trie-safety]
+
+Linux 6.6.0 tot en met 6.6.46 bevat een defect in de sleutelindeling van de
+LPM-trie dat bij updates kan crashen op getroffen UBSAN-/fortify-builds. De
+oplossing is opgenomen in 6.6.47 en kan zijn gebackport.
+
+Vóór het schrijven van beleid vereist sing-ebpf positief bewijs van de
+gerepareerde `bpf_lpm_trie_key_u8` BTF-indeling op dat versiebereik. Zonder dat
+bewijs wordt het opstarten of een beleidsupdate geweigerd voordat de onveilige
+schrijfbewerking plaatsvindt. Er is geen onveilige omzeilingsoptie.
+
+De controle is van toepassing wanneer beleid LPM-schrijfbewerkingen vereist,
+inclusief UID-/bronselectie, privé-/bestemmingsprefixbeleid, geforceerde
+prefixen of geconfigureerde eBPF-omzeilingsregelsets die later CIDR's kunnen
+publiceren. Lege maps alleen vereisen geen schrijfbewerkingen. Een
+FakeIP-bereik kan worden weggelaten uit geforceerd beleid wanneer het overbodig
+is; het inschakelen van omzeiling met lagere prioriteit of een ICMP-responder
+kan het noodzakelijk maken. Gewone routeringsregelsets zijn geen
+eBPF-omzeilingsregelsets.
+
+De zelfstandige statusopdracht parseert de inkomende configuratie niet en kan
+het LPM-beleid ervan niet certificeren. Het daadwerkelijk opstarten valideert
+het geconfigureerde beleid.
+
+## Controleren en uitrollen [#probe-and-deploy]
+
+Voer een probe uit voor het beoogde pad met dezelfde rechten als de service:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+sing-box tools ebpf status --local-data-plane socket_assign --shared-data-plane socket_assign --interface br-lan --json
+```
+
+Een expliciete gegevensvlakvlag schakelt het niet-opgegeven bereik uit. Zonder
+een van beide vlaggen selecteert `--mode local|shared|all` de
+standaardmechanismen; de standaardmodus is `all`. Voeg `--ipv6=false` toe waar
+nodig.
+
+`--cgroup-path` inspecteert een geselecteerde cgroup; de standaard voor de
+probe is de cgroup van het huidige proces, terwijl het standaard
+onderscheppingsbereik van de inkomende verbinding de zichtbare root is.
+`--local-interface` inspecteert een lokale TC-interface. `--process-tracking`
+en `--fakeip-icmp` nemen die optionele controles op.
+
+De opdracht laadt en sluit objecten maar koppelt geen programma's, maakt geen
+leveringskoppelingen aan, configureert geen routes en wijzigt geen sysctl's.
+Vereiste resultaten `FAIL` of `UNKNOWN` veroorzaken een afsluitcode ongelijk
+aan nul. Een geslaagde preflight-controle vereist nog steeds een echte start,
+een TCP/UDP-verkeerstest en gecontroleerd afsluiten.
+
+Configureer voor gedeeld gebruik het doorsturen door het besturingssysteem, de
+firewall, NAT en clientadressering afzonderlijk. Interfaces die de standaard
+upstream worden, worden uitgesloten tenzij
+`shared.allow_default_upstream_interface` is ingeschakeld. Meerdere runtimes
+kunnen een interface delen, onder voorbehoud van eigendoms- en
+hook-beperkingen; sing-box staat nog steeds slechts één lokale eBPF-inkomende
+verbinding per proces toe.
+
+Pakketgebaseerde hooks laten externe IPv4-fragmenten en niet-atomaire
+IPv6-fragmenten door; atomaire IPv6-fragmenten worden verwerkt. `udp_fragment`
+betreft gegenereerde antwoorden, niet het onderscheppen van invoerfragmenten.
+
+Zie [sing-ebpf-platformvereisten](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/platforms.md)
+voor implementatiedetails en de actuele compatibiliteitsmatrix. Zie
+[Probleemoplossing](/manual/misc/ebpf-troubleshooting/) voor het verzamelen
+van foutgegevens.

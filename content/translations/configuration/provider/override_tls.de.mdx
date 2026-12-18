@@ -1,0 +1,81 @@
+---
+title: Überschreibung von TLS-Feldern
+---
+
+Überschreibt die TLS-Felder für unterstützte Ausgehend-Einträge innerhalb eines Anbieters (wird nicht auf Endpunkte angewendet).
+
+### Struktur [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Felder [#fields]
+
+Siehe [TLS-Felder](/configuration/shared/tls/#outbound) für detaillierte Beschreibungen der einzelnen Felder.
+
+#### enabled
+
+Steuert, ob TLS bei den Ausgehend-Einträgen des Anbieters aktiviert ist.
+
+* Weggelassen: Wendet Überschreibungen nur auf Ausgehend-Einträge an, die bereits eine TLS-Konfiguration besitzen.
+* `true`: Aktiviert TLS und erstellt eine TLS-Konfiguration bei Ausgehend-Einträgen, die noch keine haben.
+* `false`: Deaktiviert TLS und löscht die TLS-Optionen des Ausgehend-Eintrags.
+
+#### fragment
+
+Überschreibt den TLS-Fragmentierungsmodus.
+
+| Konfiguration | Effektives Verhalten |
+| --- | --- |
+| Weggelassen | Behält den ursprünglichen `fragment`-Wert des Abonnements bei |
+| `""` | Deaktiviert die Fragmentierung explizit |
+| `"segment"` | TCP-Segmentierung |
+| `"disorder"` | TCP-Segmentierung mit Segmenten außerhalb der Reihenfolge |
+| `"record"` | TLS-Record-Fragmentierung |
+| `true` (Legacy) | Veralteter Kompatibilitätsalias für `"segment"` |
+| `false` (Legacy) | Kompatibilitätsalias für `""` (deaktiviert die Fragmentierung explizit) |
+| `record_fragment: true` (Legacy) | Veralteter Kompatibilitätsalias für `"record"` |
+
+`fragment_fallback_delay` gilt nur für `"segment"`. Ein nicht leeres `fragment` kann nicht mit `record_fragment: true` kombiniert werden.
+
+#### certificate_server_name / certificate_pin_sha256
+
+Das Setzen von `certificate_pin_sha256` löscht ein vorhandenes `certificate_public_key_sha256` beim Ausgehend-Eintrag, sofern `certificate_public_key_sha256` nicht ebenfalls explizit angegeben wird, und umgekehrt. In der endgültigen zusammengeführten TLS-Konfiguration schließt `certificate_pin_sha256` weiterhin `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` und aktiviertes `reality` gegenseitig aus; die gemeinsame Angabe widersprüchlicher nicht leerer Optionen schlägt bei der Validierung fehl.

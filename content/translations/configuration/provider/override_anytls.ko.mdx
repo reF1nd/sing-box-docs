@@ -1,0 +1,18 @@
+---
+title: AnyTLS 필드 재정의
+---
+
+### 구조
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### 필드
+
+`client_metadata` `disable_reuse`에 대해서는 [AnyTLS 아웃바운드](/configuration/outbound/anytls/)를 참조하세요.
+
+생략된 필드는 구독의 값을 유지합니다. `client_metadata`를 명시적으로 빈 문자열로 설정하면 메타데이터가 지워지며(기본 `sing-box` 클라이언트 메타데이터를 재정의), `disable_reuse: false`는 세션 재사용을 명시적으로 다시 활성화합니다.

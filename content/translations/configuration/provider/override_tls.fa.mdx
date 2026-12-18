@@ -1,0 +1,81 @@
+---
+title: بازنویسی فیلدهای TLS
+---
+
+فیلدهای TLS خروجی را برای خروجی‌های پشتیبانی‌شده داخل یک ارائه‌دهنده بازنویسی می‌کند (بر نقاط پایانی اعمال نمی‌شود).
+
+### ساختار [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### فیلدها [#fields]
+
+برای شرح دقیق هر فیلد به [فیلدهای TLS](/configuration/shared/tls/#outbound) مراجعه کنید.
+
+#### enabled
+
+کنترل می‌کند که آیا TLS در خروجی‌های ارائه‌دهنده فعال است یا خیر.
+
+* حذف‌شده: بازنویسی‌ها فقط روی خروجی‌هایی اعمال می‌شوند که از قبل پیکربندی TLS دارند.
+* `true`: TLS را فعال می‌کند و روی خروجی‌هایی که پیکربندی TLS ندارند یک پیکربندی TLS ایجاد می‌کند.
+* `false`: TLS را غیرفعال می‌کند و گزینه‌های TLS خروجی را پاک می‌کند.
+
+#### fragment
+
+حالت تکه‌تکه‌سازی TLS را بازنویسی می‌کند.
+
+| پیکربندی | رفتار مؤثر |
+| --- | --- |
+| حذف‌شده | مقدار اصلی `fragment` اشتراک را حفظ می‌کند |
+| `""` | تکه‌تکه‌سازی را به‌طور صریح غیرفعال می‌کند |
+| `"segment"` | تکه‌تکه‌سازی TCP |
+| `"disorder"` | تکه‌تکه‌سازی TCP با قطعه‌های خارج از ترتیب |
+| `"record"` | تکه‌تکه‌سازی رکورد TLS |
+| `true` (قدیمی) | نام مستعار سازگاری منسوخ‌شده برای `"segment"` |
+| `false` (قدیمی) | نام مستعار سازگاری برای `""` (تکه‌تکه‌سازی را به‌طور صریح غیرفعال می‌کند) |
+| `record_fragment: true` (قدیمی) | نام مستعار سازگاری منسوخ‌شده برای `"record"` |
+
+`fragment_fallback_delay` فقط برای `"segment"` اعمال می‌شود. مقدار غیرخالی `fragment` نمی‌تواند با `record_fragment: true` ترکیب شود.
+
+#### certificate_server_name / certificate_pin_sha256
+
+تنظیم `certificate_pin_sha256` هر مقدار موجود `certificate_public_key_sha256` در خروجی را پاک می‌کند مگر اینکه `certificate_public_key_sha256` نیز به‌صورت صریح مشخص شده باشد، و برعکس. در پیکربندی نهایی ادغام‌شده TLS، `certificate_pin_sha256` همچنان با `certificate_sha256`، `certificate_public_key_sha256`، `certificate`، `certificate_path` و `reality` فعال ناسازگار و متقابلاً انحصاری است؛ مشخص کردن هم‌زمان گزینه‌های غیرخالی متعارض باعث شکست اعتبارسنجی می‌شود.

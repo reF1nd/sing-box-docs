@@ -1,0 +1,38 @@
+---
+title: Group
+---
+
+### Rakenne [#structure]
+
+```json
+{
+  "dns": {
+    "servers": [
+      {
+        "type": "group",
+        "tag": "dns-group",
+
+        "servers": [
+          "dns-a",
+          "dns-b"
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Kentät [#fields]
+
+#### servers
+
+**Pakollinen**
+
+Luettelo tähän ryhmään sisällytettävien DNS-palvelimien tunnisteista.
+
+Rajoitukset:
+
+- Ryhmä ei voi sisältää toista ryhmää.
+- Ryhmä ei voi sisältää `fakeip`-palvelinta.
+
+Kyselyn yhteydessä kaikki ryhmän palvelimet kysellään samanaikaisesti, ja ensimmäinen onnistunut vastaus palautetaan.

@@ -1,0 +1,254 @@
+---
+title: Resolució de problemes d'eBPF
+---
+
+Recolliu els registres i diagnòstics des de l'inici fins a la reproducció i l'aturada
+ordenada. Un registre d'inici per si sol rarament explica pèrdues intermitents o un creixement
+de recursos.
+
+## Llista de comprovació de l'informe [#report-checklist]
+
+Incloeu-hi:
+
+1. La sortida completa de `sing-box version`, el commit i les etiquetes de compilació.
+2. La configuració eBPF i les regles d'encaminament/DNS rellevants, amb les credencials eliminades.
+3. El dispositiu, el SO i la versió completa del nucli. A Android, incloeu el build fingerprint
+   i les denegacions SELinux rellevants; a OpenWrt, incloeu `ubus call system board`.
+4. Els registres de depuració que cobreixin l'inici, el primer error, la reproducció i l'aturada.
+5. El protocol afectat, l'àmbit local/compartit, l'UID o client d'origen, els passos de reproducció
+   i si reiniciar canvia el resultat.
+6. Un informe de capacitats que coincideixi amb els plans de dades configurats i un informe en temps d'execució
+   abans i després de la fallada.
+
+Utilitzeu els mateixos permisos i entorn de servei per a la sonda:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+```
+
+Passeu totes dues opcions de pla de dades per a una configuració combinada. Afegiu `--ipv6=false` quan
+calgui. La sonda carrega els objectes però no adjunta ganxos de trànsit ni comprova
+la política completa de l'entrada; una comprovació prèvia correcta no és una prova de trànsit.
+
+Amb el [servei d'API de sing-box](/configuration/service/api/) habilitat:
+
+```sh
+sing-box api ebpf --url http://127.0.0.1:9090
+sing-box api ebpf --url http://127.0.0.1:9090 --deep
+```
+
+Utilitzeu `--secret` o `BOX_API_SECRET` si l'autenticació està habilitada. Utilitzeu l'adreça
+del servei d'API, que no és necessàriament l'adreça de Clash API.
+La inspecció en profunditat enumera els recursos del nucli propis sota demanda i pot reutilitzar un
+resultat fins a cinc segons. El sondeig en profunditat repetit no és necessari per a la monitoratge
+normal d'estat.
+
+## Estat en temps d'execució [#runtime-status]
+
+| Estat | Significat | Acció |
+| --- | --- | --- |
+| `normal` | Els camins configurats estan adjuntats i no hi ha cap recuperació pendent. | Compareu els comptadors al voltant d'un flux controlat. |
+| `waiting_for_interface` | Un camí TC configurat no té cap interfície elegible. | Comproveu els noms de les interfícies i la política d'interfície per defecte. |
+| `recovering` | Un canvi recuperable ha fallat i s'ha programat un reintent. | Deseu l'error i un altre informe després de `nextRetryAt`. |
+| `needs_attention` | La conciliació o la reversió segures no poden continuar. | Deseu les proves i reinicieu l'entrada. |
+
+`recovery.currentIssue` descriu un problema pendent. `lastError` pot romandre
+després de la recuperació i no és prova d'una fallada actual. Un rerefons cgroup local
+absent en una entrada en execució no és una condició d'espera d'interfície.
+
+L'inici emet un breu esdeveniment Info. Els esdeveniments de depuració com `tc_runtime` i
+`cgroup_runtime` inclouen el camí efectiu. Els canvis de connexió registren els recursos
+anteriors i actuals. Els avisos de falta d'interfície per defecte apareixen en les transicions
+d'estat, no pas en cada reintent.
+
+`selections` descriu els rerefons sol·licitats i efectius. Una sonda preliminar correcta
+per si sola no indica ús: comproveu `verified`, `selected` i la connexió
+real. Un motiu de selecció alternativa explica la selecció; no vol dir necessàriament que
+l'alternativa seleccionada estigui fallant.
+
+### Mapes i comptadors [#maps-and-counters]
+
+- Un mapa no observable, inclòs l'emmagatzematge de sòcols, no està en mal estat només perquè
+  l'ocupació no estigui disponible. Els mapes de política configurats poden estar plens legítimament.
+- Una inspecció parcial o fallida no equival a ocupació zero i no pot demostrar la recuperació.
+  Els pics mostrejats poden perdre pics curts.
+- Compareu els comptadors acumulatius només entre mostres disponibles amb `instanceID`
+  i identitat d'origen sense canvis. Les mostres que falten no equivalen a zero.
+- La pèrdua d'esdeveniments d'alliberament del nucli, el desbordament de la cua d'espai d'usuari i la fallada del lector són
+  condicions separades. Conserveu l'informe en lloc d'agrupar-les totes com a
+  corrupció de mapa.
+- `recovery.cgroupReclaim`, quan hi és present, informa de la feina d'escaneig de sòcols alliberats,
+  sòcols recuperats, escaneigs omesos, fallades i pressió de recuperació actual.
+  Un grup absent no és un zero mesurat. L'últim motiu d'omissió és històric;
+  el mode de pressió indica manteniment accelerat, no necessàriament pèrdua de paquets.
+- L'augment de descarts de la cua UDP indica pressió de cua. Les cues tenen límit per bytes:
+  208 KiB per sessió i 32 MiB per servei UDP NAT eBPF, sense ajustament per part de l'usuari.
+- `sendBusyDrops` compta les respostes descartades sota pressió de sòcol;
+  `sendTooLargeDrops` compta les respostes massa grans; `replyRejectedDrops` (JSON del nucli
+  `reply_rejected_drops`, text `reply_rejected`) compta les respostes rebutjades per
+  comprovacions d'encaminament del nucli/parell. Aquests difereixen dels descarts de recepció i de les fallades
+  de creació de sessió. Comproveu l'MTU, la pressió de sòcol i l'encaminament de retorn si continuen
+  augmentant.
+- Quan `inbounds[].selections["tc.udp_delivery"].selected` és `private_sk_lookup`,
+  el mapa mirall `sb_tc_udplook` pot romandre buit mentre hi ha trànsit UDP actiu
+  (també hi poden romandre breument entrades mirall antigues fins que finalitzin les assignacions retirades).
+  Comproveu els comptadors de recepció UDP de la mateixa instància i l'ocupació de `sb_tc_assign` per
+  confirmar el trànsit actiu.
+
+L'API inclou `schemaVersion`; utilitzeu versions coincidents de servidor/tauler.
+El JSON de l'API utilitza noms com `counterSamples` i `recovery.currentIssue`.
+El JSON de la biblioteca independent té una convenció de noms de camps diferent.
+Els contractes detallats per a desenvolupadors es troben a
+[diagnòstics de sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/diagnostics.md).
+
+## Errors d'inici [#startup-failures]
+
+Comproveu els [Requisits del nucli](/manual/misc/ebpf-kernel-requirements/) i conserveu
+l'error complet, inclosa la sortida del verificador.
+
+| Fallada | Comprovació |
+| --- | --- |
+| Càrrega d'objecte denegada | Capacitats BPF, verificador, lockdown i política SELinux/LSM |
+| Connexió cgroup denegada o ocupada | Subarbre seleccionat, propietari existent del ganxo i permisos del servei |
+| La connexió TC falla després d'una comprovació prèvia correcta | Entramat real de la interfície, estat TC, propietat i error de netlink |
+| Falla la configuració d'espai de noms/lliurament | Permisos d'espai de noms, netkit/veth, rutes i sysctl escrivibles |
+| Política LPM rebutjada | Versió completa del nucli i la restricció de seguretat LPM documentada |
+
+No elimineu programes de política/comptabilitat del fabricant per eludir un error de ganxo ocupat.
+Un ganxo opcional d'alliberament, camí ràpid d'oient o seguiment de processos denegat pot
+seleccionar legítimament una alternativa compatible.
+
+## Canvis d'interfície i de xarxa [#interface-and-network-changes]
+
+El cgroup local segueix el seu subarbre cgroup. L'assignació de sòcols local segueix la
+interfície per defecte. L'àmbit compartit segueix les interfícies de client configurades i reintenta les que
+falten. Una interfície compartida que es converteix en l'enllaç ascendent per defecte s'exclou llevat que
+`shared.allow_default_upstream_interface` estigui habilitat.
+
+Captureu l'estat de les interfícies i rutes abans i després de l'esdeveniment quan les eines estiguin
+disponibles:
+
+```sh
+ip -details link show
+ip route show table all
+ip -6 route show table all
+tc -details qdisc show
+tc -statistics -details filter show dev wlan0 ingress
+tc -statistics -details filter show dev wlan0 egress
+```
+
+Substituïu `wlan0` per la interfície real. Les connexions TCX no es descriuen completament
+a la sortida del filtre clsact; conserveu també l'informe de connexions de l'API.
+No elimineu enllaços o filtres de lliurament interns mentre sing-box està en execució.
+
+Compareu la generació de xarxa i els canvis d'ifindex amb el primer avís. L'última
+connexió local pot romandre mentre una interfície per defecte de substitució no estigui disponible.
+La recuperació no recrea el reenviament, NAT, DHCP, prefixos de punt d'accés (hotspot) ni rutes
+eliminats per Android. Configureu aquests serveis del sistema operatiu per separat.
+
+## Errors UDP i trànsit omès [#udp-errors-and-bypassed-traffic]
+
+`lookup TC eBPF UDP assignment: no such file or directory` vol dir que no s'ha trobat cap
+assignació vàlida per a la cerca. Les possibles causes inclouen caducitat, fallada de publicació
+o un canvi de generació de xarxa. La cerca UDP no sol ser una lectura que consumeixi
+el registre. Compareu els comptadors de publicació, cerca i generació al voltant d'un flux controlat
+abans d'atribuir-ho a una fallada del mapa.
+
+Per a `bind ...: address already in use`, comproveu el sòcol que falla, el seu espai de noms,
+el pla de dades configurat i altres instàncies en execució. L'assignació de sòcols utilitza
+oients TCP/UDP aïllats; no buideu el conntrack de l'amfitrió ni elimineu sòcols no
+relacionats.
+
+Per al trànsit que s'omet, verifiqueu la connexió real i proveu una destinació
+que no coincideixi amb les regles d'omissió d'UID/origen, port o destinació. Tingueu en compte el mode DNS
+i la propietat del sòcol quan proveu el DNS delegat. Els ganxos basats en paquets deixen passar
+els fragments IPv4 i els fragments IPv6 no atòmics per disseny. El comportament dels fragments d'entrada
+és diferent de la fragmentació de les respostes UDP generades.
+
+Si se sospita de les sumes de comprovació, tenen prioritat la càrrega útil rebuda i les captures remotes:
+una captura d'enviament pot precedir la finalització de la suma de comprovació per maquinari.
+Consulteu [Verificació de suma de comprovació/descàrrega](/manual/misc/ebpf-checksum-offload-verification/).
+
+## CPU i memòria [#cpu-and-memory]
+
+El punt final de depuració pot proporcionar perfils de Go:
+
+```json
+{
+  "experimental": {
+    "debug": {
+      "listen": "127.0.0.1:6060"
+    }
+  }
+}
+```
+
+```sh
+curl -o cpu.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+curl -o heap.pprof 'http://127.0.0.1:6060/debug/pprof/heap?gc=1'
+curl -o goroutine.txt 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=2'
+go tool pprof -top cpu.pprof
+go tool pprof -top heap.pprof
+```
+
+Els perfils de Go no inclouen l'execució BPF ni la memòria dels mapes del nucli. Incloeu els recomptes
+de sessions, l'ús de cues i els diagnòstics dels mapes propis quan informeu d'un creixement sostingut.
+
+## Fallades del nucli [#kernel-crashes]
+
+Després de reiniciar, copieu `/sys/fs/pstore` abans que una altra fallada el sobreescrigui. Incloeu
+els fitxers disponibles `console-ramoops-*`, `dmesg-ramoops-*` i `pmsg-ramoops-*`, a més dels
+registres del nucli i la versió completa del nucli. Els registres de l'espai d'usuari que acaben abruptament no poden
+identificar una fallada del nucli per si sols.
+
+## Aturada [#shutdown]
+
+Preferiu l'aturada normal del servei o `SIGTERM`. `SIGKILL` omet la neteja de l'espai d'usuari;
+els enllaços propietat d'un descriptor de fitxer (FD) poden desaparèixer, mentre que les rutes, dispositius o sysctl poden romandre.
+No doneu per fet que el següent inici pugui recuperar automàticament cada recurs extern.
+
+Conserveu els errors de neteja i les identitats exactes dels recursos. Elimineu només l'estat propi
+identificat positivament; els filtres no relacionats i els programes del fabricant han de romandre.
+Captureu les proves abans de reiniciar quan una fallada sigui reproduïble.
+
+### Estat eBPF obsolet [#stale-ebpf-state]
+
+Després d'una sortida no ordenada, inspeccioneu i recupereu l'estat deixat per una instància amb:
+
+```sh
+sing-box tools ebpf reclaim
+```
+
+L'ordre informa dels seus resultats en JSON. Per defecte comprova l'arrel visible de cgroup
+v2 i els seus descendents, les rutes de redirecció eBPF obsoletes i l'estat compartit
+`route_localnet`. Les ranures d'instància actives es conserven. Si l'entrada utilitza
+un `local.cgroup_path` explícit, passeu el mateix camí amb `--cgroup-path` perquè es comprovi
+el subarbre cgroup corresponent:
+
+```sh
+sing-box tools ebpf reclaim --cgroup-path /sys/fs/cgroup/sing-box
+```
+
+Per a un filtre TC clàssic deixat en una interfície, previsualitzeu primer els candidats exactes:
+
+```sh
+sing-box tools ebpf cleanup-tc --interface wlan0
+```
+
+Afegiu `--apply` només després de comprovar l'informe per eliminar els filtres sing-ebpf obsolets
+coincidents. L'ordre no elimina filtres desconeguts, una qdisc `clsact` ni enllaços
+TCX. Omet les ranures d'instància ocupades. No l'executeu contra una interfície mentre
+sing-box estigui reconfigurant activament aquesta interfície.
+
+Les unitats systemd empaquetades del nucli (`Wants=network-online.target`) executen
+`tools ebpf reclaim` des d'`ExecStopPost` després que surti el procés del servei;
+els errors de neteja es registren però no bloquegen l'aturada. Això s'aplica a les unitats
+systemd del nucli (no a les unitats del dimoni d'escriptori) i no executa `cleanup-tc`, que
+requereix una interfície seleccionada explícitament i un `--apply` explícit per eliminar
+res. Si `local.cgroup_path` està definit, ajusteu l'ordre `ExecStopPost` de la unitat
+per passar aquest mateix camí.
+
+Els registres, perfils i captures poden contenir adreces, dominis, noms de paquets i
+camins. Elimineu les credencials abans de compartir-los, conservant les marques de temps, els errors,
+els ID de recursos i l'ordre dels esdeveniments.

@@ -1,0 +1,92 @@
+---
+title: LoadBalance
+---
+
+Kun tähän ryhmään viitataan, kaikkia ehdokas-outboundeja — mukaan lukien palveluntarjoajien jäsenet —
+pidetään viitattuina toimettomien yhteyksien hallinnassa kuntotarkistuksen tuloksista
+riippumatta. Näin niiden tarpeen mukaan käynnistyvät riippuvuudet pysyvät valittavina.
+
+### Rakenne [#structure]
+
+```json
+{
+  "type": "loadbalance",
+  "tag": "balance",
+  "strategy": "round-robin",
+
+  "outbounds": [
+    "proxy-a",
+    {
+      "tag": "wg",
+      "peer": "peer-b"
+    },
+    {
+      "tag": "ts",
+      "exit_node": "exit-a"
+    }
+  ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
+  "url": "",
+  "interval": "",
+  "idle_timeout": "",
+  "ttl": "10m",
+  "use_all_providers": false
+}
+```
+
+### Kentät [#fields]
+
+#### strategy
+
+Kuormantasaustrategiat.
+
+* `round-robin`: Jakaa kaikki pyynnöt ryhmän eri välityspalvelinsolmujen kesken.
+* `consistent-hashing`: Ohjaa saman kohdeosoitteen pyynnöt ryhmän samaan välityspalvelinsolmuun.
+* `sticky-sessions`: Ohjaa saman lähdeosoitteen ja kohdeosoitteen pyynnöt ryhmän samaan välityspalvelinsolmuun välimuistin vanhentumisajalla `ttl`.
+
+<Callout type="info">
+
+Kun kohdeosoite on verkkotunnus, käytetään ylätason verkkotunnuksen vastaavuutta.
+
+</Callout>
+
+#### outbounds
+
+Luettelo testattavista outbound-tunnisteista tai [Tunnisteasetukset](/configuration/shared/tag-options/)-objekteista (esimerkiksi WireGuard-päätepisteen `peer` tai Tailscale-päätepisteen `exit_node`). Tavallisille outboundeille tai outbound-ryhmille ei hyväksytä mielivaltaisia parametreja, ja samaksi selvittyvät päällekkäiset jäsenet hylätään. Voidaan jättää pois, kun `providers` tai `use_all_providers` tuottaa ryhmän jäsenet.
+
+#### providers
+
+Luettelo testattavista [Palveluntarjoaja](/configuration/provider/)-tunnisteista (pelkkiä merkkijonoja, ei parametrisoituja outbound-objekteja).
+
+#### exclude
+
+Poissulkeva säännöllinen lauseke `providers`-solmujen suodattamiseen.
+
+#### include
+
+Sisällyttävä säännöllinen lauseke `providers`-solmujen suodattamiseen.
+
+#### url
+
+Testattava URL-osoite. Jos kenttä on tyhjä, käytetään osoitetta `https://www.gstatic.com/generate_204`.
+
+#### interval
+
+Testausväli. Jos kenttä on tyhjä, käytetään arvoa `3m`.
+
+#### idle_timeout
+
+Toimettomuuden aikakatkaisu. Jos kenttä on tyhjä, käytetään arvoa `30m`.
+
+#### ttl
+
+`sticky-sessions`-strategian aikakatkaisussa käytettävä elinaika (TTL). Jos kenttä on tyhjä, käytetään arvoa `10m`.
+
+#### use_all_providers
+
+Käytetäänkö testauksessa kaikkia palveluntarjoajia. Jos kenttä on tyhjä, käytetään arvoa `false`.

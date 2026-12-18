@@ -1,0 +1,20 @@
+---
+title: Verifikasi checksum/offload eBPF
+---
+
+Tangkapan di sisi pengirim dapat menampilkan checksum yang tidak lengkap
+sebelum NIC menyelesaikan offload perangkat keras. Periksa muatan yang diterima
+dan tangkapan jarak jauh sebelum mengaitkannya dengan eBPF.
+
+Untuk laporan yang dapat direproduksi, catat antarmuka, MTU, kernel, driver dan
+firmware NIC, data plane inbound, serta apakah masalah memengaruhi lalu lintas
+lokal atau shared. Bandingkan aliran yang dilewati dengan aliran yang dicegat
+dan simpan diagnostik sebelum serta sesudah pengujian.
+
+Prosedur uji NIC fisik dan opsi alat dikelola di
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md).
+Ini adalah uji pengembang yang mengubah pengaturan offload NIC. Tautan virtual
+saja tidak dapat memvalidasi perilaku firmware fisik.
+
+Untuk pengumpulan laporan umum, lihat
+[Pemecahan masalah](/manual/misc/ebpf-troubleshooting/).

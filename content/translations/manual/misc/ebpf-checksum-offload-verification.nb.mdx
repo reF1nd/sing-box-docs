@@ -1,0 +1,20 @@
+---
+title: Verifisering av eBPF-kontrollsum/offload
+---
+
+En pakkefangst på avsendersiden kan vise en ufullstendig kontrollsum før nettverkskortet
+fullfører maskinvare-offload. Sjekk mottatt nyttelast og en ekstern pakkefangst før du
+tilskriver dette eBPF.
+
+For en reproduserbar rapport registrerer du grensesnitt, MTU, kjerne, driver og fastvare
+for nettverkskortet, innkommende dataplan og om problemet rammer lokal eller delt
+trafikk. Sammenlign en omgått strøm med en avskjært strøm, og lagre diagnostikk før og
+etter testen.
+
+Testprosedyren for fysiske nettverkskort og verktøyalternativene vedlikeholdes i
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md).
+Det er en utviklertest som endrer offload-innstillingene til nettverkskortet. Virtuelle
+lenker alene kan ikke validere oppførselen til fysisk fastvare.
+
+For generell rapportinnsamling, se
+[Feilsøking](/manual/misc/ebpf-troubleshooting/).

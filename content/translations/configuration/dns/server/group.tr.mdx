@@ -1,0 +1,38 @@
+---
+title: Group
+---
+
+### Yapı [#structure]
+
+```json
+{
+  "dns": {
+    "servers": [
+      {
+        "type": "group",
+        "tag": "dns-group",
+
+        "servers": [
+          "dns-a",
+          "dns-b"
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Alanlar [#fields]
+
+#### servers
+
+**Zorunlu**
+
+Bu gruba dahil edilecek DNS sunucusu etiketlerinin listesi.
+
+Kısıtlamalar:
+
+- Bir grup başka bir grup içeremez.
+- Bir grup bir `fakeip` sunucusu içeremez.
+
+Sorgulandığında gruptaki tüm sunucular eşzamanlı olarak sorgulanır ve ilk başarılı yanıt döndürülür.

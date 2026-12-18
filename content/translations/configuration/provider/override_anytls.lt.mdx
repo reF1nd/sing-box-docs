@@ -1,0 +1,18 @@
+---
+title: AnyTLS laukų perrašymas
+---
+
+### Struktūra [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Laukai [#fields]
+
+`client_metadata` `disable_reuse` žr. [AnyTLS išeinantį ryšį](/configuration/outbound/anytls/).
+
+Praleisti laukai išsaugo prenumeratos reikšmes. Aiškiai nustatyta tuščia `client_metadata` reikšmė išvalo metaduomenis (perrašydama numatytuosius `sing-box` kliento metaduomenis), o `disable_reuse: false` aiškiai iš naujo įjungia seansų pakartotinį naudojimą.

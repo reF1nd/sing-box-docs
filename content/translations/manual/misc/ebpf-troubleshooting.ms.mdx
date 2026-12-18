@@ -1,0 +1,278 @@
+---
+title: Penyelesaian masalah eBPF
+---
+
+Kumpulkan log dan diagnostik dari permulaan hingga penghasilan semula masalah
+dan penutupan teratur. Log permulaan sahaja jarang dapat menjelaskan kehilangan
+bersela atau pertumbuhan sumber.
+
+## Senarai semak laporan [#report-checklist]
+
+Sertakan:
+
+1. Output penuh `sing-box version`, commit dan tag binaan.
+2. Konfigurasi eBPF dan peraturan laluan/DNS yang berkaitan, dengan kelayakan
+   dibuang.
+3. Peranti, sistem pengendalian dan keluaran kernel penuh. Pada Android, sertakan
+   cap jari binaan (build fingerprint) dan penolakan SELinux yang berkaitan; pada
+   OpenWrt, sertakan `ubus call system board`.
+4. Log nyahpepijat (debug) yang merangkumi permulaan, ralat pertama, penghasilan
+   semula masalah dan penutupan.
+5. Protokol yang terjejas, skop tempatan/dikongsi, UID sumber atau klien, langkah
+   penghasilan semula dan sama ada memulakan semula mengubah hasilnya.
+6. Laporan keupayaan yang sepadan dengan satah data yang dikonfigurasikan dan
+   laporan masa jalan sebelum serta selepas kegagalan.
+
+Gunakan kebenaran dan persekitaran perkhidmatan yang sama untuk pemeriksaan:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+```
+
+Hantar kedua-dua bendera satah data untuk konfigurasi gabungan. Tambah
+`--ipv6=false` apabila sesuai. Pemeriksaan ini memuatkan objek tetapi tidak
+melekapkan cangkuk trafik atau menyemak dasar masuk penuh; prapemeriksaan yang
+berjaya bukan ujian trafik.
+
+Dengan [perkhidmatan API sing-box](/configuration/service/api/) didayakan:
+
+```sh
+sing-box api ebpf --url http://127.0.0.1:9090
+sing-box api ebpf --url http://127.0.0.1:9090 --deep
+```
+
+Gunakan `--secret` atau `BOX_API_SECRET` jika pengesahan didayakan. Gunakan
+alamat perkhidmatan API, yang tidak semestinya alamat Clash API. Pemeriksaan
+mendalam menyenaraikan sumber kernel yang dimiliki atas permintaan dan mungkin
+menggunakan semula hasil sehingga lima saat. Tinjauan mendalam berulang tidak
+diperlukan untuk pemantauan status biasa.
+
+## Status masa jalan [#runtime-status]
+
+| Keadaan | Maksud | Tindakan |
+| --- | --- | --- |
+| `normal` | Laluan yang dikonfigurasikan telah dilekapkan dan tiada pemulihan yang belum selesai. | Bandingkan pembilang di sekitar aliran terkawal. |
+| `waiting_for_interface` | Laluan TC yang dikonfigurasikan tidak mempunyai antara muka yang layak. | Semak nama antara muka dan dasar antara muka lalai. |
+| `recovering` | Perubahan boleh pulih gagal dan percubaan semula telah dijadualkan. | Simpan ralat dan laporan lain selepas `nextRetryAt`. |
+| `needs_attention` | Penyesuaian semula atau pembalikan (rollback) yang selamat tidak dapat diteruskan. | Simpan bukti dan mulakan semula masuk tersebut. |
+
+`recovery.currentIssue` menerangkan isu yang belum selesai. `lastError` mungkin
+kekal selepas pemulihan dan bukan bukti kegagalan semasa. Bahagian belakang
+(backend) cgroup tempatan yang hilang daripada masuk yang sedang berjalan bukan
+keadaan menunggu antara muka.
+
+Permulaan memancarkan peristiwa Info ringkas. Peristiwa nyahpepijat seperti
+`tc_runtime` dan `cgroup_runtime` merangkumi laluan berkesan. Perubahan
+pelekapan merekodkan sumber sebelumnya dan semasa. Amaran antara muka lalai
+hilang berlaku pada peralihan keadaan, dan bukannya pada setiap percubaan
+semula.
+
+`selections` menerangkan bahagian belakang yang diminta dan berkesan.
+Pemeriksaan awal yang berjaya sahaja tidak menunjukkan penggunaan: semak
+`verified`, `selected` dan pelekapan sebenar. Sebab sandaran menjelaskan
+pemilihan; ia tidak semestinya bermakna sandaran yang dipilih sedang gagal.
+
+### Peta dan pembilang [#maps-and-counters]
+
+- Peta yang tidak boleh diperhatikan, termasuk storan soket, tidak dianggap
+  bermasalah semata-mata kerana pengisiannya tidak tersedia. Peta dasar yang
+  dikonfigurasikan mungkin sememangnya penuh secara sah.
+- Pemeriksaan separa atau gagal bukan pengisian sifar dan tidak dapat
+  membuktikan pemulihan. Nilai puncak yang disampel mungkin terlepas lonjakan
+  singkat.
+- Bandingkan pembilang terkumpul hanya antara sampel yang tersedia dengan
+  `instanceID` dan identiti sumber yang tidak berubah. Sampel yang hilang bukan
+  sifar.
+- Kehilangan peristiwa pelepasan kernel, limpahan baris gilir ruang pengguna dan
+  kegagalan pembaca ialah keadaan yang berasingan. Kekalkan laporan dan bukannya
+  mengumpulkannya semua sebagai kerosakan peta.
+- `recovery.cgroupReclaim`, apabila wujud, melaporkan kerja imbasan soket yang
+  dilepaskan, soket yang dituntut semula, imbasan yang dilangkau, kegagalan dan
+  tekanan penuntutan semula semasa. Kumpulan yang tiada bukan nilai sifar yang
+  diukur. Sebab langkau terakhir bersifat sejarah; mod tekanan menandakan
+  penyelenggaraan dipercepatkan, tidak semestinya kehilangan paket.
+- Peningkatan buangan baris gilir UDP menandakan tekanan baris gilir. Baris
+  gilir dihadkan mengikut bait: 208 KiB bagi setiap sesi dan 32 MiB bagi setiap
+  perkhidmatan eBPF UDP NAT, tanpa penalaan pengguna.
+- `sendBusyDrops` mengira balasan yang dibuang di bawah tekanan soket;
+  `sendTooLargeDrops` mengira balasan bersaiz besar; `replyRejectedDrops` (JSON
+  teras `reply_rejected_drops`, teks `reply_rejected`) mengira balasan yang
+  ditolak oleh semakan penghalaan kernel/rakan. Ini berbeza daripada buangan
+  penerimaan dan kegagalan persediaan sesi. Semak MTU, tekanan soket, dan
+  penghalaan laluan pulang jika ia terus meningkat.
+- Apabila `inbounds[].selections["tc.udp_delivery"].selected` ialah
+  `private_sk_lookup`, peta cermin `sb_tc_udplook` boleh kekal kosong semasa
+  trafik UDP aktif (entri cermin lama juga mungkin kekal seketika sehingga
+  penugasan yang ditamatkan dikosongkan). Semak pembilang penerimaan UDP tika
+  yang sama dan pengisian `sb_tc_assign` untuk mengesahkan trafik aktif.
+
+API merangkumi `schemaVersion`; gunakan versi pelayan/papan pemuka yang sepadan.
+JSON API menggunakan nama seperti `counterSamples` dan `recovery.currentIssue`.
+JSON pustaka kendiri mempunyai konvensyen penamaan medan yang berbeza. Kontrak
+pembangun terperinci terdapat dalam
+[diagnostik sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/diagnostics.md).
+
+## Kegagalan permulaan [#startup-failures]
+
+Semak [Keperluan kernel](/manual/misc/ebpf-kernel-requirements/) dan simpan
+ralat lengkap, termasuk output pengesah (verifier).
+
+| Kegagalan | Semakan |
+| --- | --- |
+| Pemuatan objek ditolak | Keupayaan BPF, pengesah (verifier), lockdown dan dasar SELinux/LSM |
+| Pelekapan cgroup ditolak atau sedang diduduki | Subpokok yang dipilih, pemilik cangkuk sedia ada dan kebenaran perkhidmatan |
+| Pelekapan TC gagal selepas prapemeriksaan berjaya | Pembingkaian antara muka sebenar, keadaan TC, pemilikan dan ralat netlink |
+| Persediaan ruang nama/penghantaran gagal | Kebenaran ruang nama, netkit/veth, laluan dan sysctl boleh tulis |
+| Dasar LPM ditolak | Keluaran kernel penuh dan sekatan keselamatan LPM yang didokumenkan |
+
+Jangan buang program dasar/perakaunan vendor untuk melangkau ralat cangkuk yang
+sedang diduduki. Cangkuk pelepasan, laluan pantas pendengar atau penjejakan
+proses pilihan yang ditolak boleh memilih sandaran yang disokong secara sah.
+
+## Perubahan antara muka dan rangkaian [#interface-and-network-changes]
+
+Cgroup tempatan mengikuti subpokok cgroup-nya. Penugasan soket tempatan
+mengikuti antara muka lalai. Skop dikongsi mengikuti antara muka klien yang
+dikonfigurasikan, dengan mencuba semula antara muka yang tiada. Antara muka
+dikongsi yang menjadi huluan lalai akan dikecualikan melainkan
+`shared.allow_default_upstream_interface` didayakan.
+
+Rakam keadaan antara muka dan laluan sebelum dan selepas peristiwa apabila alat
+tersedia:
+
+```sh
+ip -details link show
+ip route show table all
+ip -6 route show table all
+tc -details qdisc show
+tc -statistics -details filter show dev wlan0 ingress
+tc -statistics -details filter show dev wlan0 egress
+```
+
+Gantikan `wlan0` dengan antara muka sebenar. Pelekapan TCX tidak diterangkan
+sepenuhnya oleh output penapis clsact; simpan laporan pelekapan API juga.
+Jangan buang pautan penghantaran atau penapis dalaman semasa sing-box sedang
+berjalan.
+
+Bandingkan perubahan generasi rangkaian dan ifindex dengan amaran pertama.
+Pelekapan tempatan terakhir boleh kekal semasa antara muka lalai gantian tidak
+tersedia. Pemulihan tidak mencipta semula pemajuan, NAT, DHCP, awalan hotspot
+atau laluan yang dibuang oleh Android. Konfigurasikan perkhidmatan sistem
+pengendalian tersebut secara berasingan.
+
+## Ralat UDP dan trafik yang dilangkau [#udp-errors-and-bypassed-traffic]
+
+`lookup TC eBPF UDP assignment: no such file or directory` bermakna tiada
+penugasan yang sah ditemui bagi carian tersebut. Punca yang mungkin termasuk
+tamat tempoh, kegagalan penerbitan atau perubahan generasi rangkaian. Carian UDP
+biasanya bukan bacaan penggunaan (consuming read). Bandingkan pembilang
+penerbitan, carian dan generasi di sekitar aliran terkawal sebelum
+mengaitkannya dengan kegagalan peta.
+
+Bagi `bind ...: address already in use`, semak soket yang gagal, ruang namanya,
+satah data yang dikonfigurasikan dan tika lain yang sedang berjalan. Penugasan
+soket menggunakan pendengar TCP/UDP terpencil; jangan kosongkan conntrack hos
+atau padamkan soket yang tidak berkaitan.
+
+Untuk trafik yang dilangkau, sahkan pelekapan sebenar dan uji destinasi yang
+tidak sepadan dengan peraturan langkau UID/sumber, port atau destinasi.
+Pertimbangkan mod DNS dan pemilikan soket apabila menguji DNS yang diwakilkan.
+Cangkuk berasaskan paket melepaskan pecahan IPv4 dan pecahan IPv6 bukan atomik
+mengikut reka bentuk. Tingkah laku pecahan input berbeza daripada pemecahan
+balasan UDP yang dijana.
+
+Jika checksum disyaki bermasalah, payload penerima dan tangkapan paket jauh
+mengambil keutamaan: tangkapan paket penghantar boleh berlaku sebelum
+penyelesaian checksum perkakasan. Lihat
+[Pengesahan checksum/offload](/manual/misc/ebpf-checksum-offload-verification/).
+
+## CPU dan memori [#cpu-and-memory]
+
+Titik akhir nyahpepijat boleh menyediakan profil Go:
+
+```json
+{
+  "experimental": {
+    "debug": {
+      "listen": "127.0.0.1:6060"
+    }
+  }
+}
+```
+
+```sh
+curl -o cpu.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+curl -o heap.pprof 'http://127.0.0.1:6060/debug/pprof/heap?gc=1'
+curl -o goroutine.txt 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=2'
+go tool pprof -top cpu.pprof
+go tool pprof -top heap.pprof
+```
+
+Profil Go tidak merangkumi pelaksanaan BPF atau memori peta kernel. Sertakan
+kiraan sesi, penggunaan baris gilir dan diagnostik peta yang dimiliki apabila
+melaporkan pertumbuhan berterusan.
+
+## Ranap kernel [#kernel-crashes]
+
+Selepas but semula, salin `/sys/fs/pstore` sebelum ranap lain menulis
+gantinya. Sertakan fail `console-ramoops-*`, `dmesg-ramoops-*` dan
+`pmsg-ramoops-*` yang tersedia, serta log kernel dan keluaran kernel penuh. Log
+ruang pengguna yang berakhir secara tiba-tiba tidak dapat mengenal pasti
+kegagalan kernel dengan sendirinya.
+
+## Penutupan [#shutdown]
+
+Utamakan penghentian biasa perkhidmatan atau `SIGTERM`. `SIGKILL` melangkau
+pembersihan ruang pengguna; pautan milik FD mungkin hilang, manakala laluan,
+peranti atau sysctl boleh kekal. Jangan andaikan permulaan seterusnya boleh
+memulihkan setiap sumber luaran secara automatik.
+
+Simpan ralat pembersihan dan identiti sumber yang tepat. Buang hanya keadaan
+milik sendiri yang dikenal pasti secara positif; penapis yang tidak berkaitan
+dan program vendor mesti kekal. Rakam bukti sebelum memulakan semula apabila
+kegagalan boleh dihasilkan semula.
+
+### Keadaan eBPF lapuk [#stale-ebpf-state]
+
+Selepas penamatan tidak teratur, periksa dan tuntut semula keadaan yang
+ditinggalkan oleh sesuatu tika dengan:
+
+```sh
+sing-box tools ebpf reclaim
+```
+
+Arahan ini melaporkan hasilnya sebagai JSON. Secara lalai, ia menyemak akar
+cgroup v2 yang kelihatan dan turunannya, laluan lencongan eBPF lapuk, dan
+keadaan `route_localnet` dikongsi. Slot tika aktif akan dikekalkan. Jika masuk
+menggunakan `local.cgroup_path` eksplisit, hantarkan laluan yang sama dengan
+`--cgroup-path` supaya subpokok cgroup yang sepadan disemak:
+
+```sh
+sing-box tools ebpf reclaim --cgroup-path /sys/fs/cgroup/sing-box
+```
+
+Untuk penapis TC klasik yang tertinggal pada sesuatu antara muka, pratonton
+calon yang tepat terlebih dahulu:
+
+```sh
+sing-box tools ebpf cleanup-tc --interface wlan0
+```
+
+Tambah `--apply` hanya selepas menyemak laporan untuk membuang penapis
+sing-ebpf lapuk yang sepadan. Arahan ini tidak membuang penapis yang tidak
+diketahui, qdisc `clsact`, atau pautan TCX. Ia melangkau slot tika yang sibuk.
+Jangan jalankannya terhadap antara muka semasa sing-box sedang mengkonfigurasi
+semula antara muka tersebut secara aktif.
+
+Unit systemd teras berpakej (`Wants=network-online.target`) menjalankan
+`tools ebpf reclaim` daripada `ExecStopPost` selepas proses perkhidmatan tamat;
+ralat pembersihan akan dilog tetapi tidak menyekat penutupan. Ini terpakai pada
+unit systemd teras (bukan unit daemon desktop) dan tidak menjalankan
+`cleanup-tc`, yang memerlukan antara muka dipilih secara eksplisit dan `--apply`
+eksplisit untuk memadamkan apa-apa. Jika `local.cgroup_path` ditetapkan,
+laraskan arahan `ExecStopPost` unit tersebut untuk menghantar laluan yang sama.
+
+Log, profil dan tangkapan paket boleh mengandungi alamat, domain, nama pakej dan
+laluan. Buang kelayakan sebelum berkongsi, sambil mengekalkan cap masa, ralat,
+ID sumber dan urutan peristiwa.

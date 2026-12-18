@@ -1,0 +1,411 @@
+---
+title: eBPF
+---
+
+<Callout type="info" title="Od različice sing-box 1.15.0">
+
+Preizkusno. Na voljo v sistemih Linux in Android z oznako gradnje `with_ebpf`.
+
+</Callout>
+
+Dohodno eBPF transparentno prestreza izbrani lokalni ali podrejeni promet TCP/UDP.
+Ne uporablja razdelka [Polja za poslušanje](/configuration/shared/listen/).
+
+### Struktura [#structure]
+
+```json
+{
+  "type": "ebpf",
+  "tag": "ebpf-in",
+  "network": ["tcp", "udp"],
+  "udp_timeout": "5m",
+  "udp_fragment": false,
+  "tc_priority": 1,
+  "fakeip_icmp": "off",
+  "local": {
+    "enabled": true,
+    "data_plane": "cgroup",
+    "cgroup_path": "",
+    "netns_filter": false,
+    "dns_mode": "respect_policy",
+    "ipv6": true,
+    "bypass_mark": [],
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_uid": [],
+    "include_uid_range": [],
+    "exclude_uid": [],
+    "exclude_uid_range": [],
+    "include_android_user": [],
+    "include_package": [],
+    "exclude_package": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  },
+  "shared": {
+    "enabled": true,
+    "allow_default_upstream_interface": false,
+    "data_plane": "packet_rewrite",
+    "dns_mode": "respect_policy",
+    "interface": ["br-lan"],
+    "ipv6": true,
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_source_cidr": [],
+    "exclude_source_cidr": [],
+    "include_mac_address": [],
+    "exclude_mac_address": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  }
+}
+```
+
+Struktura prikazuje oba obsega. Zamenjajte `br-lan` z vmesnikom, usmerjenim proti
+odjemalcem. Če želite obseg onemogočiti, izpustite njegove možnosti in nastavite
+samo `enabled: false`; možnosti za onemogočene poti se zavrnejo.
+
+### Podatkovne ravnine [#data-planes]
+
+| Obseg | Vrednost | Vedenje |
+| --- | --- | --- |
+| Lokalno | `cgroup` (privzeto) | Prestreza operacije vtičnikov v poddrevesu cgroup v2. |
+| Lokalno | `socket_assign` | Prestreza pakete na trenutnem privzetem vmesniku brez spreminjanja naslovov IP ali vrat. |
+| Skupno | `packet_rewrite` (privzeto) | Prepisuje pakete odjemalcev na podrejenih vmesnikih z okvirji Ethernet in obnavlja odgovore. |
+| Skupno | `socket_assign` | Prestreza pakete odjemalcev brez spreminjanja naslovov IP ali vrat; podpira tudi izbrane povezave raw-IP in predore. |
+
+Vsak obseg lahko deluje samostojno. Podprte so vse kombinacije lokalnega in
+skupnega obsega z neodvisnimi politikami IPv6 in obvoza. `cgroup` in
+`packet_rewrite` dajeta prednost združljivosti; `socket_assign` zahteva dodatne
+zmogljivosti jedra in ostaja preizkusen. Manjkajoče zahtevane zmogljivosti
+povzročijo neuspešen zagon, namesto da bi se nastavljena podatkovna ravnina tiho
+zamenjala.
+
+Pred uvedbo glejte [Zahteve jedra](/manual/misc/ebpf-kernel-requirements/).
+
+### Statično predhodno ujemanje [#static-pre-match]
+
+Ob zagonu vhod po vrsti prebere [pravila usmerjanja](/configuration/route/rule/). Primerna pravila postavite pred `sniff`, `resolve` ali običajno dejanje `route`. Ta konfiguracija na primer spusti vrata TCP 22 skozi jedro in v TC tiho zavrže izbrani promet na vratih UDP 443. Za lokalno preizkušanje zavračanja TC v zgornjem primeru spremenite `local.data_plane` v `socket_assign`. S privzetim `cgroup` enako zavračanje obravnava usmerjevalnik v uporabniškem prostoru.
+
+```json
+{
+  "route": {
+    "rules": [
+      { "inbound": "ebpf-in", "network": "tcp", "port": 22, "action": "bypass" },
+      { "inbound": "ebpf-in", "network": "udp", "port": 443, "action": "reject", "method": "drop" },
+      { "inbound": "ebpf-in", "action": "sniff" },
+      { "inbound": "ebpf-in", "protocol": "dns", "action": "hijack-dns" }
+    ]
+  }
+}
+```
+
+- Uporabite `bypass` brez izhoda ali preglasitve cilja. Pravilo se lahko ujema s ciljnimi vrati ali razponi vrat, ciljnimi CIDR-ji (vključno z `ip_is_private`) ali naborom pravil, sestavljenim izključno iz navadnih ciljnih CIDR-jev. Mešani nabori pravil ne prispevajo predpon. Posodobitve zamenjajo ali umaknejo prejšnje predpone. Vhodna možnost `bypass_rule_set` še vedno izloči vnose IP iz mešanih naborov.
+- Deljeni promet podpira tudi izvorne CIDR-je in izvorne naslove MAC. Ujemanje MAC zahteva `packet_rewrite` ali obstoječi ethernetni filter MAC. Z `respect_policy` te izvorne izjeme veljajo tudi za DNS.
+- TC podpira `reject` z izrecnim `"method": "drop"` za ciljna vrata in razpone vrat. Lokalna podatkovna ravnina `cgroup` prepusti zavrnitev usmerjevalniku. Predhodno ujemanje ne ustvarja ponastavitev TCP ali napak ICMP.
+- Poleg `inbound` in `network` uporabite eno samo skupino pogojev na pravilo. Pravila za predpone in MAC morajo zajemati vse omogočene protokole. Logična pravila, inverzija, preverjanja procesov ali domen in drugi nepodprti pogoji ustavijo prevajanje za ta vhod. Pravila, ki bi spremenila vrstni red prejšnjih odločitev, ostanejo v uporabniškem prostoru. Ko pravilo vrat preseže preostalo zmogljivost preslikave, celotno pravilo vrat ostane v uporabniškem prostoru. Tam se `bypass` brez izhoda preskoči.
+
+Izbira vhoda, vsiljeno prestrezanje (vključno s FakeIP) in politika vrat 53 še vedno veljajo. Prestrezanje nadzira `dns_mode`. Za pošiljanje poizvedb v modul DNS uporabite `hijack-dns`. Zaznavanje UDP lahko znova uporabi prvi datagram v čakalni vrsti in za vsak odgovor ohrani prvotni cilj.
+
+V tej veji (forku) začasno omogočanje ali onemogočanje pravil usmerjanja in posodabljanje naborov pravil med izvajanjem prav tako znova prevede in posodobi statično politiko predhodnega ujemanja (pre-match). Če ponovno prevajanje ne uspe, ostane aktivna zadnja potrjena politika; če uveljavitev posodobljene politike ne uspe, se povrne prejšnja politika.
+
+### Polja [#fields]
+
+#### network
+
+Omogočeni protokoli: `tcp`, `udp` ali oba. Privzeto sta omogočena oba.
+
+#### udp_timeout
+
+Časovna omejitev nedejavnosti UDP. Privzeto se uporabi `5m`.
+
+Sprejema nize trajanja in starejša števila v sekundah. Najmanjša vrednost je
+`5s`; časovna omejitev jedra se zaokroži navzgor na cele sekunde.
+
+#### udp_fragment
+
+Dovoli fragmentacijo prevelikih odgovorov UDP. Privzeto onemogočeno.
+
+To velja za ustvarjene odgovore. Ne omogoča prestrezanja že fragmentiranih
+paketov na kavljih TC.
+
+#### tc_priority
+
+Prednost TC, od `1` do `65535`. Privzeto se uporabi `1`.
+
+Kadar je TCX na voljo pri kateri koli prednosti, ima prednost pred clsact;
+sicer se uporabi clsact. Prednost spremenite le pri usklajevanju z drugimi
+programi TC.
+
+#### fakeip_icmp
+
+| Vrednost | Vedenje |
+| --- | --- |
+| `off` | Ne odgovarja na zahteve FakeIP ICMP Echo Request. Privzeto. |
+| `reply` | Lokalno odgovarja na varne, nefragmentirane zahteve Echo Request za nastavljene predpone FakeIP. |
+
+Zahteva nastavljen obseg FakeIP in lokalno pot `socket_assign` ali omogočeno
+skupno pot. Lokalna pot `cgroup` ne more odgovarjati na ICMP. Ob kombinaciji
+lokalne poti cgroup in skupne poti odgovarja samo skupna pot. Odgovor meri tega
+gostitelja in ne preslikanega cilja.
+
+#### local
+
+Možnosti lokalnega prestrezanja.
+
+#### local.enabled
+
+Prestreza promet, ustvarjen na tem gostitelju.
+
+Če noben obseg nima izrecno nastavljenega polja `enabled`, je lokalni obseg
+omogočen, skupni pa onemogočen. Takoj ko je kateri koli izrecno nastavljen,
+delujejo samo izrecno omogočeni obsegi. Omogočen mora biti vsaj en obseg.
+
+Samo eno dohodno na primerek sing-box lahko omogoči lokalno prestrezanje.
+Dodatna dohodna eBPF morajo biti nastavljena samo za skupni obseg.
+
+#### local.data_plane
+
+`cgroup` ali `socket_assign`. Privzeto se uporabi `cgroup`.
+
+Pot cgroup sledi poddrevesu cgroup v2; dodeljevanje vtičnikov sledi trenutnemu
+privzetemu omrežnemu vmesniku.
+
+#### local.cgroup_path
+
+Absolutna pot poddrevesa cgroup v2 za prestrezanje. Zahteva
+`local.data_plane: cgroup`.
+
+Kadar je prazna, se uporabita vidni koren cgroup v2 in njegovi potomci.
+
+#### local.netns_filter
+
+Omeji lokalno prestrezanje na vtičnike v istem omrežnem imenskem prostoru kot
+običajni poslušalniki tega dohodnega. Privzeto onemogočeno. Podprto s `cgroup`
+in `socket_assign`; zasebni dostavni imenski prostor TC se ne uporablja za
+primerjavo.
+
+Omogočanje te možnosti zahteva `bpf_get_netns_cookie` za izbrani kavelj (program
+za naslov vtičnika `cgroup` ali razvrščevalnik TC) in podporo za
+`SO_NETNS_COOKIE` (Linux 5.7 ali jedro z ustreznim prenesenim popravkom). Če
+katera od zmogljivosti ni na voljo, zagon ne uspe, namesto da bi se prestrezanje
+uporabilo brez filtra imenskega prostora.
+
+#### local.dns_mode
+
+Vedenje za ciljna vrata 53:
+
+| Vrednost | Vedenje |
+| --- | --- |
+| `hijack` | Prestreže pred izbiro UID/paketa. |
+| `respect_policy` | Uporabi izbiro UID/paketa in nato prestreže. Privzeto. |
+| `off` | Obide. |
+
+Vpliva samo na omogočene protokole TCP/UDP. Ne zaznava DoH ali DoT. Izbrani
+promet DNS se prestreže pred obvozom ciljnega naslova. Storitveni/varnostni
+obvozi in predpone za prisilno prestrezanje ohranijo svojo prednost.
+
+Na primer, `hijack` z `include_package` prestreže ves ustrezen promet na vratih
+53, medtem ko seznam paketov še vedno izbira običajni promet. Politika UID se
+ujema z lastnikom vtičnika; promet DNS, posredovan sistemskemu razreševalniku,
+lahko pripada UID-ju razreševalnika.
+
+#### local.ipv6
+
+Prestreza lokalni promet IPv6. Privzeto omogočeno.
+
+#### local.bypass_private_address
+
+Obide zasebne in posebej namenjene cilje. Privzeto omogočeno.
+
+#### local.bypass_exclude
+
+Ciljne predpone CIDR za prisilno prestrezanje pred politiko obvoza UID, vrat in
+ciljev. Podprtih je več predpon IPv4 in IPv6.
+
+Varnostna preverjanja, preverjanja storitvenega prometa in samoobvoza še vedno
+veljajo. Lokalni in skupni nabori predpon so neodvisni. Na primer,
+`100.64.0.0/10` lahko ohrani promet tailnet v cevovodu za usmerjanje, namesto
+da bi ga obšel v operacijski sistem.
+
+#### local.bypass_rule_set
+
+Nabori pravil, katerih ciljni naslovi CIDR IP obidejo lokalno prestrezanje.
+Pravila, ki niso IP, se prezrejo. Posodobitve se uporabijo za lokalno pot
+neodvisno od skupne politike.
+
+#### local.include_uid
+
+UID-ji za prestrezanje. Katera koli izbira za vključitev UID, obsega,
+uporabnika Android ali paketa povzroči, da neujemajoči se UID-ji obidejo
+prestrezanje.
+
+#### local.include_uid_range
+
+Obsegi UID za prestrezanje v vključujoči obliki `start:end`.
+
+#### local.exclude_uid
+
+UID-ji za obvoz. Izključitve imajo na stopnji izbirnika prednost pred
+vključitvami.
+
+#### local.exclude_uid_range
+
+Obsegi UID za obvoz v vključujoči obliki `start:end`.
+
+#### local.include_android_user
+
+ID-ji uporabnikov Android za prestrezanje. Samo za Android.
+
+#### local.include_package
+
+Paketi Android, katerih UID-ji se prestrezajo. Samo za Android.
+
+#### local.exclude_package
+
+Paketi Android, katerih UID-ji obidejo prestrezanje. Samo za Android.
+
+Paketov, ki si delijo isti UID, ni mogoče razlikovati. Delo, dodeljeno drugemu
+UID-ju, se ujema pod tem UID-jem.
+
+#### local.bypass_port
+
+Ciljna vrata za obvoz. Predpone za prisilno prestrezanje in prestrezanje DNS
+imajo prednost; nezdružljiv obvoz vrat 53 povzroči opozorilo.
+
+#### local.bypass_port_range
+
+Obsegi ciljnih vrat za obvoz v vključujoči obliki `start:end`.
+
+#### local.bypass_mark
+
+Obide lokalne tokove, katerih oznaka paketa ustreza
+`(packet_mark & rule.mask) == rule.mark`. Navedite seznam objektov z 32-bitno
+vrednostjo `mark` in neničelno vrednostjo `mask` (`mark` ne sme nastavljati
+bitov zunaj `mask`; šestnajstiški nizi so sprejeti; podvojena pravila se
+odstranijo, pri čemer je dovoljenih največ 16 edinstvenih pravil). Ta politika
+se izvede pred običajno politiko lokalnega prestrezanja in velja tako za
+`cgroup` (`SO_MARK`) kot za `socket_assign` (oznaka skb TC). Ne velja za
+skupni/posredovani promet. Uporabite masko, da se izognete trčenju z
+nepovezanimi biti oznak za usmerjanje ali požarni zid; dodeljevanje oznak
+ostaja odgovornost upravljavca. Pot cgroup zahteva `bpf_getsockopt` za programe
+naslovov vtičnikov (Linux 5.8 ali jedro z ustreznim prenesenim popravkom); če ni
+na voljo, zagon ne uspe le, kadar je ta možnost nastavljena. TC prebere
+obstoječo oznako skb in ne dodaja zahtev po pomožni funkciji.
+
+#### shared
+
+Možnosti prestrezanja za podrejeni promet.
+
+#### shared.enabled
+
+Prestreza promet, ki prihaja z nastavljenih odjemalskih vmesnikov.
+
+To ne omogoči posredovanja operacijskega sistema, NAT, DHCP, najav
+usmerjevalnikov IPv6 ali storitev dostopne točke.
+
+#### shared.allow_default_upstream_interface
+
+Dovoli, da nastavljeni skupni vmesnik ostane upravičen, kadar je hkrati tudi
+trenutni privzeti nadrejeni vmesnik. Privzeto onemogočeno.
+
+To omogočite za prehod z enim vmesnikom, kjer si odjemalci in nadrejeni
+usmerjevalnik delijo isto omrežje. Odjemalci uporabljajo tega gostitelja kot
+svoj prehod in strežnik DNS. Vmesnik morate vseeno navesti v `shared.interface`;
+ta možnost ga ne izbere samodejno. Lokalni promet še vedno ureja `local`.
+
+Pravila za posredovanje in požarni zid nastavite ločeno. Obvozni promet IPv4
+običajno potrebuje SNAT/masquerade, da se odgovori vračajo prek tega gostitelja.
+Dostopna točka mora dovoljevati komunikacijo med odjemalci.
+
+Dostopna točka, ki uporablja `wlan0` z mobilno nadrejeno povezavo, je običajna
+podrejena pot, prav tako kot ločen vmesnik dostopne točke `wlan2`/`wlan3`.
+Nobeden ne potrebuje te možnosti zgolj zaradi svojega imena.
+
+#### shared.data_plane
+
+`packet_rewrite` ali `socket_assign`. Privzeto se uporabi `packet_rewrite`.
+
+Prepisovanje paketov zahteva okvirje Ethernet. Dodeljevanje vtičnikov sprejema
+tudi podprte povezave raw-IP, PPP in predore ter zahteva dovoljenja imenskega
+prostora. Lokalna in skupna izbira sta neodvisni.
+
+#### shared.dns_mode
+
+Uporablja iste vrednosti kot `local.dns_mode`. `respect_policy` uporabi izbiro
+izvornega CIDR/MAC pred prestrezanjem vrat 53.
+
+#### shared.interface
+
+**Obvezno, kadar je skupno prestrezanje omogočeno**
+
+Imena vmesnikov, usmerjenih proti odjemalcem. Sprejme več imen; povratna zanka
+se zavrne.
+
+Manjkajoči vmesniki se znova poskusijo. Nastavljeni vmesnik je izključen,
+dokler je privzeti nadrejeni vmesnik, razen če je omogočeno
+`shared.allow_default_upstream_interface`.
+
+#### shared.ipv6
+
+Prestreza skupni promet IPv6. Privzeto omogočeno.
+
+Naslavljanje odjemalcev, posredovanje in nadrejene poti IPv6 je treba nastaviti
+ločeno.
+
+#### shared.bypass_private_address
+
+Obide zasebne in posebej namenjene cilje. Privzeto omogočeno.
+
+#### shared.bypass_exclude
+
+Enako kot `local.bypass_exclude`, za skupni promet. Neodvisno od lokalnega
+nabora.
+
+#### shared.bypass_rule_set
+
+Nabori pravil, katerih ciljni naslovi CIDR IP obidejo skupno prestrezanje.
+Pravila, ki niso IP, se prezrejo. Posodobitve so neodvisne od lokalne politike.
+
+#### shared.include_source_cidr
+
+Izvorni naslovi CIDR odjemalcev za prestrezanje. Če je nastavljen seznam za
+vključitev CIDR ali MAC, ujemanje na katerem koli seznamu izbere odjemalca;
+neujemajoči se odjemalci obidejo prestrezanje.
+
+#### shared.exclude_source_cidr
+
+Izvorni naslovi CIDR odjemalcev za obvoz. Na stopnji izbirnika ima prednost
+ujemajoča se izključitev CIDR ali MAC.
+
+#### shared.include_mac_address
+
+48-bitni izvorni naslovi MAC odjemalcev za prestrezanje. Zahteva okvirje
+Ethernet.
+
+Seznama za vključitev MAC in CIDR sta alternativi in ne združena zahteva.
+
+#### shared.exclude_mac_address
+
+48-bitni izvorni naslovi MAC odjemalcev za obvoz. Zahteva okvirje Ethernet.
+Izključitve imajo na stopnji izbirnika prednost pred vključitvami.
+
+#### shared.bypass_port
+
+Ciljna vrata za obvoz. Prednost prisilnega prestrezanja in DNS je enaka kot za
+lokalni promet.
+
+#### shared.bypass_port_range
+
+Obsegi ciljnih vrat za obvoz v vključujoči obliki `start:end`.
+
+### Diagnostika [#diagnostics]
+
+Uporabite `sing-box tools ebpf status` za preverjanja zmogljivosti in nalaganja
+objektov brez pripenjanja ter `sing-box api ebpf` za zagnan primerek. Zadnji
+zahteva [Storitev API sing-box](/configuration/service/api/).
+
+Ukaze, stanja delovanja in zbiranje poročil glejte v
+[Odpravljanje težav](/manual/misc/ebpf-troubleshooting/).

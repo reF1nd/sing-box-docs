@@ -1,0 +1,38 @@
+---
+title: Group
+---
+
+### Structure
+
+```json
+{
+  "dns": {
+    "servers": [
+      {
+        "type": "group",
+        "tag": "dns-group",
+
+        "servers": [
+          "dns-a",
+          "dns-b"
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Champs [#fields]
+
+#### servers
+
+**Obligatoire**
+
+Liste des étiquettes de serveurs DNS à inclure dans ce groupe.
+
+Restrictions :
+
+- Un groupe ne peut pas contenir un autre groupe.
+- Un groupe ne peut pas contenir un serveur `fakeip`.
+
+Lors d’une requête, tous les serveurs du groupe sont interrogés simultanément, et la première réponse réussie est renvoyée.

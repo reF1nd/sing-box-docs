@@ -1,0 +1,93 @@
+---
+title: LoadBalance
+---
+
+Når denne gruppe refereres, behandles alle udgående kandidatforbindelser, herunder
+udbydermedlemmer, som refererede i forhold til håndtering af inaktive forbindelser,
+uanset resultatet af sundhedstjek. Dette holder deres on-demand-afhængigheder
+tilgængelige til valg.
+
+### Struktur [#structure]
+
+```json
+{
+  "type": "loadbalance",
+  "tag": "balance",
+  "strategy": "round-robin",
+
+  "outbounds": [
+    "proxy-a",
+    {
+      "tag": "wg",
+      "peer": "peer-b"
+    },
+    {
+      "tag": "ts",
+      "exit_node": "exit-a"
+    }
+  ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
+  "url": "",
+  "interval": "",
+  "idle_timeout": "",
+  "ttl": "10m",
+  "use_all_providers": false
+}
+```
+
+### Felter [#fields]
+
+#### strategy
+
+Belastningsfordelingsstrategier.
+
+* `round-robin`: Fordeler alle anmodninger mellem forskellige proxynoder i gruppen.
+* `consistent-hashing`: Tildeler anmodninger med samme måladresse til samme proxynode i gruppen.
+* `sticky-sessions`: Sender anmodninger med samme kildeadresse og måladresse til samme proxynode i gruppen med en cacheudløbstid på `ttl`.
+
+<Callout type="info">
+
+Når måladressen er et domæne, bruges topdomæne-matchning.
+
+</Callout>
+
+#### outbounds
+
+Liste over udgående tags eller objekter for [Tag-indstillinger](/configuration/shared/tag-options/), der skal testes (for eksempel `peer` på et WireGuard-slutpunkt eller `exit_node` på et Tailscale-slutpunkt). Vilkårlige parametre accepteres ikke på almindelige udgående forbindelser eller udgående grupper, og duplikerede fortolkede medlemmer afvises. Kan udelades, når `providers` eller `use_all_providers` leverer gruppens medlemmer.
+
+#### providers
+
+Liste over [Udbyder](/configuration/provider/)-tags (almindelige strenge, ikke parameteriserede udgående objekter), der skal testes.
+
+#### exclude
+
+Regulært udtryk til ekskludering for at filtrere `providers`-noder.
+
+#### include
+
+Regulært udtryk til inkludering for at filtrere `providers`-noder.
+
+#### url
+
+URL, der skal testes. `https://www.gstatic.com/generate_204` bruges, hvis feltet er tomt.
+
+#### interval
+
+Testinterval. `3m` bruges, hvis feltet er tomt.
+
+#### idle_timeout
+
+Timeout ved inaktivitet. `30m` bruges, hvis feltet er tomt.
+
+#### ttl
+
+Levetiden, der bruges til timeout for strategien `sticky-sessions`. `10m` bruges, hvis feltet er tomt.
+
+#### use_all_providers
+
+Om alle udbydere skal bruges til testning. `false` bruges, hvis feltet er tomt.

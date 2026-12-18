@@ -1,0 +1,25 @@
+---
+title: Ghi đè trường Điểm cuối
+---
+
+### Cấu trúc [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Trường [#fields]
+
+#### on_demand
+
+Ghi đè trường `on_demand` trên các điểm cuối máy khách được hỗ trợ trong nhà cung cấp: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` và `sstp-client`.
+
+| Cấu hình | Giá trị thực tế |
+| --- | --- |
+| Bỏ qua hoặc `{}` | Giữ nguyên giá trị `on_demand` của đăng ký |
+| `true` | Bắt buộc đặt `on_demand` thành `true` |
+| `false` | Bắt buộc đặt `on_demand` thành `false` |
+
+Các điểm cuối máy chủ không bị ảnh hưởng.

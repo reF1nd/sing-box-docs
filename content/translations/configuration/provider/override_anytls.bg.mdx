@@ -1,0 +1,18 @@
+---
+title: Предефиниране на AnyTLS полета
+---
+
+### Структура [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Полета [#fields]
+
+`client_metadata` `disable_reuse` вижте [AnyTLS изходящи](/configuration/outbound/anytls/).
+
+Пропуснатите полета запазват стойностите от абонамента. Изрично празна стойност на `client_metadata` изчиства метаданните (като презаписва клиентските метаданни по подразбиране `sing-box`), а `disable_reuse: false` изрично включва отново повторното използване на сесии.

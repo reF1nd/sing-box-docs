@@ -1,0 +1,18 @@
+---
+title: AnyTLS 欄位覆寫
+---
+
+### 結構
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### 欄位
+
+`client_metadata` `disable_reuse` 請參閱 [AnyTLS 出站](/configuration/outbound/anytls/)。
+
+省略欄位時會保留訂閱原本的值。顯式將 `client_metadata` 設為空字串會清空客戶端元數據（覆蓋預設的 `sing-box` 客戶端元數據），而將 `disable_reuse` 設為 `false` 會顯式重新啟用會話復用。

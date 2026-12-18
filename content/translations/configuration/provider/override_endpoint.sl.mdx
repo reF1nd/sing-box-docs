@@ -1,0 +1,25 @@
+---
+title: Preglasitev polj končne točke
+---
+
+### Struktura [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Polja [#fields]
+
+#### on_demand
+
+Preglasi polje `on_demand` na podprtih odjemalskih končnih točkah pri ponudniku: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` in `sstp-client`.
+
+| Konfiguracija | Dejanska vrednost |
+| --- | --- |
+| Izpuščeno ali `{}` | Ohrani vrednost `on_demand` iz naročnine |
+| `true` | Prisili `on_demand` na `true` |
+| `false` | Prisili `on_demand` na `false` |
+
+To ne vpliva na strežniške končne točke.

@@ -1,0 +1,169 @@
+---
+title: Cerințe de kernel pentru eBPF
+---
+
+[Intrarea eBPF](/configuration/inbound/ebpf/) necesită Linux sau Android cu
+root și o versiune compilată cu `with_ebpf`. Versiunea kernelului singură nu
+dovedește compatibilitatea: contează backport-urile furnizorului, configurarea
+kernelului, permisiunile și politica de securitate.
+
+## Planuri de date [#data-planes]
+
+| Cerință | `cgroup` local | `packet_rewrite` shared | `socket_assign`, oricare domeniu |
+| --- | --- | --- | --- |
+| Apel de sistem BPF și programe/hărți necesare | Necesar | Necesar | Necesar |
+| cgroup v2 și `CONFIG_CGROUP_BPF` | Necesar | Nu este necesar | Opțional pentru auto-ocolire/urmărire procese |
+| Clasificator TC și suport pentru atașare | Nu este necesar | Necesar | Necesar |
+| Legătură externă | Fără atașare la interfață | Ethernet | Ethernet sau legături raw-IP, PPP și de tunel acceptate |
+| `CONFIG_NET_NS` și permisiuni pentru spațiul de nume | Nu este necesar | Nu este necesar | Necesar |
+| Livrare netkit sau veth | Nu este necesar | Nu este necesar | Necesar |
+| Funcții helper pentru atribuirea socket-urilor | Nu este necesar | Nu este necesar | Necesar |
+
+Opțiunile `local` și `shared` sunt independente. Potrivirea MAC sursă necesită
+întotdeauna încadrare Ethernet. Interfețele loopback și încadrarea
+nereconoscută nu sunt intrări TC acceptate.
+
+Hook-urile cgroup UDP recvmsg au intrat în kernelul principal în Linux 5.2;
+kernelul stabil 4.19.325 testat conține backport-uri. Atribuirea socket-urilor
+necesită `bpf_sk_assign`, introdus în kernelul principal în 5.7. Acestea sunt
+limite de funcționalități din upstream, nu promisiuni generale de versiune
+minimă.
+
+Netkit este opțional, disponibil în upstream începând cu 6.7 cu
+`CONFIG_NETKIT`. O configurare netkit respinsă revine la veth. TCX este
+opțional la orice prioritate TC și revine la clsact. Niciunul nu ridică
+cerința de compatibilitate a mecanismului de rezervă. Selectarea unei legături
+netkit nu dovedește de la sine o îmbunătățire a performanței.
+
+Atunci când `socket_assign` pentru `shared` folosește veth, sing-box poate
+utiliza `bpf_redirect_peer` pentru traficul Ethernet fără etichetă VLAN.
+Această funcție helper este disponibilă în Linux upstream începând cu 5.10.
+Dacă kernelului îi lipsește suportul, încărcarea obiectului eșuează sau
+sondarea livrării prin socket de pachete brut eșuează, sing-box revine automat
+la `bpf_redirect`; cadrele cu etichetă VLAN continuă să folosească calea
+obișnuită.
+
+## Linux standard și OpenWrt [#standard-linux-and-openwrt]
+
+Rulați sing-box ca root. Configurațiile bazate doar pe capabilități trebuie să
+permită crearea BPF, administrarea rețelei și toate operațiile de atașare
+selectate. Crearea și intrarea în spațiile de nume necesită `CAP_SYS_ADMIN`
+chiar și pe kernelurile mai noi; inspectarea programelor la pornire și
+ordonarea TCX pot necesita, de asemenea, această capabilitate. Kernelurile mai
+vechi pot necesita permisiunea de a crește limita memlock. Politica LSM sau
+lockdown poate respinge în continuare operațiile.
+
+Activați `CONFIG_BPF`, `CONFIG_BPF_SYSCALL` și facilitățile căii selectate.
+Pentru TC, păstrați `CONFIG_NET_CLS_BPF`, `CONFIG_NET_SCH_INGRESS` și
+`CONFIG_NET_CLS_ACT` pentru mecanismul de rezervă clsact. Atribuirea
+socket-urilor necesită și `CONFIG_NET_NS` și o legătură utilizabilă
+`CONFIG_NETKIT` sau `CONFIG_VETH`. Activați facilitățile IPv6 atunci când
+solicitați interceptarea IPv6. `CONFIG_BPF_JIT` este ferm recomandat.
+
+Montați cgroup2 pentru interceptarea cgroup locală. bpffs este necesar pentru
+integrarea bazată pe pin, nu pentru fiecare implementare. Parametrii sysctl
+necesari pentru rutare și interfețe trebuie să permită scrierea.
+
+Pe OpenWrt, instalați module compilate exact pentru kernelul și arhitectura
+țintă care rulează. Numele obișnuite de pachete includ `kmod-bpf`,
+`kmod-sched-core` și `kmod-veth`, însă numele și clasificatoarele furnizate
+variază în funcție de versiune. Verificați facilitățile reale ale kernelului
+în loc să instalați un pachet necorelat al gazdei.
+
+Compilarea și operarea obișnuită nu necesită Android NDK, clang, cgo, libbpf,
+`bpftool`, `tc` sau `ip`. Comenzile de inspectare a sistemului din ghidul de
+depanare sunt instrumente de diagnosticare opționale.
+
+## Android cu root [#root-android]
+
+Testați în mediul root real și domeniul SELinux al serviciului. Accesul root
+dintr-un shell interactiv nu dovedește că un serviciu gestionat poate încărca
+BPF, atașa hook-uri sau modifica rețeaua.
+
+Modul `cgroup` local necesită acces la subarborele cgroup v2 selectat.
+Programele netd ale furnizorului pot ocupa hook-uri; mediul de rulare
+păstrează programele de contabilizare și politică și refuză înlocuirea
+nesigură. Un hook opțional de eliberare/proces respins poate folosi mecanismul
+său de rezervă fără a face calea principală incompatibilă.
+
+Atribuirea socket-urilor necesită suplimentar permisiuni pentru crearea și
+reintrarea în spațiul de nume, netkit sau veth, TC, socket-uri transparente,
+rute și sysctl. Spațiul de nume este utilizat pentru TCP și UDP. Eșecul nu
+selectează silențios ascultătorii gazdei. Modul `cgroup` local rulat singur nu
+necesită nici TC, nici acest spațiu de nume de livrare.
+
+Notați modelul dispozitivului, amprenta versiunii de compilare (build
+fingerprint), versiunea completă a kernelului, respingerile SELinux și calea
+efectivă la rulare. Tranzițiile Wi-Fi/date mobile/hotspot și legăturile
+raw-IP ale furnizorului necesită testare pe dispozitiv.
+
+## Siguranța arborelui LPM trie [#lpm-trie-safety]
+
+Linux de la 6.6.0 până la 6.6.46 conține un defect al structurii cheii LPM
+trie care poate provoca o eroare pe versiunile afectate compilate cu
+UBSAN/fortify în timpul actualizărilor. Remedierea este inclusă în 6.6.47 și
+poate fi preluată prin backport.
+
+Înaintea scrierilor de politică, sing-ebpf necesită dovada pozitivă a
+structurii BTF corectate `bpf_lpm_trie_key_u8` pe acel interval de versiuni.
+Fără aceasta, pornirea sau actualizarea politicii este refuzată înaintea
+scrierii nesigure. Nu există opțiune nesigură de ocolire.
+
+Verificarea se aplică atunci când politica necesită scrieri LPM, inclusiv
+selecția UID/sursă, politica de prefixe private/destinație, prefixele de
+interceptare forțată sau seturile de reguli de ocolire eBPF configurate care
+pot publica ulterior CIDR-uri. Doar hărțile goale nu necesită scrieri. Un
+interval FakeIP poate fi omis din politica forțată atunci când este redundant;
+activarea unei ocoliri cu prioritate mai mică sau a unui mecanism de răspuns
+ICMP îl poate face necesar. Seturile de reguli de rutare obișnuite nu sunt
+seturi de reguli de ocolire eBPF.
+
+Comanda independentă `status` nu parsează configurația intrării și nu poate
+certifica politica sa LPM. Pornirea reală validează politica configurată.
+
+## Verificare preliminară și implementare [#probe-and-deploy]
+
+Rulați o verificare preliminară pentru calea intenționată cu aceleași
+privilegii ca ale serviciului:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+sing-box tools ebpf status --local-data-plane socket_assign --shared-data-plane socket_assign --interface br-lan --json
+```
+
+Un indicator explicit pentru planul de date dezactivează domeniul
+nespecificat. Fără niciunul dintre indicatori, `--mode local|shared|all`
+selectează mecanismele implicite; modul implicit este `all`. Adăugați
+`--ipv6=false` când este cazul.
+
+`--cgroup-path` inspectează un cgroup selectat; valoarea sa implicită la
+verificare este cgroup-ul procesului curent, în timp ce domeniul implicit de
+interceptare al intrării este rădăcina vizibilă. `--local-interface`
+inspectează o interfață TC locală. `--process-tracking` și `--fakeip-icmp`
+includ acele verificări opționale.
+
+Comanda încarcă și închide obiectele, dar nu atașează programe, nu creează
+legături de livrare, nu configurează rute și nu modifică parametri sysctl.
+Rezultatele obligatorii `FAIL` sau `UNKNOWN` determină o ieșire diferită de
+zero. O verificare preliminară reușită necesită în continuare o pornire reală,
+un test de trafic TCP/UDP și o oprire controlată.
+
+Pentru operarea `shared`, configurați separat redirecționarea sistemului de
+operare, firewallul, NAT și adresarea clienților. Interfețele care devin
+legătura implicită din amonte sunt excluse cu excepția cazului în care
+`shared.allow_default_upstream_interface` este activat. Mai multe instanțe
+pot partaja o interfață, sub rezerva constrângerilor de proprietate și de
+hook; sing-box permite în continuare o singură intrare eBPF locală per
+proces.
+
+Hook-urile bazate pe pachete lasă să treacă fragmentele IPv4 externe și
+fragmentele IPv6 non-atomice; fragmentele IPv6 atomice sunt procesate.
+`udp_fragment` privește răspunsurile generate, nu interceptarea fragmentelor
+la intrare.
+
+Pentru detalii de implementare și matricea curentă de testare a
+compatibilității, consultați
+[cerințele de platformă sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/platforms.md).
+Pentru colectarea materialelor de eșec, consultați
+[Depanare](/manual/misc/ebpf-troubleshooting/).

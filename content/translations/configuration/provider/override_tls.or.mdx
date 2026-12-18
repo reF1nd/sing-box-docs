@@ -1,0 +1,81 @@
+---
+title: TLS ଫିଲ୍ଡଗୁଡ଼ିକ ଓଭରରାଇଡ୍
+---
+
+ପ୍ରଦାନକାରୀ ଭିତରେ ଥିବା ସମର୍ଥିତ ଆଉଟବାଉଣ୍ଡଗୁଡ଼ିକ ପାଇଁ ଆଉଟବାଉଣ୍ଡ TLS ଫିଲ୍ଡଗୁଡ଼ିକୁ ଓଭରରାଇଡ୍ କରେ (ଏଣ୍ଡପଏଣ୍ଟଗୁଡ଼ିକରେ ପ୍ରଯୁଜ୍ୟ ନୁହେଁ)।
+
+### ଗଠନ
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### ଫିଲ୍ଡଗୁଡ଼ିକ
+
+ପ୍ରତ୍ୟେକ ଫିଲ୍ଡର ବିସ୍ତୃତ ବିବରଣୀ ପାଇଁ [TLS ଫିଲ୍ଡଗୁଡ଼ିକ](/configuration/shared/tls/#ଆଉଟବାଉଣ୍ଡ) ଦେଖନ୍ତୁ।
+
+#### enabled
+
+ପ୍ରଦାନକାରୀ ଆଉଟବାଉଣ୍ଡଗୁଡ଼ିକରେ TLS ସକ୍ଷମ ଅଛି କି ନାହିଁ ନିୟନ୍ତ୍ରଣ କରେ।
+
+* ଉଲ୍ଲେଖ ନଥିଲେ: କେବଳ ସେହି ଆଉଟବାଉଣ୍ଡଗୁଡ଼ିକରେ ଓଭରରାଇଡ୍ ପ୍ରୟୋଗ କରେ ଯେଉଁଗୁଡ଼ିକରେ ପୂର୍ବରୁ TLS କନଫିଗରେସନ୍ ଅଛି।
+* `true`: TLS ସକ୍ଷମ କରେ ଏବଂ ଯେଉଁ ଆଉଟବାଉଣ୍ଡଗୁଡ଼ିକରେ TLS କନଫିଗରେସନ୍ ନାହିଁ ସେଗୁଡ଼ିକରେ ଏହାକୁ ସୃଷ୍ଟି କରେ।
+* `false`: TLS ଅକ୍ଷମ କରେ ଏବଂ ଆଉଟବାଉଣ୍ଡର TLS ବିକଳ୍ପଗୁଡ଼ିକୁ ଖାଲି କରିଦିଏ।
+
+#### fragment
+
+TLS ଫ୍ରାଗମେଣ୍ଟେସନ୍ ମୋଡ୍‌କୁ ଓଭରରାଇଡ୍ କରେ।
+
+| କନଫିଗରେସନ୍ | ପ୍ରଭାବୀ ଆଚରଣ |
+| --- | --- |
+| ଉଲ୍ଲେଖ ନଥିଲେ | ସବସ୍କ୍ରିପ୍ସନ୍‌ର ମୂଳ `fragment` ମୂଲ୍ୟକୁ ସଂରକ୍ଷିତ ରଖେ |
+| `""` | ସ୍ପଷ୍ଟ ଭାବରେ ଫ୍ରାଗମେଣ୍ଟେସନ୍ ଅକ୍ଷମ କରେ |
+| `"segment"` | TCP ସେଗମେଣ୍ଟେସନ୍ |
+| `"disorder"` | ଅଣ-କ୍ରମବଦ୍ଧ ସେଗମେଣ୍ଟ ସହିତ TCP ସେଗମେଣ୍ଟେସନ୍ |
+| `"record"` | TLS ରେକର୍ଡ ଫ୍ରାଗମେଣ୍ଟେସନ୍ |
+| `true` (ପୁରୁଣା) | `"segment"` ପାଇଁ ଅପ୍ରଚଳିତ ସୁସଙ୍ଗତତା ଉପନାମ |
+| `false` (ପୁରୁଣା) | `""` ପାଇଁ ସୁସଙ୍ଗତତା ଉପନାମ (ସ୍ପଷ୍ଟ ଭାବରେ ଫ୍ରାଗମେଣ୍ଟେସନ୍ ଅକ୍ଷମ କରେ) |
+| `record_fragment: true` (ପୁରୁଣା) | `"record"` ପାଇଁ ଅପ୍ରଚଳିତ ସୁସଙ୍ଗତତା ଉପନାମ |
+
+`fragment_fallback_delay` କେବଳ `"segment"` ପାଇଁ ପ୍ରଯୁଜ୍ୟ। ଏକ ଅଣ-ଖାଲି `fragment` କୁ `record_fragment: true` ସହିତ ଏକତ୍ର କରାଯାଇପାରିବ ନାହିଁ।
+
+#### certificate_server_name / certificate_pin_sha256
+
+`certificate_pin_sha256` ସେଟ୍ କଲେ ଆଉଟବାଉଣ୍ଡରେ ଥିବା ଯେକୌଣସି ବିଦ୍ୟମାନ `certificate_public_key_sha256` ଖାଲି ହୋଇଯାଏ, ଯେପର୍ଯ୍ୟନ୍ତ `certificate_public_key_sha256` ମଧ୍ୟ ସ୍ପଷ୍ଟ ଭାବରେ ନିର୍ଦ୍ଦିଷ୍ଟ କରାଯାଇନାହିଁ, ଏବଂ ଏହାର ବିପରୀତ ମଧ୍ୟ ସତ୍ୟ। ଅନ୍ତିମ ମିଶ୍ରିତ TLS କନଫିଗରେସନରେ, `certificate_pin_sha256` ଫିଲ୍ଡଟି `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path`, ଏବଂ ସକ୍ଷମ `reality` ସହିତ ପରସ୍ପର ବିରୋଧୀ ରହେ; ବିରୋଧୀ ଅଣ-ଖାଲି ବିକଳ୍ପଗୁଡ଼ିକୁ ଏକାସାଙ୍ଗରେ ନିର୍ଦ୍ଦିଷ୍ଟ କଲେ ବୈଧତା ଯାଞ୍ଚ ବିଫଳ ହୁଏ।

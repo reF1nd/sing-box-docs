@@ -1,0 +1,11 @@
+---
+title: Xác minh checksum/offload eBPF
+---
+
+Một bản bắt gói tin ở phía gửi có thể hiển thị checksum chưa hoàn chỉnh trước khi card mạng (NIC) hoàn tất xử lý offload phần cứng. Hãy kiểm tra payload nhận được và bản bắt gói tin ở phía xa trước khi kết luận nguyên nhân là do eBPF.
+
+Đối với một báo cáo có thể tái lập, hãy ghi lại giao diện, MTU, kernel, trình điều khiển và phần sụn (firmware) của NIC, mặt phẳng dữ liệu đầu vào, và liệu vấn đề ảnh hưởng đến lưu lượng cục bộ hay lưu lượng shared. So sánh một luồng bị bỏ qua với một luồng được chặn bắt và lưu thông tin chẩn đoán trước và sau khi thử nghiệm.
+
+Quy trình kiểm thử NIC vật lý và các tùy chọn công cụ được duy trì tại [sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md). Đây là bài kiểm thử dành cho nhà phát triển có thay đổi thiết lập offload của NIC. Chỉ riêng các liên kết ảo không thể xác thực hành vi của firmware vật lý.
+
+Để biết cách thu thập báo cáo chung, xem [Khắc phục sự cố](/manual/misc/ebpf-troubleshooting/).

@@ -1,0 +1,25 @@
+---
+title: Предефиниране на полета на крайна точка
+---
+
+### Структура [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Полета [#fields]
+
+#### on_demand
+
+Предефинира полето `on_demand` за поддържаните клиентски крайни точки в доставчика: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` и `sstp-client`.
+
+| Конфигурация | Действителна стойност |
+| --- | --- |
+| Пропуснато или `{}` | Запазва стойността на `on_demand` от абонамента |
+| `true` | Принудително задава `on_demand` на `true` |
+| `false` | Принудително задава `on_demand` на `false` |
+
+Сървърните крайни точки не се засягат.

@@ -1,0 +1,92 @@
+---
+title: LoadBalance
+---
+
+Kai ši grupė yra nurodyta, visi galimi išeinantys ryšiai, įskaitant tiekėjo narius,
+neaktyvių ryšių valdyme laikomi nurodytais, nepriklausomai nuo sveikatos patikros
+rezultatų. Taip jų pagal poreikį (on-demand) naudojamos priklausomybės išlieka pasiekiamos pasirinkimui.
+
+### Struktūra [#structure]
+
+```json
+{
+  "type": "loadbalance",
+  "tag": "balance",
+  "strategy": "round-robin",
+
+  "outbounds": [
+    "proxy-a",
+    {
+      "tag": "wg",
+      "peer": "peer-b"
+    },
+    {
+      "tag": "ts",
+      "exit_node": "exit-a"
+    }
+  ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
+  "url": "",
+  "interval": "",
+  "idle_timeout": "",
+  "ttl": "10m",
+  "use_all_providers": false
+}
+```
+
+### Laukai [#fields]
+
+#### strategy
+
+Apkrovos paskirstymo strategijos.
+
+* `round-robin`: paskirsto visas užklausas tarp skirtingų grupės tarpinių mazgų.
+* `consistent-hashing`: priskiria užklausas su tuo pačiu paskirties adresu tam pačiam grupės tarpiniam mazgui.
+* `sticky-sessions`: nukreipia užklausas su tuo pačiu šaltinio adresu ir paskirties adresu į tą patį grupės tarpinį mazgą; podėlio galiojimo laikas yra `ttl`.
+
+<Callout type="info">
+
+Kai paskirties adresas yra domenas, naudojamas aukščiausio lygio domeno atitikimas.
+
+</Callout>
+
+#### outbounds
+
+Tikrinamų išeinančių ryšių žymų arba [žymos parinkčių](/configuration/shared/tag-options/) objektų sąrašas (pavyzdžiui, `peer` WireGuard galiniame taške arba `exit_node` Tailscale galiniame taške). Paprastiems išeinantiems ryšiams ar išeinančių ryšių grupėms laisvai pasirenkami parametrai nepriimami, o pasikartojantys išspręsti nariai atmetami. Galima praleisti, kai grupės narius pateikia `providers` arba `use_all_providers`.
+
+#### providers
+
+Tikrinamų [tiekėjo](/configuration/provider/) žymų sąrašas (paprastos eilutės, ne parametrizuoti išeinančių ryšių objektai).
+
+#### exclude
+
+Reguliarioji išraiška `providers` mazgams išskirti.
+
+#### include
+
+Reguliarioji išraiška `providers` mazgams įtraukti.
+
+#### url
+
+Tikrinimo URL. Jei tuščia, bus naudojamas `https://www.gstatic.com/generate_204`.
+
+#### interval
+
+Tikrinimo intervalas. Jei tuščia, bus naudojamas `3m`.
+
+#### idle_timeout
+
+Neaktyvumo laukimo laikas. Jei tuščia, bus naudojamas `30m`.
+
+#### ttl
+
+Gyvavimo laikas, naudojamas `sticky-sessions` strategijos galiojimo laikui. Jei tuščia, bus naudojamas `10m`.
+
+#### use_all_providers
+
+Ar tikrinimui naudoti visus tiekėjus. Jei tuščia, bus naudojama `false`.

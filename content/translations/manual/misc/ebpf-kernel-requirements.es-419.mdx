@@ -1,0 +1,167 @@
+---
+title: Requisitos del kernel para eBPF
+---
+
+El [entrante eBPF](/configuration/inbound/ebpf/) requiere Linux o Android con
+root y una compilación con `with_ebpf`. La versión del kernel por sí sola no
+determina la compatibilidad: los backports del fabricante, la configuración del
+kernel, los permisos y la política de seguridad también influyen.
+
+## Planos de datos [#data-planes]
+
+| Requisito | `cgroup` local | `packet_rewrite` compartido | `socket_assign`, cualquiera de los ámbitos |
+| --- | --- | --- | --- |
+| Syscall BPF y programas/mapas requeridos | Obligatorio | Obligatorio | Obligatorio |
+| cgroup v2 y `CONFIG_CGROUP_BPF` | Obligatorio | No obligatorio | Omisión propia/seguimiento de procesos opcional |
+| Clasificador TC y compatibilidad de adjunto | No obligatorio | Obligatorio | Obligatorio |
+| Enlace externo | Sin adjunto a interfaz | Ethernet | Ethernet o enlaces raw-IP, PPP y de túnel compatibles |
+| `CONFIG_NET_NS` y permisos de espacio de nombres | No obligatorio | No obligatorio | Obligatorio |
+| Entrega mediante netkit o veth | No obligatorio | No obligatorio | Obligatorio |
+| Helpers de asignación de socket | No obligatorio | No obligatorio | Obligatorio |
+
+Las elecciones local y compartida son independientes. La coincidencia por MAC
+de origen siempre requiere entramado Ethernet. Loopback y el entramado no
+reconocido no son entradas TC compatibles.
+
+Los hooks UDP recvmsg de cgroup entraron en la rama principal en Linux 5.2; el
+kernel estable 4.19.325 probado contiene backports. La asignación de socket
+necesita `bpf_sk_assign`, introducido en la rama principal en la versión 5.7.
+Estos son límites de funciones del kernel principal, no promesas generales de
+versión mínima.
+
+Netkit es opcional y está disponible en la rama principal desde la versión 6.7
+con `CONFIG_NETKIT`. Una configuración de netkit rechazada recurre a veth. TCX
+es opcional en cualquier prioridad de TC y recurre a clsact. Ninguno eleva el
+requisito de compatibilidad de la alternativa de respaldo. Un enlace netkit
+seleccionado no demuestra por sí solo una mejora de rendimiento.
+
+Cuando `socket_assign` compartido usa veth, sing-box puede usar
+`bpf_redirect_peer` para el tráfico Ethernet sin etiqueta VLAN. Este helper
+está disponible en Linux principal desde la versión 5.10. Si el kernel carece de
+compatibilidad, falla la carga del objeto o falla la prueba de entrega de
+paquetes en socket raw, sing-box recurre automáticamente a `bpf_redirect`; las
+tramas con etiqueta VLAN continúan usando la ruta ordinaria.
+
+## Linux estándar y OpenWrt [#standard-linux-and-openwrt]
+
+Ejecuta sing-box como root. Las configuraciones basadas únicamente en
+capacidades deben permitir la creación de BPF, la administración de red y todas
+las operaciones de adjunto seleccionadas. La creación y el acceso a espacios de
+nombres requieren `CAP_SYS_ADMIN` incluso en kernels más recientes; la
+inspección de programas al inicio y el ordenamiento de TCX también pueden
+requerirlo. Los kernels más antiguos pueden requerir permiso para elevar el
+límite de memlock. La política de LSM o lockdown aún puede denegar operaciones.
+
+Habilita `CONFIG_BPF`, `CONFIG_BPF_SYSCALL` y las funciones de la ruta
+seleccionada. Para TC, conserva `CONFIG_NET_CLS_BPF`, `CONFIG_NET_SCH_INGRESS`
+y `CONFIG_NET_CLS_ACT` para la alternativa de respaldo clsact. La asignación de
+socket también necesita `CONFIG_NET_NS` y un enlace `CONFIG_NETKIT` o
+`CONFIG_VETH` utilizable. Habilita las funciones de IPv6 al solicitar
+intercepción IPv6. Se recomienda encarecidamente `CONFIG_BPF_JIT`.
+
+Monta cgroup2 para la intercepción local con cgroup. bpffs es necesario para la
+integración basada en pin, no para todas las implementaciones. Los sysctls de
+rutas e interfaces requeridos deben tener permiso de escritura.
+
+En OpenWrt, instala módulos compilados para el kernel objetivo y la arquitectura
+exactos en ejecución. Entre los nombres de paquete comunes se encuentran
+`kmod-bpf`, `kmod-sched-core` y `kmod-veth`, pero los nombres y los
+clasificadores incluidos varían según la versión. Verifica las funciones reales
+del kernel en lugar de instalar un paquete de host no relacionado.
+
+Las compilaciones y el funcionamiento normales no requieren Android NDK, clang,
+cgo, libbpf, `bpftool`, `tc` ni `ip`. Los comandos de inspección del sistema
+de la guía de solución de problemas son herramientas de diagnóstico opcionales.
+
+## Android con root [#root-android]
+
+Realiza pruebas con el entorno root real del servicio y su dominio SELinux.
+Tener root en un shell interactivo no demuestra que un servicio administrado
+pueda cargar BPF, adjuntar hooks o modificar la red.
+
+El uso de cgroup local requiere acceso al subárbol cgroup v2 seleccionado. Los
+programas netd del fabricante pueden ocupar hooks; el entorno de ejecución
+conserva los programas de contabilidad y políticas y rechaza reemplazos
+inseguros. Si se deniega un hook opcional de liberación o de seguimiento de
+procesos, puede usar su alternativa de respaldo sin volver incompatible la ruta
+principal.
+
+La asignación de socket requiere además permisos de creación y reingreso de
+espacios de nombres, netkit o veth, TC, sockets transparentes, rutas y sysctl.
+El espacio de nombres se usa para TCP y UDP. Un fallo no selecciona
+silenciosamente escuchas del host. El uso exclusivo de cgroup local no necesita
+TC ni este espacio de nombres de entrega.
+
+Registra el modelo del dispositivo, la huella de compilación (build
+fingerprint), la versión completa del kernel, las denegaciones de SELinux y la
+ruta efectiva en tiempo de ejecución. Las transiciones entre Wi-Fi, datos
+móviles y hotspot, así como los enlaces raw-IP del fabricante, requieren pruebas
+en el dispositivo.
+
+## Seguridad de trie LPM [#lpm-trie-safety]
+
+Linux 6.6.0 a 6.6.46 contiene un defecto en la disposición de claves de trie
+LPM que puede provocar fallos en compilaciones UBSAN/fortify afectadas durante
+las actualizaciones. La corrección se incluye en 6.6.47 y puede haberse aplicado
+mediante backport.
+
+Antes de escribir políticas, sing-ebpf exige evidencia positiva de la
+disposición BTF corregida `bpf_lpm_trie_key_u8` en ese rango de versiones. Sin
+ella, se rechaza el inicio o la actualización de políticas antes de la escritura
+insegura. No existe una anulación insegura.
+
+La comprobación se aplica cuando la política requiere escrituras en LPM,
+incluida la selección por UID/origen, las políticas de prefijos privados o de
+destino, los prefijos forzados o los conjuntos de reglas de omisión de eBPF
+configurados que puedan publicar CIDR más adelante. Los mapas vacíos por sí
+solos no requieren escrituras. Un rango FakeIP puede omitirse de la política
+forzada cuando es redundante; habilitar una omisión de menor prioridad o un
+respondedor ICMP puede hacerlo necesario. Los conjuntos de reglas de
+enrutamiento ordinarios no son conjuntos de reglas de omisión de eBPF.
+
+El comando status independiente no analiza la configuración del entrante y no
+puede certificar su política LPM. El inicio real valida la política configurada.
+
+## Sondeo e implementación [#probe-and-deploy]
+
+Ejecuta un sondeo para la ruta prevista con los mismos privilegios que el
+servicio:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+sing-box tools ebpf status --local-data-plane socket_assign --shared-data-plane socket_assign --interface br-lan --json
+```
+
+Una bandera explícita de plano de datos deshabilita el ámbito no especificado.
+Sin ninguna de las dos banderas, `--mode local|shared|all` selecciona los
+mecanismos predeterminados; el modo predeterminado es `all`. Agrega
+`--ipv6=false` cuando corresponda.
+
+`--cgroup-path` inspecciona un cgroup seleccionado; su valor predeterminado de
+sondeo es el cgroup del proceso actual, mientras que el ámbito de intercepción
+predeterminado del entrante es la raíz visible. `--local-interface` inspecciona
+una interfaz TC local. `--process-tracking` y `--fakeip-icmp` incluyen esas
+comprobaciones opcionales.
+
+El comando carga y cierra objetos, pero no adjunta programas, crea enlaces de
+entrega, configura rutas ni cambia sysctls. Los resultados obligatorios `FAIL` o
+`UNKNOWN` producen una salida distinta de cero. Una verificación previa exitosa
+aún requiere un inicio real, pruebas de tráfico TCP/UDP y un apagado correcto.
+
+Para operación compartida, configura el reenvío del sistema operativo, el
+firewall, NAT y el direccionamiento de clientes por separado. Las interfaces que
+se convierten en la interfaz ascendente predeterminada se excluyen a menos que
+`shared.allow_default_upstream_interface` esté habilitado. Varios entornos de
+ejecución pueden compartir una interfaz, sujetos a restricciones de propiedad y
+hooks; sing-box sigue permitiendo solo un entrante eBPF local por proceso.
+
+Los hooks basados en paquetes dejan pasar fragmentos IPv4 externos y fragmentos
+IPv6 no atómicos; los fragmentos IPv6 atómicos sí se procesan. `udp_fragment`
+atañe a las respuestas generadas, no a la intercepción de fragmentos de entrada.
+
+Para detalles de implementación y la matriz actual de pruebas de compatibilidad,
+consulta los
+[requisitos de plataforma de sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/platforms.md).
+Para la recopilación de fallas, consulta
+[Solución de problemas](/manual/misc/ebpf-troubleshooting/).

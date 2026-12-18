@@ -1,0 +1,50 @@
+---
+title: بازنویسی فیلدهای Dial
+---
+
+### ساختار [#structure]
+
+<Callout type="info">
+
+قطعه کد زیر تمام فیلدهای بازنویسی پشتیبانی‌شده را برای مرجع فهرست می‌کند و نه به‌عنوان یک پیکربندی ترکیبی واحد. برای مثال، تنظیم `detour` باعث نادیده گرفته شدن سایر فیلدهای dial سوکت می‌شود (به‌جز `udp_gso` برای quic-go)، و `network_strategy` با `bind_interface`، `inet4_bind_address` و `inet6_bind_address` تداخل دارد. برای نقاط پایانی `tailscale` و `netbird`، گزینهٔ `override_dialer` به‌جای شماره‌گیرهای تودرتو (`derp_dialer`/`relay_dialer` و `wireguard_dialer` که در آن `wireguard_dialer.udp_gso` به‌صورت مستقل پیکربندی می‌شود و ارجاع‌های تودرتوی `detour` دستخوش بازنویسی مجزای برچسب و اعتبارسنجی وابستگی می‌شوند) بر شماره‌گیر سطح بالای صفحهٔ کنترل اعمال می‌شود.
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // یا {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // منسوخ‌شده
+
+  "domain_strategy": ""
+}
+```
+
+### فیلدها [#fields]
+
+بر خروجی‌ها و نقاط پایانی کلاینت پشتیبانی‌شده (`wireguard`، `tailscale`، `netbird`، `masque-client`، `openvpn-client`، `openconnect`، `ikev2-client` و `sstp-client`) داخل ارائه‌دهنده اعمال می‌شود.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` به [فیلدهای Dial](/configuration/shared/dial/) مراجعه کنید.
+
+`inet4_bind_address` و `inet6_bind_address` هم یک آدرس IP تکی و هم یک پیشوند CIDR را می‌پذیرند.
+
+هنگامی که یک گره از قبل دارای `detour` است که به گره دیگری در همان ارائه‌دهنده اشاره می‌کند (به‌عنوان یک برچسب ساده)، آن ارجاع درون‌ارائه‌دهنده‌ای با پیشوند `provider/` بازنویسی می‌شود و به‌جای جایگزینی توسط `override_dialer.detour` حفظ می‌گردد. ارجاع‌های پارامتری `detour` ([گزینه‌های برچسب](/configuration/shared/tag-options/)) که نقاط پایانی ایستا یا از پیش ثبت‌شده را هدف قرار می‌دهند، بدون بازنویسی پیشوند حفظ می‌شوند. برای نقاط پایانی `masque-client`، `openvpn-client`، `openconnect`، `ikev2-client` و `sstp-client`، یک `detour` خارجی صریح روی نقطه پایانی نیز حفظ می‌شود.

@@ -1,0 +1,22 @@
+---
+title: Verificación de suma de comprobación/descarga de eBPF
+---
+
+Una captura en el lado emisor puede mostrar una suma de comprobación
+incompleta antes de que la NIC finalice la descarga por hardware. Comprueba la
+carga útil recibida y una captura remota antes de atribuir esto a eBPF.
+
+Para un informe reproducible, registra la interfaz, el MTU, el núcleo, el
+controlador y el firmware de la NIC, el plano de datos del entrante y si el
+problema afecta al tráfico local o compartido. Compara un flujo omitido con un
+flujo interceptado y guarda los diagnósticos antes y después de la prueba.
+
+El procedimiento de prueba con NIC física y las opciones de la herramienta se
+mantienen en
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md).
+Es una prueba para desarrolladores que modifica la configuración de descarga de
+la NIC. Los enlaces virtuales por sí solos no pueden validar el comportamiento
+del firmware físico.
+
+Para la recopilación general de informes, consulta
+[Resolución de problemas](/manual/misc/ebpf-troubleshooting/).

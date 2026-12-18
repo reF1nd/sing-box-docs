@@ -1,0 +1,416 @@
+---
+title: eBPF
+---
+
+<Callout type="info" title="sing-box 1.15.0:sta alkaen">
+
+Kokeellinen. Saatavilla Linuxissa ja Androidissa käännöstunnisteella `with_ebpf`.
+
+</Callout>
+
+eBPF-saapuva kaappaa läpinäkyvästi valitun paikallisen tai alavirran
+TCP-/UDP-liikenteen. Se ei käytä [Listen-kenttiä](/configuration/shared/listen/).
+
+### Rakenne [#structure]
+
+```json
+{
+  "type": "ebpf",
+  "tag": "ebpf-in",
+  "network": ["tcp", "udp"],
+  "udp_timeout": "5m",
+  "udp_fragment": false,
+  "tc_priority": 1,
+  "fakeip_icmp": "off",
+  "local": {
+    "enabled": true,
+    "data_plane": "cgroup",
+    "cgroup_path": "",
+    "netns_filter": false,
+    "dns_mode": "respect_policy",
+    "ipv6": true,
+    "bypass_mark": [],
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_uid": [],
+    "include_uid_range": [],
+    "exclude_uid": [],
+    "exclude_uid_range": [],
+    "include_android_user": [],
+    "include_package": [],
+    "exclude_package": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  },
+  "shared": {
+    "enabled": true,
+    "allow_default_upstream_interface": false,
+    "data_plane": "packet_rewrite",
+    "dns_mode": "respect_policy",
+    "interface": ["br-lan"],
+    "ipv6": true,
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_source_cidr": [],
+    "exclude_source_cidr": [],
+    "include_mac_address": [],
+    "exclude_mac_address": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  }
+}
+```
+
+Rakenne esittää molemmat alueet. Korvaa `br-lan` asiakaspuolen liitännällä.
+Poistaaksesi alueen käytöstä jätä sen asetukset pois ja aseta vain `enabled: false`;
+käytöstä poistettujen polkujen asetukset hylätään.
+
+### Datatasot [#data-planes]
+
+| Alue | Arvo | Toiminta |
+| --- | --- | --- |
+| Paikallinen | `cgroup` (oletus) | Kaappaa socket-operaatiot cgroup v2 -alipuussa. |
+| Paikallinen | `socket_assign` | Kaappaa paketit nykyisellä oletusliitännällä muuttamatta IP-osoitteita tai portteja. |
+| Jaettu | `packet_rewrite` (oletus) | Kirjoittaa asiakaspaketit uudelleen Ethernet-kehystetyillä alavirran liitännöillä ja palauttaa vastaukset. |
+| Jaettu | `socket_assign` | Kaappaa asiakaspaketit muuttamatta IP-osoitteita tai portteja; tukee myös valittuja raw-IP- ja tunnelilinkkejä. |
+
+Kumpi tahansa alue voi toimia yksin. Kaikkia paikallisen ja jaetun alueen
+yhdistelmiä tuetaan itsenäisillä IPv6- ja ohituskäytännöillä. `cgroup` ja
+`packet_rewrite` priorisoivat yhteensopivuutta; `socket_assign` vaatii
+ylimääräisiä ytimen ominaisuuksia ja on edelleen kokeellinen. Puuttuvat
+vaaditut ominaisuudet aiheuttavat käynnistyksen epäonnistumisen sen sijaan, että
+määritettyä datatasoa vaihdettaisiin hiljaisesti.
+
+Katso [Kernel-vaatimukset](/manual/misc/ebpf-kernel-requirements/) ennen
+käyttöönottoa.
+
+### Staattinen esitäsmäytys [#static-pre-match]
+
+Käynnistyksen yhteydessä sisääntulo lukee [reitityssäännöt](/configuration/route/rule/) järjestyksessä. Sijoita kelvolliset säännöt ennen `sniff`-, `resolve`- tai tavallista `route`-toimintoa. Tämä määritys sallii esimerkiksi TCP-portin 22 kulkea ytimen läpi ja pudottaa valitun UDP-portin 443 liikenteen äänettömästi TC:ssä. Voit testata TC-pudotusta paikallisesti muuttamalla yllä olevassa esimerkissä `local.data_plane`-arvoksi `socket_assign`. Oletusarvoisella `cgroup`-arvolla reititin hoitaa saman pudotuksen käyttäjätilassa.
+
+```json
+{
+  "route": {
+    "rules": [
+      { "inbound": "ebpf-in", "network": "tcp", "port": 22, "action": "bypass" },
+      { "inbound": "ebpf-in", "network": "udp", "port": 443, "action": "reject", "method": "drop" },
+      { "inbound": "ebpf-in", "action": "sniff" },
+      { "inbound": "ebpf-in", "protocol": "dns", "action": "hijack-dns" }
+    ]
+  }
+}
+```
+
+- Käytä `bypass`-toimintoa ilman lähtevää yhteyttä (outbound) tai kohteen ohitusta. Sääntö voi täsmätä kohdeportteihin tai -porttialueisiin, kohde-CIDR-osoitteisiin (mukaan lukien `ip_is_private`) tai sääntöjoukkoon, joka koostuu kokonaan tavallisista kohde-CIDR-osoitteista. Sekamuotoiset sääntöjoukot eivät lisää etuliitteitä. Päivitykset korvaavat tai poistavat aiemmat etuliitteet. Sisääntulon valinta `bypass_rule_set` poimii silti IP-tietueet sekamuotoisista joukoista.
+- Jaettu liikenne tukee myös lähde-CIDR-osoitteita ja lähde-MAC-osoitteita. MAC-täsmäytys edellyttää `packet_rewrite`-asetusta tai olemassa olevaa Ethernet MAC -suodatinta. `respect_policy`-asetuksen kanssa nämä lähdepoissulkemiset koskevat myös DNS:ää.
+- TC tukee `reject`-toimintoa eksplisiittisellä arvolla `"method": "drop"` kohdeporteille ja -porttialueille. Paikallinen `cgroup`-datataso jättää hylkäyksen reitittimelle. Esitäsmäytys ei generoi TCP-nollauksia tai ICMP-virheitä.
+- Käytä säännössä vain yhtä ehtoryhmää `inbound`- ja `network`-ehtojen lisäksi. Etuliite- ja MAC-sääntöjen on katettava kaikki käytössä olevat protokollat. Loogiset säännöt, käänteisyys (inversion), prosessi- tai verkkotunnustarkistukset ja muut tukemattomat ehdot pysäyttävät kääntämisen tälle sisääntulolle. Säännöt, jotka muuttaisivat aiempien päätösten järjestystä, pysyvät käyttäjätilassa. Kun porttisääntö ylittää jäljellä olevan karttakapasiteetin, koko porttisääntö pysyy käyttäjätilassa. Ilman lähtevää yhteyttä oleva `bypass` ohitetaan siellä.
+
+Sisääntulon valinta, pakotettu sieppaus (mukaan lukien FakeIP) ja portin 53 käytäntö ovat edelleen voimassa. `dns_mode` ohjaa sieppausta. Käytä `hijack-dns`-arvoa lähettääksesi kyselyt DNS-moduulille. UDP-nuuskinta (sniffing) voi käyttää ensimmäistä jonossa olevaa datagrammia uudelleen ja säilyttää alkuperäisen kohteen jokaiselle vastaukselle.
+
+Tässä haarassa (fork) reitityssääntöjen tilapäinen käyttöönotto tai käytöstä poisto sekä sääntöjoukkojen päivittäminen kääntävät ja päivittävät myös staattisen esitäsmäyskäytännön ajon aikana. Jos uudelleenkääntäminen epäonnistuu, viimeisin vahvistettu käytäntö pysyy voimassa; jos päivitetyn käytännön käyttöönotto epäonnistuu, järjestelmä palaa edelliseen käytäntöön.
+
+### Kentät [#fields]
+
+#### network
+
+Käytössä olevat protokollat: `tcp`, `udp` tai molemmat. Oletuksena molemmat ovat
+käytössä.
+
+#### udp_timeout
+
+UDP:n toimettomuuden aikakatkaisu. Oletuksena käytetään arvoa `5m`.
+
+Kestomerkkijonot ja vanhat sekunteina annetut luvut hyväksytään. Vähimmäisarvo
+on `5s`; ytimen aikakatkaisu pyöristetään ylöspäin kokonaisiksi sekunneiksi.
+
+#### udp_fragment
+
+Salli liian suurten UDP-vastausten pirstoutuminen. Oletuksena poissa käytöstä.
+
+Tämä koskee muodostettuja vastauksia. Se ei ota käyttöön valmiiksi pirstoutuneiden
+pakettien kaappausta TC-hookeissa.
+
+#### tc_priority
+
+TC-prioriteetti väliltä `1`–`65535`. Oletuksena käytetään arvoa `1`.
+
+TCX:ää suositaan, kun se on saatavilla millä tahansa prioriteetilla; muuten
+käytetään clsactia. Muuta prioriteettia vain koordinoidessasi muiden
+TC-ohjelmien kanssa.
+
+#### fakeip_icmp
+
+| Arvo | Toiminta |
+| --- | --- |
+| `off` | Älä vastaa FakeIP ICMP Echo Request -pyyntöihin. Oletus. |
+| `reply` | Vastaa turvallisiin, pirstoutumattomiin määritettyjen FakeIP-etuliitteiden Echo Request -pyyntöihin paikallisesti. |
+
+Vaatii määritetyn FakeIP-alueen sekä paikallisen `socket_assign`-datatason tai
+käytössä olevan jaetun polun. Paikallinen `cgroup` ei voi vastata ICMP:hen. Kun
+käytössä on paikallinen cgroup ja jaettu polku, vain jaettu polku vastaa. Vastaus
+mittaa tätä isäntää, ei yhdistettyä kohdetta.
+
+#### local
+
+Paikallisen kaappauksen asetukset.
+
+#### local.enabled
+
+Kaappaa tässä isännässä syntyvä liikenne.
+
+Jos kummallekaan alueelle ei ole määritetty eksplisiittistä `enabled`-arvoa,
+paikallinen on käytössä ja jaettu on poissa käytöstä. Heti kun jompikumpi on
+määritetty eksplisiittisesti, vain eksplisiittisesti käyttöönotetut alueet
+ajetaan. Vähintään yhden alueen on oltava käytössä.
+
+Vain yksi saapuva (inbound) sing-box-instanssia kohden voi ottaa paikallisen
+kaappauksen käyttöön. Lisäksi määritettyjen eBPF-saapuvien on oltava vain
+jaettuja (shared-only).
+
+#### local.data_plane
+
+`cgroup` tai `socket_assign`. Oletuksena käytetään arvoa `cgroup`.
+
+cgroup-polku seuraa cgroup v2 -alipuuta; socket-kohdistus seuraa nykyistä
+oletusverkkoliitäntää.
+
+#### local.cgroup_path
+
+Kaapattavan cgroup v2 -alipuun absoluuttinen polku. Vaatii asetuksen
+`local.data_plane: cgroup`.
+
+Kun kenttä on tyhjä, käytetään näkyvää cgroup v2 -juurta ja sen alatasoja.
+
+#### local.netns_filter
+
+Rajoita paikallinen kaappaus socketeihin, jotka ovat samassa verkon
+nimiavaruudessa kuin saapuvan tavalliset kuuntelijat. Oletuksena poissa käytöstä.
+Tuettu sekä `cgroup`- että `socket_assign`-datatasoilla; yksityistä
+TC-toimitusnimiavaruutta ei käytetä vertailuun.
+
+Tämän asetuksen käyttöönotto vaatii `bpf_get_netns_cookie`-tuen valitulle
+hookille (`cgroup`-socket-address tai TC-luokittelija) ja
+`SO_NETNS_COOKIE`-tuen (Linux 5.7 tai kernel, jossa on vastaava backport). Jos
+jompikumpi ominaisuus ei ole saatavilla, käynnistys epäonnistuu sen sijaan, että
+kaappaus otettaisiin käyttöön ilman nimiavaruussuodatinta.
+
+#### local.dns_mode
+
+Toiminta kohdeportille 53:
+
+| Arvo | Toiminta |
+| --- | --- |
+| `hijack` | Kaappaa ennen UID-/pakettivalintaa. |
+| `respect_policy` | Sovella UID-/pakettivalintaa ja kaappaa sitten. Oletus. |
+| `off` | Ohita. |
+
+Koskee vain käytössä olevia TCP-/UDP-protokollia. Tämä ei tunnista DoH:ta tai
+DoT:tä. Valittu DNS kaapataan ennen kohdeosoitteen ohitusta. Palvelu- ja
+turvallisuusohitukset sekä pakotetun kaappauksen etuliitteet säilyttävät
+ensisijaisuutensa.
+
+Esimerkiksi `hijack` yhdessä kentän `include_package` kanssa kaappaa kaiken
+ehdot täyttävän portin 53 liikenteen, kun taas pakettiluettelo valitsee edelleen
+tavallisen liikenteen. UID-käytäntö täsmää socketin omistajaan;
+järjestelmäselvittimelle delegoitu DNS voi kuulua selvittimen UID:lle.
+
+#### local.ipv6
+
+Kaappaa paikallinen IPv6-liikenne. Oletuksena käytössä.
+
+#### local.bypass_private_address
+
+Ohita yksityiset ja erikoiskäyttöön varatut kohteet. Oletuksena käytössä.
+
+#### local.bypass_exclude
+
+Kohde-CIDR-etuliitteet, jotka kaapataan pakotetusti ennen UID-, portti- ja
+kohdeohituskäytäntöä. Useita IPv4- ja IPv6-etuliitteitä tuetaan.
+
+Turvallisuus-, palveluliikenne- ja itseohitustarkistukset ovat edelleen voimassa.
+Paikalliset ja jaetut etuliitejoukot ovat toisistaan riippumattomia. Esimerkiksi
+`100.64.0.0/10` voi pitää tailnet-liikenteen reititysputkessa sen sijaan, että se
+ohitettaisiin käyttöjärjestelmälle.
+
+#### local.bypass_rule_set
+
+Sääntöjoukot, joiden kohde-IP-CIDR:t ohittavat paikallisen kaappauksen. Ei-IP-säännöt
+jätetään huomiotta. Päivitykset vaikuttavat paikalliseen polkuun jaetusta
+käytännöstä riippumatta.
+
+#### local.include_uid
+
+Kaapattavat UID:t. Mikä tahansa include-UID-, alue-, Android-käyttäjä- tai
+pakettivalinta aiheuttaa sen, että täsmäämättömät UID:t ohitetaan.
+
+#### local.include_uid_range
+
+Kaapattavat UID-alueet suljetussa muodossa `start:end`.
+
+#### local.exclude_uid
+
+Ohitettavat UID:t. Poissulut menevät sisällytysten edelle valintavaiheessa.
+
+#### local.exclude_uid_range
+
+Ohitettavat UID-alueet suljetussa muodossa `start:end`.
+
+#### local.include_android_user
+
+Kaapattavat Android-käyttäjätunnukset. Vain Android.
+
+#### local.include_package
+
+Android-paketit, joiden UID:t kaapataan. Vain Android.
+
+#### local.exclude_package
+
+Android-paketit, joiden UID:t ohittavat kaappauksen. Vain Android.
+
+Saman UID:n jakavia paketteja ei voida erottaa toisistaan. Toiselle UID:lle
+delegoitu työ kohdistetaan kyseiseen UID:hen.
+
+#### local.bypass_port
+
+Ohitettavat kohdeportit. Pakotetun kaappauksen etuliitteet ja DNS-kaappaus
+menevät edelle; ristiriitainen portin 53 ohitus tuottaa varoituksen.
+
+#### local.bypass_port_range
+
+Ohitettavat kohdeporttialueet suljetussa muodossa `start:end`.
+
+#### local.bypass_mark
+
+Ohita paikalliset virrat, joiden pakettimerkintä täsmää ehtoon
+`(packet_mark & rule.mask) == rule.mark`. Määritä luettelo objekteja, joissa on
+32-bittinen `mark`-arvo ja nollasta poikkeava `mask`-arvo (`mark` ei saa asettaa
+bittejä maskin `mask` ulkopuolelle; heksadesimaaliset merkkijonot hyväksytään;
+päällekkäiset säännöt poistetaan ja yksilöllisiä sääntöjä saa olla enintään 16).
+Tämä käytäntö suoritetaan ennen tavallista paikallista kaappauskäytäntöä, ja se
+koskee sekä `cgroup`- (`SO_MARK`) että `socket_assign`-datatason (TC skb mark)
+liikennettä. Se ei koske jaettua tai edelleen välitettyä liikennettä. Käytä
+maskia, jotta vältät törmäykset muihin reititys- tai palomuurimerkintäbitteihin;
+merkintöjen varaaminen jää ylläpitäjän vastuulle. cgroup-polku vaatii
+`bpf_getsockopt`-tuen socket-address-ohjelmille (Linux 5.8 tai kernel, jossa on
+vastaava backport); jos sitä ei ole saatavilla, käynnistys epäonnistuu vain, kun
+tämä asetus on määritetty. TC lukee olemassa olevan skb-merkinnän eikä lisää
+apufunktiovaatimusta.
+
+#### shared
+
+Alavirran kaappauksen asetukset.
+
+#### shared.enabled
+
+Kaappaa määritetyistä asiakasliitännöistä saapuva liikenne.
+
+Tämä ei ota käyttöön käyttöjärjestelmän edelleenlähetystä, NAT:ia, DHCP:tä,
+IPv6-reitittimen ilmoituksia tai tukiasemapalveluja.
+
+#### shared.allow_default_upstream_interface
+
+Salli määritetyn jaetun liitännän pysyä kelpoisena myös silloin, kun se on
+nykyinen oletus-ylävirtaliitäntä. Oletuksena poissa käytöstä.
+
+Ota tämä käyttöön yhden liitännän yhdyskäytävässä, jossa asiakkaat ja
+ylävirtareititin jakavat saman verkon. Asiakkaat käyttävät tätä isäntää
+yhdyskäytävänään ja DNS-palvelimenaan. Liitäntä on silti lueteltava kentässä
+`shared.interface`; tämä asetus ei valitse sitä automaattisesti. Paikallista
+liikennettä hallitaan edelleen kentällä `local`.
+
+Määritä edelleenlähetys- ja palomuurisäännöt erikseen. Ohitettu IPv4-liikenne
+tarvitsee normaalisti SNAT-/masquerade-muunnoksen, jotta vastaukset palaavat
+tämän isännän kautta. Tukiaseman on sallittava asiakkaiden välinen viestintä.
+
+Mobiiliyhteyttä ylävirtana käyttävä `wlan0`-tukiasema on tavallinen alavirran
+polku, kuten myös erillinen `wlan2`-/`wlan3`-tukiasemaliitäntä. Kumpikaan ei
+tarvitse tätä asetusta pelkästään nimensä vuoksi.
+
+#### shared.data_plane
+
+`packet_rewrite` tai `socket_assign`. Oletuksena käytetään arvoa
+`packet_rewrite`.
+
+Pakettien uudelleenkirjoitus vaatii Ethernet-kehystyksen. Socket-kohdistus
+hyväksyy myös tuetut raw-IP-, PPP- ja tunnelilinkit ja vaatii
+nimiavaruusoikeudet. Paikallinen ja jaettu valinta ovat toisistaan
+riippumattomia.
+
+#### shared.dns_mode
+
+Käyttää samoja arvoja kuin `local.dns_mode`. `respect_policy` soveltaa
+lähde-CIDR-/MAC-valintaa ennen portin 53 kaappausta.
+
+#### shared.interface
+
+**Pakollinen, kun jaettu kaappaus on käytössä**
+
+Asiakaspuolen liitäntöjen nimet. Useita nimiä hyväksytään; loopback hylätään.
+
+Puuttuvia liitäntöjä yritetään uudelleen. Määritetty liitäntä jätetään pois sen
+ollessa oletus-ylävirta, ellei asetus
+`shared.allow_default_upstream_interface` ole käytössä.
+
+#### shared.ipv6
+
+Kaappaa jaettu IPv6-liikenne. Oletuksena käytössä.
+
+Asiakkaiden osoitteistus, edelleenlähetys ja ylävirran IPv6-reitit on määritettävä
+erikseen.
+
+#### shared.bypass_private_address
+
+Ohita yksityiset ja erikoiskäyttöön varatut kohteet. Oletuksena käytössä.
+
+#### shared.bypass_exclude
+
+Kuten `local.bypass_exclude`, mutta jaetulle liikenteelle. Riippumaton
+paikallisesta joukosta.
+
+#### shared.bypass_rule_set
+
+Sääntöjoukot, joiden kohde-IP-CIDR:t ohittavat jaetun kaappauksen. Ei-IP-säännöt
+jätetään huomiotta. Päivitykset ovat riippumattomia paikallisesta käytännöstä.
+
+#### shared.include_source_cidr
+
+Kaapattavat asiakkaiden lähde-CIDR:t. Jos CIDR- tai MAC-sisällytysluettelo on
+määritetty, osuma kumpaan tahansa luetteloon valitsee asiakkaan; täsmäämättömät
+asiakkaat ohitetaan.
+
+#### shared.exclude_source_cidr
+
+Ohitettavat asiakkaiden lähde-CIDR:t. Täsmäävä CIDR- tai MAC-poissulku voittaa
+valintavaiheessa.
+
+#### shared.include_mac_address
+
+Kaapattavat 48-bittiset asiakkaiden lähde-MAC-osoitteet. Vaatii Ethernet-kehystyksen.
+
+MAC- ja CIDR-sisällytysluettelot ovat vaihtoehtoisia eivätkä yhdistetty vaatimus.
+
+#### shared.exclude_mac_address
+
+Ohitettavat 48-bittiset asiakkaiden lähde-MAC-osoitteet. Vaatii Ethernet-kehystyksen.
+Poissulut menevät sisällytysten edelle valintavaiheessa.
+
+#### shared.bypass_port
+
+Ohitettavat kohdeportit. Pakotetun kaappauksen ja DNS:n ensisijaisuus on sama kuin
+paikallisessa liikenteessä.
+
+#### shared.bypass_port_range
+
+Ohitettavat kohdeporttialueet suljetussa muodossa `start:end`.
+
+### Diagnostiikka [#diagnostics]
+
+Käytä komentoa `sing-box tools ebpf status` kiinnittämättömiin ominaisuus- ja
+objektilataustarkistuksiin ja komentoa `sing-box api ebpf` käynnissä olevalle
+instanssille. Jälkimmäinen vaatii [sing-box API -palvelun](/configuration/service/api/).
+
+Katso komennot, toimintatilat ja raporttien kerääminen kohdasta
+[Vianmääritys](/manual/misc/ebpf-troubleshooting/).

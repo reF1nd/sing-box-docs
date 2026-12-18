@@ -1,0 +1,322 @@
+---
+title: Obserwowalność
+---
+
+Usługa obserwowalności udostępnia metryki czasu działania oraz dane o ostatnich
+połączeniach bez utrzymywania lokalnej bazy danych historii. Pozostaje wyłączona,
+dopóki pole `experimental.observability.enabled` nie zostanie ustawione na `true`.
+
+Długoterminowe szeregi czasowe powinny być przechowywane przez system Prometheus.
+sing-box przechowuje wyłącznie ograniczony bufor pierścieniowy połączeń w pamięci
+i nie tworzy, nie dopisuje ani nie czyści lokalnego pliku bazy danych.
+
+### Struktura [#structure]
+
+```json
+{
+  "enabled": true,
+  "recent_connections": 1000,
+  "recent_ttl": "30m",
+  "top_k_size": 100,
+  "expose_sensitive": false
+}
+```
+
+### Pola [#fields]
+
+#### enabled
+
+Włącza usługę obserwowalności.
+
+Usługa jest dostępna w standardowych kompilacjach. Nie wymaga tagu kompilacji.
+
+#### recent_connections
+
+Maksymalna liczba zamkniętych połączeń przechowywanych w pamięci na potrzeby
+punktów końcowych ostatnich połączeń oraz Top-K. Wartość domyślna to `1000`;
+wartości powyżej `100000` są odrzucane. Większa wartość zwiększa zużycie pamięci,
+czas odpowiedzi usługi obserwowalności oraz koszt skanowania istniejących
+migawek łącznego ruchu. Wartość tę należy utrzymywać w granicach kilku tysięcy,
+chyba że pomiary uzasadniają większy bufor.
+
+Bufor pierścieniowy jest współdzielony z istniejącym mechanizmem śledzenia ruchu,
+dzięki czemu pozostaje dostępny także dla strumienia połączeń natywnego API
+sing-box oraz raportów OOM.
+
+#### recent_ttl
+
+Maksymalny wiek akceptowany w zapytaniach o ostatnie połączenia oraz Top-K.
+Wartość domyślna to `30m`. Gdy usługa obserwowalności jest włączona,
+odśmiecanie usuwa ze współdzielonej historii wyłącznie zamknięte połączenia
+starsze niż ten czas. Limit pojemności `recent_connections` może jednak
+wcześniej usunąć nowsze połączenia. Jest to okno zapytań w pamięci, a nie okres
+przechowywania danych na dysku. Wszystkie dane są tracone po restarcie sing-box.
+
+#### top_k_size
+
+Maksymalna liczba wartości zwracanych przez zapytanie Top-K. Wartość domyślna
+to `100`, a maksymalna to `1000`.
+
+Wyniki Top-K są obliczane na podstawie zachowanego bufora ostatnich połączeń.
+Nie zastępują pełnego magazynu historycznych zdarzeń.
+
+#### expose_sensitive
+
+Udostępnia domeny, źródłowe i docelowe adresy IP, nazwy procesów, użytkowników,
+dopasowane reguły oraz metadane źródła w odpowiedziach JSON, Top-K i zdarzeń.
+Wartość domyślna to `false`.
+
+Metryki Prometheus nigdy nie zawierają tych wartości jako etykiet. Opcja powinna
+pozostać wyłączona, gdy API jest dostępne dla innych użytkowników lub sieci.
+
+## Włączanie nasłuchiwania API [#enabling-an-api-listener]
+
+To samo dedykowane API jest montowane zarówno w Clash Controller, jak i w
+natywnej usłudze API sing-box. Należy używać jednego z nich; nie należy
+konfigurować drugiego nasłuchiwacza dla usługi obserwowalności.
+
+### Clash Controller [#clash-controller]
+
+```json
+{
+  "experimental": {
+    "clash_api": {
+      "external_controller": "127.0.0.1:9090",
+      "secret": "replace-with-a-long-secret"
+    },
+    "observability": {
+      "enabled": true,
+      "recent_connections": 2000,
+      "recent_ttl": "1h",
+      "top_k_size": 100,
+      "expose_sensitive": false
+    }
+  }
+}
+```
+
+API jest dostępne pod adresem:
+
+```text
+http://127.0.0.1:9090/observability/v1/
+```
+
+### Natywna usługa API [#native-api-service]
+
+```json
+{
+  "services": [
+    {
+      "type": "api",
+      "listen": "127.0.0.1",
+      "listen_port": 9091,
+      "secret": "replace-with-a-long-secret"
+    }
+  ],
+  "experimental": {
+    "observability": {
+      "enabled": true
+    }
+  }
+}
+```
+
+Te same ścieżki są dostępne pod adresem `http://127.0.0.1:9091/observability/v1/`.
+Ustawienia TLS natywnego API chronią również punkty końcowe usługi
+obserwowalności, gdy dla usługi włączono TLS.
+
+Oba nasłuchiwacze używają nagłówka `Authorization: Bearer <secret>`, gdy
+ustawiono sekret. Zawsze konfiguruj sekret przed powiązaniem któregokolwiek z
+nasłuchiwaczy z adresem innym niż loopback.
+
+## Punkty końcowe [#endpoints]
+
+Wszystkie poniższe ścieżki są względne względem `/observability/v1` i używają
+metody `GET`.
+
+| Ścieżka | Zawartość | Opis |
+|---------|-----------|------|
+| `/` | JSON | Wersja API i lista punktów końcowych |
+| `/capabilities` | JSON | Limity, wymiary i obsługiwane zachowanie API |
+| `/metrics` | tekst Prometheus | Wskaźniki (gauge) i liczniki (counter) czasu działania |
+| `/status` | JSON | Wersja, czas pracy, pamięć, aktywne połączenia i limity |
+| `/connections/active` | JSON | Bieżące połączenia, od najnowszych |
+| `/connections/recent` | JSON | Zachowane zamknięte połączenia |
+| `/top` | JSON | Najczęstsze wartości z zachowanych połączeń |
+| `/events` | Server-Sent Events | Zdarzenia otwarcia i zamknięcia z komentarzami podtrzymującymi (keepalive) |
+
+Błędy zawierają stabilny obiekt `error` z polami `code`, `message` oraz — gdy
+ma to zastosowanie — `parameter` i `maximum`. Nieznane parametry zapytania są
+odrzucane.
+
+### Stronicowanie połączeń [#connection-pagination]
+
+Oba punkty końcowe połączeń zwracają `data`, `total`, `hasMore` oraz — jeśli
+istnieje kolejna strona — `nextCursor`. Aktywne połączenia przyjmują maksymalnie
+500 wierszy na żądanie:
+
+```text
+/connections/active?limit=100
+/connections/active?limit=100&cursor=<nextCursor>
+```
+
+### Ostatnie połączenia [#recent-connections]
+
+```text
+/connections/recent?window=30m&limit=100
+/connections/recent?window=30m&limit=100&cursor=<nextCursor>
+```
+
+Wartość `window` nie może przekraczać `recent_ttl`. Wyniki są zwracane od
+najnowszych. Wartość `total` ogranicza się do bufora pierścieniowego w pamięci i
+nie obejmuje wszystkich połączeń od uruchomienia procesu. Stronicowanie kursorem
+zapobiega duplikatom lub pomijaniu wierszy podczas nawiązywania nowych połączeń.
+Stronicowanie przez offset nie jest obsługiwane.
+
+### Top-K [#top-k]
+
+```text
+/top?dimension=outbound&window=30m&limit=10
+```
+
+Obsługiwane wymiary to `network`, `inbound`, `outbound`, `rule`, `domain`,
+`destination_ip`, `source`, `process` oraz `user`. Wymiary `rule`, `domain`,
+`destination_ip`, `source`, `process` oraz `user` wymagają ustawienia
+`expose_sensitive: true`. Każdy element zawiera dane o wysyłaniu, pobieraniu i
+liczbie połączeń.
+
+### Strumień zdarzeń [#event-stream]
+
+```bash
+curl -N \
+  -H 'Authorization: Bearer replace-with-a-long-secret' \
+  'http://127.0.0.1:9090/observability/v1/events?heartbeat=15s'
+```
+
+Zdarzenia zawierają identyfikator `id` rosnący w obrębie bieżącego strumienia,
+używają `event: open` lub `event: close` oraz przenoszą wiersz JSON `data`.
+Identyfikator określa kolejność dostarczania w danym strumieniu, ale strumienia
+nie można odtwarzać ponownie i nagłówek `Last-Event-ID` nie jest obsługiwany.
+Ten strumień celowo nie jest utrwalany przez sing-box. Kolektor może zapisywać go
+w Loki, ClickHouse lub innym magazynie zdarzeń, gdy wymagana jest dokładna
+długoterminowa historia połączeń.
+
+## Prometheus [#prometheus]
+
+Prometheus powinien pobierać (scrape) dane z sing-box; sing-box nie wysyła
+próbek do Pushgateway ani do punktów końcowych remote-write.
+
+```yaml
+scrape_configs:
+  - job_name: sing-box
+    scrape_interval: 15s
+    metrics_path: /observability/v1/metrics
+    authorization:
+      type: Bearer
+      credentials: replace-with-a-long-secret
+    static_configs:
+      - targets: [127.0.0.1:9090]
+```
+
+Eksporter udostępnia ograniczone metryki, w tym:
+
+- `singbox_build_info`, `singbox_uptime_seconds`, `singbox_memory_bytes` oraz
+  `singbox_goroutines`;
+- `singbox_connections_active` oraz `singbox_connections_total`;
+- `singbox_traffic_upload_bytes_total` oraz
+  `singbox_traffic_download_bytes_total`;
+- liczniki i wskaźniki `singbox_outbound_*` oznaczone wyłącznie etykietą
+  łańcucha połączeń wychodzących;
+- `singbox_inbound_connections_*` oraz `singbox_network_connections_*`;
+- wskaźniki najnowszego opóźnienia testu URL połączeń wychodzących oraz
+  znacznika czasu;
+- `singbox_recent_connections` oraz `singbox_recent_connections_capacity`;
+- liczniki żądań, rozmiaru odpowiedzi i czasu trwania API
+  `singbox_observability_http_*`, a także bieżącą liczbę subskrybentów SSE i
+  wysłanych zdarzeń.
+
+Dla liczników użyj funkcji `rate()` lub `increase()`:
+
+```promql
+rate(singbox_traffic_download_bytes_total[5m]) * 8
+topk(10, rate(singbox_outbound_download_bytes_total[5m]))
+```
+
+Prometheus zarządza długoterminowym przechowywaniem danych i obsługuje
+resetowanie liczników po restarcie sing-box. Gdy Prometheus jest niedostępny,
+próbki są pomijane; jest to zamierzone i zapobiega blokowaniu ruchu proxy przez
+awarie monitoringu.
+
+## Panel Grafana [#grafana-dashboard]
+
+Kompletny panel jest dostępny jako plik JSON gotowy do bezpośredniego
+zaimportowania:
+
+[Pobierz panel obserwowalności sing-box](/assets/observability/sing-box-grafana-dashboard.json)
+
+Wymaga Grafany w wersji `11.6` lub nowszej oraz wtyczki źródła danych Infinity
+w wersji `4.0` lub nowszej. Panel celowo korzysta z dwóch źródeł danych:
+
+- Prometheus dostarcza trwałe szeregi czasowe, tempa zmian, przyrosty oraz stan
+  pobierania metryk;
+- Infinity wywołuje dedykowane API w celu uzyskania bieżącego stanu, aktywnych
+  połączeń, ograniczonych ostatnich połączeń oraz wyników Top-K.
+
+### Instalacja i konfiguracja wtyczki Infinity [#install-and-configure-infinity]
+
+Zainstaluj wtyczkę na serwerze Grafana, a następnie zrestartuj Grafanę:
+
+```bash
+grafana cli plugins install yesoreyeram-infinity-datasource
+```
+
+W sekcji **Connections > Data sources > Add new data source > Infinity**
+skonfiguruj:
+
+| Ustawienie | Wartość |
+|------------|---------|
+| Base URL | `http://127.0.0.1:9090/observability/v1` |
+| Authentication | Bearer Token |
+| Bearer token | wartość `clash_api.secret` lub `secret` z natywnego API |
+| Allowed hosts | schemat i host używane przez Base URL, jeśli to pole jest widoczne |
+
+Przechowuj token w bezpiecznym polu uwierzytelniania źródła danych; nie dodawaj
+go do pliku JSON panelu. Żądania Infinity są wysyłane przez serwer Grafana, a
+nie przeglądarkę. Dlatego adres `127.0.0.1` działa tylko wtedy, gdy Grafana i
+sing-box współdzielą tę samą przestrzeń nazw sieci. W przypadku Dockera, innego
+hosta lub innej przestrzeni nazw Android użyj adresu osiągalnego dla procesu
+Grafana i ogranicz dostęp za pomocą zapory sieciowej.
+
+Przed zaimportowaniem panelu kliknij **Save & test**.
+
+### Importowanie [#import]
+
+1. W Grafanie otwórz **Dashboards > New > Import**.
+2. Prześlij plik `sing-box-grafana-dashboard.json`.
+3. Wybierz źródło danych Prometheus, które pobiera metryki z sing-box.
+4. Wybierz skonfigurowane powyżej źródło danych Infinity, a następnie kliknij
+   **Import**.
+
+Panel domyślnie wyświetla zakres sześciu godzin i odświeża się co 30 sekund.
+Zawiera przegląd czasu działania, globalny ruch, aktywność połączeń, rankingi
+łańcuchów wychodzących, podział na połączenia przychodzące i sieci, opóźnienie
+URLTest, diagnostykę pobierania danych przez Prometheusa, stan czasu działania,
+aktywne połączenia, ostatnie zamknięte połączenia oraz tabele Top-K.
+
+Zmienne panelu kontrolują wybraną instancję Prometheus, interwał obliczania
+tempa, okno zapytań API, limity wierszy oraz wymiar Top-K. Wartość `API Window`
+nie może przekraczać `recent_ttl`, a `Top Limit` nie może przekraczać
+`top_k_size`. Wymiary `rule`, `domain`, `destination_ip`, `source`, `process`
+oraz `user` zawierają wartości wyłącznie wtedy, gdy włączona jest opcja
+`expose_sensitive`.
+
+Panele Prometheus podążają za zakresem czasowym panelu i pozostają dostępne
+przez okres retencji skonfigurowany w Prometheus. Tabele Infinity są migawkami
+na żywo ograniczonego bufora pierścieniowego sing-box w pamięci; zmiana zakresu
+czasowego w Grafanie nie wydłuża ich historii, a dane są czyszczone po
+restarcie sing-box.
+
+Gdy opcja `expose_sensitive` jest włączona, tabele na żywo mogą zawierać adresy
+IP, domeny, nazwy procesów, użytkowników i dopasowane reguły. Ogranicz dostęp
+do Grafany i API do zaufanych użytkowników, nie wyłączaj uwierzytelniania i
+preferuj TLS, gdy ruch przechodzi między urządzeniami lub przez niezaufaną sieć.

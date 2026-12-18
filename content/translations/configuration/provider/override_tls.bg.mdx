@@ -1,0 +1,81 @@
+---
+title: Предефиниране на TLS полета
+---
+
+Предефинира TLS полетата на поддържаните изходящи в доставчика (не се прилага за крайни точки).
+
+### Структура [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Полета [#fields]
+
+Вижте [TLS полета](/configuration/shared/tls/#outbound) за подробни описания на всяко поле.
+
+#### enabled
+
+Контролира дали TLS е активиран за изходящите в доставчика.
+
+* Пропуснато: Прилага предефинирането само към изходящи, които вече имат TLS конфигурация.
+* `true`: Активира TLS и създава TLS конфигурация за изходящи, които нямат такава.
+* `false`: Деактивира TLS и изчиства TLS опциите на изходящата връзка.
+
+#### fragment
+
+Предефинира режима на TLS фрагментация.
+
+| Конфигурация | Действително поведение |
+| --- | --- |
+| Пропуснато | Запазва оригиналната стойност на `fragment` от абонамента |
+| `""` | Изрично деактивира фрагментацията |
+| `"segment"` | TCP сегментация |
+| `"disorder"` | TCP сегментация с неподредени сегменти |
+| `"record"` | Фрагментация на TLS записи |
+| `true` (остаряло) | Остарял псевдоним за съвместимост за `"segment"` |
+| `false` (остаряло) | Псевдоним за съвместимост за `""` (изрично деактивира фрагментацията) |
+| `record_fragment: true` (остаряло) | Остарял псевдоним за съвместимост за `"record"` |
+
+`fragment_fallback_delay` се прилага само за `"segment"`. Непразна стойност на `fragment` не може да се комбинира с `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+Задаването на `certificate_pin_sha256` изчиства всяка съществуваща стойност на `certificate_public_key_sha256` в изходящата връзка, освен ако не е зададено изрично и полето `certificate_public_key_sha256`, и обратно. В крайната обединена TLS конфигурация `certificate_pin_sha256` остава взаимно изключващо се с `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` и активиран `reality`; едновременното задаване на конфликтни непразни опции води до неуспешна валидация.

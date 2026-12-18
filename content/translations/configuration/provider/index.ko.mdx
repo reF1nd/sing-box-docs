@@ -1,0 +1,258 @@
+---
+title: 프로바이더
+---
+
+<Callout type="info" title="sing-box 1.14.0의 변경 사항">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### 구조
+
+구독 프로바이더 목록입니다.
+
+<Tabs items={["인라인", "로컬 파일", "원격 파일"]}>
+<Tab value="인라인">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="로컬 파일">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="원격 파일">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // 또는 {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // 사용 중단됨
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### 필드
+
+#### type
+
+**필수**
+
+프로바이더의 유형입니다. `inline`, `local` 또는 `remote` 중 하나입니다.
+
+#### tag
+
+**필수**
+
+프로바이더의 태그입니다.
+
+`provider`의 `node_name` 노드는 `provider/node_name`으로 태그가 지정됩니다.
+
+<Callout type="info">
+
+동적 프로바이더(`local` 및 `remote`)는 서버 엔드포인트(예: IKEv2 서버 및 SSTP 서버)의 인라인 `certificate_provider` 구성을 허용하지 않으므로, 대신 최상위 공유 `certificate_providers` 항목을 태그로 참조하세요. 매개변수화된 아웃바운드 참조([태그 옵션](/configuration/shared/tag-options/))는 정적, 인라인 또는 사전 등록된 엔드포인트를 참조할 수 있지만, 동적 프로바이더 노드를 대상으로 임시로 파생할 수는 없습니다. 상태 저장(stateful) 엔드포인트(`netbird` 및 `tailscale`)의 경우 동일한 태그와 `state_directory`(기본 디렉터리 포함)를 유지한 채 노드의 유효 구성을 수정하면 제자리에서 핫 리로드할 수 없습니다. 업데이트 시 재시작이 필요하다는 오류를 반환하며 sing-box가 재시작될 때까지 실행 중인 인스턴스를 활성 상태로 유지합니다.
+
+</Callout>
+
+### 공통 필드
+
+#### health_check
+
+상태 확인 구성입니다.
+
+##### health_check.enabled
+
+상태 확인 활성화 여부입니다.
+
+##### health_check.url
+
+상태 확인 URL입니다.
+
+##### health_check.interval
+
+상태 확인 간격입니다. 최솟값은 `1m`, 기본값은 `10m`입니다.
+
+##### health_check.timeout
+
+상태 확인 시간 초과입니다. 기본값은 `3s`입니다.
+
+### 인라인 필드
+
+#### outbounds
+
+인라인 [아웃바운드](/configuration/outbound/) 정의 목록입니다.
+
+#### endpoints
+
+인라인 [엔드포인트](/configuration/endpoint/) 정의 목록입니다.
+
+### 로컬 또는 원격 필드
+
+#### override_anytls
+
+프로바이더 내 아웃바운드의 AnyTLS 필드를 재정의합니다. 자세한 내용은 [AnyTLS 필드 재정의](/configuration/provider/override_anytls/)를 참조하세요.
+
+#### override_dialer
+
+프로바이더 내 아웃바운드 및 지원되는 클라이언트 엔드포인트의 다이얼 필드를 재정의합니다. 자세한 내용은 [다이얼 필드 재정의](/configuration/provider/override_dialer/)를 참조하세요.
+
+#### override_endpoint
+
+프로바이더 내 지원되는 클라이언트 엔드포인트의 엔드포인트 필드를 재정의합니다. 자세한 내용은 [엔드포인트 필드 재정의](/configuration/provider/override_endpoint/)를 참조하세요.
+
+#### override_tls
+
+프로바이더 내 아웃바운드의 TLS 필드를 재정의합니다(엔드포인트에는 적용되지 않음). 자세한 내용은 [TLS 필드 재정의](/configuration/provider/override_tls/)를 참조하세요.
+
+### 로컬 필드
+
+#### path [#local-path]
+
+**필수**
+
+<Callout type="info">
+
+sing-box 1.10.0부터 파일이 수정되면 자동으로 다시 로드됩니다(동일한 `state_directory`를 공유하는 상태 저장 `netbird`/`tailscale` 엔드포인트는 제외되며, 이 경우 재시작이 필요합니다).
+
+</Callout>
+
+로컬 파일 경로입니다.
+
+### 원격 필드
+
+#### url
+
+**필수**
+
+프로바이더의 URL입니다.
+
+#### path [#remote-path]
+
+다운로드한 프로바이더를 저장할 경로입니다. 캐시 파일은 원자적으로 기록됩니다(초기 권한 `0600`).
+
+캐시 메타데이터는 `cache.db`에 저장됩니다.
+
+`initial_path`와 충돌합니다.
+
+#### initial_path
+
+초기 프로바이더 콘텐츠의 경로입니다.
+
+`cache.db`의 프로바이더 캐싱이 활성화되어 있고 사용 가능한 캐시된 프로바이더가 없는 경우에만 로드됩니다. 영구 캐시 경로로는 사용되지 않습니다.
+
+`path`와 충돌합니다.
+
+#### exclude
+
+노드를 필터링하기 위한 제외 정규식입니다.
+
+#### include
+
+노드를 필터링하기 위한 포함 정규식입니다.
+
+#### user_agent
+
+프로바이더를 다운로드할 때 사용하는 User-Agent입니다.
+
+이 프로바이더에서 비어 있지 않은 `http_client`와 함께 사용할 수 없습니다. 대신 `http_client.headers`를 통해 `User-Agent`를 구성하세요.
+기본 HTTP 클라이언트에 구성된 `User-Agent` 헤더도 이 필드보다 우선 적용됩니다.
+
+#### http_client
+
+<Callout type="info" title="sing-box 1.14.0부터" />
+
+프로바이더를 다운로드하기 위한 HTTP 클라이언트입니다.
+
+자세한 내용은 [HTTP 클라이언트 필드](/configuration/shared/http-client/)를 참조하세요.
+
+비어 있는 경우 기본 HTTP 클라이언트가 사용됩니다: [`route.default_http_client`](/configuration/route/#default_http_client)로
+선택된 클라이언트이거나, 기본 태그가 지정되지 않은 경우 최상위 `http_clients`의 첫 번째 항목입니다.
+
+이 필드는 `download_detour`와 함께 사용할 수 없습니다.
+
+<Callout type="error" title="sing-box 1.14.0에서 암시적 기본값 사용 중단됨">
+
+클라이언트와 레거시 다운로드 detour가 모두 구성되지 않은 경우, 다운로드는 기본 아웃바운드를 사용하는 암시적 HTTP 클라이언트로 폴백됩니다.
+이 폴백은 sing-box 1.14.0에서 사용 중단되었으며 sing-box 1.16.0에서 제거될 예정입니다. `http_clients`를 정의하거나 이 필드를 명시적으로 구성하세요.
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="sing-box 1.14.0에서 사용 중단됨">
+
+`download_detour`는 sing-box 1.14.0에서 사용 중단되었으며 sing-box 1.16.0에서 제거될 예정입니다. 대신 `http_client`를 사용하세요.
+
+</Callout>
+
+프로바이더에서 다운로드하는 데 사용되는 아웃바운드의 태그(또는 정적 [태그 옵션](/configuration/shared/tag-options/) 객체)입니다.
+
+#### update_interval
+
+업데이트 간격입니다. 최솟값은 `1h`, 기본값은 `24h`입니다.

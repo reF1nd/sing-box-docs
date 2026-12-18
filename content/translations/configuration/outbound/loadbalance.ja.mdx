@@ -1,0 +1,90 @@
+---
+title: LoadBalance
+---
+
+このグループが参照されると、ヘルスチェックの結果にかかわらず、プロバイダーのメンバーを含むすべての候補アウトバウンドはアイドル接続管理において参照済みとして扱われます。これにより、それらのオンデマンド依存関係を選択可能な状態に保ちます。
+
+### 構造
+
+```json
+{
+  "type": "loadbalance",
+  "tag": "balance",
+  "strategy": "round-robin",
+
+  "outbounds": [
+    "proxy-a",
+    {
+      "tag": "wg",
+      "peer": "peer-b"
+    },
+    {
+      "tag": "ts",
+      "exit_node": "exit-a"
+    }
+  ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
+  "url": "",
+  "interval": "",
+  "idle_timeout": "",
+  "ttl": "10m",
+  "use_all_providers": false
+}
+```
+
+### フィールド
+
+#### strategy
+
+ロードバランシング戦略。
+
+* `round-robin`: すべてのリクエストをグループ内の異なるプロキシノードに分配します。
+* `consistent-hashing`: 同じ宛先アドレスを持つリクエストをグループ内の同じプロキシノードに割り当てます。
+* `sticky-sessions`: 同じ送信元アドレスおよび宛先アドレスを持つリクエストをグループ内の同じプロキシノードに転送し、キャッシュの有効期限は `ttl` になります。
+
+<Callout type="info">
+
+宛先アドレスがドメインの場合、トップレベルドメインマッチングが使用されます。
+
+</Callout>
+
+#### outbounds
+
+テスト対象のアウトバウンドタグまたは [タグオプション](/configuration/shared/tag-options/) オブジェクト（たとえば、WireGuard エンドポイントの `peer` や Tailscale エンドポイントの `exit_node`）のリスト。通常のアウトバウンドやアウトバウンドグループでは任意の追加パラメーターは受け付けられず、解決後に重複するメンバーは拒否されます。`providers` または `use_all_providers` がグループメンバーを提供する場合は省略できます。
+
+#### providers
+
+テスト対象の [プロバイダー](/configuration/provider/) タグのリスト（パラメーター付きアウトバウンドオブジェクトではなく、プレーンな文字列）。
+
+#### exclude
+
+`providers` ノードをフィルタリングするための除外正規表現。
+
+#### include
+
+`providers` ノードをフィルタリングするための包含正規表現。
+
+#### url
+
+テストする URL。空の場合、`https://www.gstatic.com/generate_204` が使用されます。
+
+#### interval
+
+テスト間隔。空の場合、`3m` が使用されます。
+
+#### idle_timeout
+
+アイドルタイムアウト。空の場合、`30m` が使用されます。
+
+#### ttl
+
+`sticky-sessions` 戦略のタイムアウトに使用される有効期間。空の場合、`10m` が使用されます。
+
+#### use_all_providers
+
+すべてのプロバイダーをテストに使用するかどうか。空の場合、`false` が使用されます。

@@ -1,0 +1,50 @@
+---
+title: Ghi đè trường Dial
+---
+
+### Cấu trúc [#structure]
+
+<Callout type="info">
+
+Đoạn mã bên dưới liệt kê tất cả các trường ghi đè được hỗ trợ để tham khảo thay vì một cấu hình kết hợp duy nhất. Ví dụ: việc đặt `detour` sẽ khiến các trường dial socket khác bị bỏ qua (trừ `udp_gso` đối với quic-go), và `network_strategy` xung đột với `bind_interface`, `inet4_bind_address` và `inet6_bind_address`. Đối với các điểm cuối `tailscale` và `netbird`, `override_dialer` áp dụng cho dialer mặt phẳng điều khiển cấp cao nhất thay vì các dialer lồng nhau (`derp_dialer`/`relay_dialer` và `wireguard_dialer`, trong đó `wireguard_dialer.udp_gso` được cấu hình độc lập và các tham chiếu `detour` lồng nhau trải qua quá trình viết lại thẻ và xác thực phụ thuộc riêng biệt).
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // hoặc {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // Ngừng hỗ trợ
+
+  "domain_strategy": ""
+}
+```
+
+### Trường [#fields]
+
+Áp dụng cho đầu ra và các điểm cuối máy khách được hỗ trợ (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` và `sstp-client`) bên trong nhà cung cấp.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` xem [Trường Dial](/configuration/shared/dial/).
+
+`inet4_bind_address` và `inet6_bind_address` đều chấp nhận một địa chỉ IP đơn lẻ và tiền tố CIDR.
+
+Khi một nút đã định nghĩa `detour` tham chiếu đến một nút khác trong cùng nhà cung cấp (dưới dạng nhãn thuần túy), tham chiếu nội bộ trong nhà cung cấp đó sẽ được viết lại với tiền tố `provider/` và được giữ nguyên thay vì bị ghi đè bởi `override_dialer.detour`. Các tham chiếu `detour` có tham số ([Tùy chọn nhãn](/configuration/shared/tag-options/)) trỏ tới các điểm cuối tĩnh hoặc đã được đăng ký trước sẽ được giữ nguyên mà không viết lại tiền tố. Đối với các điểm cuối `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` và `sstp-client`, một `detour` bên ngoài được cấu hình tường minh trên điểm cuối cũng sẽ được giữ nguyên.

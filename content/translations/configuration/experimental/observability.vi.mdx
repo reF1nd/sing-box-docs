@@ -1,0 +1,248 @@
+---
+title: Khả năng quan sát
+---
+
+Dịch vụ khả năng quan sát (observability) cung cấp các chỉ số thời gian chạy và dữ liệu kết nối gần đây mà không duy trì cơ sở dữ liệu lịch sử cục bộ. Dịch vụ này bị tắt trừ khi `experimental.observability.enabled` được đặt thành `true`.
+
+Chuỗi thời gian dài hạn được thiết kế để lưu trữ bởi Prometheus. sing-box chỉ giữ một bộ đệm vòng kết nối có giới hạn trong bộ nhớ và không tạo, ghi thêm hoặc cắt tỉa tệp cơ sở dữ liệu cục bộ.
+
+### Cấu trúc [#structure]
+
+```json
+{
+  "enabled": true,
+  "recent_connections": 1000,
+  "recent_ttl": "30m",
+  "top_k_size": 100,
+  "expose_sensitive": false
+}
+```
+
+### Trường [#fields]
+
+#### enabled
+
+Bật dịch vụ khả năng quan sát.
+
+Dịch vụ này có sẵn trong các bản dựng thông thường. Không yêu cầu build tag.
+
+#### recent_connections
+
+Số lượng tối đa các kết nối đã đóng được giữ lại trong bộ nhớ cho các điểm cuối kết nối gần đây và Top-K. Giá trị mặc định là `1000`; các giá trị trên `100000` sẽ bị từ chối. Giá trị lớn hơn làm tăng mức sử dụng bộ nhớ, thời gian phản hồi của API khả năng quan sát và chi phí quét của các ảnh chụp nhanh tổng lưu lượng hiện có. Hãy giữ giá trị này ở mức vài nghìn trừ khi số liệu đo đạc chứng minh cần bộ đệm vòng lớn hơn.
+
+Bộ đệm vòng được dùng chung với trình theo dõi lưu lượng hiện có, vì vậy nó cũng khả dụng cho luồng kết nối API gốc của sing-box và các báo cáo OOM.
+
+#### recent_ttl
+
+Thời gian tồn tại tối đa được chấp nhận bởi các truy vấn gần đây và Top-K. Giá trị mặc định là `30m`.
+Khi bật khả năng quan sát, quá trình thu gom rác (GC) chỉ xóa các kết nối đã đóng cũ hơn khoảng thời gian này khỏi lịch sử dùng chung. Giới hạn dung lượng `recent_connections` vẫn có thể loại bỏ sớm hơn các kết nối mới hơn.
+Đây là cửa sổ truy vấn trong bộ nhớ, không phải thời gian lưu giữ trên đĩa. Tất cả giá trị sẽ bị mất khi sing-box khởi động lại.
+
+#### top_k_size
+
+Số lượng giá trị tối đa do truy vấn Top-K trả về. Giá trị mặc định là `100` và tối đa là `1000`.
+
+Kết quả Top-K được tính toán từ bộ đệm vòng kết nối gần đây đang được giữ lại. Chúng không thay thế cho kho lưu trữ sự kiện lịch sử đầy đủ.
+
+#### expose_sensitive
+
+Hiển thị tên miền, địa chỉ IP nguồn và đích, tên tiến trình, người dùng, quy tắc khớp và siêu dữ liệu nguồn trong các phản hồi JSON, Top-K và sự kiện. Giá trị mặc định là `false`.
+
+Các chỉ số Prometheus không bao giờ chứa những giá trị này làm nhãn. Hãy giữ tùy chọn này ở trạng thái tắt khi người dùng hoặc mạng khác có thể truy cập API.
+
+## Bật trình lắng nghe API [#enabling-an-api-listener]
+
+Cùng một API chuyên dụng được gắn trên cả Clash Controller và dịch vụ API gốc của sing-box. Hãy sử dụng một trong hai; không cấu hình trình lắng nghe khả năng quan sát thứ hai.
+
+### Clash Controller [#clash-controller]
+
+```json
+{
+  "experimental": {
+    "clash_api": {
+      "external_controller": "127.0.0.1:9090",
+      "secret": "replace-with-a-long-secret"
+    },
+    "observability": {
+      "enabled": true,
+      "recent_connections": 2000,
+      "recent_ttl": "1h",
+      "top_k_size": 100,
+      "expose_sensitive": false
+    }
+  }
+}
+```
+
+API khả dụng tại địa chỉ bên dưới:
+
+```text
+http://127.0.0.1:9090/observability/v1/
+```
+
+### Dịch vụ API gốc [#native-api-service]
+
+```json
+{
+  "services": [
+    {
+      "type": "api",
+      "listen": "127.0.0.1",
+      "listen_port": 9091,
+      "secret": "replace-with-a-long-secret"
+    }
+  ],
+  "experimental": {
+    "observability": {
+      "enabled": true
+    }
+  }
+}
+```
+
+Các đường dẫn tương tự khả dụng tại `http://127.0.0.1:9091/observability/v1/`.
+Các thiết lập TLS của API gốc cũng bảo vệ các điểm cuối khả năng quan sát khi TLS được bật cho dịch vụ.
+
+Cả hai trình lắng nghe đều sử dụng `Authorization: Bearer <secret>` khi khóa bí mật được đặt.
+Luôn cấu hình khóa bí mật trước khi gắn bất kỳ trình lắng nghe nào vào địa chỉ không phải loopback.
+
+## Điểm cuối API [#endpoints]
+
+Tất cả các đường dẫn bên dưới đều tương đối với `/observability/v1` và sử dụng `GET`.
+
+| Đường dẫn | Nội dung | Mô tả |
+|------|---------|-------------|
+| `/` | JSON | Phiên bản API và danh sách điểm cuối |
+| `/capabilities` | JSON | Các giới hạn, chiều dữ liệu và hành vi API được hỗ trợ |
+| `/metrics` | Văn bản Prometheus | Các gauge và counter thời gian chạy |
+| `/status` | JSON | Phiên bản, thời gian hoạt động, bộ nhớ, kết nối đang hoạt động và các giới hạn |
+| `/connections/active` | JSON | Các kết nối hiện tại, mới nhất trước |
+| `/connections/recent` | JSON | Các kết nối đã đóng được giữ lại |
+| `/top` | JSON | Các giá trị đứng đầu từ những kết nối được giữ lại |
+| `/events` | Server-Sent Events | Các sự kiện mở và đóng kèm chú thích keepalive |
+
+Các lỗi chứa đối tượng `error` ổn định với `code`, `message` và, khi áp dụng, `parameter` và `maximum`. Các tham số truy vấn không xác định sẽ bị từ chối.
+
+### Phân trang kết nối [#connection-pagination]
+
+Cả hai điểm cuối kết nối đều trả về `data`, `total`, `hasMore` và, khi có trang tiếp theo, `nextCursor`. Các kết nối đang hoạt động chấp nhận tối đa 500 dòng mỗi yêu cầu:
+
+```text
+/connections/active?limit=100
+/connections/active?limit=100&cursor=<nextCursor>
+```
+
+### Kết nối gần đây [#recent-connections]
+
+```text
+/connections/recent?window=30m&limit=100
+/connections/recent?window=30m&limit=100&cursor=<nextCursor>
+```
+
+`window` không được vượt quá `recent_ttl`. Kết quả xếp mới nhất trước. `total` bị giới hạn trong bộ đệm vòng ở bộ nhớ, không phải tất cả kết nối kể từ khi tiến trình khởi động.
+Phân trang bằng con trỏ (cursor) tránh trùng lặp hoặc bỏ sót dòng khi có kết nối mới xuất hiện. Phân trang theo vị trí (offset) không được hỗ trợ.
+
+### Top-K [#top-k]
+
+```text
+/top?dimension=outbound&window=30m&limit=10
+```
+
+Các chiều dữ liệu được hỗ trợ là `network`, `inbound`, `outbound`, `rule`, `domain`,
+`destination_ip`, `source`, `process` và `user`. Các chiều `rule`, `domain`,
+`destination_ip`, `source`, `process` và `user` yêu cầu `expose_sensitive: true`. Mỗi mục chứa lưu lượng tải lên, tải xuống và số lượng kết nối.
+
+### Luồng sự kiện [#event-stream]
+
+```bash
+curl -N \
+  -H 'Authorization: Bearer replace-with-a-long-secret' \
+  'http://127.0.0.1:9090/observability/v1/events?heartbeat=15s'
+```
+
+Các sự kiện bao gồm một `id` tăng dần trong luồng hiện tại, sử dụng `event: open` hoặc `event: close`, và mang một dòng `data` JSON. ID thể hiện thứ tự gửi trong luồng đó, nhưng luồng không hỗ trợ phát lại và `Last-Event-ID` không được hỗ trợ. Luồng này được chủ đích không lưu trữ bền vững bởi sing-box. Một trình thu thập (collector) có thể ghi nó vào Loki, ClickHouse hoặc kho lưu trữ sự kiện khác khi cần lịch sử kết nối dài hạn chính xác.
+
+## Prometheus [#prometheus]
+
+Prometheus nên thu thập (scrape) từ sing-box; sing-box không đẩy mẫu dữ liệu lên Pushgateway hoặc các điểm cuối remote-write.
+
+```yaml
+scrape_configs:
+  - job_name: sing-box
+    scrape_interval: 15s
+    metrics_path: /observability/v1/metrics
+    authorization:
+      type: Bearer
+      credentials: replace-with-a-long-secret
+    static_configs:
+      - targets: [127.0.0.1:9090]
+```
+
+Trình xuất (exporter) cung cấp các chỉ số có giới hạn bao gồm:
+
+- `singbox_build_info`, `singbox_uptime_seconds`, `singbox_memory_bytes` và
+  `singbox_goroutines`;
+- `singbox_connections_active` và `singbox_connections_total`;
+- `singbox_traffic_upload_bytes_total` và
+  `singbox_traffic_download_bytes_total`;
+- Các bộ đếm và gauge `singbox_outbound_*` chỉ được gắn nhãn theo chuỗi đầu ra (outbound chain);
+- `singbox_inbound_connections_*` và `singbox_network_connections_*`;
+- Các gauge độ trễ kiểm tra URL đầu ra mới nhất và dấu thời gian;
+- `singbox_recent_connections` và `singbox_recent_connections_capacity`;
+- Các bộ đếm yêu cầu API, kích thước phản hồi và thời lượng `singbox_observability_http_*`, cùng với số người đăng ký SSE hiện tại và số sự kiện đã gửi.
+
+Sử dụng `rate()` hoặc `increase()` cho các counter:
+
+```promql
+rate(singbox_traffic_download_bytes_total[5m]) * 8
+topk(10, rate(singbox_outbound_download_bytes_total[5m]))
+```
+
+Prometheus quản lý việc lưu giữ dài hạn và xử lý việc đặt lại bộ đếm (counter reset) sau khi sing-box khởi động lại. Nếu Prometheus không khả dụng, các mẫu dữ liệu sẽ bị bỏ lỡ; điều này là có chủ đích và giúp lỗi giám sát không làm gián đoạn lưu lượng proxy.
+
+## Bảng điều khiển Grafana [#grafana-dashboard]
+
+Một bảng điều khiển hoàn chỉnh có sẵn dưới dạng tệp JSON có thể nhập trực tiếp:
+
+[Tải xuống bảng điều khiển Observability của sing-box](/assets/observability/sing-box-grafana-dashboard.json)
+
+Yêu cầu Grafana `11.6` trở lên và plugin nguồn dữ liệu Infinity `4.0` trở lên. Bảng điều khiển chủ đích sử dụng hai nguồn dữ liệu:
+
+- Prometheus cung cấp chuỗi thời gian bền vững, tốc độ, mức tăng và trạng thái thu thập;
+- Infinity gọi API chuyên dụng để lấy trạng thái hiện tại, các kết nối đang hoạt động, các kết nối gần đây có giới hạn và kết quả Top-K.
+
+### Cài đặt và cấu hình Infinity [#install-and-configure-infinity]
+
+Cài đặt plugin trên máy chủ Grafana, sau đó khởi động lại Grafana:
+
+```bash
+grafana cli plugins install yesoreyeram-infinity-datasource
+```
+
+Trong **Connections > Data sources > Add new data source > Infinity**, cấu hình:
+
+| Thiết lập | Giá trị |
+|---------|-------|
+| Base URL | `http://127.0.0.1:9090/observability/v1` |
+| Authentication | Bearer Token |
+| Bearer token | giá trị của `clash_api.secret` hoặc `secret` của API gốc |
+| Allowed hosts | scheme và host được sử dụng bởi Base URL, nếu trường này hiển thị |
+
+Lưu trữ token trong trường xác thực bảo mật của nguồn dữ liệu; không thêm nó vào JSON của bảng điều khiển. Các yêu cầu Infinity bắt nguồn từ máy chủ Grafana chứ không phải trình duyệt. Do đó, `127.0.0.1` chỉ hoạt động khi Grafana và sing-box dùng chung không gian tên mạng (network namespace). Đối với Docker, máy chủ khác hoặc namespace Android khác, hãy sử dụng địa chỉ mà tiến trình Grafana có thể truy cập và giới hạn bằng tường lửa.
+
+Nhấp **Save & test** trước khi nhập bảng điều khiển.
+
+### Nhập [#import]
+
+1. Mở **Dashboards > New > Import** trong Grafana.
+2. Tải lên `sing-box-grafana-dashboard.json`.
+3. Chọn nguồn dữ liệu Prometheus đang thu thập từ sing-box.
+4. Chọn nguồn dữ liệu Infinity đã cấu hình ở trên, sau đó nhấp **Import**.
+
+Bảng điều khiển mặc định hiển thị phạm vi sáu giờ và làm mới mỗi 30 giây. Nó bao gồm tổng quan thời gian chạy, lưu lượng toàn cục, hoạt động kết nối, xếp hạng chuỗi đầu ra, phân tích theo đầu vào và mạng, độ trễ URLTest, chẩn đoán thu thập Prometheus, trạng thái thời gian chạy, kết nối đang hoạt động, kết nối đã đóng gần đây và bảng Top-K.
+
+Các biến bảng điều khiển kiểm soát phiên bản Prometheus được chọn, khoảng tính tốc độ, cửa sổ truy vấn API, giới hạn dòng và chiều dữ liệu Top-K. `API Window` không được vượt quá `recent_ttl`; `Top Limit` không được vượt quá `top_k_size`. Các chiều `rule`, `domain`, `destination_ip`, `source`, `process` và `user` chỉ chứa giá trị khi `expose_sensitive` được bật.
+
+Các bảng Prometheus tuân theo phạm vi thời gian của bảng điều khiển và vẫn khả dụng trong thời gian lưu giữ được cấu hình trong Prometheus. Các bảng Infinity là ảnh chụp trực tiếp của bộ đệm vòng giới hạn trong bộ nhớ của sing-box; việc thay đổi phạm vi thời gian trên Grafana không kéo dài lịch sử của chúng và dữ liệu sẽ bị xóa khi sing-box khởi động lại.
+
+Khi `expose_sensitive` được bật, các bảng trực tiếp có thể chứa địa chỉ IP, tên miền, tên tiến trình, người dùng và quy tắc khớp. Hãy giới hạn quyền truy cập Grafana và API cho người dùng đáng tin cậy, luôn bật xác thực và ưu tiên TLS khi lưu lượng đi qua thiết bị hoặc mạng không đáng tin cậy.

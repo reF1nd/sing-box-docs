@@ -1,0 +1,271 @@
+---
+title: eBPF-fejlfinding
+---
+
+Indsaml logfiler og diagnostik fra opstart gennem reproduktion og kontrolleret
+nedlukning. En opstartslog alene forklarer sjældent periodisk pakketab eller
+ressourcevækst.
+
+## Rapporttjekliste [#report-checklist]
+
+Medtag:
+
+1. Fuld `sing-box version`-output, commit og build tags.
+2. eBPF-konfigurationen og relevante rute-/DNS-regler uden legitimationsoplysninger.
+3. Enhed, operativsystem og fuld kerneversion. På Android medtages build
+   fingerprint og relevante SELinux-afvisninger; på OpenWrt medtages
+   `ubus call system board`.
+4. Debug-logfiler, der dækker opstart, den første fejl, reproduktion og
+   nedlukning.
+5. Den berørte protokol, det lokale/delte område, kilde-UID eller klient,
+   reproduktionstrin og om en genstart ændrer resultatet.
+6. En kapabilitetsrapport, der matcher de konfigurerede dataplaner, og en
+   kørselsrapport før og efter fejlen.
+
+Brug de samme rettigheder og det samme tjenestemiljø til proben:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+```
+
+Angiv begge dataplanflag for en kombineret konfiguration. Tilføj `--ipv6=false`,
+når det er relevant. Proben indlæser objekter, men tilknytter ikke trafik-hooks
+og kontrollerer ikke hele den indgående politik; et vellykket forhåndstjek er
+ikke en trafiktest.
+
+Med [sing-box API-tjenesten](/configuration/service/api/) aktiveret:
+
+```sh
+sing-box api ebpf --url http://127.0.0.1:9090
+sing-box api ebpf --url http://127.0.0.1:9090 --deep
+```
+
+Brug `--secret` eller `BOX_API_SECRET`, hvis godkendelse er aktiveret. Brug
+API-tjenestens adresse, som ikke nødvendigvis er Clash API's adresse.
+Dyb inspektion opregner ejede kerneressourcer efter behov og kan genbruge et
+resultat i op til fem sekunder. Gentagen dyb polling er unødvendig til normal
+statusovervågning.
+
+## Kørselsstatus [#runtime-status]
+
+| Tilstand | Betydning | Handling |
+| --- | --- | --- |
+| `normal` | Konfigurerede stier er tilknyttet, og ingen gendannelse afventer. | Sammenlign counters omkring et kontrolleret flow. |
+| `waiting_for_interface` | En konfigureret TC-sti har ingen berettiget grænseflade. | Kontrollér grænsefladenavne og politik for standardgrænseflade. |
+| `recovering` | En genoprettelig ændring mislykkedes, og et nyt forsøg er planlagt. | Gem fejlen og endnu en rapport efter `nextRetryAt`. |
+| `needs_attention` | Sikker afstemning eller rollback kan ikke fortsætte. | Gem dokumentation og genstart den indgående forbindelse. |
+
+`recovery.currentIssue` beskriver et udestående problem. `lastError` kan blive
+stående efter gendannelse og er ikke bevis for en aktuel fejl. En lokal
+cgroup-backend, der mangler fra en kørende indgående forbindelse, er ikke en
+ventetilstand for grænseflade.
+
+Opstart udsender en kort Info-hændelse. Debug-hændelser såsom `tc_runtime` og
+`cgroup_runtime` indeholder den effektive sti. Tilknytningsændringer registrerer
+tidligere og nuværende ressourcer. Advarsler om manglende standardgrænseflade
+opstår ved tilstandsovergange snarere end ved hvert nyt forsøg.
+
+`selections` beskriver anmodede og effektive backends. En vellykket indledende
+probe i sig selv angiver ikke brug: kontrollér `verified`, `selected` og den
+faktiske tilknytning. En fallback-årsag forklarer valget; den betyder ikke
+nødvendigvis, at den valgte fallback fejler.
+
+### Maps og counters [#maps-and-counters]
+
+- Et ikke-observerbart map, herunder socket storage, er ikke usundt blot fordi
+  belægningen ikke er tilgængelig. Konfigurerede politik-maps kan legitimt være
+  fulde.
+- Delvis eller mislykket inspektion er ikke nul belægning og kan ikke bevise
+  gendannelse. Samplede spidsværdier kan gå glip af korte udsving.
+- Sammenlign kun kumulative counters mellem tilgængelige samples med uændret
+  `instanceID` og kildeidentitet. Manglende samples er ikke nul.
+- Tab af kernefrigivelseshændelser, overløb i brugerområdekøen og læserfejl er
+  separate tilstande. Bevar rapporten i stedet for at gruppere dem alle som
+  map-korruption.
+- `recovery.cgroupReclaim` rapporterer, når feltet er til stede,
+  scanningsarbejde for frigivne sockets, genindvundne sockets, oversprungne
+  scanninger, fejl og aktuelt genindvindingspres. En manglende gruppe er ikke et
+  målt nul. Den seneste årsag til overspringning er historisk; prestilstand
+  indikerer accelereret vedligeholdelse, ikke nødvendigvis pakketab.
+- Stigende UDP-køtab indikerer køpres. Køerne er bytebegrænsede: 208 KiB pr.
+  session og 32 MiB pr. eBPF UDP NAT-tjeneste uden brugerjustering.
+- `sendBusyDrops` tæller svar, der blev kasseret under socket-pres;
+  `sendTooLargeDrops` tæller for store svar; `replyRejectedDrops` (kerne-JSON
+  `reply_rejected_drops`, tekst `reply_rejected`) tæller svar, der blev afvist
+  af kerne-/peer-routingtjek. Disse adskiller sig fra modtagetab og fejl ved
+  sessionsopsætning. Kontrollér MTU, socket-pres og returstirouting, hvis de
+  bliver ved med at stige.
+- Når `inbounds[].selections["tc.udp_delivery"].selected` er `private_sk_lookup`,
+  kan spejl-mappet `sb_tc_udplook` forblive tomt, mens UDP-trafik er aktiv
+  (ældre spejlposter kan også forblive kortvarigt, indtil tilbagetrukne
+  tildelinger er tømt). Kontrollér UDP-modtage-counters for samme instans og
+  belægningen af `sb_tc_assign` for at bekræfte aktiv trafik.
+
+API'et inkluderer `schemaVersion`; brug matchende server-/dashboardversioner.
+API-JSON bruger navne som `counterSamples` og `recovery.currentIssue`.
+Selvstændig biblioteks-JSON bruger en anden navngivningskonvention for felter.
+Detaljerede udviklerkontrakter findes i
+[sing-ebpf-diagnostik](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/diagnostics.md).
+
+## Opstartsfejl [#startup-failures]
+
+Kontrollér [Kernekrav](/manual/misc/ebpf-kernel-requirements/) og gem den
+fuldstændige fejl, herunder verifier-output.
+
+| Fejl | Tjek |
+| --- | --- |
+| Objektindlæsning afvist | BPF-kapabiliteter, verifier, lockdown og SELinux/LSM-politik |
+| Cgroup-tilknytning afvist eller optaget | Valgt undertræ, eksisterende hook-ejer og tjenesterettigheder |
+| TC-tilknytning fejler efter vellykket forhåndstjek | Faktisk grænsefladeindramning, TC-tilstand, ejerskab og netlink-fejl |
+| Opsætning af namespace/levering fejler | Namespace-rettigheder, netkit/veth, ruter og skrivbare sysctls |
+| LPM-politik afvist | Fuld kerneversion og den dokumenterede LPM-sikkerhedsbegrænsning |
+
+Fjern ikke leverandørens politik-/regnskabsprogrammer for at omgå en fejl om
+optaget hook. Et afvist valgfrit frigivelses-, lytter-fast-path- eller
+processporings-hook kan legitimt vælge en understøttet fallback.
+
+## Grænseflade- og netværksændringer [#interface-and-network-changes]
+
+Lokal cgroup følger sit cgroup-undertræ. Lokal socket-tildeling følger
+standardgrænsefladen. Delt følger konfigurerede klientgrænseflader og forsøger
+manglende igen. En delt grænseflade, der bliver standard-upstream, udelades,
+medmindre `shared.allow_default_upstream_interface` er aktiveret.
+
+Indfang grænseflade- og rutetilstand før og efter hændelsen, når værktøjerne er
+tilgængelige:
+
+```sh
+ip -details link show
+ip route show table all
+ip -6 route show table all
+tc -details qdisc show
+tc -statistics -details filter show dev wlan0 ingress
+tc -statistics -details filter show dev wlan0 egress
+```
+
+Erstat `wlan0` med den faktiske grænseflade. TCX-tilknytninger beskrives ikke
+fuldt ud af clsact-filteroutput; gem også API-tilknytningsrapporten. Fjern ikke
+interne leveringslinks eller -filtre, mens sing-box kører.
+
+Sammenlign netværksgeneration og ifindex-ændringer med den første advarsel. Den
+seneste lokale tilknytning kan forblive aktiv, mens en ny standardgrænseflade
+ikke er tilgængelig. Gendannelse genskaber ikke videresendelse, NAT, DHCP,
+hotspot-præfikser eller ruter, der er fjernet af Android. Konfigurer disse
+operativsystemtjenester separat.
+
+## UDP-fejl og omgået trafik [#udp-errors-and-bypassed-traffic]
+
+`lookup TC eBPF UDP assignment: no such file or directory` betyder, at der ikke
+blev fundet nogen gyldig tildeling ved opslaget. Mulige årsager omfatter udløb,
+publiceringsfejl eller en ændring i netværksgeneration. UDP-opslag er normalt
+ikke en forbrugende læsning. Sammenlign publicerings-, opslags- og
+generations-counters omkring et kontrolleret flow, før du tilskriver dette en
+map-fejl.
+
+Ved `bind ...: address already in use` skal du kontrollere den fejlende socket,
+dens namespace, det konfigurerede dataplan og andre kørende instanser.
+Socket-tildeling bruger isolerede TCP/UDP-lyttere; ryd ikke værtens conntrack
+og slet ikke urelaterede sockets.
+
+For trafik, der omgås, skal du bekræfte den faktiske tilknytning og teste en
+destination, der ikke matcher UID-/kilde-, port- eller
+destinationsomgåelsesregler. Overvej DNS-tilstand og socket-ejerskab ved test
+af delegeret DNS. Pakkebaserede hooks lader IPv4-fragmenter og ikke-atomiske
+IPv6-fragmenter passere som designet. Adfærd for inputfragmenter er adskilt fra
+fragmentering af genererede UDP-svar.
+
+Hvis der er mistanke om fejl i kontrolsummer, har modtagne nyttedata og
+fjernopsamlinger forrang: en afsendelsesopsamling kan ske, før
+hardwarekontrolsummen er færdiggjort. Se
+[Verificering af kontrolsum/offload](/manual/misc/ebpf-checksum-offload-verification/).
+
+## CPU og hukommelse [#cpu-and-memory]
+
+Debug-slutpunktet kan levere Go-profiler:
+
+```json
+{
+  "experimental": {
+    "debug": {
+      "listen": "127.0.0.1:6060"
+    }
+  }
+}
+```
+
+```sh
+curl -o cpu.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+curl -o heap.pprof 'http://127.0.0.1:6060/debug/pprof/heap?gc=1'
+curl -o goroutine.txt 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=2'
+go tool pprof -top cpu.pprof
+go tool pprof -top heap.pprof
+```
+
+Go-profiler inkluderer ikke BPF-eksekvering eller hukommelse i kerne-maps.
+Medtag sessionsantal, købrug og diagnostik for ejede maps ved rapportering af
+vedvarende vækst.
+
+## Kernenedbrud [#kernel-crashes]
+
+Efter genstart skal du kopiere `/sys/fs/pstore`, før et andet nedbrud
+overskriver det. Medtag tilgængelige `console-ramoops-*`, `dmesg-ramoops-*` og
+`pmsg-ramoops-*`-filer samt kernelogfiler og den fulde kerneversion.
+Brugerområdelogfiler, der stopper brat, kan ikke alene identificere en
+kernefejl.
+
+## Nedlukning [#shutdown]
+
+Foretræk tjenestens normale stop eller `SIGTERM`. `SIGKILL` springer oprydning
+i brugerområdet over; FD-ejede links kan forsvinde, mens ruter, enheder eller
+sysctls kan blive tilbage. Antag ikke, at næste start kan gendanne enhver
+ekstern ressource automatisk.
+
+Gem oprydningsfejl og nøjagtige ressourceidentiteter. Fjern kun positivt
+identificeret ejet tilstand; urelaterede filtre og leverandørprogrammer skal
+bevares. Indsaml dokumentation før genstart, når en fejl kan reproduceres.
+
+### Forældet eBPF-tilstand [#stale-ebpf-state]
+
+Efter en uren afslutning kan du inspicere og frigøre tilstand, der er efterladt
+af en instans, med:
+
+```sh
+sing-box tools ebpf reclaim
+```
+
+Kommandoen rapporterer sine resultater som JSON. Som standard kontrollerer den
+den synlige cgroup v2-rod og dens underniveauer, forældede
+eBPF-omdirigeringsruter og delt `route_localnet`-tilstand. Aktive
+instanspladser bevares. Hvis den indgående forbindelse bruger en eksplicit
+`local.cgroup_path`, skal du angive den samme sti med `--cgroup-path`, så det
+matchende cgroup-undertræ kontrolleres:
+
+```sh
+sing-box tools ebpf reclaim --cgroup-path /sys/fs/cgroup/sing-box
+```
+
+For et klassisk TC-filter, der er efterladt på en grænseflade, skal du først
+se en forhåndsvisning af de nøjagtige kandidater:
+
+```sh
+sing-box tools ebpf cleanup-tc --interface wlan0
+```
+
+Tilføj først `--apply`, når du har kontrolleret rapporten, for at fjerne
+matchende forældede sing-ebpf-filtre. Kommandoen fjerner ikke ukendte filtre,
+en `clsact`-qdisc eller TCX-links. Den springer optagede instanspladser over.
+Kør den ikke mod en grænseflade, mens sing-box aktivt omkonfigurerer den
+pågældende grænseflade.
+
+De medfølgende systemd-enheder for kernen (`Wants=network-online.target`) kører
+`tools ebpf reclaim` fra `ExecStopPost`, når tjenesteprocessen afsluttes;
+oprydningsfejl logføres, men blokerer ikke nedlukning. Dette gælder for
+kernens systemd-enheder (ikke desktop-daemon-enheder) og kører ikke
+`cleanup-tc`, som kræver en eksplicit valgt grænseflade og et eksplicit
+`--apply` for at slette noget. Hvis `local.cgroup_path` er sat, skal du
+tilpasse enhedens `ExecStopPost`-kommando til at angive den samme sti.
+
+Logfiler, profiler og opsamlinger kan indeholde adresser, domæner, pakkenavne
+og stier. Fjern legitimationsoplysninger før deling, men bevar tidsstempler,
+fejl, ressource-ID'er og hændelsesrækkefølge.

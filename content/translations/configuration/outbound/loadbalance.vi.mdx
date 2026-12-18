@@ -1,0 +1,90 @@
+---
+title: LoadBalance
+---
+
+Khi nhóm này được tham chiếu, tất cả các đầu ra ứng viên, bao gồm cả các thành viên từ nhà cung cấp, đều được coi là đã được tham chiếu để quản lý kết nối nhàn rỗi, bất kể kết quả kiểm tra trạng thái. Điều này giữ cho các phần phụ thuộc theo yêu cầu (on-demand) của chúng luôn sẵn sàng để được lựa chọn.
+
+### Cấu trúc [#structure]
+
+```json
+{
+  "type": "loadbalance",
+  "tag": "balance",
+  "strategy": "round-robin",
+
+  "outbounds": [
+    "proxy-a",
+    {
+      "tag": "wg",
+      "peer": "peer-b"
+    },
+    {
+      "tag": "ts",
+      "exit_node": "exit-a"
+    }
+  ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
+  "url": "",
+  "interval": "",
+  "idle_timeout": "",
+  "ttl": "10m",
+  "use_all_providers": false
+}
+```
+
+### Trường [#fields]
+
+#### strategy
+
+Các chiến lược cân bằng tải.
+
+* `round-robin`: Phân phối tất cả các yêu cầu giữa các nút proxy khác nhau trong nhóm.
+* `consistent-hashing`: Gán các yêu cầu có cùng địa chỉ đích cho cùng một nút proxy trong nhóm.
+* `sticky-sessions`: Chuyển hướng các yêu cầu có cùng địa chỉ nguồn và địa chỉ đích đến cùng một nút proxy trong nhóm, với thời gian hết hạn bộ nhớ đệm là `ttl`.
+
+<Callout type="info">
+
+Khi địa chỉ đích là một tên miền, chiến lược này sử dụng khớp tên miền cấp cao nhất.
+
+</Callout>
+
+#### outbounds
+
+Danh sách các nhãn đầu ra hoặc đối tượng [Tùy chọn nhãn](/configuration/shared/tag-options/) để kiểm tra (ví dụ: `peer` trên điểm cuối WireGuard hoặc `exit_node` trên điểm cuối Tailscale). Các tham số tùy ý không được chấp nhận trên các đầu ra thông thường hoặc nhóm đầu ra, và các thành viên trùng lặp sau khi phân giải sẽ bị từ chối. Có thể bỏ qua khi `providers` hoặc `use_all_providers` cung cấp các thành viên của nhóm.
+
+#### providers
+
+Danh sách các nhãn [Nhà cung cấp](/configuration/provider/) (chuỗi thuần túy, không phải đối tượng đầu ra có tham số) để kiểm tra.
+
+#### exclude
+
+Biểu thức chính quy loại trừ để lọc các nút `providers`.
+
+#### include
+
+Biểu thức chính quy bao gồm để lọc các nút `providers`.
+
+#### url
+
+URL để kiểm tra. `https://www.gstatic.com/generate_204` sẽ được sử dụng nếu để trống.
+
+#### interval
+
+Khoảng thời gian kiểm tra. `3m` sẽ được sử dụng nếu để trống.
+
+#### idle_timeout
+
+Thời gian chờ nhàn rỗi. `30m` sẽ được sử dụng nếu để trống.
+
+#### ttl
+
+Thời gian tồn tại được sử dụng cho thời gian chờ của chiến lược `sticky-sessions`. `10m` sẽ được sử dụng nếu để trống.
+
+#### use_all_providers
+
+Có sử dụng tất cả các nhà cung cấp để kiểm tra hay không. `false` sẽ được sử dụng nếu để trống.

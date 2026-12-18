@@ -1,0 +1,93 @@
+---
+title: LoadBalance
+---
+
+Apabila kumpulan ini dirujuk, semua keluar calon, termasuk ahli pembekal,
+dianggap sebagai dirujuk bagi pengurusan sambungan melahu, tanpa mengira
+keputusan pemeriksaan kesihatan. Ini memastikan kebergantungan atas permintaan
+(on-demand) mereka kekal tersedia untuk pemilihan.
+
+### Struktur [#structure]
+
+```json
+{
+  "type": "loadbalance",
+  "tag": "balance",
+  "strategy": "round-robin",
+
+  "outbounds": [
+    "proxy-a",
+    {
+      "tag": "wg",
+      "peer": "peer-b"
+    },
+    {
+      "tag": "ts",
+      "exit_node": "exit-a"
+    }
+  ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
+  "url": "",
+  "interval": "",
+  "idle_timeout": "",
+  "ttl": "10m",
+  "use_all_providers": false
+}
+```
+
+### Medan [#fields]
+
+#### strategy
+
+Strategi pengimbangan beban.
+
+* `round-robin`: Mengagihkan semua permintaan antara nod proksi yang berbeza di dalam kumpulan.
+* `consistent-hashing`: Menetapkan permintaan dengan alamat sasaran yang sama kepada nod proksi yang sama di dalam kumpulan.
+* `sticky-sessions`: Menghalakan permintaan dengan alamat sumber dan alamat sasaran yang sama kepada nod proksi yang sama di dalam kumpulan, dengan tamat tempoh cache selama `ttl`.
+
+<Callout type="info">
+
+Apabila alamat sasaran ialah nama domain, ia menggunakan padanan domain peringkat atas.
+
+</Callout>
+
+#### outbounds
+
+Senarai tag keluar atau objek [Pilihan Tag](/configuration/shared/tag-options/) untuk diuji (contohnya, `peer` pada titik akhir WireGuard atau `exit_node` pada titik akhir Tailscale). Parameter sewenang-wenangnya tidak diterima pada keluar biasa atau kumpulan keluar, dan ahli yang diselesaikan secara pendua akan ditolak. Boleh ditinggalkan apabila `providers` atau `use_all_providers` membekalkan ahli kumpulan.
+
+#### providers
+
+Senarai tag [Pembekal](/configuration/provider/) (rentetan biasa, bukan objek keluar berparameter) untuk diuji.
+
+#### exclude
+
+Ungkapan biasa pengecualian untuk menapis nod `providers`.
+
+#### include
+
+Ungkapan biasa penyertaan untuk menapis nod `providers`.
+
+#### url
+
+URL untuk diuji. `https://www.gstatic.com/generate_204` akan digunakan jika kosong.
+
+#### interval
+
+Selang masa ujian. `3m` akan digunakan jika kosong.
+
+#### idle_timeout
+
+Tamat masa melahu. `30m` akan digunakan jika kosong.
+
+#### ttl
+
+Tempoh hayat (TTL) yang digunakan untuk tamat masa strategi `sticky-sessions`. `10m` akan digunakan jika kosong.
+
+#### use_all_providers
+
+Sama ada untuk menggunakan semua pembekal bagi pengujian. `false` akan digunakan jika kosong.

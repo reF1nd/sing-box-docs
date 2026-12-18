@@ -1,0 +1,81 @@
+---
+title: TLS-kenttien ylikirjoitus
+---
+
+Ylikirjoittaa tuettujen lähtevien yhteyksien TLS-kentät palveluntarjoajan sisällä (ei sovelleta päätepisteisiin).
+
+### Rakenne [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Kentät [#fields]
+
+Katso kunkin kentän yksityiskohtaiset kuvaukset kohdasta [TLS-kentät](/configuration/shared/tls/#outbound).
+
+#### enabled
+
+Hallitsee, onko TLS käytössä palveluntarjoajan lähtevissä yhteyksissä.
+
+* Jätetty pois: Ylikirjoituksia sovelletaan vain niihin lähteviin yhteyksiin, joilla on jo TLS-määritys.
+* `true`: Ottaa TLS:n käyttöön ja luo TLS-määrityksen myös niille lähteville yhteyksille, joilla ei vielä ole sitä.
+* `false`: Poistaa TLS:n käytöstä ja tyhjentää lähtevän yhteyden TLS-asetukset.
+
+#### fragment
+
+Ylikirjoittaa TLS-pilkkomistilan.
+
+| Määritys | Tosiasiallinen toiminta |
+| --- | --- |
+| Jätetty pois | Säilyttää tilauksen alkuperäisen `fragment`-arvon |
+| `""` | Poistaa pilkkomisen eksplisiittisesti käytöstä |
+| `"segment"` | TCP-segmentointi |
+| `"disorder"` | TCP-segmentointi epäjärjestyksessä olevilla segmenteillä |
+| `"record"` | TLS-tietueiden pilkkominen |
+| `true` (vanha) | Vanhentunut yhteensopivuusalias arvolle `"segment"` |
+| `false` (vanha) | Yhteensopivuusalias arvolle `""` (poistaa pilkkomisen eksplisiittisesti käytöstä) |
+| `record_fragment: true` (vanha) | Vanhentunut yhteensopivuusalias arvolle `"record"` |
+
+`fragment_fallback_delay` koskee vain arvoa `"segment"`. Tyhjästä poikkeavaa `fragment`-arvoa ei voi yhdistää asetukseen `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+Kentän `certificate_pin_sha256` asettaminen tyhjentää mahdollisen olemassa olevan `certificate_public_key_sha256`-arvon lähtevästä yhteydestä, ellei myös `certificate_public_key_sha256`-kenttää ole määritetty eksplisiittisesti, ja päinvastoin. Lopullisessa yhdistetyssä TLS-määrityksessä `certificate_pin_sha256` on edelleen toisensa poissulkeva kenttien `certificate_sha256`, `certificate_public_key_sha256`, `certificate` ja `certificate_path` sekä käytössä olevan `reality`-määrityksen kanssa; ristiriitaisten tyhjästä poikkeavien asetusten määrittäminen yhdessä aiheuttaa tarkistuksen epäonnistumisen.

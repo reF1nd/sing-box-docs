@@ -1,0 +1,154 @@
+---
+title: Požadavky eBPF na jádro
+---
+
+[Příchozí eBPF](/configuration/inbound/ebpf/) vyžaduje Linux nebo root Android
+a sestavení s `with_ebpf`. Samotná verze jádra podporu nezaručuje: rozhodují
+backporty výrobce, konfigurace jádra, oprávnění a bezpečnostní zásady.
+
+## Datové roviny [#data-planes]
+
+| Požadavek | Lokální `cgroup` | Sdílená `packet_rewrite` | `socket_assign`, oba rozsahy |
+| --- | --- | --- | --- |
+| Systémové volání BPF a požadované programy/mapy | Povinné | Povinné | Povinné |
+| cgroup v2 a `CONFIG_CGROUP_BPF` | Povinné | Nepožaduje se | Volitelné pro vlastní obcházení/sledování procesů |
+| Klasifikátor TC a podpora připojení | Nepožaduje se | Povinné | Povinné |
+| Externí linka | Bez připojení k rozhraní | Ethernet | Ethernet nebo podporovaná raw-IP, PPP a tunelová spojení |
+| `CONFIG_NET_NS` a oprávnění ke jmenným prostorům | Nepožaduje se | Nepožaduje se | Povinné |
+| Doručování přes netkit nebo veth | Nepožaduje se | Nepožaduje se | Povinné |
+| Pomocné funkce pro přiřazování socketů | Nepožaduje se | Nepožaduje se | Povinné |
+
+Lokální a sdílené volby jsou nezávislé. Párování zdrojové MAC adresy vždy
+vyžaduje ethernetové rámcování. Loopback a nerozpoznané rámcování nejsou
+podporovanými vstupy pro TC.
+
+Hooky cgroup UDP recvmsg se dostaly do hlavní větve jádra v Linuxu 5.2;
+testované stabilní jádro 4.19.325 obsahuje backporty. Přiřazování socketů
+vyžaduje `bpf_sk_assign`, zavedené v hlavní větvi 5.7. Jde o hranice funkcí v
+upstreamovém jádře, nikoli o plošný slib minimální verze.
+
+Netkit je volitelný a v upstreamu je dostupný od verze 6.7 s `CONFIG_NETKIT`.
+Odmítnuté nastavení netkit přejde na záložní veth. TCX je volitelné při
+jakékoli prioritě TC a přejde na záložní clsact. Ani jedna možnost nezvyšuje
+požadavky na kompatibilitu záložní cesty. Zvolený link netkit sám o sobě
+neprokazuje zlepšení výkonu.
+
+Pokud sdílená cesta `socket_assign` používá veth, může sing-box použít
+`bpf_redirect_peer` pro ethernetový provoz bez značky VLAN. Tato pomocná funkce
+je v upstreamovém Linuxu dostupná od verze 5.10. Pokud jádru podpora chybí,
+selže načtení objektu nebo selže kontrola doručování přes raw packet socket,
+sing-box automaticky přejde na `bpf_redirect`; rámce se značkou VLAN nadále
+využívají běžnou cestu.
+
+## Standardní Linux a OpenWrt [#standard-linux-and-openwrt]
+
+Spouštějte sing-box jako root. Prostředí využívající pouze capabilities musí
+povolovat vytváření BPF, správu sítě a všechny vybrané operace připojení.
+Vytváření a vstup do jmenných prostorů vyžadují `CAP_SYS_ADMIN` i na novějších
+jádrech; může je vyžadovat také kontrola programů při spuštění a řazení TCX.
+Starší jádra mohou vyžadovat oprávnění ke zvýšení limitu memlock. Zásady LSM
+nebo lockdown mohou operace i přesto zamítnout.
+
+Povolte `CONFIG_BPF`, `CONFIG_BPF_SYSCALL` a funkce pro vybranou cestu.
+Pro TC ponechte `CONFIG_NET_CLS_BPF`, `CONFIG_NET_SCH_INGRESS` a
+`CONFIG_NET_CLS_ACT` pro záložní cestu clsact. Přiřazování socketů vyžaduje
+také `CONFIG_NET_NS` a použitelný link `CONFIG_NETKIT` nebo `CONFIG_VETH`.
+Při požadavku na zachycování IPv6 povolte funkce IPv6. Důrazně se doporučuje
+`CONFIG_BPF_JIT`.
+
+Pro lokální zachycování cgroup připojte cgroup2. Souborový systém bpffs je
+potřebný pouze pro integraci založenou na pinování, nikoli pro každé nasazení.
+Požadované parametry sysctl pro směrování a rozhraní musí být zapisovatelné.
+
+Na OpenWrt nainstalujte moduly sestavené přesně pro běžící cílové jádro a
+architekturu. Mezi běžné názvy balíčků patří `kmod-bpf`, `kmod-sched-core` a
+`kmod-veth`, ale názvy i poskytované klasifikátory se podle vydání liší.
+Ověřte skutečné možnosti jádra namísto instalace nesouvisejícího balíčku
+hostitelského systému.
+
+Běžná sestavení a provoz nevyžadují Android NDK, clang, cgo, libbpf,
+`bpftool`, `tc` ani `ip`. Příkazy pro kontrolu systému v příručce pro řešení
+problémů jsou volitelné diagnostické nástroje.
+
+## Root Android [#root-android]
+
+Testujte ve skutečném root prostředí služby a v její doméně SELinux. Root v
+interaktivním shellu neprokazuje, že spravovaná služba může načítat BPF,
+připojovat hooky nebo měnit síťová nastavení.
+
+Lokální cgroup vyžaduje přístup k vybranému podstromu cgroup v2. Programy
+výrobce netd mohou obsazovat hooky; běhové prostředí zachovává programy pro
+účtování a zásady a odmítá nebezpečné nahrazení. Zamítnutý volitelný hook pro
+uvolňování nebo sledování procesů může použít svou záložní cestu, aniž by tím
+znemožnil podporu hlavní cesty.
+
+Přiřazování socketů navíc vyžaduje vytváření a opětovný vstup do jmenného
+prostoru, netkit nebo veth, TC, transparentní sockety, směrování a oprávnění
+pro sysctl. Jmenný prostor se používá pro TCP i UDP. Selhání tiše nevybere
+hostitelské posluchače. Samotné lokální cgroup nevyžaduje ani TC, ani tento
+doručovací jmenný prostor.
+
+Zaznamenejte model zařízení, build fingerprint, úplnou verzi jádra, zamítnutí
+SELinux a skutečnou běhovou cestu. Přechody mezi Wi-Fi, mobilní sítí a
+hotspotem i raw-IP spojení výrobce vyžadují testování na reálném zařízení.
+
+## Bezpečnost LPM trie [#lpm-trie-safety]
+
+Linux 6.6.0 až 6.6.46 obsahuje vadu rozložení klíče LPM trie, která může při
+aktualizacích způsobit chybu v dotčených sestaveních UBSAN/fortify. Oprava je
+součástí verze 6.6.47 a může být backportována.
+
+Před zápisy zásad vyžaduje sing-ebpf v tomto rozsahu vydání průkazné potvrzení
+opraveného rozložení BTF `bpf_lpm_trie_key_u8`. Bez něj je spuštění nebo
+aktualizace zásady odmítnuta ještě před nebezpečným zápisem. Žádné nebezpečné
+obejití této kontroly neexistuje.
+
+Kontrola se uplatní, pokud zásada vyžaduje zápisy do LPM, včetně výběru podle
+UID/zdroje, zásad soukromých/cílových prefixů, vynucených prefixů nebo
+nakonfigurovaných sad pravidel pro obcházení eBPF, které mohou později
+publikovat CIDR. Samotné prázdné mapy zápisy nevyžadují. Rozsah FakeIP lze z
+vynucené zásady vynechat, pokud je nadbytečný; povolení obcházení s nižší
+prioritou nebo odpovídače ICMP jej však může učinit nezbytným. Běžné směrovací
+sady pravidel nejsou sady pravidel pro obcházení eBPF.
+
+Samostatný příkaz status neparsuje konfiguraci příchozího a nemůže ověřit její
+zásadu LPM. Skutečné spuštění ověřuje nakonfigurovanou zásadu.
+
+## Testování schopností a nasazení [#probe-and-deploy]
+
+Spusťte test pro zamýšlenou cestu se stejnými oprávněními jako služba:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+sing-box tools ebpf status --local-data-plane socket_assign --shared-data-plane socket_assign --interface br-lan --json
+```
+
+Explicitní příznak datové roviny zakáže neuvedený rozsah. Bez obou příznaků
+vybere `--mode local|shared|all` výchozí mechanismy; výchozí režim je `all`.
+Podle potřeby přidejte `--ipv6=false`.
+
+`--cgroup-path` kontroluje vybraný cgroup; výchozí hodnota testu je cgroup
+aktuálního procesu, zatímco výchozím rozsahem zachycování příchozího je
+viditelný kořen. `--local-interface` kontroluje lokální rozhraní TC.
+`--process-tracking` a `--fakeip-icmp` zahrnou tyto volitelné kontroly.
+
+Příkaz načte a uzavře objekty, ale nepřipojuje programy, nevytváří doručovací
+spojení, nenastavuje trasy ani nemění sysctl. Povinné výsledky `FAIL` nebo
+`UNKNOWN` způsobí nenulový návratový kód. Úspěšná předběžná kontrola stále
+vyžaduje skutečné spuštění, test provozu TCP/UDP a řádné ukončení.
+
+Pro sdílený provoz nakonfigurujte samostatně přeposílání v OS, firewall, NAT a
+adresování klientů. Rozhraní, která se stanou výchozím upstreamem, jsou
+vyloučena, pokud není povolena volba `shared.allow_default_upstream_interface`.
+Rozhraní může sdílet více instancí běhového prostředí podle omezení vlastnictví
+a hooků; sing-box stále povoluje pouze jeden lokální příchozí eBPF na proces.
+
+Paketové hooky propouštějí externí fragmenty IPv4 a neatomické fragmenty IPv6;
+atomické fragmenty IPv6 jsou zpracovávány. `udp_fragment` se týká generovaných
+odpovědí, nikoli zachycování vstupních fragmentů.
+
+Podrobnosti o implementaci a aktuální matici testů kompatibility najdete v
+dokumentu [požadavky na platformu sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/platforms.md).
+Pokyny ke sběru hlášení o selhání najdete v sekci
+[Řešení problémů](/manual/misc/ebpf-troubleshooting/).

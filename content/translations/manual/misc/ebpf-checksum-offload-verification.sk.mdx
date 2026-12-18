@@ -1,0 +1,20 @@
+---
+title: Overenie kontrolného súčtu/offload eBPF
+---
+
+Zachytávanie na strane odosielateľa môže zobraziť neúplný kontrolný súčet skôr, ako
+sieťová karta dokončí hardvérový offload. Predtým, ako tento jav pripíšete eBPF,
+skontrolujte prijaté dáta a vzdialené zachytávanie.
+
+Pre reprodukovateľnú správu zaznamenajte rozhranie, MTU, jadro, ovládač a firmvér
+sieťovej karty, dátovú rovinu prichádzajúceho spojenia a to, či problém ovplyvňuje
+lokálnu alebo zdieľanú prevádzku. Porovnajte obídený tok so zachyteným tokom a
+uložte diagnostiku pred testom a po ňom.
+
+Postup testovania fyzickej sieťovej karty a voľby nástroja sa udržiavajú v projekte
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md).
+Ide o vývojársky test, ktorý mení nastavenia offloadu sieťovej karty. Samotné
+virtuálne linky nedokážu overiť správanie fyzického firmvéru.
+
+Všeobecné pokyny na zber správ nájdete v časti
+[Riešenie problémov](/manual/misc/ebpf-troubleshooting/).

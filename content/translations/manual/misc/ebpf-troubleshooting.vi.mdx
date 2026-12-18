@@ -1,0 +1,166 @@
+---
+title: Khắc phục sự cố eBPF
+---
+
+Thu thập nhật ký và dữ liệu chẩn đoán từ lúc khởi động cho đến khi tái lập lỗi và tắt dịch vụ an toàn. Chỉ riêng nhật ký khởi động hiếm khi giải thích được tình trạng mất gói không liên tục hoặc mức tăng tài nguyên.
+
+## Danh sách kiểm tra báo cáo [#report-checklist]
+
+Bao gồm:
+
+1. Đầu ra đầy đủ của `sing-box version`, commit và các build tag.
+2. Cấu hình eBPF và các quy tắc định tuyến/DNS liên quan, đã xóa thông tin xác thực.
+3. Thiết bị, hệ điều hành và phiên bản kernel đầy đủ. Trên Android, bao gồm build fingerprint và các lần từ chối SELinux liên quan; trên OpenWrt, bao gồm `ubus call system board`.
+4. Nhật ký Debug bao gồm khởi động, lỗi đầu tiên, tái lập lỗi và tắt dịch vụ.
+5. Giao thức bị ảnh hưởng, phạm vi local/shared, UID hoặc máy khách nguồn, các bước tái lập lỗi và việc khởi động lại có làm thay đổi kết quả hay không.
+6. Báo cáo khả năng khớp với các mặt phẳng dữ liệu đã cấu hình và báo cáo thời gian chạy trước và sau khi lỗi xảy ra.
+
+Sử dụng cùng quyền hạn và môi trường dịch vụ cho phép thăm dò:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+```
+
+Truyền cả hai cờ mặt phẳng dữ liệu cho cấu hình kết hợp. Thêm `--ipv6=false` khi thích hợp. Phép thăm dò nạp các đối tượng nhưng không gắn hook lưu lượng hoặc kiểm tra toàn bộ chính sách đầu vào; kiểm tra trước thành công không phải là kiểm thử lưu lượng.
+
+Khi đã bật [Dịch vụ API sing-box](/configuration/service/api/):
+
+```sh
+sing-box api ebpf --url http://127.0.0.1:9090
+sing-box api ebpf --url http://127.0.0.1:9090 --deep
+```
+
+Sử dụng `--secret` hoặc `BOX_API_SECRET` nếu xác thực được bật. Sử dụng địa chỉ dịch vụ API, vốn không nhất thiết là địa chỉ Clash API.
+Kiểm tra sâu liệt kê các tài nguyên kernel thuộc sở hữu theo yêu cầu và có thể tái sử dụng một kết quả trong tối đa năm giây. Việc thăm dò sâu lặp đi lặp lại là không cần thiết đối với theo dõi trạng thái thông thường.
+
+## Trạng thái thời gian chạy [#runtime-status]
+
+| Trạng thái | Ý nghĩa | Hành động |
+| --- | --- | --- |
+| `normal` | Các đường dẫn đã cấu hình đã được gắn và không có tác vụ khôi phục nào đang chờ. | So sánh các bộ đếm xung quanh một luồng có kiểm soát. |
+| `waiting_for_interface` | Một đường dẫn TC đã cấu hình không có giao diện đủ điều kiện. | Kiểm tra tên giao diện và chính sách giao diện mặc định. |
+| `recovering` | Một thay đổi có thể khôi phục đã thất bại và đã lên lịch thử lại. | Lưu lỗi và thu thập một báo cáo khác sau `nextRetryAt`. |
+| `needs_attention` | Không thể tiếp tục đối soát hoặc hoàn tác một cách an toàn. | Lưu bằng chứng và khởi động lại đầu vào. |
+
+`recovery.currentIssue` mô tả một vấn đề đang tồn đọng. `lastError` có thể vẫn còn sau khi khôi phục và không phải là bằng chứng của lỗi hiện tại. Việc thiếu backend cgroup cục bộ từ một đầu vào đang chạy không phải là tình trạng chờ giao diện.
+
+Quá trình khởi động phát ra một sự kiện Info ngắn gọn. Các sự kiện Debug như `tc_runtime` và `cgroup_runtime` bao gồm đường dẫn thực tế. Các thay đổi gắn hook ghi lại tài nguyên trước đó và hiện tại. Các cảnh báo thiếu giao diện mặc định xuất hiện khi chuyển trạng thái, thay vì trên mỗi lần thử lại.
+
+`selections` mô tả các backend được yêu cầu và thực tế. Chỉ riêng một phép thăm dò sơ bộ thành công không cho biết backend đó đang được sử dụng: hãy kiểm tra `verified`, `selected` và trạng thái gắn hook thực tế. Lý do dự phòng giải thích việc lựa chọn; điều đó không nhất thiết có nghĩa là đường dẫn dự phòng đã chọn đang gặp lỗi.
+
+### Map và bộ đếm [#maps-and-counters]
+
+- Một map không thể quan sát, bao gồm bộ lưu trữ socket, không phải là bất thường chỉ vì không có thông tin mức sử dụng. Các map chính sách đã cấu hình có thể hợp lệ khi đầy.
+- Kiểm tra một phần hoặc thất bại không đồng nghĩa mức sử dụng bằng 0 và không thể chứng minh quá trình đã khôi phục. Các đỉnh được lấy mẫu có thể bỏ lỡ các đợt tăng vọt ngắn.
+- Chỉ so sánh các bộ đếm tích lũy giữa các mẫu khả dụng có cùng `instanceID` và định danh nguồn không đổi. Các mẫu bị thiếu không phải là giá trị 0.
+- Mất sự kiện giải phóng từ kernel, tràn hàng đợi không gian người dùng và lỗi trình đọc là các tình trạng riêng biệt. Hãy giữ nguyên báo cáo thay vì gộp tất cả thành lỗi hỏng map.
+- `recovery.cgroupReclaim`, khi có mặt, báo cáo công việc quét socket đã giải phóng, các socket đã thu hồi, các lượt quét bị bỏ qua, các lần thất bại và áp lực thu hồi hiện tại. Nhóm bị thiếu không phải là giá trị 0 đo được. Lý do bỏ qua cuối cùng mang tính lịch sử; chế độ áp lực cho biết việc bảo trì đang được tăng tốc, không nhất thiết là mất gói tin.
+- Số lượng gói bị loại bỏ trong hàng đợi UDP tăng lên cho thấy áp lực hàng đợi. Các hàng đợi bị giới hạn theo byte: 208 KiB mỗi phiên và 32 MiB mỗi dịch vụ NAT UDP eBPF, không có tùy chỉnh người dùng.
+- `sendBusyDrops` đếm các phản hồi bị loại bỏ dưới áp lực socket; `sendTooLargeDrops` đếm các phản hồi quá cỡ; `replyRejectedDrops` (JSON lõi là `reply_rejected_drops`, văn bản là `reply_rejected`) đếm các phản hồi bị từ chối bởi kiểm tra định tuyến của kernel/đối tác. Những chỉ số này khác với các gói rơi khi nhận và lỗi thiết lập phiên. Hãy kiểm tra MTU, áp lực socket và định tuyến đường về nếu chúng tiếp tục tăng.
+- Khi `inbounds[].selections["tc.udp_delivery"].selected` là `private_sk_lookup`, map phản chiếu `sb_tc_udplook` có thể vẫn trống trong khi lưu lượng UDP đang hoạt động (các mục phản chiếu cũ hơn cũng có thể tồn tại trong thời gian ngắn cho đến khi các phép gán đã thu hồi rút hết). Kiểm tra các bộ đếm nhận UDP cùng phiên bản và mức sử dụng `sb_tc_assign` để xác nhận lưu lượng đang hoạt động.
+
+API bao gồm `schemaVersion`; hãy sử dụng các phiên bản máy chủ/bảng điều khiển khớp nhau. API JSON sử dụng các tên như `counterSamples` và `recovery.currentIssue`. JSON của thư viện độc lập có quy ước đặt tên trường khác. Chi tiết hợp đồng nhà phát triển nằm tại [Tài liệu chẩn đoán sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/diagnostics.md).
+
+## Lỗi khởi động [#startup-failures]
+
+Kiểm tra [Yêu cầu kernel](/manual/misc/ebpf-kernel-requirements/) và giữ lại lỗi đầy đủ, bao gồm đầu ra của verifier.
+
+| Lỗi | Kiểm tra |
+| --- | --- |
+| Từ chối nạp đối tượng | Các capability BPF, verifier, lockdown và chính sách SELinux/LSM |
+| Từ chối gắn cgroup hoặc đang bị chiếm dụng | Cây con đã chọn, chủ sở hữu hook hiện có và quyền dịch vụ |
+| Gắn TC thất bại sau khi kiểm tra trước thành công | Đóng khung giao diện thực tế, trạng thái TC, quyền sở hữu và lỗi netlink |
+| Thiết lập không gian tên/chuyển tiếp thất bại | Quyền không gian tên, netkit/veth, tuyến đường và các sysctl có quyền ghi |
+| Chính sách LPM bị từ chối | Phiên bản kernel đầy đủ và hạn chế an toàn LPM đã ghi nhận |
+
+Không xóa các chương trình chính sách/tính toán lưu lượng của nhà sản xuất để vượt qua lỗi hook bị chiếm dụng. Một hook giải phóng tùy chọn, đường dẫn nhanh trình lắng nghe hoặc hook theo dõi tiến trình bị từ chối có thể chọn một cơ chế dự phòng được hỗ trợ một cách hợp lệ.
+
+## Thay đổi giao diện và mạng [#interface-and-network-changes]
+
+Cgroup cục bộ theo cây con cgroup của nó. Socket assignment cục bộ theo giao diện mặc định. Shared theo các giao diện máy khách đã cấu hình và thử lại các giao diện bị thiếu. Một giao diện shared trở thành thượng nguồn mặc định sẽ bị loại trừ trừ khi `shared.allow_default_upstream_interface` được bật.
+
+Ghi lại trạng thái giao diện và tuyến đường trước và sau sự kiện khi có sẵn công cụ:
+
+```sh
+ip -details link show
+ip route show table all
+ip -6 route show table all
+tc -details qdisc show
+tc -statistics -details filter show dev wlan0 ingress
+tc -statistics -details filter show dev wlan0 egress
+```
+
+Thay `wlan0` bằng giao diện thực tế. Các hook TCX không được mô tả đầy đủ bởi đầu ra bộ lọc clsact; hãy lưu lại cả báo cáo gắn hook của API. Không xóa các liên kết chuyển tiếp hoặc bộ lọc nội bộ khi sing-box đang chạy.
+
+So sánh các thay đổi thế hệ mạng (network generation) và ifindex với cảnh báo đầu tiên. Phần gắn hook cục bộ cuối cùng có thể giữ nguyên trong khi giao diện mặc định thay thế chưa khả dụng. Quá trình khôi phục không tạo lại chuyển tiếp, NAT, DHCP, tiền tố điểm phát sóng hoặc các tuyến đường bị Android xóa. Hãy cấu hình riêng các dịch vụ hệ điều hành đó.
+
+## Lỗi UDP và lưu lượng bị bỏ qua [#udp-errors-and-bypassed-traffic]
+
+`lookup TC eBPF UDP assignment: no such file or directory` có nghĩa là không tìm thấy phép gán hợp lệ cho lượt tra cứu. Các nguyên nhân có thể bao gồm hết hạn, lỗi phát hành hoặc thay đổi thế hệ mạng. Tra cứu UDP thông thường không phải là thao tác đọc tiêu thụ (consuming read). So sánh các bộ đếm phát hành, tra cứu và thế hệ xung quanh một luồng có kiểm soát trước khi quy kết điều này là do lỗi map.
+
+Đối với `bind ...: address already in use`, hãy kiểm tra socket bị lỗi, không gian tên của nó, mặt phẳng dữ liệu đã cấu hình và các phiên bản khác đang chạy. Socket assignment sử dụng các trình lắng nghe TCP/UDP cô lập; không xóa conntrack của máy chủ hoặc xóa các socket không liên quan.
+
+Đối với lưu lượng bị bỏ qua, hãy xác minh việc gắn hook thực tế và kiểm thử một đích không khớp với các quy tắc bỏ qua theo UID/nguồn, cổng hoặc đích. Xem xét chế độ DNS và quyền sở hữu socket khi kiểm thử DNS được ủy quyền. Các hook dựa trên gói tin theo thiết kế sẽ cho qua các phân mảnh IPv4 và các phân mảnh IPv6 không nguyên tử. Hành vi phân mảnh đầu vào khác với việc phân mảnh phản hồi UDP được tạo ra.
+
+Nếu nghi ngờ về checksum, hãy ưu tiên kiểm tra payload nhận được và bản bắt gói tin ở phía xa: bản bắt ở phía gửi có thể diễn ra trước khi phần cứng hoàn tất checksum. Xem [Xác minh checksum/offload](/manual/misc/ebpf-checksum-offload-verification/).
+
+## CPU và bộ nhớ [#cpu-and-memory]
+
+Điểm cuối debug có thể cung cấp các profile Go:
+
+```json
+{
+  "experimental": {
+    "debug": {
+      "listen": "127.0.0.1:6060"
+    }
+  }
+}
+```
+
+```sh
+curl -o cpu.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+curl -o heap.pprof 'http://127.0.0.1:6060/debug/pprof/heap?gc=1'
+curl -o goroutine.txt 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=2'
+go tool pprof -top cpu.pprof
+go tool pprof -top heap.pprof
+```
+
+Các profile Go không bao gồm việc thực thi BPF hoặc bộ nhớ map kernel. Hãy bao gồm số lượng phiên, mức sử dụng hàng đợi và chẩn đoán map thuộc sở hữu khi báo cáo mức tăng kéo dài.
+
+## Sự cố sập kernel [#kernel-crashes]
+
+Sau khi khởi động lại, sao chép `/sys/fs/pstore` trước khi một sự cố sập khác ghi đè lên nó. Bao gồm các tệp `console-ramoops-*`, `dmesg-ramoops-*` và `pmsg-ramoops-*` khả dụng, cộng với nhật ký kernel và phiên bản kernel đầy đủ. Chỉ riêng nhật ký không gian người dùng kết thúc đột ngột không thể xác định được lỗi kernel.
+
+## Tắt dịch vụ [#shutdown]
+
+Ưu tiên quy trình dừng thông thường của dịch vụ hoặc `SIGTERM`. `SIGKILL` bỏ qua bước dọn dẹp ở không gian người dùng; các liên kết do FD nắm giữ có thể biến mất, trong khi các tuyến đường, thiết bị hoặc sysctl có thể vẫn còn. Không giả định lần khởi động tiếp theo có thể tự động khôi phục mọi tài nguyên bên ngoài.
+
+Giữ lại các lỗi dọn dẹp và định danh tài nguyên chính xác. Chỉ xóa trạng thái thuộc sở hữu đã được xác định chắc chắn; các bộ lọc không liên quan và chương trình của nhà sản xuất phải được giữ nguyên. Thu thập bằng chứng trước khi khởi động lại khi lỗi có thể tái lập.
+
+### Trạng thái eBPF cũ còn sót lại [#stale-ebpf-state]
+
+Sau khi thoát không sạch, kiểm tra và thu hồi trạng thái do một phiên bản để lại bằng lệnh:
+
+```sh
+sing-box tools ebpf reclaim
+```
+
+Lệnh này báo cáo kết quả dưới dạng JSON. Theo mặc định, nó kiểm tra gốc cgroup v2 hiển thị và các nhánh con của nó, các tuyến chuyển hướng eBPF cũ và trạng thái `route_localnet` shared. Các slot phiên bản đang hoạt động được giữ nguyên. Nếu đầu vào sử dụng `local.cgroup_path` tường minh, hãy truyền cùng đường dẫn đó bằng `--cgroup-path` để cây con cgroup tương ứng được kiểm tra:
+
+```sh
+sing-box tools ebpf reclaim --cgroup-path /sys/fs/cgroup/sing-box
+```
+
+Đối với một bộ lọc TC cổ điển còn sót lại trên một giao diện, trước tiên hãy xem trước chính xác các mục ứng viên:
+
+```sh
+sing-box tools ebpf cleanup-tc --interface wlan0
+```
+
+Chỉ thêm `--apply` sau khi kiểm tra báo cáo để xóa các bộ lọc sing-ebpf cũ khớp. Lệnh không xóa các bộ lọc không xác định, qdisc `clsact` hoặc các liên kết TCX. Lệnh bỏ qua các slot phiên bản đang bận. Không chạy lệnh này trên một giao diện khi sing-box đang tích cực cấu hình lại giao diện đó.
+
+Các đơn vị systemd được đóng gói kèm lõi (`Wants=network-online.target`) chạy `tools ebpf reclaim` từ `ExecStopPost` sau khi tiến trình dịch vụ thoát; các lỗi dọn dẹp được ghi nhật ký nhưng không chặn quá trình tắt dịch vụ. Điều này áp dụng cho các đơn vị systemd của lõi (không áp dụng cho các đơn vị daemon trên máy tính để bàn) và không chạy `cleanup-tc`, vốn yêu cầu chỉ định rõ giao diện và cờ `--apply` tường minh để xóa bất kỳ thứ gì. Nếu `local.cgroup_path` được đặt, hãy điều chỉnh lệnh `ExecStopPost` của đơn vị để truyền cùng đường dẫn đó.
+
+Nhật ký, profile và bản bắt gói tin có thể chứa địa chỉ, tên miền, tên gói ứng dụng và đường dẫn. Hãy xóa thông tin xác thực trước khi chia sẻ, đồng thời giữ nguyên dấu thời gian, lỗi, ID tài nguyên và thứ tự sự kiện.

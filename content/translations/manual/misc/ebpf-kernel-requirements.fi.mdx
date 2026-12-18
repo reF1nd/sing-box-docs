@@ -1,0 +1,160 @@
+---
+title: eBPF:n kernel-vaatimukset
+---
+
+[eBPF-saapuva](/configuration/inbound/ebpf/) vaatii Linuxin tai rootatun
+Androidin sekä käännöstunnisteella `with_ebpf` rakennetun koontiversion. Pelkkä
+kernel-versio ei vielä osoita tukea: valmistajan backportit, ytimen asetukset,
+oikeudet ja tietoturvakäytännöt vaikuttavat kaikki.
+
+## Datatasot [#data-planes]
+
+| Vaatimus | Paikallinen `cgroup` | Jaettu `packet_rewrite` | `socket_assign`, kumpi tahansa alue |
+| --- | --- | --- | --- |
+| BPF-järjestelmäkutsu ja vaaditut ohjelmat/mapit | Pakollinen | Pakollinen | Pakollinen |
+| cgroup v2 ja `CONFIG_CGROUP_BPF` | Pakollinen | Ei vaadita | Valinnainen itseohitus / prosessinseuranta |
+| TC-luokittelija ja kiinnitystuki | Ei vaadita | Pakollinen | Pakollinen |
+| Ulkoinen linkki | Ei liitäntäkiinnitystä | Ethernet | Ethernet tai tuetut raw-IP-, PPP- ja tunnelilinkit |
+| `CONFIG_NET_NS` ja nimiavaruusoikeudet | Ei vaadita | Ei vaadita | Pakollinen |
+| Netkit- tai veth-toimitus | Ei vaadita | Ei vaadita | Pakollinen |
+| Socket-kohdistuksen apufunktiot | Ei vaadita | Ei vaadita | Pakollinen |
+
+Paikallinen ja jaettu valinta ovat toisistaan riippumattomia. Lähde-MAC-täsmäys
+vaatii aina Ethernet-kehystyksen. Loopback ja tunnistamaton kehystys eivät ole
+tuettuja TC-syötteitä.
+
+cgroup UDP recvmsg -hookit tulivat päähaaran Linux 5.2:een; testatussa vakaassa
+4.19.325-kernelissä on backportit. Socket-kohdistus tarvitsee päähaaran 5.7:ssä esitellyn
+apufunktion `bpf_sk_assign`. Nämä ovat ylävirran ominaisuusrajoja eivätkä
+yleisiä vähimmäisversiolupauksia.
+
+Netkit on valinnainen ja saatavilla ylävirrassa versiosta 6.7 alkaen asetuksella
+`CONFIG_NETKIT`. Hylätty netkit-määritys palaa vethiin. TCX on valinnainen
+kaikilla TC-prioriteeteilla ja palaa clsactiin. Kumpikaan ei nosta varapolun
+yhteensopivuusvaatimusta. Valittu netkit-linkki ei yksinään todista
+suorituskykyparannusta.
+
+Kun jaettu `socket_assign` käyttää vethiä, sing-box voi käyttää apufunktiota
+`bpf_redirect_peer` merkitsemättömälle (untagged) Ethernet-liikenteelle.
+Apufunktio on saatavilla ylävirran Linuxissa versiosta 5.10 alkaen. Jos ytimestä
+puuttuu tuki, objektin lataus epäonnistuu tai raakapakettisocketin
+toimitustarkistus epäonnistuu, sing-box palaa automaattisesti apufunktioon
+`bpf_redirect`; VLAN-merkityt kehykset jatkavat tavallista polkua.
+
+## Tavallinen Linux ja OpenWrt [#standard-linux-and-openwrt]
+
+Aja sing-box root-käyttäjänä. Pelkkiin capability-oikeuksiin perustuvien
+ympäristöjen on sallittava BPF-luonti, verkon hallinta ja kaikki valitut
+kiinnitystoiminnot. Nimiavaruuden luonti ja sisäänmeno vaativat oikeuden
+`CAP_SYS_ADMIN` myös uudemmissa kerneleissä; käynnistyksen ohjelmatarkastus ja
+TCX-järjestys voivat myös vaatia sitä. Vanhemmat kernelit saattavat vaatia
+oikeuden memlock-rajan nostamiseen. LSM- tai lockdown-käytäntö voi silti estää
+toiminnot.
+
+Ota käyttöön `CONFIG_BPF`, `CONFIG_BPF_SYSCALL` sekä valitun polun ominaisuudet.
+TC:tä varten säilytä `CONFIG_NET_CLS_BPF`, `CONFIG_NET_SCH_INGRESS` ja
+`CONFIG_NET_CLS_ACT` clsact-varapolkua varten. Socket-kohdistus tarvitsee myös
+asetuksen `CONFIG_NET_NS` sekä käyttökelpoisen `CONFIG_NETKIT`- tai
+`CONFIG_VETH`-linkin. Ota IPv6-ominaisuudet käyttöön pyytäessäsi
+IPv6-kaappausta. Asetusta `CONFIG_BPF_JIT` suositellaan vahvasti.
+
+Liitä cgroup2 paikallista cgroup-kaappausta varten. bpffs tarvitaan
+pin-pohjaiseen integraatioon, ei jokaiseen käyttöönottoon. Vaadittujen reitti-
+ja liitäntä-sysctl-arvojen on oltava kirjoitettavia.
+
+Asenna OpenWrt:ssä moduulit, jotka on käännetty täsmälleen käynnissä olevalle
+kohde-kernelille ja -arkkitehtuurille. Yleisiä pakettinimiä ovat `kmod-bpf`,
+`kmod-sched-core` ja `kmod-veth`, mutta nimet ja tarjotut luokittelijat
+vaihtelevat julkaisuittain. Varmista todelliset ytimen ominaisuudet sen sijaan,
+että asentaisit asiaankuulumattoman isäntäpaketin.
+
+Tavalliset koontiversiot ja käyttö eivät tarvitse Android NDK:ta, clangia,
+cgo:ta, libbpf:ää eivätkä työkaluja `bpftool`, `tc` tai `ip`. Vianmääritysoppaan
+järjestelmätarkastuskomennot ovat valinnaisia diagnostiikkatyökaluja.
+
+## Rootattu Android [#root-android]
+
+Testaa palvelun todellisessa root-ympäristössä ja SELinux-domainissa. Root
+interaktiivisessa komentotulkissa ei todista, että hallittu palvelu voi ladata
+BPF-ohjelmia, kiinnittää hookeja tai muuttaa verkkoasetuksia.
+
+Paikallinen cgroup tarvitsee pääsyn valittuun cgroup v2 -alipuuhun. Valmistajan
+netd-ohjelmat voivat varata hookeja; ajonaikainen moottori säilyttää laskenta-
+ja käytäntöohjelmat ja kieltäytyy vaarallisesta korvaamisesta. Estetty
+valinnainen vapautus- tai prosessi-hook voi käyttää varapolkuaan ilman, että
+ensisijainen polku muuttuu tukemattomaksi.
+
+Socket-kohdistus vaatii lisäksi nimiavaruuden luonti- ja paluuoikeudet, netkitin
+tai vethin, TC:n, läpinäkyvät socketit, reitit ja sysctl-oikeudet. Nimiavaruutta
+käytetään TCP:lle ja UDP:lle. Epäonnistuminen ei valitse hiljaisesti isännän
+kuuntelijoita. Pelkkä paikallinen cgroup ei tarvitse TC:tä eikä tätä
+toimitusnimiavaruutta.
+
+Kirjaa ylös laitemalli, koontiversiotunniste (build fingerprint), täysi
+kernel-versio, SELinux-estot ja tosiasiallinen ajonaikainen polku.
+Wi-Fi-/mobiili-/tukiasemasiirtymät ja valmistajan raw-IP-linkit vaativat
+laitetestausta.
+
+## LPM trie -turvallisuus [#lpm-trie-safety]
+
+Linux 6.6.0–6.6.46 sisältää LPM trie -avainasetteluvirheen, joka voi aiheuttaa
+vian päivitysten aikana kyseisissä UBSAN-/fortify-käännöksissä. Korjaus sisältyy
+versioon 6.6.47 ja saattaa olla tuotu taaksepäin (backport).
+
+Ennen käytäntökirjoituksia sing-ebpf vaatii kyseisellä julkaisualueella
+positiivisen näytön korjatusta `bpf_lpm_trie_key_u8` BTF-asettelusta. Ilman sitä
+käynnistys tai käytäntöpäivitys hylätään ennen vaarallista kirjoitusta.
+Vaarallista ohitusta ei ole.
+
+Tarkistus suoritetaan, kun käytäntö vaatii LPM-kirjoituksia — mukaan lukien
+UID-/lähdevalinta, yksityis- tai kohde-etuliitekäytäntö, pakkoetuliitteet tai
+määritetyt eBPF-ohitussääntöjoukot, jotka voivat myöhemmin julkaista CIDR-arvoja.
+Pelkät tyhjät mapit eivät vaadi kirjoituksia. FakeIP-alue voidaan jättää pois
+pakkokäytännöstä, kun se on tarpeeton; alemman prioriteetin ohituksen tai
+ICMP-vastaajan käyttöönotto voi tehdä siitä välttämättömän. Tavalliset
+reitityssääntöjoukot eivät ole eBPF-ohitussääntöjoukkoja.
+
+Erillinen tilakomento ei jäsennä saapuvan määritystä eikä voi sertifioida sen
+LPM-käytäntöä. Todellinen käynnistys tarkistaa määritetyn käytännön.
+
+## Tarkistus ja käyttöönotto [#probe-and-deploy]
+
+Aja tarkistus tarkoitetulle polulle samoilla oikeuksilla kuin palvelu:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+sing-box tools ebpf status --local-data-plane socket_assign --shared-data-plane socket_assign --interface br-lan --json
+```
+
+Eksplisiittinen datatasolippu poistaa määrittämättömän alueen käytöstä. Ilman
+kumpaakaan lippua `--mode local|shared|all` valitsee oletusmekanismit; oletustila
+on `all`. Lisää tarvittaessa `--ipv6=false`.
+
+`--cgroup-path` tarkistaa valitun cgroupin; sen oletusarvona tarkistuksessa on
+nykyisen prosessin cgroup, kun taas saapuvan oletuskaappausalue on näkyvä juuri.
+`--local-interface` tarkistaa paikallisen TC-liitännän. `--process-tracking` ja
+`--fakeip-icmp` sisällyttävät kyseiset valinnaiset tarkistukset.
+
+Komento lataa ja sulkee objektit, mutta ei kiinnitä ohjelmia, luo
+toimituslinkkejä, määritä reittejä eikä muuta sysctl-arvoja. Vaaditut `FAIL`- tai
+`UNKNOWN`-tulokset aiheuttavat nollasta poikkeavan paluukoodin. Onnistunut
+esitarkistus vaatii silti todellisen käynnistyksen, TCP-/UDP-liikennetestin ja
+hallitun sammutuksen.
+
+Jaettua käyttöä varten määritä käyttöjärjestelmän edelleenlähetys, palomuuri, NAT
+ja asiakkaiden osoitteistus erikseen. Oletus-ylävirraksi muuttuvat liitännät
+suljetaan pois, ellei asetus `shared.allow_default_upstream_interface` ole
+käytössä. Useat ajonaikaiset ympäristöt voivat jakaa liitännän omistajuus- ja
+hook-rajoitusten puitteissa; sing-box sallii silti vain yhden paikallisen
+eBPF-saapuvan prosessia kohden.
+
+Pakettipohjaiset hookit päästävät läpi ulkoiset IPv4-fragmentit ja ei-atomiset
+IPv6-fragmentit; atomiset IPv6-fragmentit käsitellään. `udp_fragment` koskee
+muodostettuja vastauksia eikä syötefragmenttien kaappausta.
+
+Katso toteutuksen yksityiskohdat ja ajantasainen yhteensopivuustaulukko
+dokumentista
+[sing-ebpf-alustavaatimukset](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/platforms.md).
+Katso vikojen kerääminen kohdasta
+[Vianmääritys](/manual/misc/ebpf-troubleshooting/).

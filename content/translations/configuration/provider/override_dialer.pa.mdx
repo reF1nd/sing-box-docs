@@ -1,0 +1,50 @@
+---
+title: ਡਾਇਲ ਫ਼ੀਲਡ ਓਵਰਰਾਈਡ
+---
+
+### ਬਣਤਰ [#structure]
+
+<Callout type="info">
+
+ਹੇਠਾਂ ਦਿੱਤਾ ਗਿਆ ਟੁਕੜਾ ਇੱਕੋ ਸੰਯੁਕਤ ਸੰਰਚਨਾ ਦੀ ਬਜਾਏ ਹਵਾਲੇ ਲਈ ਸਾਰੇ ਸਮਰਥਿਤ ਓਵਰਰਾਈਡ ਫ਼ੀਲਡਾਂ ਦੀ ਸੂਚੀ ਦਿੰਦਾ ਹੈ। ਉਦਾਹਰਨ ਲਈ, `detour` ਸੈੱਟ ਕਰਨ ਨਾਲ ਹੋਰ ਸਾਕਟ ਡਾਇਲ ਫ਼ੀਲਡਾਂ ਨੂੰ ਨਜ਼ਰਅੰਦਾਜ਼ ਕਰ ਦਿੱਤਾ ਜਾਂਦਾ ਹੈ (quic-go ਲਈ `udp_gso` ਨੂੰ ਛੱਡ ਕੇ), ਅਤੇ `network_strategy` ਦਾ `bind_interface`, `inet4_bind_address`, ਅਤੇ `inet6_bind_address` ਨਾਲ ਟਕਰਾਅ ਹੁੰਦਾ ਹੈ। `tailscale` ਅਤੇ `netbird` ਐਂਡਪੁਆਇੰਟਾਂ ਲਈ, `override_dialer` ਨੈਸਟਡ ਡਾਇਲਰਾਂ (`derp_dialer`/`relay_dialer` ਅਤੇ `wireguard_dialer`, ਜਿੱਥੇ `wireguard_dialer.udp_gso` ਸੁਤੰਤਰ ਤੌਰ 'ਤੇ ਕਨਫਿਗਰ ਹੁੰਦਾ ਹੈ ਅਤੇ ਨੈਸਟਡ `detour` ਹਵਾਲੇ ਵੱਖਰੇ ਟੈਗ ਰੀਰਾਈਟਿੰਗ ਅਤੇ ਡਿਪੈਂਡੈਂਸੀ ਪ੍ਰਮਾਣਿਕਤਾ ਵਿੱਚੋਂ ਲੰਘਦੇ ਹਨ) ਦੀ ਬਜਾਏ ਉੱਚ-ਪੱਧਰੀ control-plane ਡਾਇਲਰ 'ਤੇ ਲਾਗੂ ਹੁੰਦਾ ਹੈ।
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // ਜਾਂ {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // ਬਰਤਰਫ਼
+
+  "domain_strategy": ""
+}
+```
+
+### ਫ਼ੀਲਡ [#fields]
+
+ਪ੍ਰਦਾਤਾ ਦੇ ਅੰਦਰਲੇ ਆਊਟਬਾਊਂਡਾਂ ਅਤੇ ਸਮਰਥਿਤ ਕਲਾਇੰਟ ਐਂਡਪੁਆਇੰਟਾਂ (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, ਅਤੇ `sstp-client`) 'ਤੇ ਲਾਗੂ ਹੁੰਦਾ ਹੈ।
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` ਲਈ [ਡਾਇਲ ਫ਼ੀਲਡ](/configuration/shared/dial/) ਵੇਖੋ।
+
+`inet4_bind_address` ਅਤੇ `inet6_bind_address` ਦੋਵੇਂ ਇੱਕ ਸਿੰਗਲ IP ਪਤੇ ਅਤੇ CIDR ਪ੍ਰੀਫ਼ਿਕਸ ਨੂੰ ਸਵੀਕਾਰ ਕਰਦੇ ਹਨ।
+
+ਜਦੋਂ ਕੋਈ ਨੋਡ ਪਹਿਲਾਂ ਹੀ ਉਸੇ ਪ੍ਰਦਾਤਾ ਵਿੱਚ ਕਿਸੇ ਹੋਰ ਨੋਡ ਦਾ ਹਵਾਲਾ ਦੇਣ ਵਾਲਾ `detour` (ਸਾਦੇ ਟੈਗ ਵਜੋਂ) ਪਰਿਭਾਸ਼ਿਤ ਕਰਦਾ ਹੈ, ਤਾਂ ਉਸ ਪ੍ਰਦਾਤਾ-ਅੰਦਰੂਨੀ ਹਵਾਲੇ ਨੂੰ `provider/` ਪ੍ਰੀਫ਼ਿਕਸ ਨਾਲ ਦੁਬਾਰਾ ਲਿਖਿਆ ਜਾਂਦਾ ਹੈ ਅਤੇ `override_dialer.detour` ਦੁਆਰਾ ਓਵਰਰਾਈਟ ਕਰਨ ਦੀ ਬਜਾਏ ਸੁਰੱਖਿਅਤ ਰੱਖਿਆ ਜਾਂਦਾ ਹੈ। ਸਟੈਟਿਕ ਜਾਂ ਪਹਿਲਾਂ ਤੋਂ ਰਜਿਸਟਰ ਕੀਤੇ ਐਂਡਪੁਆਇੰਟਾਂ ਨੂੰ ਨਿਸ਼ਾਨਾ ਬਣਾਉਣ ਵਾਲੇ ਪੈਰਾਮੀਟਰਾਈਜ਼ਡ `detour` ਹਵਾਲੇ ([ਟੈਗ ਵਿਕਲਪ](/configuration/shared/tag-options/)) ਬਿਨਾਂ ਪ੍ਰੀਫ਼ਿਕਸ ਰੀਰਾਈਟਿੰਗ ਦੇ ਸੁਰੱਖਿਅਤ ਰੱਖੇ ਜਾਂਦੇ ਹਨ। `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, ਅਤੇ `sstp-client` ਐਂਡਪੁਆਇੰਟਾਂ ਲਈ, ਐਂਡਪੁਆਇੰਟ 'ਤੇ ਸਪੱਸ਼ਟ ਬਾਹਰੀ `detour` ਨੂੰ ਵੀ ਸੁਰੱਖਿਅਤ ਰੱਖਿਆ ਜਾਂਦਾ ਹੈ।

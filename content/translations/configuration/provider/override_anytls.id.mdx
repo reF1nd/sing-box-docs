@@ -1,0 +1,18 @@
+---
+title: Penimpaan Field AnyTLS
+---
+
+### Struktur [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Field [#fields]
+
+`client_metadata` `disable_reuse` lihat [outbound AnyTLS](/configuration/outbound/anytls/).
+
+Field yang dihilangkan mempertahankan nilai dari langganan. Nilai `client_metadata` kosong yang eksplisit akan menghapus metadata (menimpa metadata klien `sing-box` default), dan `disable_reuse: false` secara eksplisit mengaktifkan kembali penggunaan ulang sesi.

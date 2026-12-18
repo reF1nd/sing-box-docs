@@ -1,0 +1,258 @@
+---
+title: Aanbieder
+---
+
+<Callout type="info" title="Wijzigingen in sing-box 1.14.0">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### Structuur [#structure]
+
+Lijst van abonnementsaanbieders.
+
+<Tabs items={["Inline", "Lokaal bestand", "Extern bestand"]}>
+<Tab value="Inline">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Lokaal bestand">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Extern bestand">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // of {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // Verouderd
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### Velden [#fields]
+
+#### type
+
+**Vereist**
+
+Type van de aanbieder. `inline`, `local` of `remote`.
+
+#### tag
+
+**Vereist**
+
+Tag van de aanbieder.
+
+De node `node_name` uit `provider` krijgt de tag `provider/node_name`.
+
+<Callout type="info">
+
+Dynamische aanbieders (`local` en `remote`) weigeren inline `certificate_provider`-configuraties op server-eindpunten (zoals IKEv2-server en SSTP-server); verwijs in plaats daarvan via tag naar een gedeelde `certificate_providers`-vermelding op het hoogste niveau. Geparametriseerde uitgaande verwijzingen ([Tag-opties](/configuration/shared/tag-options/)) mogen verwijzen naar statische, inline of vooraf geregistreerde eindpunten, maar kunnen niet ad-hoc worden afgeleid voor dynamische aanbiedernodes. Voor stateful endpoints (`netbird` en `tailscale`) kan het wijzigen van de effectieve configuratie van een node met behoud van dezelfde tag en `state_directory` (inclusief de standaardmap) niet ter plekke via hot-reload worden toegepast: de update retourneert een foutmelding die aangeeft dat een herstart vereist is en houdt de actieve instantie draaiende totdat sing-box opnieuw wordt opgestart.
+
+</Callout>
+
+### Algemene velden [#common-fields]
+
+#### health_check
+
+Configuratie voor gezondheidscontrole.
+
+##### health_check.enabled
+
+Of gezondheidscontrole is ingeschakeld.
+
+##### health_check.url
+
+URL voor gezondheidscontrole.
+
+##### health_check.interval
+
+Interval voor gezondheidscontrole. De minimale waarde is `1m`, de standaardwaarde is `10m`.
+
+##### health_check.timeout
+
+Time-out voor gezondheidscontrole. De standaardwaarde is `3s`.
+
+### Inline-velden [#inline-fields]
+
+#### outbounds
+
+Lijst van inline [Uitgaand](/configuration/outbound/)-definities.
+
+#### endpoints
+
+Lijst van inline [Eindpunt](/configuration/endpoint/)-definities.
+
+### Lokale of externe velden [#local-or-remote-fields]
+
+#### override_anytls
+
+Overschrijft AnyTLS-velden van uitgaande verbindingen in de aanbieder; zie [AnyTLS-velden overschrijven](/configuration/provider/override_anytls/) voor details.
+
+#### override_dialer
+
+Overschrijft verbindingsvelden van uitgaande verbindingen en ondersteunde client-eindpunten in de aanbieder; zie [Verbindingsvelden overschrijven](/configuration/provider/override_dialer/) voor details.
+
+#### override_endpoint
+
+Overschrijft eindpuntvelden van ondersteunde client-eindpunten in de aanbieder; zie [Eindpuntvelden overschrijven](/configuration/provider/override_endpoint/) voor details.
+
+#### override_tls
+
+Overschrijft TLS-velden van uitgaande verbindingen in de aanbieder (niet toegepast op eindpunten); zie [TLS-velden overschrijven](/configuration/provider/override_tls/) voor details.
+
+### Lokale velden [#local-fields]
+
+#### path [#local-path]
+
+**Vereist**
+
+<Callout type="info">
+
+Wordt sinds sing-box 1.10.0 automatisch opnieuw geladen als het bestand wordt gewijzigd (behalve voor stateful `netbird`/`tailscale`-endpoints die dezelfde `state_directory` delen, waarvoor een herstart vereist is).
+
+</Callout>
+
+Lokaal bestandspad.
+
+### Externe velden [#remote-fields]
+
+#### url
+
+**Vereist**
+
+URL naar de aanbieder.
+
+#### path [#remote-path]
+
+Pad dat wordt gebruikt om de gedownloade aanbieder op te slaan. Cachebestanden worden atomair weggeschreven (initiële rechten `0600`).
+
+De cachemetadata wordt opgeslagen in `cache.db`.
+
+Conflicteert met `initial_path`.
+
+#### initial_path
+
+Pad naar de initiële inhoud van de aanbieder.
+
+Wordt alleen geladen wanneer caching van aanbieders in `cache.db` is ingeschakeld en er geen gecachete aanbieder beschikbaar is. Dit pad wordt niet gebruikt als permanent cachepad.
+
+Conflicteert met `path`.
+
+#### exclude
+
+Reguliere expressie voor uitsluiting om nodes te filteren.
+
+#### include
+
+Reguliere expressie voor opname om nodes te filteren.
+
+#### user_agent
+
+User-Agent die wordt gebruikt om de aanbieder te downloaden.
+
+Kan niet worden gecombineerd met een niet-lege `http_client` op deze aanbieder. Configureer `User-Agent` in plaats daarvan via `http_client.headers`.
+Een `User-Agent`-header die is geconfigureerd op de standaard HTTP-client heeft ook voorrang boven dit veld.
+
+#### http_client
+
+<Callout type="info" title="Sinds sing-box 1.14.0" />
+
+HTTP-client voor het downloaden van de aanbieder.
+
+Zie [HTTP-clientvelden](/configuration/shared/http-client/) voor details.
+
+Indien leeg wordt de standaard HTTP-client gebruikt: de client die is geselecteerd door
+[`route.default_http_client`](/configuration/route/#default_http_client), of de eerste `http_clients`-vermelding op het hoogste niveau als er geen standaardtag is opgegeven.
+
+Dit veld kan niet worden gecombineerd met `download_detour`.
+
+<Callout type="error" title="Impliciete standaard verouderd in sing-box 1.14.0">
+
+Als noch een client noch de verouderde download-detour is geconfigureerd, vallen downloads terug op de impliciete HTTP-client die gebruikmaakt van de standaard uitgaande verbinding.
+Deze terugvaloptie is verouderd in sing-box 1.14.0 en wordt verwijderd in sing-box 1.16.0. Definieer `http_clients` of configureer dit veld expliciet.
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="Verouderd in sing-box 1.14.0">
+
+`download_detour` is verouderd in sing-box 1.14.0 en wordt verwijderd in sing-box 1.16.0; gebruik in plaats daarvan `http_client`.
+
+</Callout>
+
+Tag (of statisch [Tag-opties](/configuration/shared/tag-options/)-object) van de uitgaande verbinding die wordt gebruikt om van de aanbieder te downloaden.
+
+#### update_interval
+
+Update-interval. De minimale waarde is `1h`, de standaardwaarde is `24h`.

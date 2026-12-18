@@ -1,0 +1,81 @@
+---
+title: TLS-velden overschrijven
+---
+
+Overschrijft TLS-velden van uitgaande verbindingen voor ondersteunde uitgaande verbindingen binnen een aanbieder (niet toegepast op eindpunten).
+
+### Structuur [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Velden [#fields]
+
+Zie [TLS-velden](/configuration/shared/tls/#outbound) voor gedetailleerde beschrijvingen van elk veld.
+
+#### enabled
+
+Bepaalt of TLS is ingeschakeld op uitgaande verbindingen van de aanbieder.
+
+* Weggelaten: past overschrijvingen alleen toe op uitgaande verbindingen die al een TLS-configuratie hebben.
+* `true`: schakelt TLS in en maakt een TLS-configuratie aan op uitgaande verbindingen die er nog geen hebben.
+* `false`: schakelt TLS uit en wist de TLS-opties van de uitgaande verbinding.
+
+#### fragment
+
+Overschrijft de TLS-fragmentatiemodus.
+
+| Configuratie | Effectief gedrag |
+| --- | --- |
+| Weggelaten | Behoudt de oorspronkelijke `fragment`-waarde van het abonnement |
+| `""` | Schakelt fragmentatie expliciet uit |
+| `"segment"` | TCP-segmentatie |
+| `"disorder"` | TCP-segmentatie met segmenten in afwijkende volgorde |
+| `"record"` | TLS-recordfragmentatie |
+| `true` (verouderd) | Verouderde compatibiliteitsalias voor `"segment"` |
+| `false` (verouderd) | Compatibiliteitsalias voor `""` (schakelt fragmentatie expliciet uit) |
+| `record_fragment: true` (verouderd) | Verouderde compatibiliteitsalias voor `"record"` |
+
+`fragment_fallback_delay` is alleen van toepassing op `"segment"`. Een niet-lege `fragment` kan niet worden gecombineerd met `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+Het instellen van `certificate_pin_sha256` wist eventuele bestaande `certificate_public_key_sha256` op de uitgaande verbinding, tenzij `certificate_public_key_sha256` ook expliciet wordt opgegeven, en omgekeerd. In de uiteindelijke samengevoegde TLS-configuratie blijft `certificate_pin_sha256` wederzijds uitsluitend met `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` en ingeschakelde `reality`; het samen opgeven van conflicterende niet-lege opties doet de validatie mislukken.

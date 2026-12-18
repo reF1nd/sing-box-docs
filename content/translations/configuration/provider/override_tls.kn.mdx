@@ -1,0 +1,81 @@
+---
+title: TLS ಕ್ಷೇತ್ರಗಳ ಓವರ್‌ರೈಡ್
+---
+
+ಪ್ರೊವೈಡರ್ ಒಳಗಿರುವ ಬೆಂಬಲಿತ ಔಟ್‌ಬೌಂಡ್‌ಗಳ ಔಟ್‌ಬೌಂಡ್ TLS ಕ್ಷೇತ್ರಗಳನ್ನು ಓವರ್‌ರೈಡ್ ಮಾಡುತ್ತದೆ (ಎಂಡ್‌ಪಾಯಿಂಟ್‌ಗಳಿಗೆ ಅನ್ವಯಿಸುವುದಿಲ್ಲ).
+
+### ರಚನೆ [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### ಕ್ಷೇತ್ರಗಳು [#fields]
+
+ಪ್ರತಿ ಕ್ಷೇತ್ರದ ವಿವರವಾದ ವಿವರಣೆಗಳಿಗಾಗಿ [TLS ಕ್ಷೇತ್ರಗಳು](/configuration/shared/tls/#outbound) ನೋಡಿ.
+
+#### enabled
+
+ಪ್ರೊವೈಡರ್ ಔಟ್‌ಬೌಂಡ್‌ಗಳಲ್ಲಿ TLS ಸಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆಯೇ ಎಂಬುದನ್ನು ನಿಯಂತ್ರಿಸುತ್ತದೆ.
+
+* ಬಿಟ್ಟುಬಿಡಲಾಗಿದೆ: ಈಗಾಗಲೇ TLS ಕಾನ್ಫಿಗರೇಶನ್ ಹೊಂದಿರುವ ಔಟ್‌ಬೌಂಡ್‌ಗಳಿಗೆ ಮಾತ್ರ ಓವರ್‌ರೈಡ್‌ಗಳನ್ನು ಅನ್ವಯಿಸುತ್ತದೆ.
+* `true`: TLS ಅನ್ನು ಸಕ್ರಿಯಗೊಳಿಸುತ್ತದೆ ಮತ್ತು TLS ಕಾನ್ಫಿಗರೇಶನ್ ಇಲ್ಲದ ಔಟ್‌ಬೌಂಡ್‌ಗಳಲ್ಲಿ ಅದನ್ನು ರಚಿಸುತ್ತದೆ.
+* `false`: TLS ಅನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸುತ್ತದೆ ಮತ್ತು ಔಟ್‌ಬೌಂಡ್‌ನ TLS ಆಯ್ಕೆಗಳನ್ನು ತೆರವುಗೊಳಿಸುತ್ತದೆ.
+
+#### fragment
+
+TLS ಫ್ರಾಗ್ಮೆಂಟೇಶನ್ ಮೋಡ್ ಅನ್ನು ಓವರ್‌ರೈಡ್ ಮಾಡುತ್ತದೆ.
+
+| ಕಾನ್ಫಿಗರೇಶನ್ | ಪರಿಣಾಮಕಾರಿ ವರ್ತನೆ |
+| --- | --- |
+| ಬಿಟ್ಟುಬಿಡಲಾಗಿದೆ | ಸಬ್‌ಸ್ಕ್ರಿಪ್ಷನ್‌ನ ಮೂಲ `fragment` ಮೌಲ್ಯವನ್ನು ಸಂರಕ್ಷಿಸುತ್ತದೆ |
+| `""` | ಫ್ರಾಗ್ಮೆಂಟೇಶನ್ ಅನ್ನು ಸ್ಪಷ್ಟವಾಗಿ ನಿಷ್ಕ್ರಿಯಗೊಳಿಸುತ್ತದೆ |
+| `"segment"` | TCP ಸೆಗ್ಮೆಂಟೇಶನ್ |
+| `"disorder"` | ಕ್ರಮರಹಿತ ಸೆಗ್ಮೆಂಟ್‌ಗಳೊಂದಿಗೆ TCP ಸೆಗ್ಮೆಂಟೇಶನ್ |
+| `"record"` | TLS ರೆಕಾರ್ಡ್ ಫ್ರಾಗ್ಮೆಂಟೇಶನ್ |
+| `true` (ಹಳೆಯದು) | `"segment"` ಗೆ ಅಸಮ್ಮತಗೊಳಿಸಿದ ಹೊಂದಾಣಿಕೆ ಅಲಿಯಾಸ್ |
+| `false` (ಹಳೆಯದು) | `""` ಗೆ ಹೊಂದಾಣಿಕೆ ಅಲಿಯಾಸ್ (ಫ್ರಾಗ್ಮೆಂಟೇಶನ್ ಅನ್ನು ಸ್ಪಷ್ಟವಾಗಿ ನಿಷ್ಕ್ರಿಯಗೊಳಿಸುತ್ತದೆ) |
+| `record_fragment: true` (ಹಳೆಯದು) | `"record"` ಗೆ ಅಸಮ್ಮತಗೊಳಿಸಿದ ಹೊಂದಾಣಿಕೆ ಅಲಿಯಾಸ್ |
+
+`fragment_fallback_delay` ಕೇವಲ `"segment"` ಗೆ ಮಾತ್ರ ಅನ್ವಯಿಸುತ್ತದೆ. ಖಾಲಿಯಿಲ್ಲದ `fragment` ಅನ್ನು `record_fragment: true` ನೊಂದಿಗೆ ಸಂಯೋಜಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.
+
+#### certificate_server_name / certificate_pin_sha256
+
+`certificate_pin_sha256` ಅನ್ನು ಹೊಂದಿಸುವುದರಿಂದ, `certificate_public_key_sha256` ಅನ್ನು ಸಹ ಸ್ಪಷ್ಟವಾಗಿ ನಿರ್ದಿಷ್ಟಪಡಿಸದ ಹೊರತು, ಔಟ್‌ಬೌಂಡ್‌ನಲ್ಲಿ ಈಗಾಗಲೇ ಇರುವ `certificate_public_key_sha256` ತೆರವುಗೊಳ್ಳುತ್ತದೆ, ಮತ್ತು ಪ್ರತಿಕ್ರಮದಲ್ಲೂ ಇದೇ ರೀತಿ ಆಗುತ್ತದೆ. ಅಂತಿಮವಾಗಿ ವಿಲೀನಗೊಂಡ TLS ಕಾನ್ಫಿಗರೇಶನ್‌ನಲ್ಲಿ, `certificate_pin_sha256` ಕ್ಷೇತ್ರವು `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path`, ಮತ್ತು ಸಕ್ರಿಯಗೊಳಿಸಿದ `reality` ನೊಂದಿಗೆ ಪರಸ್ಪರ ಪ್ರತ್ಯೇಕವಾಗಿರುತ್ತದೆ; ಸಂಘರ್ಷಿಸುವ ಖಾಲಿಯಿಲ್ಲದ ಆಯ್ಕೆಗಳನ್ನು ಒಟ್ಟಿಗೆ ನಿರ್ದಿಷ್ಟಪಡಿಸಿದರೆ ಮೌಲ್ಯೀಕರಣ ವಿಫಲವಾಗುತ್ತದೆ.

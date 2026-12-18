@@ -1,0 +1,126 @@
+---
+title: eBPF 內核要求
+---
+
+[eBPF 入站](/configuration/inbound/ebpf/) 需要 Linux 或 root Android，
+以及帶有 `with_ebpf` 的建置版本。單憑內核版本不足以判定是否支援：
+廠商向後移植、內核配置、權限及安全策略同樣重要。
+
+## 數據面
+
+| 要求 | 本機 `cgroup` | 下游 `packet_rewrite` | 任一範圍的 `socket_assign` |
+| --- | --- | --- | --- |
+| BPF syscall 與所需程式／map | 必需 | 必需 | 必需 |
+| cgroup v2 與 `CONFIG_CGROUP_BPF` | 必需 | 不需要 | 可選自身繞過／進程追蹤 |
+| TC classifier 與掛載支援 | 不需要 | 必需 | 必需 |
+| 外部鏈路 | 不掛載介面 | 以太網 | 以太網或受支援的 raw-IP、PPP 及隧道鏈路 |
+| `CONFIG_NET_NS` 與命名空間權限 | 不需要 | 不需要 | 必需 |
+| Netkit 或 veth 交付鏈路 | 不需要 | 不需要 | 必需 |
+| Socket-assignment helper | 不需要 | 不需要 | 必需 |
+
+本機與 shared 的選擇相互獨立。來源 MAC 匹配始終要求以太網幀。
+Loopback 及無法識別的封裝不是受支援的 TC 輸入。
+
+cgroup UDP recvmsg hook 於 Linux 5.2 進入主線；測試所用的 4.19.325
+穩定內核包含相關向後移植。socket assignment 需要於主線 5.7 引入的
+`bpf_sk_assign`。這些是上游功能邊界，並非一概而論的最低版本承諾。
+
+Netkit 為可選功能，自上游 6.7 起透過 `CONFIG_NETKIT` 提供；若 netkit 設定被拒絕，
+會回退至 veth。TCX 在每個 TC 優先級下均為可選，不可用時回退至 clsact。
+兩者均不會提高回退路徑的相容性要求。選中 netkit 鏈路本身並不能證明效能有所提升。
+
+當下游 `socket_assign` 使用 veth 時，sing-box 可對不帶 VLAN 標籤的以太網流量使用
+`bpf_redirect_peer`。此 helper 自上游 Linux 5.10 起提供。若內核缺乏支援、
+物件載入失敗或原始封包 socket 交付探測失敗，sing-box 會自動回退至
+`bpf_redirect`；帶有 VLAN 標籤的幀會繼續使用普通路徑。
+
+## 標準 Linux 與 OpenWrt
+
+請以 root 身分運行 sing-box。僅授予 capability 的環境必須允許 BPF 建立、
+網絡管理及所有所選的掛載操作。即使在較新的內核上，命名空間建立與進入仍需要
+`CAP_SYS_ADMIN`；啟動程式檢查與 TCX 排序亦可能需要此權限。較舊內核可能需要提高
+memlock 上限的權限。LSM 或 lockdown 策略仍可能拒絕相關操作。
+
+請啟用 `CONFIG_BPF`、`CONFIG_BPF_SYSCALL` 及所選路徑的相關設施。
+對於 TC，請保留 `CONFIG_NET_CLS_BPF`、`CONFIG_NET_SCH_INGRESS` 及
+`CONFIG_NET_CLS_ACT` 以支援 clsact 回退。socket assignment 還需要
+`CONFIG_NET_NS` 以及可用的 `CONFIG_NETKIT` 或 `CONFIG_VETH` 鏈路。
+要求攔截 IPv6 時請啟用 IPv6 設施。強烈建議啟用 `CONFIG_BPF_JIT`。
+
+本機 cgroup 攔截需要掛載 cgroup2。僅基於 pin 的整合才需要 bpffs，
+並非每種部署都需要。所需的路由與介面 sysctl 必須可寫。
+
+在 OpenWrt 上，請安裝針對目前運行目標內核與架構所編譯的模組。
+常見套件名稱包括 `kmod-bpf`、`kmod-sched-core` 及 `kmod-veth`，
+但名稱與所提供的 classifier 會因版本而異。請驗證實際的內核設施，
+切勿安裝無關的主機套件。
+
+一般建置與運行不需要 Android NDK、clang、cgo、libbpf、`bpftool`、`tc` 或 `ip`。
+疑難排解指南中的系統檢查命令僅屬可選診斷工具。
+
+## Root Android
+
+請使用該服務實際的 root 環境與 SELinux 域進行測試。互動式 shell 中的 root 權限，
+並不能證明受管服務能夠載入 BPF、掛載 hook 或更改網絡設定。
+
+本機 cgroup 需要存取所選的 cgroup v2 子樹。廠商 netd 程式可能會佔用 hook；
+運行時會保留記帳及策略程式，並拒絕不安全的替換。若可選的 release／進程 hook 被拒絕，
+可使用其回退路徑，而不會導致主路徑變成不支援狀態。
+
+socket assignment 額外需要建立／重新進入命名空間、netkit 或 veth、TC、透明 socket、
+路由及 sysctl 權限。該命名空間同時用於 TCP 及 UDP。失敗時不會靜默選用主機監聽器。
+單獨使用本機 cgroup 既不需要 TC，也不需要此交付命名空間。
+
+請記錄裝置型號、build fingerprint、完整內核版本、SELinux 拒絕日誌及實際運行路徑。
+Wi-Fi／流動網絡／熱點切換以及廠商 raw-IP 鏈路需要進行真機測試。
+
+## LPM trie 安全
+
+Linux 6.6.0 至 6.6.46 存在 LPM trie key 佈局缺陷，在更新期間可能會於受影響的
+UBSAN/fortify 建置上觸發故障。修復已包含於 6.6.47 中，亦可能已被向後移植。
+
+在寫入策略之前，sing-ebpf 要求在該版本範圍內取得已修復 `bpf_lpm_trie_key_u8` BTF
+佈局的明確證據。若缺乏此證據，啟動或策略更新會在不安全的寫入發生前被拒絕，
+且不提供不安全的覆蓋選項。
+
+當策略需要寫入 LPM 時會套用此檢查，包括 UID／來源篩選、私有／目的前綴策略、
+強制前綴，或已配置且稍後可能發布 CIDR 的 eBPF 繞過規則集。僅建立空 map 不需要寫入。
+FakeIP 範圍在冗餘時可從強制策略中省略；但啟用較低優先級的繞過規則或 ICMP 回應器
+可能會使其成為必需項。普通路由規則集並非 eBPF 繞過規則集。
+
+獨立的 status 命令不會解析入站配置，無法認證其 LPM 策略。實際啟動時會驗證所配置的策略。
+
+## 探測與部署
+
+請使用與服務相同的權限，針對預定路徑執行探測：
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+sing-box tools ebpf status --local-data-plane socket_assign --shared-data-plane socket_assign --interface br-lan --json
+```
+
+顯式指定數據面旗標會停用未指定的範圍。若兩個旗標均未指定，則由
+`--mode local|shared|all` 選取預設機制；預設模式為 `all`。視需要加上
+`--ipv6=false`。
+
+`--cgroup-path` 會檢查所選的 cgroup；其探測預設值為目前進程的 cgroup，
+而入站的預設攔截範圍為可見的根層級。`--local-interface` 會檢查本機 TC 介面。
+`--process-tracking` 與 `--fakeip-icmp` 會納入相應的可選檢查。
+
+該命令會載入並關閉物件，但不會掛載程式、建立交付鏈路、配置路由或修改 sysctl。
+必需項出現 `FAIL` 或 `UNKNOWN` 結果會導致非零結束狀態。預檢成功後，仍須進行
+實際啟動、TCP/UDP 流量測試及正常停止。
+
+對於 shared 運行，請另行配置作業系統轉發、防火牆、NAT 及客戶端定址。
+當介面成為預設上游時會被排除，除非啟用 `shared.allow_default_upstream_interface`。
+多個運行時可共用一個介面，但須受所有權及 hook 限制約束；sing-box 仍僅允許每個進程
+使用一個本機 eBPF 入站。
+
+基於封包的 hook 按設計放行外部 IPv4 分片及非 atomic 的 IPv6 分片；
+IPv6 atomic fragment 會被處理。`udp_fragment` 針對的是生成的回應封包，
+而非輸入分片攔截。
+
+有關實作細節及目前的相容性測試矩陣，請參閱
+[sing-ebpf 平台要求](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/platforms.md)。
+有關故障資料收集，請參閱 [疑難排解](/manual/misc/ebpf-troubleshooting/)。

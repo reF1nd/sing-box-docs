@@ -1,0 +1,159 @@
+---
+title: Keperluan kernel eBPF
+---
+
+[Masuk eBPF](/configuration/inbound/ebpf/) memerlukan Linux atau Android root
+dan binaan dengan `with_ebpf`. Versi kernel sahaja tidak menentukan sokongan:
+backport vendor, konfigurasi kernel, kebenaran dan dasar keselamatan turut
+memainkan peranan.
+
+## Satah data [#data-planes]
+
+| Keperluan | `cgroup` tempatan | `packet_rewrite` dikongsi | `socket_assign`, mana-mana skop |
+| --- | --- | --- | --- |
+| Syscall BPF dan program/peta yang diperlukan | Diperlukan | Diperlukan | Diperlukan |
+| cgroup v2 dan `CONFIG_CGROUP_BPF` | Diperlukan | Tidak diperlukan | Langkau-sendiri/penjejakan proses pilihan |
+| Pengelas TC dan sokongan pelekapan | Tidak diperlukan | Diperlukan | Diperlukan |
+| Pautan luaran | Tiada pelekapan antara muka | Ethernet | Ethernet atau pautan raw-IP, PPP dan terowong yang disokong |
+| `CONFIG_NET_NS` dan kebenaran ruang nama | Tidak diperlukan | Tidak diperlukan | Diperlukan |
+| Penghantaran netkit atau veth | Tidak diperlukan | Tidak diperlukan | Diperlukan |
+| Helper penugasan soket | Tidak diperlukan | Tidak diperlukan | Diperlukan |
+
+Pilihan tempatan dan dikongsi adalah bebas. Padanan MAC sumber sentiasa
+memerlukan pembingkaian Ethernet. Gelung balik (loopback) dan pembingkaian yang
+tidak dikenali bukan input TC yang disokong.
+
+Cangkuk recvmsg UDP cgroup memasuki arus utama dalam Linux 5.2; kernel stabil
+4.19.325 yang diuji mengandungi backport. Penugasan soket memerlukan
+`bpf_sk_assign`, yang diperkenalkan dalam arus utama 5.7. Ini ialah sempadan
+ciri huluan, bukan janji versi minimum menyeluruh.
+
+Netkit bersifat pilihan, tersedia di huluan sejak 6.7 dengan `CONFIG_NETKIT`.
+Persediaan netkit yang ditolak akan beralih ke sandaran veth. TCX bersifat
+pilihan pada setiap keutamaan TC dan beralih ke sandaran clsact. Kedua-duanya
+tidak meningkatkan keperluan keserasian bagi laluan sandaran. Pautan netkit yang
+dipilih tidak semestinya membuktikan peningkatan prestasi dengan sendirinya.
+
+Apabila `socket_assign` dikongsi menggunakan veth, sing-box boleh menggunakan
+`bpf_redirect_peer` untuk trafik Ethernet tanpa tag VLAN. Helper ini tersedia
+dalam Linux huluan mulai 5.10. Jika kernel tidak mempunyai sokongan, pemuatan
+objek gagal atau pemeriksaan penghantaran soket paket mentah gagal, sing-box
+beralih ke sandaran `bpf_redirect` secara automatik; bingkai bertag VLAN terus
+menggunakan laluan biasa.
+
+## Linux standard dan OpenWrt [#standard-linux-and-openwrt]
+
+Jalankan sing-box sebagai root. Persediaan berasaskan keupayaan (capability)
+sahaja mesti membenarkan penciptaan BPF, pentadbiran rangkaian dan semua operasi
+pelekapan yang dipilih. Penciptaan dan kemasukan ruang nama memerlukan
+`CAP_SYS_ADMIN` walaupun pada kernel yang lebih baharu; pemeriksaan program
+permulaan dan susunan TCX juga mungkin memerlukannya. Kernel yang lebih lama
+mungkin memerlukan kebenaran untuk menaikkan had memlock. Dasar LSM atau
+lockdown masih boleh menolak operasi.
+
+Dayakan `CONFIG_BPF`, `CONFIG_BPF_SYSCALL` dan kemudahan bagi laluan yang
+dipilih. Untuk TC, kekalkan `CONFIG_NET_CLS_BPF`, `CONFIG_NET_SCH_INGRESS` dan
+`CONFIG_NET_CLS_ACT` bagi sandaran clsact. Penugasan soket turut memerlukan
+`CONFIG_NET_NS` dan pautan `CONFIG_NETKIT` atau `CONFIG_VETH` yang boleh
+digunakan. Dayakan kemudahan IPv6 apabila meminta pemintasan IPv6.
+`CONFIG_BPF_JIT` amat disyorkan.
+
+Lekapkan cgroup2 untuk pemintasan cgroup tempatan. bpffs diperlukan bagi
+integrasi berasaskan pin, bukan untuk setiap penggunaan. Sysctl laluan dan
+antara muka yang diperlukan mesti boleh ditulis.
+
+Pada OpenWrt, pasang modul yang dibina untuk kernel sasaran dan seni bina yang
+tepat yang sedang berjalan. Nama pakej biasa termasuk `kmod-bpf`,
+`kmod-sched-core` dan `kmod-veth`, tetapi nama dan pengelas yang disediakan
+berbeza mengikut keluaran. Sahkan kemudahan kernel sebenar dan bukannya
+memasang pakej hos yang tidak berkaitan.
+
+Binaan dan operasi biasa tidak memerlukan Android NDK, clang, cgo, libbpf,
+`bpftool`, `tc` atau `ip`. Arahan pemeriksaan sistem dalam panduan penyelesaian
+masalah ialah alat diagnostik pilihan.
+
+## Android root [#root-android]
+
+Uji dengan persekitaran root dan domain SELinux sebenar perkhidmatan tersebut.
+Root dalam shell interaktif tidak membuktikan bahawa perkhidmatan terurus boleh
+memuatkan BPF, melekapkan cangkuk atau mengubah rangkaian.
+
+Cgroup tempatan memerlukan akses kepada subpokok cgroup v2 yang dipilih. Program
+netd vendor boleh menduduki cangkuk; masa jalan mengekalkan program perakaunan
+dan dasar serta menolak penggantian yang tidak selamat. Cangkuk
+pelepasan/proses pilihan yang ditolak boleh menggunakan sandarannya tanpa
+menjadikan laluan utama tidak disokong.
+
+Penugasan soket juga memerlukan kebenaran penciptaan/kemasukan semula ruang
+nama, netkit atau veth, TC, soket telus, laluan dan sysctl. Ruang nama
+digunakan untuk TCP dan UDP. Kegagalan tidak memilih pendengar hos secara
+senyap. Cgroup tempatan sahaja tidak memerlukan TC mahupun ruang nama
+penghantaran ini.
+
+Rekodkan model peranti, cap jari binaan (build fingerprint), keluaran kernel
+penuh, penolakan SELinux dan laluan masa jalan berkesan. Peralihan
+Wi-Fi/mudah alih/hotspot dan pautan raw-IP vendor memerlukan ujian peranti.
+
+## Keselamatan LPM trie [#lpm-trie-safety]
+
+Linux 6.6.0 hingga 6.6.46 mengandungi kecacatan susun atur kunci LPM trie yang
+boleh menyebabkan ralat pada binaan UBSAN/fortify yang terjejas semasa kemas
+kini. Pembaikan disertakan dalam 6.6.47 dan mungkin telah di-backport.
+
+Sebelum penulisan dasar, sing-ebpf memerlukan bukti positif bagi susun atur BTF
+`bpf_lpm_trie_key_u8` yang telah dibaiki pada julat keluaran tersebut.
+Tanpanya, permulaan atau kemas kini dasar akan ditolak sebelum penulisan tidak
+selamat berlaku. Tiada pilihan penggantian tidak selamat disediakan.
+
+Semakan ini terpakai apabila dasar memerlukan penulisan LPM, termasuk pemilihan
+UID/sumber, dasar awalan persendirian/destinasi, awalan paksa, atau set
+peraturan langkau eBPF yang dikonfigurasikan yang kemudiannya boleh menerbitkan
+CIDR. Peta kosong sahaja tidak memerlukan penulisan. Julat FakeIP boleh
+ditinggalkan daripada dasar paksa apabila ia lewah; mendayakan langkau
+keutamaan rendah atau pembalas ICMP boleh menjadikannya perlu. Set peraturan
+penghalaan biasa bukan set peraturan langkau eBPF.
+
+Arahan status kendiri tidak menghuraikan konfigurasi masuk dan tidak dapat
+mengesahkan dasar LPM-nya. Permulaan sebenar akan mengesahkan dasar yang
+dikonfigurasikan.
+
+## Pemeriksaan dan penggunaan [#probe-and-deploy]
+
+Jalankan pemeriksaan untuk laluan yang dimaksudkan dengan kebenaran yang sama
+seperti perkhidmatan:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+sing-box tools ebpf status --local-data-plane socket_assign --shared-data-plane socket_assign --interface br-lan --json
+```
+
+Bendera satah data eksplisit akan melumpuhkan skop yang tidak dinyatakan. Tanpa
+kedua-dua bendera, `--mode local|shared|all` memilih mekanisme lalai; mod lalai
+ialah `all`. Tambah `--ipv6=false` jika sesuai.
+
+`--cgroup-path` memeriksa cgroup yang dipilih; lalai pemeriksaannya ialah
+cgroup proses semasa, manakala skop pemintasan lalai masuk ialah akar yang
+kelihatan. `--local-interface` memeriksa antara muka TC tempatan.
+`--process-tracking` dan `--fakeip-icmp` menyertakan semakan pilihan tersebut.
+
+Arahan ini memuatkan dan menutup objek tetapi tidak melekapkan program,
+mencipta pautan penghantaran, mengkonfigurasi laluan atau mengubah sysctl.
+Keputusan `FAIL` atau `UNKNOWN` yang diperlukan menyebabkan kod keluar bukan
+sifar. Prapemeriksaan yang berjaya masih memerlukan permulaan sebenar, ujian
+trafik TCP/UDP dan penutupan teratur.
+
+Untuk operasi dikongsi, konfigurasikan pemajuan sistem pengendalian, tembok
+api, NAT dan pengalamatan klien secara berasingan. Antara muka yang menjadi
+huluan lalai akan dikecualikan melainkan `shared.allow_default_upstream_interface`
+didayakan. Pelbagai masa jalan boleh berkongsi satu antara muka, tertakluk pada
+kekangan pemilikan dan cangkuk; sing-box masih hanya membenarkan satu masuk eBPF
+tempatan bagi setiap proses.
+
+Cangkuk berasaskan paket melepaskan pecahan IPv4 luaran dan pecahan IPv6 bukan
+atomik; pecahan IPv6 atomik akan diproses. `udp_fragment` berkaitan dengan
+balasan yang dijana, bukan pemintasan pecahan input.
+
+Untuk butiran pelaksanaan dan matriks ujian keserasian semasa, lihat
+[Keperluan platform sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/platforms.md).
+Untuk pengumpulan kegagalan, lihat [Penyelesaian masalah](/manual/misc/ebpf-troubleshooting/).

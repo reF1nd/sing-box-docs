@@ -1,0 +1,257 @@
+---
+title: プロバイダー
+---
+
+<Callout type="info" title="sing-box 1.14.0での変更">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### 構造
+
+サブスクリプションプロバイダーのリスト。
+
+<Tabs items={["インライン", "ローカルファイル", "リモートファイル"]}>
+<Tab value="インライン">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="ローカルファイル">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="リモートファイル">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // または {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // 非推奨
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### フィールド
+
+#### type
+
+**必須**
+
+プロバイダーの種類。`inline`、`local`、または `remote`。
+
+#### tag
+
+**必須**
+
+プロバイダーのタグ。
+
+`provider` 由来のノード `node_name` には `provider/node_name` というタグが付けられます。
+
+<Callout type="info">
+
+動的プロバイダー（`local` および `remote`）では、サーバーエンドポイント（IKEv2 Server や SSTP Server など）上のインライン `certificate_provider` 設定は拒否されます。代わりにトップレベルで共有される `certificate_providers` エントリーをタグで参照してください。パラメータ付きアウトバウンド参照（[タグオプション](/configuration/shared/tag-options/)）は、静的、インライン、または事前登録済みのエンドポイントを参照できますが、動的プロバイダーのノードに対してアドホックに派生させることはできません。ステートフルなエンドポイント（`netbird` および `tailscale`）では、同じタグと `state_directory`（デフォルトのディレクトリを含む）を維持したままノードの実効設定を変更する場合、その場でのホットリロードはできません。更新は再起動が必要であることを示すエラーを返し、sing-box が再起動されるまで実行中のインスタンスが維持されます。
+
+</Callout>
+
+### 共通フィールド
+
+#### health_check
+
+ヘルスチェック設定。
+
+##### health_check.enabled
+
+ヘルスチェックを有効にするかどうか。
+
+##### health_check.url
+
+ヘルスチェック URL。
+
+##### health_check.interval
+
+ヘルスチェックの間隔。最小値は `1m`、デフォルト値は `10m` です。
+
+##### health_check.timeout
+
+ヘルスチェックのタイムアウト。デフォルト値は `3s` です。
+
+### インラインフィールド
+
+#### outbounds
+
+インラインの [アウトバウンド](/configuration/outbound/) 定義のリスト。
+
+#### endpoints
+
+インラインの [エンドポイント](/configuration/endpoint/) 定義のリスト。
+
+### ローカルまたはリモートフィールド
+
+#### override_anytls
+
+プロバイダー内のアウトバウンドの AnyTLS フィールドを上書きします。詳細は [AnyTLS フィールドの上書き](/configuration/provider/override_anytls/) を参照してください。
+
+#### override_dialer
+
+プロバイダー内のアウトバウンドおよび対応するクライアントエンドポイントのダイヤルフィールドを上書きします。詳細は [ダイヤルフィールドの上書き](/configuration/provider/override_dialer/) を参照してください。
+
+#### override_endpoint
+
+プロバイダー内の対応するクライアントエンドポイントのエンドポイントフィールドを上書きします。詳細は [エンドポイントフィールドの上書き](/configuration/provider/override_endpoint/) を参照してください。
+
+#### override_tls
+
+プロバイダー内のアウトバウンドの TLS フィールドを上書きします（エンドポイントには適用されません）。詳細は [TLS フィールドの上書き](/configuration/provider/override_tls/) を参照してください。
+
+### ローカルフィールド
+
+#### path [#local-path]
+
+**必須**
+
+<Callout type="info">
+
+sing-box 1.10.0 以降、ファイルが変更されると自動的にリロードされます（同じ `state_directory` を共有するステートフルな `netbird`/`tailscale` エンドポイントを除く。これらは再起動が必要です）。
+
+</Callout>
+
+ローカルファイルのパス。
+
+### リモートフィールド
+
+#### url
+
+**必須**
+
+プロバイダーの URL。
+
+#### path [#remote-path]
+
+ダウンロードしたプロバイダーを保存するパス。キャッシュファイルはアトミックに書き込まれます（初期パーミッション `0600`）。
+
+キャッシュのメタデータは `cache.db` に保存されます。
+
+`initial_path` と競合します。
+
+#### initial_path
+
+初期プロバイダーコンテンツへのパス。
+
+`cache.db` でのプロバイダーキャッシュが有効で、利用可能なキャッシュがない場合にのみ読み込まれます。永続的なキャッシュパスとしては使用されません。
+
+`path` と競合します。
+
+#### exclude
+
+ノードをフィルタリングするための除外正規表現。
+
+#### include
+
+ノードをフィルタリングするための包含正規表現。
+
+#### user_agent
+
+プロバイダーのダウンロードに使用するユーザーエージェント。
+
+このプロバイダーで空でない `http_client` と併用することはできません。代わりに `http_client.headers` で `User-Agent` を設定してください。
+デフォルト HTTP クライアントに設定された `User-Agent` ヘッダーもこのフィールドより優先されます。
+
+#### http_client
+
+<Callout type="info" title="sing-box 1.14.0以降" />
+
+プロバイダーをダウンロードするための HTTP クライアント。
+
+詳細は [HTTP クライアントフィールド](/configuration/shared/http-client/) を参照してください。
+
+空の場合、デフォルトの HTTP クライアント（[`route.default_http_client`](/configuration/route/#default_http_client) で選択されたクライアント、またはデフォルトのタグが指定されていない場合はトップレベルの `http_clients` の最初のエントリー）が使用されます。
+
+このフィールドは `download_detour` と併用できません。
+
+<Callout type="error" title="暗黙のデフォルトはsing-box 1.14.0で非推奨">
+
+クライアントも従来のダウンロード detour も設定されていない場合、ダウンロードはデフォルトアウトバウンドを使用する暗黙の HTTP クライアントにフォールバックします。
+このフォールバックは sing-box 1.14.0 で非推奨となり、sing-box 1.16.0 で削除されます。`http_clients` を定義するか、このフィールドを明示的に設定してください。
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="sing-box 1.14.0で非推奨">
+
+`download_detour` は sing-box 1.14.0 で非推奨となり、sing-box 1.16.0 で削除されます。代わりに `http_client` を使用してください。
+
+</Callout>
+
+プロバイダーのダウンロードに使用するアウトバウンドのタグ（または静的な [タグオプション](/configuration/shared/tag-options/) オブジェクト）。
+
+#### update_interval
+
+更新間隔。最小値は `1h`、デフォルト値は `24h` です。

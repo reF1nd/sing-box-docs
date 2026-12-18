@@ -1,0 +1,25 @@
+---
+title: Prepísanie polí koncového bodu
+---
+
+### Štruktúra [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Polia [#fields]
+
+#### on_demand
+
+Prepíše pole `on_demand` na podporovaných klientskych koncových bodoch u poskytovateľa: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` a `sstp-client`.
+
+| Konfigurácia | Výsledná hodnota |
+| --- | --- |
+| Vynechané alebo `{}` | Zachová pôvodnú hodnotu `on_demand` z predplatného |
+| `true` | Vynúti `on_demand` na `true` |
+| `false` | Vynúti `on_demand` na `false` |
+
+Serverové koncové body nie sú ovplyvnené.

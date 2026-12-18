@@ -1,0 +1,18 @@
+---
+title: AnyTLS フィールドの上書き
+---
+
+### 構造
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### フィールド
+
+`client_metadata` `disable_reuse` については、[AnyTLS アウトバウンド](/configuration/outbound/anytls/) を参照してください。
+
+省略されたフィールドはサブスクリプションの値を保持します。明示的に空の `client_metadata` を指定するとメタデータがクリアされ（デフォルトの `sing-box` クライアントメタデータを上書き）、`disable_reuse: false` を指定するとセッション再利用が明示的に再度有効になります。

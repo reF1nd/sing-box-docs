@@ -1,0 +1,165 @@
+---
+title: eBPF 문제 해결
+---
+
+시작부터 재현 및 정상 종료까지 로그와 진단 정보를 수집하세요. 시작 로그만으로는 간헐적인 손실이나 리소스 증가를 설명하기 어렵습니다.
+
+## 보고서 체크리스트
+
+다음 항목을 포함하세요:
+
+1. 전체 `sing-box version` 출력, 커밋 및 빌드 태그.
+2. 자격 증명을 제거한 eBPF 구성 및 관련 라우팅/DNS 규칙.
+3. 기기, OS 및 전체 커널 릴리스. Android에서는 빌드 지문과 관련 SELinux 거부 로그를 포함하고, OpenWrt에서는 `ubus call system board`를 포함하세요.
+4. 시작, 첫 번째 오류, 재현 및 종료를 포함하는 디버그 로그.
+5. 영향을 받는 프로토콜, 로컬/공유 범위, 출발지 UID 또는 클라이언트, 재현 단계 및 재시작 시 결과 변경 여부.
+6. 구성된 데이터 플레인에 맞는 기능 보고서와 장애 전후의 런타임 보고서.
+
+프로브에는 동일한 권한과 서비스 환경을 사용하세요:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+```
+
+복합 구성의 경우 두 데이터 플레인 플래그를 모두 전달하세요. 필요한 경우 `--ipv6=false`를 추가하세요. 이 프로브는 객체를 로드하지만 트래픽 훅을 연결하거나 전체 인바운드 정책을 확인하지 않으므로, 프리플라이트 성공이 트래픽 테스트를 의미하지는 않습니다.
+
+[sing-box API 서비스](/configuration/service/api/)가 활성화된 경우:
+
+```sh
+sing-box api ebpf --url http://127.0.0.1:9090
+sing-box api ebpf --url http://127.0.0.1:9090 --deep
+```
+
+인증이 활성화된 경우 `--secret` 또는 `BOX_API_SECRET`을 사용하세요. API 서비스 주소를 사용해야 하며, 이는 반드시 Clash API 주소와 같지는 않습니다. 심층 검사(deep inspection)는 필요 시 소유된 커널 리소스를 열거하며 최대 5초 동안 결과를 재사용할 수 있습니다. 일반적인 상태 모니터링에는 반복적인 심층 폴링이 필요하지 않습니다.
+
+## 런타임 상태
+
+| 상태 | 의미 | 조치 |
+| --- | --- | --- |
+| `normal` | 구성된 경로가 연결되어 있고 대기 중인 복구가 없습니다. | 제어된 플로우 전후의 카운터를 비교하세요. |
+| `waiting_for_interface` | 구성된 TC 경로에 적합한 인터페이스가 없습니다. | 인터페이스 이름과 기본 인터페이스 정책을 확인하세요. |
+| `recovering` | 복구 가능한 변경이 실패하여 재시도가 예약되었습니다. | 오류를 저장하고 `nextRetryAt` 이후에 보고서를 다시 수집하세요. |
+| `needs_attention` | 안전한 조정 또는 롤백을 계속할 수 없습니다. | 증거를 저장하고 인바운드를 재시작하세요. |
+
+`recovery.currentIssue`는 현재 미해결 문제를 설명합니다. `lastError`는 복구 후에도 남을 수 있으며 현재 실패의 증거가 아닙니다. 실행 중인 인바운드에 로컬 cgroup 백엔드가 없는 것은 인터페이스 대기 상태가 아닙니다.
+
+시작 시 간단한 Info 이벤트가 출력됩니다. `tc_runtime` 및 `cgroup_runtime` 같은 Debug 이벤트에는 실제 적용 경로가 포함됩니다. 연결 변경 사항은 이전 리소스와 현재 리소스를 기록합니다. 기본 인터페이스 누락 경고는 매 재시도가 아니라 상태 전환 시에만 발생합니다.
+
+`selections`는 요청된 백엔드와 실제 적용된 백엔드를 설명합니다. 사전 프로브 성공만으로 사용 여부가 결정되지는 않으므로 `verified`, `selected` 및 실제 연결 상태를 확인하세요. 폴백 사유는 선택 이유를 설명할 뿐 선택된 폴백이 실패 중임을 의미하지는 않습니다.
+
+### 맵 및 카운터
+
+- 소켓 스토리지를 포함한 관찰 불가능한 맵은 점유율을 확인할 수 없다는 이유만으로 비정상 상태인 것은 아닙니다. 구성된 정책 맵은 정상적으로 가득 찰 수 있습니다.
+- 부분적이거나 실패한 검사는 점유율 0이 아니며 복구를 증명할 수 없습니다. 샘플링된 피크는 짧은 스파이크를 놓칠 수 있습니다.
+- 누적 카운터는 `instanceID`와 소스 식별자가 변경되지 않고 사용 가능한 샘플 사이에서만 비교하세요. 누락된 샘플은 0이 아닙니다.
+- 커널 release 이벤트 손실, 사용자 공간 큐 오버플로 및 reader 실패는 서로 다른 조건입니다. 모두 맵 손상으로 묶지 말고 보고서를 그대로 보존하세요.
+- `recovery.cgroupReclaim`이 있는 경우 해제된 소켓 스캔 작업, 회수된 소켓, 건너뛴 스캔, 실패 및 현재 회수 압력을 보고합니다. 이 그룹이 누락된 것은 측정된 0이 아닙니다. 마지막 건너뛰기 사유는 이력 정보이며, 압력 모드는 반드시 패킷 손실을 의미하는 것이 아니라 가속화된 유지 관리를 나타냅니다.
+- UDP 큐 드롭 증가는 큐 압력을 나타냅니다. 큐는 바이트 단위로 제한됩니다: 세션당 208 KiB, eBPF UDP NAT 서비스당 32 MiB이며 사용자 튜닝 항목은 없습니다.
+- `sendBusyDrops`는 소켓 압력으로 드롭된 응답 수, `sendTooLargeDrops`는 크기가 너무 큰 응답 수, `replyRejectedDrops`(코어 JSON `reply_rejected_drops`, 텍스트 `reply_rejected`)는 커널/피어 라우팅 검사에서 거부된 응답 수를 집계합니다. 이는 수신 드롭 및 세션 설정 실패와 다릅니다. 이 값이 계속 증가하면 MTU, 소켓 압력 및 반환 경로 라우팅을 확인하세요.
+- `inbounds[].selections["tc.udp_delivery"].selected`가 `private_sk_lookup`일 때, UDP 트래픽이 활성 상태여도 `sb_tc_udplook` 미러 맵이 비어 있을 수 있습니다(이전 할당이 드레인될 때까지 오래된 미러 항목이 잠시 남을 수도 있습니다). 활성 트래픽을 확인하려면 같은 인스턴스의 UDP 수신 카운터와 `sb_tc_assign` 점유율을 확인하세요.
+
+API에는 `schemaVersion`이 포함되므로 일치하는 서버/대시보드 버전을 사용하세요. API JSON은 `counterSamples` 및 `recovery.currentIssue` 같은 이름을 사용합니다. 독립 실행형 라이브러리 JSON은 다른 필드 명명 규칙을 사용합니다. 자세한 개발자 계약은 [sing-ebpf 진단 문서](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/diagnostics.md)에 있습니다.
+
+## 시작 실패
+
+[커널 요구 사항](/manual/misc/ebpf-kernel-requirements/)을 확인하고 verifier 출력을 포함한 전체 오류를 보존하세요.
+
+| 실패 | 확인 사항 |
+| --- | --- |
+| 객체 로드 거부됨 | BPF capability, verifier, lockdown 및 SELinux/LSM 정책 |
+| cgroup 연결 거부됨 또는 점유됨 | 선택한 서브트리, 기존 훅 소유자 및 서비스 권한 |
+| 프리플라이트 성공 후 TC 연결 실패 | 실제 인터페이스 프레이밍, TC 상태, 소유권 및 netlink 오류 |
+| 네임스페이스/전달 설정 실패 | 네임스페이스 권한, netkit/veth, 라우트 및 쓰기 가능한 sysctl |
+| LPM 정책 거부됨 | 전체 커널 릴리스 및 문서화된 LPM 안전 제한 |
+
+점유된 훅 오류를 우회하기 위해 벤더 정책/계정 관리 프로그램을 제거하지 마세요. 선택적 release, 리스너 빠른 경로 또는 프로세스 추적 훅이 거부되면 지원되는 폴백이 정상적으로 선택될 수 있습니다.
+
+## 인터페이스 및 네트워크 변경
+
+로컬 cgroup은 해당 cgroup 서브트리를 따릅니다. 로컬 socket assignment는 기본 인터페이스를 따릅니다. 공유 경로는 구성된 클라이언트 인터페이스를 따르며 누락된 인터페이스를 다시 시도합니다. `shared.allow_default_upstream_interface`가 활성화되어 있지 않으면 기본 업스트림이 된 공유 인터페이스는 제외됩니다.
+
+도구를 사용할 수 있는 경우 이벤트 전후의 인터페이스 및 라우트 상태를 캡처하세요:
+
+```sh
+ip -details link show
+ip route show table all
+ip -6 route show table all
+tc -details qdisc show
+tc -statistics -details filter show dev wlan0 ingress
+tc -statistics -details filter show dev wlan0 egress
+```
+
+`wlan0`을 실제 인터페이스로 바꾸세요. TCX 연결은 clsact 필터 출력만으로 완전히 설명되지 않으므로 API 연결 보고서도 함께 보존하세요. sing-box가 실행 중일 때 내부 전달 링크나 필터를 제거하지 마세요.
+
+첫 번째 경고와 네트워크 세대 및 ifindex 변경 사항을 비교하세요. 대체 기본 인터페이스를 사용할 수 없는 동안 마지막 로컬 연결이 유지될 수 있습니다. 복구 과정은 Android에서 제거된 포워딩, NAT, DHCP, 핫스팟 접두사 또는 라우트를 다시 생성하지 않습니다. 해당 운영 체제 서비스는 별도로 구성하세요.
+
+## UDP 오류 및 우회 트래픽
+
+`lookup TC eBPF UDP assignment: no such file or directory`는 조회에 유효한 할당을 찾지 못했음을 의미합니다. 가능한 원인은 만료, 게시 실패 또는 네트워크 세대 변경입니다. UDP 조회는 일반적으로 소비형 읽기가 아닙니다. 이를 맵 실패로 판단하기 전에 제어된 플로우 전후의 게시, 조회 및 세대 카운터를 비교하세요.
+
+`bind ...: address already in use`가 발생하면 실패하는 소켓, 해당 네임스페이스, 구성된 데이터 플레인 및 실행 중인 다른 인스턴스를 확인하세요. socket assignment는 격리된 TCP/UDP 리스너를 사용하므로 호스트 conntrack을 비우거나 관련 없는 소켓을 삭제하지 마세요.
+
+트래픽이 우회되는 경우 실제 연결 상태를 확인하고 UID/출발지, 포트 또는 대상 우회 규칙과 일치하지 않는 대상을 테스트하세요. 위임된 DNS를 테스트할 때는 DNS 모드와 소켓 소유권을 고려하세요. 패킷 기반 훅은 설계상 IPv4 단편과 비원자적 IPv6 단편을 통과시킵니다. 입력 단편 동작은 생성된 UDP 응답 단편화와 별개입니다.
+
+체크섬이 의심되는 경우 수신 페이로드와 원격 캡처를 우선 확인하세요. 송신 측 캡처는 하드웨어 체크섬 완료 이전에 수행될 수 있습니다. [체크섬/오프로드 검증](/manual/misc/ebpf-checksum-offload-verification/)을 참조하세요.
+
+## CPU 및 메모리
+
+디버그 엔드포인트에서 Go 프로파일을 제공할 수 있습니다:
+
+```json
+{
+  "experimental": {
+    "debug": {
+      "listen": "127.0.0.1:6060"
+    }
+  }
+}
+```
+
+```sh
+curl -o cpu.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+curl -o heap.pprof 'http://127.0.0.1:6060/debug/pprof/heap?gc=1'
+curl -o goroutine.txt 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=2'
+go tool pprof -top cpu.pprof
+go tool pprof -top heap.pprof
+```
+
+Go 프로파일에는 BPF 실행이나 커널 맵 메모리가 포함되지 않습니다. 지속적인 증가를 보고할 때는 세션 수, 큐 사용량 및 소유된 맵 진단 정보를 포함하세요.
+
+## 커널 크래시
+
+재부팅 후 다른 크래시가 덮어쓰기 전에 `/sys/fs/pstore`를 복사하세요. 사용 가능한 `console-ramoops-*`, `dmesg-ramoops-*`, `pmsg-ramoops-*` 파일과 함께 커널 로그 및 전체 커널 릴리스를 포함하세요. 갑자기 끊긴 사용자 공간 로그만으로는 커널 오류를 식별할 수 없습니다.
+
+## 종료
+
+서비스의 정상 중지 또는 `SIGTERM`을 사용하세요. `SIGKILL`은 사용자 공간 정리를 건너뛰므로 FD가 소유한 링크는 사라질 수 있지만 라우트, 장치 또는 sysctl은 남을 수 있습니다. 다음 시작 시 모든 외부 리소스가 자동으로 복구된다고 가정하지 마세요.
+
+정리 오류와 정확한 리소스 식별자를 보존하세요. 소유권이 명확히 확인된 상태만 제거하며 관련 없는 필터와 벤더 프로그램은 그대로 두어야 합니다. 실패를 재현할 수 있는 경우 재시작 전에 증거를 캡처하세요.
+
+### 오래된 eBPF 상태
+
+비정상 종료 후 다음 명령으로 인스턴스가 남긴 상태를 검사하고 회수하세요:
+
+```sh
+sing-box tools ebpf reclaim
+```
+
+이 명령은 결과를 JSON으로 보고합니다. 기본적으로 표시되는 cgroup v2 루트 및 하위 트리, 오래된 eBPF 리디렉션 라우트 및 공유 `route_localnet` 상태를 검사합니다. 활성 인스턴스 슬롯은 보존됩니다. 인바운드가 명시적인 `local.cgroup_path`를 사용하는 경우 해당 cgroup 서브트리가 검사되도록 `--cgroup-path`로 동일한 경로를 전달하세요:
+
+```sh
+sing-box tools ebpf reclaim --cgroup-path /sys/fs/cgroup/sing-box
+```
+
+인터페이스에 클래식 TC 필터가 남아 있는 경우 먼저 정확한 후보를 미리 확인하세요:
+
+```sh
+sing-box tools ebpf cleanup-tc --interface wlan0
+```
+
+보고서를 확인한 뒤에만 `--apply`를 추가하여 일치하는 오래된 sing-ebpf 필터를 제거하세요. 이 명령은 알 수 없는 필터, `clsact` qdisc 또는 TCX 링크를 제거하지 않으며 사용 중인 인스턴스 슬롯은 건너뜁니다. sing-box가 해당 인터페이스를 활발히 재구성하는 동안에는 실행하지 마세요.
+
+코어 패키지에 포함된 systemd 유닛(`Wants=network-online.target`)은 서비스 프로세스가 종료된 뒤 `ExecStopPost`에서 `tools ebpf reclaim`을 실행합니다. 정리 오류는 기록되지만 종료를 차단하지 않습니다. 이는 코어 systemd 유닛에 적용되며(데스크톱 데몬 유닛 제외), 삭제를 위해 명시적인 인터페이스 선택과 `--apply`가 필요한 `cleanup-tc`는 실행하지 않습니다. `local.cgroup_path`가 설정되어 있으면 유닛의 `ExecStopPost` 명령이 동일한 경로를 전달하도록 조정하세요.
+
+로그, 프로파일 및 캡처에는 주소, 도메인, 패키지 이름 및 경로가 포함될 수 있습니다. 공유 전에 자격 증명을 제거하되 타임스탬프, 오류, 리소스 ID 및 이벤트 순서는 보존하세요.

@@ -1,0 +1,258 @@
+---
+title: Sağlayıcı
+---
+
+<Callout type="info" title="sing-box 1.14.0 sürümündeki değişiklikler">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### Yapı [#structure]
+
+Abonelik sağlayıcıları listesi.
+
+<Tabs items={["Satır İçi", "Yerel Dosya", "Uzak Dosya"]}>
+<Tab value="Satır İçi">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Yerel Dosya">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Uzak Dosya">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // veya {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // Kullanımdan kaldırıldı
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### Alanlar [#fields]
+
+#### type
+
+**Zorunlu**
+
+Sağlayıcının türü. `inline`, `local` veya `remote`.
+
+#### tag
+
+**Zorunlu**
+
+Sağlayıcının etiketi.
+
+`provider` içindeki `node_name` düğümü `provider/node_name` olarak etiketlenir.
+
+<Callout type="info">
+
+Dinamik sağlayıcılar (`local` ve `remote`), sunucu uç noktalarında (ör. IKEv2 Server ve SSTP Server) satır içi `certificate_provider` yapılandırmalarını reddeder; bunun yerine üst düzeyde paylaşılan bir `certificate_providers` girdisine etiketle başvurun. Parametreli giden bağlantı başvuruları ([Etiket Seçenekleri](/configuration/shared/tag-options/)), statik, satır içi veya önceden kaydedilmiş uç noktalara başvurabilir; ancak dinamik sağlayıcı düğümleri için anlık olarak türetilemez. Durum bilgisi tutan (stateful) uç noktalar (`netbird` ve `tailscale`) için, aynı etiketi ve `state_directory` (varsayılan dizin dahil) değerini koruyarak bir düğümün etkin yapılandırmasını değiştirmek yerinde hot-reload edilemez: güncelleme yeniden başlatma gerektiren bir hata döndürür ve çalışan örneği sing-box yeniden başlatılana kadar etkin tutar.
+
+</Callout>
+
+### Ortak Alanlar [#common-fields]
+
+#### health_check
+
+Sağlık denetimi yapılandırması.
+
+##### health_check.enabled
+
+Sağlık denetiminin etkinleştirilmesi.
+
+##### health_check.url
+
+Sağlık denetimi URL’si.
+
+##### health_check.interval
+
+Sağlık denetimi aralığı. En küçük değer `1m`, varsayılan değer `10m` şeklindedir.
+
+##### health_check.timeout
+
+Sağlık denetimi zaman aşımı. Varsayılan değer `3s` şeklindedir.
+
+### Satır İçi Alanları [#inline-fields]
+
+#### outbounds
+
+Satır içi [Giden](/configuration/outbound/) tanımları listesi.
+
+#### endpoints
+
+Satır içi [Uç Nokta](/configuration/endpoint/) tanımları listesi.
+
+### Yerel veya Uzak Alanlar [#local-or-remote-fields]
+
+#### override_anytls
+
+Sağlayıcıdaki giden bağlantıların AnyTLS alanlarını geçersiz kılar; ayrıntılar için [AnyTLS Alanları Geçersiz Kılma](/configuration/provider/override_anytls/) bölümüne bakın.
+
+#### override_dialer
+
+Sağlayıcıdaki giden bağlantıların ve desteklenen istemci uç noktalarının dial alanlarını geçersiz kılar; ayrıntılar için [Dial Alanları Geçersiz Kılma](/configuration/provider/override_dialer/) bölümüne bakın.
+
+#### override_endpoint
+
+Sağlayıcıdaki desteklenen istemci uç noktalarının uç nokta alanlarını geçersiz kılar; ayrıntılar için [Uç Nokta Alanları Geçersiz Kılma](/configuration/provider/override_endpoint/) bölümüne bakın.
+
+#### override_tls
+
+Sağlayıcıdaki giden bağlantıların TLS alanlarını geçersiz kılar (uç noktalara uygulanmaz); ayrıntılar için [TLS Alanları Geçersiz Kılma](/configuration/provider/override_tls/) bölümüne bakın.
+
+### Yerel Alanlar [#local-fields]
+
+#### path [#local-path]
+
+**Zorunlu**
+
+<Callout type="info">
+
+sing-box 1.10.0 sürümünden itibaren dosya değiştirildiğinde otomatik olarak yeniden yüklenir (aynı `state_directory` dizinini paylaşan durum bilgisi tutan `netbird`/`tailscale` uç noktaları hariç; bunlar yeniden başlatma gerektirir).
+
+</Callout>
+
+Yerel dosya yolu.
+
+### Uzak Alanlar [#remote-fields]
+
+#### url
+
+**Zorunlu**
+
+Sağlayıcının URL’si.
+
+#### path [#remote-path]
+
+İndirilen sağlayıcıyı saklamak için kullanılan yol. Önbellek dosyaları atomik olarak yazılır (başlangıç izinleri `0600`).
+
+Önbellek üst verileri `cache.db` içinde saklanır.
+
+`initial_path` ile çakışır.
+
+#### initial_path
+
+Başlangıç sağlayıcı içeriğinin yolu.
+
+Yalnızca `cache.db` içinde sağlayıcı önbelleklemesi etkinleştirildiğinde ve kullanılabilir önbelleğe alınmış bir sağlayıcı bulunmadığında yüklenir. Kalıcı önbellek yolu olarak kullanılmaz.
+
+`path` ile çakışır.
+
+#### exclude
+
+Düğümleri filtrelemek için hariç tutma düzenli ifadesi.
+
+#### include
+
+Düğümleri filtrelemek için dahil etme düzenli ifadesi.
+
+#### user_agent
+
+Sağlayıcıyı indirmek için kullanılan kullanıcı aracısı.
+
+Bu sağlayıcıdaki boş olmayan bir `http_client` ile birlikte kullanılamaz. Bunun yerine `User-Agent` değerini `http_client.headers` üzerinden yapılandırın.
+Varsayılan HTTP istemcisinde yapılandırılan bir `User-Agent` üstbilgisi de bu alana göre önceliklidir.
+
+#### http_client
+
+<Callout type="info" title="sing-box 1.14.0 sürümünden itibaren" />
+
+Sağlayıcıyı indirmek için kullanılan HTTP İstemcisi.
+
+Ayrıntılar için [HTTP İstemcisi Alanları](/configuration/shared/http-client/) bölümüne bakın.
+
+Boş bırakılırsa varsayılan HTTP istemcisi kullanılır:
+[`route.default_http_client`](/configuration/route/#default_http_client) ile seçilen istemci veya varsayılan etiket belirtilmemişse üst düzey `http_clients` listesinin ilk girdisi.
+
+Bu alan `download_detour` ile birlikte kullanılamaz.
+
+<Callout type="error" title="Örtük varsayılan sing-box 1.14.0 sürümünde kullanımdan kaldırıldı">
+
+Ne bir istemci ne de eski indirme detour’u yapılandırılmışsa indirmeler, varsayılan giden bağlantıyı kullanan örtük HTTP istemcisine geri döner.
+Bu geri dönüş sing-box 1.14.0 sürümünde kullanımdan kaldırıldı ve sing-box 1.16.0 sürümünde kaldırılacak. `http_clients` tanımlayın veya bu alanı açıkça yapılandırın.
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="sing-box 1.14.0 sürümünde kullanımdan kaldırıldı">
+
+`download_detour`, sing-box 1.14.0 sürümünde kullanımdan kaldırıldı ve sing-box 1.16.0 sürümünde kaldırılacak; bunun yerine `http_client` kullanın.
+
+</Callout>
+
+Sağlayıcıdan indirme yapmak için kullanılan giden bağlantının etiketi (veya statik [Etiket Seçenekleri](/configuration/shared/tag-options/) nesnesi).
+
+#### update_interval
+
+Güncelleme aralığı. En küçük değer `1h`, varsayılan değer `24h` şeklindedir.

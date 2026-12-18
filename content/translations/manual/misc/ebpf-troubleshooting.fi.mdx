@@ -1,0 +1,271 @@
+---
+title: eBPF-vianmääritys
+---
+
+Kerää lokit ja diagnostiikka käynnistyksestä vian toistamiseen ja hallittuun
+sammutukseen asti. Pelkkä käynnistysloki selittää harvoin ajoittaista
+pakettihävikkiä tai resurssien kasvua.
+
+## Raportin tarkistuslista [#report-checklist]
+
+Sisällytä seuraavat tiedot:
+
+1. Täysi `sing-box version` -tuloste, commit ja käännöstunnisteet.
+2. eBPF-määritys sekä asiaankuuluvat reititys- ja DNS-säännöt ilman tunnistetietoja.
+3. Laite, käyttöjärjestelmä ja täysi kernel-versio. Sisällytä Androidissa
+   koontiversiotunniste (build fingerprint) ja asiaankuuluvat SELinux-estot;
+   OpenWrt:ssä sisällytä `ubus call system board`.
+4. Debug-lokit, jotka kattavat käynnistyksen, ensimmäisen virheen, toistamisen ja
+   sammutuksen.
+5. Ongelmallinen protokolla, paikallinen/jaettu alue, lähde-UID tai asiakas,
+   toistovaiheet sekä tieto siitä, muuttaako uudelleenkäynnistys tulosta.
+6. Määritettyjä datatasoja vastaava ominaisuusraportti sekä ajonaikainen raportti
+   ennen vikaa ja sen jälkeen.
+
+Käytä mittauksessa samoja oikeuksia ja palveluympäristöä:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+```
+
+Anna yhdistelmämääritykselle molemmat datatasoliput. Lisää tarvittaessa
+`--ipv6=false`. Tarkistus lataa objektit, mutta ei kiinnitä liikenne-hookeja eikä
+tarkista koko saapuvan käytäntöä; onnistunut esitarkistus ei ole liikennetesti.
+
+Kun [sing-box API -palvelu](/configuration/service/api/) on käytössä:
+
+```sh
+sing-box api ebpf --url http://127.0.0.1:9090
+sing-box api ebpf --url http://127.0.0.1:9090 --deep
+```
+
+Käytä `--secret`-valitsinta tai `BOX_API_SECRET`-muuttujaa, jos todennus on
+käytössä. Käytä API-palvelun osoitetta, joka ei välttämättä ole Clash API:n
+osoite. Syvä tarkastus luettelee omistetut ytimen resurssit tarpeen mukaan ja voi
+käyttää tulosta uudelleen enintään viiden sekunnin ajan. Toistuva syvä kysely ei
+ole tarpeen tavallisessa tilanseurannassa.
+
+## Ajonaikainen tila [#runtime-status]
+
+| Tila | Merkitys | Toimenpide |
+| --- | --- | --- |
+| `normal` | Määritetyt polut on kiinnitetty eikä palautumista odoteta. | Vertaile laskureita hallitun liikennevirran ympärillä. |
+| `waiting_for_interface` | Määritetyllä TC-polulla ei ole kelpoista liitäntää. | Tarkista liitäntöjen nimet ja oletusliitäntäkäytäntö. |
+| `recovering` | Palautettavissa oleva muutos epäonnistui ja uudelleenyritys on ajastettu. | Tallenna virhe ja ota uusi raportti `nextRetryAt`-ajan jälkeen. |
+| `needs_attention` | Turvallinen yhteensovitus tai palautus ei voi jatkua. | Tallenna todisteet ja käynnistä saapuva uudelleen. |
+
+`recovery.currentIssue` kuvaa avoimen ongelman. `lastError` voi jäädä näkyviin
+palautumisen jälkeen eikä ole todiste nykyisestä viasta. Käynnissä olevasta
+saapuvasta puuttuva paikallinen cgroup-taustaosa ei ole liitännän odotustila.
+
+Käynnistys tuottaa lyhyen Info-tapahtuman. Debug-tapahtumat, kuten `tc_runtime`
+ja `cgroup_runtime`, sisältävät tosiasiallisen polun. Kiinnitysmuutokset
+kirjaavat aiemmat ja nykyiset resurssit. Puuttuvan oletusliitännän varoitukset
+tulevat tilanmuutoksissa eivätkä jokaisella uudelleenyrityksellä.
+
+`selections` kuvaa pyydetyt ja tosiasialliset taustaosat. Pelkkä onnistunut
+alustava tarkistus ei osoita käyttöä: tarkista `verified`, `selected` ja
+todellinen kiinnitys. Varatien syy selittää valinnan; se ei välttämättä tarkoita,
+että valittu varatie epäonnistuisi.
+
+### Mapit ja laskurit [#maps-and-counters]
+
+- Ei-havaittava map, mukaan lukien socket-tallennus, ei ole viallinen pelkästään
+  siksi, ettei täyttöaste ole saatavilla. Määritetyt käytäntö-mapit voivat olla
+  täysin luvallisesti täynnä.
+- Osittainen tai epäonnistunut tarkastus ei tarkoita nollatäyttöastetta eikä
+  todista palautumista. Näytteenotetuista huipuista voi jäädä puuttumaan lyhyitä
+  piikkejä.
+- Vertaile kumulatiivisia laskureita vain saatavilla olevien näytteiden välillä,
+  joiden `instanceID` ja lähdeidentiteetti eivät ole muuttuneet. Puuttuvat
+  näytteet eivät ole nollia.
+- Ytimen vapautustapahtumien hävikki, käyttäjäavaruuden jonon ylivuoto ja
+  lukijan epäonnistuminen ovat erillisiä tilanteita. Säilytä raportti sen sijaan,
+  että luokittelisit ne kaikki map-korruptioksi.
+- Kun `recovery.cgroupReclaim` on läsnä, se raportoi vapautettujen socketien
+  skannaustyön, vapautetut socketit, ohitetut skannaukset, epäonnistumiset ja
+  nykyisen vapautuspaineen. Puuttuva ryhmä ei ole mitattu nolla. Viimeinen
+  ohitussyy on historiallinen; painetila ilmaisee nopeutettua ylläpitoa eikä
+  välttämättä pakettihävikkiä.
+- Kasvavat UDP-jonon pudotukset ilmaisevat jonopainetta. Jonot on rajoitettu
+  tavuina: 208 KiB istuntoa kohden ja 32 MiB eBPF UDP NAT -palvelua kohden ilman
+  käyttäjän säätömahdollisuutta.
+- `sendBusyDrops` laskee socket-paineessa pudotetut vastaukset;
+  `sendTooLargeDrops` laskee liian suuret vastaukset; `replyRejectedDrops`
+  (ydin-JSON:ssa `reply_rejected_drops`, tekstinä `reply_rejected`) laskee
+  ytimen tai vertaisen reititystarkistusten hylkäämät vastaukset. Nämä eroavat
+  vastaanottopudotuksista ja istunnon alustuksen epäonnistumisista. Tarkista MTU,
+  socket-paine ja paluupolun reititys, jos ne kasvavat jatkuvasti.
+- Kun `inbounds[].selections["tc.udp_delivery"].selected` on `private_sk_lookup`,
+  peili-map `sb_tc_udplook` voi pysyä tyhjänä UDP-liikenteen ollessa aktiivista
+  (vanhempia peilimerkintöjä voi myös jäädä hetkeksi, kunnes käytöstä poistuneet
+  kohdistukset tyhjenevät). Tarkista saman instanssin UDP-vastaanottolaskurit ja
+  `sb_tc_assign`-täyttöaste varmistaaksesi aktiivisen liikenteen.
+
+API sisältää kentän `schemaVersion`; käytä yhteensopivia palvelin- ja
+hallintapaneeliversioita. API-JSON käyttää nimiä kuten `counterSamples` ja
+`recovery.currentIssue`. Erillisessä kirjasto-JSON:ssa on eri
+kenttänimeämiskäytäntö. Yksityiskohtaiset kehittäjäsopimukset löytyvät
+dokumentista
+[sing-ebpf-diagnostiikka](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/diagnostics.md).
+
+## Käynnistyksen epäonnistumiset [#startup-failures]
+
+Tarkista [Kernel-vaatimukset](/manual/misc/ebpf-kernel-requirements/) ja säilytä
+koko virhe verifier-tulosteineen.
+
+| Vika | Tarkista |
+| --- | --- |
+| Objektin lataus estetty | BPF-oikeudet, verifier, lockdown ja SELinux-/LSM-käytäntö |
+| cgroup-kiinnitys estetty tai varattu | Valittu alipuu, nykyisen hookin omistaja ja palvelun oikeudet |
+| TC-kiinnitys epäonnistuu onnistuneen esitarkistuksen jälkeen | Todellinen liitännän kehystys, TC-tila, omistajuus ja netlink-virhe |
+| Nimiavaruuden tai toimituksen määritys epäonnistuu | Nimiavaruusoikeudet, netkit/veth, reitit ja kirjoitettavat sysctl-arvot |
+| LPM-käytäntö hylätty | Täysi kernel-versio ja dokumentoitu LPM-turvallisuusrajoitus |
+
+Älä poista valmistajan käytäntö- tai laskentaohjelmia kiertääksesi varatun
+hookin virhettä. Estetty valinnainen vapautus-, kuuntelijan pikapolku- tai
+prosessinseuranta-hook voi luvallisesti valita tuetun varapolun.
+
+## Liitäntä- ja verkkomuutokset [#interface-and-network-changes]
+
+Paikallinen cgroup seuraa omaa cgroup-alipuutaan. Paikallinen socket-kohdistus
+seuraa oletusliitäntää. Jaettu seuraa määritettyjä asiakasliitäntöjä ja yrittää
+puuttuvia uudelleen. Oletus-ylävirraksi muuttuva jaettu liitäntä suljetaan pois,
+ellei asetus `shared.allow_default_upstream_interface` ole käytössä.
+
+Tallenna liitäntä- ja reititystila ennen tapahtumaa ja sen jälkeen, kun työkalut
+ovat saatavilla:
+
+```sh
+ip -details link show
+ip route show table all
+ip -6 route show table all
+tc -details qdisc show
+tc -statistics -details filter show dev wlan0 ingress
+tc -statistics -details filter show dev wlan0 egress
+```
+
+Korvaa `wlan0` todellisella liitännällä. clsact-suodatintuloste ei kuvaa
+TCX-kiinnityksiä täysin; säilytä myös API:n kiinnitysraportti. Älä poista
+sisäisiä toimituslinkkejä tai suodattimia sing-boxin ollessa käynnissä.
+
+Vertaile verkkosukupolven ja ifindex-arvon muutoksia ensimmäiseen varoitukseen.
+Viimeinen paikallinen kiinnitys voi pysyä paikallaan, kun korvaavaa
+oletusliitäntää ei ole saatavilla. Palautuminen ei luo uudelleen Androidin
+poistamaa edelleenlähetystä, NAT:ia, DHCP:tä, tukiasemaetuliitteitä tai
+reittejä. Määritä kyseiset käyttöjärjestelmäpalvelut erikseen.
+
+## UDP-virheet ja ohitettu liikenne [#udp-errors-and-bypassed-traffic]
+
+`lookup TC eBPF UDP assignment: no such file or directory` tarkoittaa, ettei
+haulle löytynyt kelvollista kohdistusta. Mahdollisia syitä ovat vanhentuminen,
+julkaisun epäonnistuminen tai verkkosukupolven muutos. UDP-haku ei normaalisti
+kuluta lukemaansa tietuetta. Vertaile julkaisu-, haku- ja sukupolvilaskureita
+hallitun liikennevirran ympärillä ennen kuin luokittelet tämän map-viaksi.
+
+Virheen `bind ...: address already in use` yhteydessä tarkista epäonnistunut
+socket, sen nimiavaruus, määritetty datataso ja muut käynnissä olevat instanssit.
+Socket-kohdistus käyttää eristettyjä TCP-/UDP-kuuntelijoita; älä tyhjennä
+isännän conntrackia tai poista liittymättömiä socketeja.
+
+Ohitetun liikenteen osalta varmista todellinen kiinnitys ja testaa kohdetta, joka
+ei täsmää UID-/lähde-, portti- tai kohdeohitussääntöihin. Huomioi DNS-tila ja
+socketin omistajuus testatessasi delegoitua DNS:ää. Pakettipohjaiset hookit
+päästävät suunnitellusti läpi IPv4-fragmentit ja ei-atomiset IPv6-fragmentit.
+Syötefragmenttien käsittely eroaa muodostettujen UDP-vastausten pirstoutumisesta.
+
+Jos tarkistussummia epäillään, vastaanotettu hyötykuorma ja etäkaappaus ovat
+ensisijaisia: lähettävän puolen kaappaus voi edeltää laitteiston
+tarkistussummalaskennan valmistumista. Katso
+[Tarkistussumman/offloadin varmistus](/manual/misc/ebpf-checksum-offload-verification/).
+
+## Suoritin ja muisti [#cpu-and-memory]
+
+Vianmäärityspäätepiste voi tarjota Go-profiileja:
+
+```json
+{
+  "experimental": {
+    "debug": {
+      "listen": "127.0.0.1:6060"
+    }
+  }
+}
+```
+
+```sh
+curl -o cpu.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+curl -o heap.pprof 'http://127.0.0.1:6060/debug/pprof/heap?gc=1'
+curl -o goroutine.txt 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=2'
+go tool pprof -top cpu.pprof
+go tool pprof -top heap.pprof
+```
+
+Go-profiilit eivät sisällä BPF-suoritusta tai ytimen map-muistia. Sisällytä
+istuntomäärät, jonojen käyttö ja omistettujen mapien diagnostiikka raportoidessasi
+jatkuvaa kasvua.
+
+## Ytimen kaatumiset [#kernel-crashes]
+
+Kopioi `/sys/fs/pstore` uudelleenkäynnistyksen jälkeen ennen kuin uusi kaatuminen
+ylikirjoittaa sen. Sisällytä saatavilla olevat `console-ramoops-*`-,
+`dmesg-ramoops-*`- ja `pmsg-ramoops-*`-tiedostot sekä ytimen lokit ja täysi
+kernel-versio. Äkillisesti päättyvät käyttäjäavaruuden lokit eivät yksinään pysty
+osoittamaan ytimen vikaa.
+
+## Sammutus [#shutdown]
+
+Suosi palvelun normaalia pysäytystä tai signaalia `SIGTERM`. `SIGKILL` ohittaa
+käyttäjäavaruuden siivouksen; FD-omisteiset linkit voivat kadota, kun taas reitit,
+laitteet tai sysctl-arvot voivat jäädä jäljelle. Älä oleta seuraavan
+käynnistyksen pystyvän palauttamaan jokaista ulkoista resurssia automaattisesti.
+
+Säilytä siivousvirheet ja tarkat resurssitunnisteet. Poista vain varmuudella
+omistetuiksi tunnistetut tilat; liittymättömien suodattimien ja valmistajan
+ohjelmien on jäätävä paikoilleen. Tallenna todisteet ennen uudelleenkäynnistystä,
+kun vika on toistettavissa.
+
+### Jäljelle jäänyt eBPF-tila [#stale-ebpf-state]
+
+Epäsiistin päättymisen jälkeen tarkista ja palauta instanssin jättämä tila
+komennolla:
+
+```sh
+sing-box tools ebpf reclaim
+```
+
+Komento raportoi tuloksensa JSON-muodossa. Oletuksena se tarkistaa näkyvän
+cgroup v2 -juuren ja sen alatasot, jäljelle jääneet eBPF-uudelleenohjausreitit
+sekä jaetun `route_localnet`-tilan. Aktiiviset instanssipaikat säilytetään. Jos
+saapuva käyttää eksplisiittistä `local.cgroup_path`-polkua, välitä sama polku
+valitsimella `--cgroup-path`, jotta vastaava cgroup-alipuu tarkistetaan:
+
+```sh
+sing-box tools ebpf reclaim --cgroup-path /sys/fs/cgroup/sing-box
+```
+
+Jos liitäntään on jäänyt klassinen TC-suodatin, esikatsele ensin tarkat
+ehdokkaat:
+
+```sh
+sing-box tools ebpf cleanup-tc --interface wlan0
+```
+
+Lisää `--apply` vasta raportin tarkistamisen jälkeen poistaaksesi täsmäävät
+jäljelle jääneet sing-ebpf-suodattimet. Komento ei poista tuntemattomia
+suodattimia, `clsact`-qdisciä tai TCX-linkkejä. Se ohittaa varatut
+instanssipaikat. Älä aja sitä liitäntää vastaan samalla, kun sing-box määrittää
+kyseistä liitäntää aktiivisesti uudelleen.
+
+Paketin ydin-systemd-yksiköt (`Wants=network-online.target`) ajavat komennon
+`tools ebpf reclaim` kohdasta `ExecStopPost` palveluprosessin päättymisen
+jälkeen; siivousvirheet kirjataan lokiin, mutta ne eivät estä sammutusta. Tämä
+koskee ydin-systemd-yksiköitä (ei työpöydän taustapalveluyksiköitä) eikä aja
+komentoa `cleanup-tc`, joka vaatii eksplisiittisesti valitun liitännän ja
+eksplisiittisen `--apply`-lipun poistaakseen mitään. Jos `local.cgroup_path` on
+asetettu, muokkaa yksikön `ExecStopPost`-komentoa välittämään sama polku.
+
+Lokit, profiilit ja kaappaukset voivat sisältää osoitteita, verkkotunnuksia,
+pakettien nimiä ja polkuja. Poista tunnistetiedot ennen jakamista ja säilytä
+aikaleimat, virheet, resurssitunnisteet ja tapahtumajärjestys.

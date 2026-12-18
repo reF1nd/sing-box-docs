@@ -1,0 +1,305 @@
+---
+title: Observerbarhet
+---
+
+Tjänsten för observerbarhet exponerar körtidsmätvärden och data om senaste anslutningar
+utan att upprätthålla en lokal historikdatabas. Den är inaktiverad om inte
+`experimental.observability.enabled` är satt till `true`.
+
+Långsiktiga tidsserier är avsedda att lagras av Prometheus. sing-box behåller
+endast en begränsad anslutningsring i minnet och skapar, lägger till i eller
+rensar inte någon lokal databasfil.
+
+### Struktur [#structure]
+
+```json
+{
+  "enabled": true,
+  "recent_connections": 1000,
+  "recent_ttl": "30m",
+  "top_k_size": 100,
+  "expose_sensitive": false
+}
+```
+
+### Fält [#fields]
+
+#### enabled
+
+Aktivera tjänsten för observerbarhet.
+
+Tjänsten finns tillgänglig i vanliga byggen. Den kräver ingen build-tagg.
+
+#### recent_connections
+
+Maximalt antal stängda anslutningar som behålls i minnet för slutpunkterna för
+senaste anslutningar och Top-K. Standardvärdet är `1000`; värden över `100000`
+avvisas. Ett större värde ökar minnesanvändningen, svarstiden för observerbarhet
+och skanningskostnaden för befintliga ögonblicksbilder av total trafik. Håll värdet
+på några få tusen om inte mätningar motiverar en större ring.
+
+Ringen delas med den befintliga trafikspåraren, så den är även tillgänglig
+för den inbyggda sing-box API-anslutningsströmmen och OOM-rapporter.
+
+#### recent_ttl
+
+Maximal ålder som accepteras av frågor för senaste anslutningar och Top-K. Standardvärdet är `30m`.
+När observerbarhet är aktiverat tar skräpsamlingen endast bort stängda
+anslutningar äldre än denna varaktighet från den delade historiken. Kapacitetsgränsen
+`recent_connections` kan fortfarande kasta ut nyare anslutningar tidigare.
+Detta är ett frågefönster i minnet, inte en lagringsperiod på disk. Alla värden går
+förlorade när sing-box startas om.
+
+#### top_k_size
+
+Maximalt antal värden som returneras av en Top-K-fråga. Standardvärdet är `100` och
+maximum är `1000`.
+
+Top-K-resultat beräknas utifrån den sparade ringen med senaste anslutningar. De är
+inte en ersättning för en fullständig historisk händelselagring.
+
+#### expose_sensitive
+
+Exponera domäner, käll- och mål-IP-adresser, processnamn, användare,
+matchade regler och källmetadata i JSON-, Top-K- och händelsesvar.
+Standardvärdet är `false`.
+
+Prometheus-mätvärden innehåller aldrig dessa värden som etiketter. Håll det här alternativet
+inaktiverat när API:et kan nås av andra användare eller nätverk.
+
+## Aktivera en API-lyssnare [#enabling-an-api-listener]
+
+Samma dedikerade API monteras på både Clash Controller och den inbyggda
+sing-box API-tjänsten. Använd en av dem; konfigurera inte en andra
+lyssnare för observerbarhet.
+
+### Clash Controller [#clash-controller]
+
+```json
+{
+  "experimental": {
+    "clash_api": {
+      "external_controller": "127.0.0.1:9090",
+      "secret": "replace-with-a-long-secret"
+    },
+    "observability": {
+      "enabled": true,
+      "recent_connections": 2000,
+      "recent_ttl": "1h",
+      "top_k_size": 100,
+      "expose_sensitive": false
+    }
+  }
+}
+```
+
+API:et finns tillgängligt under:
+
+```text
+http://127.0.0.1:9090/observability/v1/
+```
+
+### Inbyggd API-tjänst [#native-api-service]
+
+```json
+{
+  "services": [
+    {
+      "type": "api",
+      "listen": "127.0.0.1",
+      "listen_port": 9091,
+      "secret": "replace-with-a-long-secret"
+    }
+  ],
+  "experimental": {
+    "observability": {
+      "enabled": true
+    }
+  }
+}
+```
+
+Samma sökvägar finns tillgängliga på `http://127.0.0.1:9091/observability/v1/`.
+Den inbyggda API-tjänstens TLS-inställningar skyddar även slutpunkterna för observerbarhet när
+TLS är aktiverat för tjänsten.
+
+Båda lyssnarna använder `Authorization: Bearer <secret>` när en hemlighet är satt.
+Konfigurera alltid en hemlighet innan du binder någon av lyssnarna till en
+icke-loopback-adress.
+
+## Slutpunkter [#endpoints]
+
+Alla sökvägar nedan är relativa till `/observability/v1` och använder `GET`.
+
+| Sökväg | Innehåll | Beskrivning |
+|------|---------|-------------|
+| `/` | JSON | API-version och slutpunktslista |
+| `/capabilities` | JSON | Begränsningar, dimensioner och API-beteende som stöds |
+| `/metrics` | Prometheus-text | Körtidsmätare (gauges) och räknare (counters) |
+| `/status` | JSON | Version, drifttid, minne, aktiva anslutningar och begränsningar |
+| `/connections/active` | JSON | Aktuella anslutningar, nyast först |
+| `/connections/recent` | JSON | Sparade stängda anslutningar |
+| `/top` | JSON | Toppvärden från sparade anslutningar |
+| `/events` | Server-Sent Events | Öppnings- och stängningshändelser med keepalive-kommentarer |
+
+Fel innehåller ett stabilt `error`-objekt med `code`, `message` och, när det är
+tillämpligt, `parameter` och `maximum`. Okända frågeparametrar avvisas.
+
+### Anslutningspaginering [#connection-pagination]
+
+Båda anslutningsslutpunkterna returnerar `data`, `total`, `hasMore` och, när ytterligare en
+sida finns, `nextCursor`. Aktiva anslutningar accepterar högst 500 rader per
+begäran:
+
+```text
+/connections/active?limit=100
+/connections/active?limit=100&cursor=<nextCursor>
+```
+
+### Senaste anslutningar [#recent-connections]
+
+```text
+/connections/recent?window=30m&limit=100
+/connections/recent?window=30m&limit=100&cursor=<nextCursor>
+```
+
+`window` kan inte överstiga `recent_ttl`. Resultatet sorteras nyast först. `total` är
+begränsat till ringen i minnet, inte alla anslutningar sedan processen startade.
+Markörpaginering undviker duplicerade eller överhoppade rader när nya anslutningar
+inkommer. Offset-paginering stöds inte.
+
+### Top-K [#top-k]
+
+```text
+/top?dimension=outbound&window=30m&limit=10
+```
+
+Dimensioner som stöds är `network`, `inbound`, `outbound`, `rule`, `domain`,
+`destination_ip`, `source`, `process` och `user`. Dimensionerna `rule`, `domain`,
+`destination_ip`, `source`, `process` och `user` kräver
+`expose_sensitive: true`. Varje post innehåller uppladdnings-, nedladdnings- och
+anslutningsantal.
+
+### Händelseström [#event-stream]
+
+```bash
+curl -N \
+  -H 'Authorization: Bearer replace-with-a-long-secret' \
+  'http://127.0.0.1:9090/observability/v1/events?heartbeat=15s'
+```
+
+Händelser innehåller ett `id` som ökar inom den aktuella strömmen, använder
+`event: open` eller `event: close` och bär en JSON-`data`-rad. ID:t uttrycker
+leveransordning inom den strömmen, men strömmen går inte att spela upp igen och
+`Last-Event-ID` stöds inte. Denna ström
+sparas medvetet inte av sing-box. En insamlare kan skriva den till Loki,
+ClickHouse eller en annan händelselagring när exakt långsiktig anslutningshistorik
+krävs.
+
+## Prometheus [#prometheus]
+
+Prometheus bör skrapa (scrape) sing-box; sing-box skickar inte mätvärden till
+Pushgateway eller remote-write-slutpunkter.
+
+```yaml
+scrape_configs:
+  - job_name: sing-box
+    scrape_interval: 15s
+    metrics_path: /observability/v1/metrics
+    authorization:
+      type: Bearer
+      credentials: replace-with-a-long-secret
+    static_configs:
+      - targets: [127.0.0.1:9090]
+```
+
+Exportören exponerar begränsade mätvärden inklusive:
+
+- `singbox_build_info`, `singbox_uptime_seconds`, `singbox_memory_bytes` och
+  `singbox_goroutines`;
+- `singbox_connections_active` och `singbox_connections_total`;
+- `singbox_traffic_upload_bytes_total` och
+  `singbox_traffic_download_bytes_total`;
+- `singbox_outbound_*`-räknare och -mätare endast märkta med utgående kedja;
+- `singbox_inbound_connections_*` och `singbox_network_connections_*`;
+- senaste mätare för fördröjning och tidsstämpel för utgående URL-test;
+- `singbox_recent_connections` och `singbox_recent_connections_capacity`;
+- `singbox_observability_http_*`-räknare för API-förfrågningar, svarsstorlek och varaktighet,
+  samt aktuella SSE-prenumeranter och skickade händelser.
+
+Använd `rate()` eller `increase()` för räknare:
+
+```promql
+rate(singbox_traffic_download_bytes_total[5m]) * 8
+topk(10, rate(singbox_outbound_download_bytes_total[5m]))
+```
+
+Prometheus ansvarar för den långsiktiga lagringen och hanterar räknaråterställningar efter en
+omstart av sing-box. Om Prometheus inte är tillgänglig missas mätpunkter; detta är
+avsiktligt och hindrar övervakningsfel från att blockera proxytrafik.
+
+## Grafana-instrumentpanel [#grafana-dashboard]
+
+En komplett instrumentpanel finns tillgänglig som en direkt importerbar JSON-fil:
+
+[Ladda ned instrumentpanelen sing-box Observability](/assets/observability/sing-box-grafana-dashboard.json)
+
+Den kräver Grafana `11.6` eller senare och Infinity-datakällstillägget `4.0`
+eller senare. Instrumentpanelen använder medvetet två datakällor:
+
+- Prometheus tillhandahåller beständiga tidsserier, hastigheter (rates), ökningar (increases) och skrapningshälsa;
+- Infinity anropar det dedikerade API:et för aktuell status, aktiva anslutningar,
+  begränsade senaste anslutningar och Top-K-resultat.
+
+### Installera och konfigurera Infinity [#install-and-configure-infinity]
+
+Installera tillägget på Grafana-servern och starta sedan om Grafana:
+
+```bash
+grafana cli plugins install yesoreyeram-infinity-datasource
+```
+
+Konfigurera i **Connections > Data sources > Add new data source > Infinity**:
+
+| Inställning | Värde |
+|---------|-------|
+| Base URL | `http://127.0.0.1:9090/observability/v1` |
+| Authentication | Bearer Token |
+| Bearer token | värdet för `clash_api.secret` eller det inbyggda API:ets `secret` |
+| Allowed hosts | schemat och värddatorn som används av Base URL, om detta fält visas |
+
+Lagra token i datakällans säkra autentiseringsfält; lägg inte till den
+i instrumentpanelens JSON-fil. Infinity-förfrågningar utgår från Grafana-servern, inte
+webbläsaren. Därför fungerar `127.0.0.1` endast när Grafana och sing-box delar
+samma nätverksnamnrymd. För Docker, en annan värd eller en annan Android-namnrymd,
+använd en adress som Grafana-processen kan nå och begränsa den med en brandvägg.
+
+Klicka på **Save & test** innan du importerar instrumentpanelen.
+
+### Importera [#import]
+
+1. Öppna **Dashboards > New > Import** i Grafana.
+2. Ladda upp `sing-box-grafana-dashboard.json`.
+3. Välj den Prometheus-datakälla som skrapar sing-box.
+4. Välj Infinity-datakällan som konfigurerades ovan och klicka sedan på **Import**.
+
+Instrumentpanelen använder som standard ett sex timmars intervall och 30 sekunders uppdatering. Den innehåller
+körtidsöversikt, global trafik, anslutningsaktivitet, rankning av utgående kedjor,
+uppdelningar per inkommande och nätverk, URLTest-fördröjning, Prometheus-skrapningsdiagnostik,
+körtidsstatus, aktiva anslutningar, senaste stängda anslutningar och Top-K-tabeller.
+
+Instrumentpanelens variabler styr den valda Prometheus-instansen, hastighetsintervall,
+API-frågefönster, radgränser och Top-K-dimension. `API Window` får inte överstiga
+`recent_ttl`; `Top Limit` får inte överstiga `top_k_size`. Dimensionerna `rule`, `domain`,
+`destination_ip`, `source`, `process` och `user` innehåller endast värden
+när `expose_sensitive` är aktiverat.
+
+Prometheus-paneler följer instrumentpanelens tidsintervall och förblir tillgängliga under den
+lagringsperiod som konfigurerats i Prometheus. Infinity-tabeller är direkta ögonblicksbilder av
+sing-box:s begränsade ring i minnet; att ändra Grafanas tidsintervall förlänger inte
+deras historik, och data rensas när sing-box startas om.
+
+När `expose_sensitive` är aktiverat kan direkttabellerna innehålla IP-adresser,
+domäner, processnamn, användare och matchade regler. Begränsa åtkomsten till Grafana och API:et till
+betrodda användare, håll autentisering aktiverad och föredra TLS när trafiken korsar en
+enhet eller ett opålitligt nätverk.

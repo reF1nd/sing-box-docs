@@ -1,0 +1,25 @@
+---
+title: Sobrescritura de campos de Endpoint
+---
+
+### Estructura [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Campos [#fields]
+
+#### on_demand
+
+Sobrescribe el campo `on_demand` en los endpoints cliente compatibles del proveedor: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` y `sstp-client`.
+
+| Configuración | Valor efectivo |
+| --- | --- |
+| Omitido o `{}` | Conserva el valor de `on_demand` de la suscripción |
+| `true` | Fuerza `on_demand` a `true` |
+| `false` | Fuerza `on_demand` a `false` |
+
+Los endpoints de servidor no se ven afectados.

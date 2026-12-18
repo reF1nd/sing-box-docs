@@ -1,0 +1,81 @@
+---
+title: TLS laukų perrašymas
+---
+
+Perrašo palaikomų tiekėjo išeinančių ryšių TLS laukus (netaikoma galiniams taškams).
+
+### Struktūra [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Laukai [#fields]
+
+Išsamų kiekvieno lauko aprašymą žr. [TLS laukai](/configuration/shared/tls/#outbound).
+
+#### enabled
+
+Valdo, ar tiekėjo išeinantiems ryšiams įjungtas TLS.
+
+* Praleista: perrašymai taikomi tik tiems išeinantiems ryšiams, kurie jau turi TLS konfigūraciją.
+* `true`: įjungia TLS ir sukuria TLS konfigūraciją tiems išeinantiems ryšiams, kurie jos neturi.
+* `false`: išjungia TLS ir išvalo išeinančio ryšio TLS parinktis.
+
+#### fragment
+
+Perrašo TLS fragmentavimo režimą.
+
+| Konfigūracija | Faktinis elgesys |
+| --- | --- |
+| Praleista | Išsaugoma pradinė prenumeratos `fragment` reikšmė |
+| `""` | Aiškiai išjungia fragmentavimą |
+| `"segment"` | TCP segmentavimas |
+| `"disorder"` | TCP segmentavimas su ne eilės tvarka siunčiamais segmentais |
+| `"record"` | TLS įrašų fragmentavimas |
+| `true` (pasenęs) | Nenaudotinas suderinamumo pseudonimas reikšmei `"segment"` |
+| `false` (pasenęs) | Suderinamumo pseudonimas reikšmei `""` (aiškiai išjungia fragmentavimą) |
+| `record_fragment: true` (pasenęs) | Nenaudotinas suderinamumo pseudonimas reikšmei `"record"` |
+
+`fragment_fallback_delay` taikomas tik reikšmei `"segment"`. Netuščios `fragment` reikšmės negalima derinti su `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+Nustačius `certificate_pin_sha256`, išvalomas bet koks esamas išeinančio ryšio `certificate_public_key_sha256`, nebent `certificate_public_key_sha256` taip pat aiškiai nurodytas, ir atvirkščiai. Galutinėje sujungtoje TLS konfigūracijoje `certificate_pin_sha256` ir toliau nesuderinamas su `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` ir įjungtu `reality`; kartu nurodžius konfliktuojančias netuščias parinktis, patikra nepavyks.

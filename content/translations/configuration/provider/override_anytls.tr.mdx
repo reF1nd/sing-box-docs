@@ -1,0 +1,18 @@
+---
+title: AnyTLS Alanları Geçersiz Kılma
+---
+
+### Yapı [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Alanlar [#fields]
+
+`client_metadata` `disable_reuse` için [AnyTLS giden bağlantısı](/configuration/outbound/anytls/) bölümüne bakın.
+
+Belirtilmeyen alanlar aboneliğin değerlerini korur. Açıkça boş bırakılan `client_metadata`, üst verileri temizler (varsayılan `sing-box` istemci üst verilerini geçersiz kılarak) ve `disable_reuse: false`, oturum yeniden kullanımını açıkça yeniden etkinleştirir.

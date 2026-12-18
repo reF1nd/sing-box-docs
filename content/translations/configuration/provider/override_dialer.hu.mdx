@@ -1,0 +1,50 @@
+---
+title: Dial-mezők felülírása
+---
+
+### Struktúra [#structure]
+
+<Callout type="info">
+
+Az alábbi kódrészlet referenciaként felsorolja az összes támogatott felülírási mezőt, nem pedig egyetlen kombinált konfigurációt mutat be. Például a `detour` beállítása miatt a többi socket dial-mező figyelmen kívül marad (a quic-go `udp_gso` mezőjének kivételével), a `network_strategy` pedig ütközik a `bind_interface`, az `inet4_bind_address` és az `inet6_bind_address` mezőkkel. A `tailscale` és `netbird` végpontok esetében az `override_dialer` a legfelső szintű vezérlősíki tárcsázóra (dialer) vonatkozik, nem pedig a beágyazott tárcsázókra (`derp_dialer`/`relay_dialer` és `wireguard_dialer`, ahol a `wireguard_dialer.udp_gso` függetlenül van konfigurálva, és a beágyazott `detour` hivatkozások külön címke-átíráson és függőség-ellenőrzésen esnek át).
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // vagy {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // Elavult
+
+  "domain_strategy": ""
+}
+```
+
+### Mezők [#fields]
+
+A szolgáltatóban lévő kimenőkre és a támogatott kliensvégpontokra (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` és `sstp-client`) vonatkozik.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` – lásd: [Dial-mezők](/configuration/shared/dial/).
+
+Az `inet4_bind_address` és az `inet6_bind_address` egyaránt elfogad egyetlen IP-címet és CIDR-előtagot is.
+
+Ha egy csomópont már megad egy olyan `detour` mezőt, amely ugyanazon szolgáltató egy másik csomópontjára hivatkozik (egyszerű címkeként), ez a szolgáltatón belüli hivatkozás a `provider/` előtaggal átírásra kerül, és megmarad, ahelyett hogy az `override_dialer.detour` felülírná. A statikus vagy előre regisztrált végpontokra mutató paraméterezett `detour` hivatkozások ([Címkeopciók](/configuration/shared/tag-options/)) előtag-átírás nélkül megmaradnak. A `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` és `sstp-client` végpontok esetében a végponton explicit módon megadott külső `detour` szintén megmarad.

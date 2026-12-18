@@ -1,0 +1,21 @@
+---
+title: Vérification de la somme de contrôle/du déchargement eBPF
+---
+
+Une capture côté émission peut montrer une somme de contrôle incomplète avant que
+la carte réseau (NIC) termine le déchargement matériel. Vérifiez la charge utile
+reçue et une capture distante avant d’attribuer ce comportement à eBPF.
+
+Pour un rapport reproductible, notez l’interface, la MTU, le noyau, le pilote et
+le micrologiciel de la carte réseau, le plan de données de l’entrant et précisez
+si le problème touche le trafic local ou partagé. Comparez un flux contourné à un
+flux intercepté et enregistrez les diagnostics avant et après le test.
+
+La procédure de test sur carte réseau physique et les options de l’outil sont
+maintenues dans [sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md).
+Il s’agit d’un test développeur qui modifie les paramètres de déchargement de la
+carte réseau. Les liens virtuels seuls ne permettent pas de valider le comportement
+du micrologiciel physique.
+
+Pour la collecte générale de rapports, consultez
+[Dépannage eBPF](/manual/misc/ebpf-troubleshooting/).

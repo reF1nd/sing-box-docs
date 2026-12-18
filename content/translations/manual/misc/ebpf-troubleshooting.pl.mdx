@@ -1,0 +1,280 @@
+---
+title: Rozwiązywanie problemów z eBPF
+---
+
+Zbieraj logi i dane diagnostyczne od uruchomienia przez reprodukcję aż po
+poprawne zamknięcie. Sam log uruchamiania rzadko wyjaśnia sporadyczną utratę
+pakietów lub wzrost zużycia zasobów.
+
+## Lista kontrolna raportu [#report-checklist]
+
+Uwzględnij:
+
+1. Pełny wynik `sing-box version`, commit oraz tagi kompilacji.
+2. Konfigurację eBPF oraz powiązane reguły routingu/DNS, z usuniętymi poświadczeniami.
+3. Urządzenie, system operacyjny i pełną wersję jądra. W systemie Android
+   dołącz build fingerprint oraz powiązane odmowy SELinux; w OpenWrt dołącz
+   wynik `ubus call system board`.
+4. Logi debugowania obejmujące uruchomienie, pierwszy błąd, reprodukcję i zamknięcie.
+5. Dotknięty protokół, zakres lokalny/współdzielony, źródłowy UID lub klienta,
+   kroki reprodukcji oraz informację, czy restart zmienia rezultat.
+6. Raport możliwości zgodny ze skonfigurowanymi płaszczyznami danych oraz
+   raport działania przed wystąpieniem awarii i po niej.
+
+Użyj dla sondy takich samych uprawnień i środowiska usługi:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+```
+
+W konfiguracji łączonej przekaż obie flagi płaszczyzny danych. W razie potrzeby
+dodaj `--ipv6=false`. Sonda ładuje obiekty, ale nie dołącza punktów zaczepienia
+ruchu ani nie sprawdza pełnej polityki konfiguracji przychodzącej; pomyślna
+weryfikacja wstępna nie zastępuje testu ruchu.
+
+Przy włączonej [usłudze API sing-box](/configuration/service/api/):
+
+```sh
+sing-box api ebpf --url http://127.0.0.1:9090
+sing-box api ebpf --url http://127.0.0.1:9090 --deep
+```
+
+Jeśli włączono uwierzytelnianie, użyj flagi `--secret` lub zmiennej
+`BOX_API_SECRET`. Podaj adres usługi API, który nie musi pokrywać się z adresem
+Clash API. Głęboka inspekcja wylicza na żądanie należące do instancji zasoby
+jądra i może ponownie wykorzystać wynik przez maksymalnie pięć sekund.
+Powtarzanie głębokiego odpytywania nie jest potrzebne do zwykłego monitorowania
+stanu.
+
+## Stan działania [#runtime-status]
+
+| Stan | Znaczenie | Działanie |
+| --- | --- | --- |
+| `normal` | Skonfigurowane ścieżki są dołączone i nie oczekuje żadne przywracanie. | Porównaj liczniki wokół kontrolowanego przepływu. |
+| `waiting_for_interface` | Skonfigurowana ścieżka TC nie ma odpowiedniego interfejsu. | Sprawdź nazwy interfejsów i politykę interfejsu domyślnego. |
+| `recovering` | Naprawialna zmiana nie powiodła się i zaplanowano ponowną próbę. | Zapisz błąd oraz kolejny raport po czasie `nextRetryAt`. |
+| `needs_attention` | Bezpieczne uzgodnienie stanu lub wycofanie nie może być kontynuowane. | Zapisz dowody i zrestartuj konfigurację przychodzącą. |
+
+Pole `recovery.currentIssue` opisuje trwający problem. Pole `lastError` może
+pozostać po odzyskaniu działania i nie dowodzi bieżącej awarii. Brak lokalnego
+backendu cgroup w działającej konfiguracji przychodzącej nie jest stanem
+oczekiwania na interfejs.
+
+Uruchomienie emituje krótki wpis Info. Zdarzenia debugowania, takie jak
+`tc_runtime` oraz `cgroup_runtime`, zawierają rzeczywistą ścieżkę. Zmiany
+dołączeń rejestrują poprzednie i bieżące zasoby. Ostrzeżenia o braku
+domyślnego interfejsu pojawiają się przy zmianach stanu, a nie przy każdej
+ponownej próbie.
+
+Pole `selections` opisuje żądane i rzeczywiste backendy. Sama pomyślna sonda
+wstępna nie oznacza użycia: sprawdź pola `verified`, `selected` oraz
+rzeczywiste dołączenie. Powód użycia ścieżki awaryjnej wyjaśnia wybór; nie
+musi oznaczać, że wybrana ścieżka awaryjna zawodzi.
+
+### Mapy i liczniki [#maps-and-counters]
+
+- Nieobserwowalna mapa, w tym magazyn gniazd (socket storage), nie jest
+  nieprawidłowa wyłącznie dlatego, że jej zajętość jest niedostępna.
+  Skonfigurowane mapy polityki mogą być zgodnie z przeznaczeniem pełne.
+- Częściowa lub nieudana inspekcja nie oznacza zerowej zajętości i nie może
+  potwierdzić przywrócenia sprawności. Próbkowane szczyty mogą pomijać krótkie
+  skoki.
+- Porównuj liczniki skumulowane wyłącznie między dostępnymi próbkami o
+  niezmienionym `instanceID` oraz tożsamości źródła. Brakujące próbki nie są
+  zerem.
+- Utrata zdarzeń zwalniania z jądra, przepełnienie kolejki w przestrzeni
+  użytkownika oraz błąd odczytu to odrębne stany. Zachowaj raport zamiast
+  łączyć je wszystkie jako uszkodzenie mapy.
+- Pole `recovery.cgroupReclaim`, gdy jest obecne, raportuje pracę skanowania
+  zwolnionych gniazd, odzyskane gniazda, pominięte skany, błędy i bieżącą
+  presję odzyskiwania. Brak tej grupy nie oznacza zmierzonego zera. Ostatni
+  powód pominięcia ma charakter historyczny; tryb presji oznacza przyspieszoną
+  konserwację, a niekoniecznie utratę pakietów.
+- Rosnąca liczba odrzuceń kolejki UDP oznacza presję na kolejkę. Kolejki są
+  ograniczone bajtowo: 208 KiB na sesję oraz 32 MiB na usługę eBPF UDP NAT,
+  bez regulacji przez użytkownika.
+- Pole `sendBusyDrops` zlicza odpowiedzi odrzucone przy presji na gniazda;
+  `sendTooLargeDrops` zlicza zbyt duże odpowiedzi; `replyRejectedDrops`
+  (`reply_rejected_drops` w JSON rdzenia, `reply_rejected` w tekście) zlicza
+  odpowiedzi odrzucone przez sprawdzenia routingu jądra/peerów. Różnią się one
+  od odrzuceń przy odbiorze i błędów tworzenia sesji. Jeśli stale rosną,
+  sprawdź MTU, presję na gniazda oraz routing ścieżki powrotnej.
+- Gdy `inbounds[].selections["tc.udp_delivery"].selected` ma wartość
+  `private_sk_lookup`, mapa lustrzana `sb_tc_udplook` może pozostawać pusta
+  przy aktywnym ruchu UDP (starsze wpisy lustrzane mogą również przez krótki
+  czas pozostawać do czasu wygasania wycofanych przypisań). Aby potwierdzić
+  aktywny ruch, sprawdź liczniki odbioru UDP dla tej samej instancji oraz
+  zajętość `sb_tc_assign`.
+
+API zawiera pole `schemaVersion`; używaj zgodnych wersji serwera i panelu.
+JSON API używa nazw takich jak `counterSamples` oraz `recovery.currentIssue`.
+JSON samodzielnej biblioteki stosuje inną konwencję nazewnictwa pól.
+Szczegółowe kontrakty programistyczne znajdują się w
+[dokumentacji diagnostyki sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/diagnostics.md).
+
+## Błędy uruchamiania [#startup-failures]
+
+Sprawdź [Wymagania jądra dla eBPF](/manual/misc/ebpf-kernel-requirements/) i
+zachowaj pełny błąd wraz z wynikiem weryfikatora.
+
+| Błąd | Co sprawdzić |
+| --- | --- |
+| Odmowa załadowania obiektu | Uprawnienia BPF, weryfikator, lockdown oraz polityka SELinux/LSM |
+| Odmowa dołączenia cgroup lub punkt zajęty | Wybrane poddrzewo, obecny właściciel punktu zaczepienia i uprawnienia usługi |
+| Nieudane dołączenie TC po pomyślnej weryfikacji wstępnej | Rzeczywiste ramkowanie interfejsu, stan TC, własność oraz błąd netlink |
+| Nieudana konfiguracja przestrzeni nazw/dostarczania | Uprawnienia przestrzeni nazw, netkit/veth, trasy oraz zapisywalne parametry sysctl |
+| Odrzucenie polityki LPM | Pełna wersja jądra oraz udokumentowane ograniczenie bezpieczeństwa LPM |
+
+Nie usuwaj programów polityki lub zliczania producenta, aby obejść błąd
+zajętego punktu zaczepienia. Odmowa dostępu do opcjonalnego punktu zaczepienia
+zwalniania, szybkiej ścieżki nasłuchiwacza lub śledzenia procesów może
+prawidłowo skutkować wyborem obsługiwanego mechanizmu awaryjnego.
+
+## Zmiany interfejsów i sieci [#interface-and-network-changes]
+
+Lokalny cgroup śledzi swoje poddrzewo cgroup. Lokalne przypisywanie gniazd
+śledzi domyślny interfejs. Tryb współdzielony śledzi skonfigurowane interfejsy
+klienckie i ponawia próby dla brakujących. Interfejs współdzielony stający się
+domyślnym łączem nadrzędnym jest wykluczany, chyba że włączono
+`shared.allow_default_upstream_interface`.
+
+Gdy narzędzia są dostępne, zapisz stan interfejsów i tras przed zdarzeniem
+oraz po nim:
+
+```sh
+ip -details link show
+ip route show table all
+ip -6 route show table all
+tc -details qdisc show
+tc -statistics -details filter show dev wlan0 ingress
+tc -statistics -details filter show dev wlan0 egress
+```
+
+Zastąp `wlan0` rzeczywistym interfejsem. Wynik filtrów clsact nie opisuje w
+pełni dołączeń TCX; zachowaj również raport dołączeń API. Nie usuwaj
+wewnętrznych łączy dostarczania ani filtrów podczas działania sing-box.
+
+Porównaj zmiany generacji sieci i indeksu ifindex z pierwszym ostrzeżeniem.
+Ostatnie lokalne dołączenie może pozostać, gdy zastępczy interfejs domyślny
+jest niedostępny. Odzyskiwanie nie odtwarza przekazywania pakietów, NAT, DHCP,
+prefiksów hotspotu ani tras usuniętych przez system Android. Te usługi
+systemowe należy skonfigurować osobno.
+
+## Błędy UDP i ruch pomijany [#udp-errors-and-bypassed-traffic]
+
+Komunikat `lookup TC eBPF UDP assignment: no such file or directory` oznacza,
+że podczas wyszukiwania nie znaleziono ważnego przypisania. Możliwe przyczyny
+obejmują wygaśnięcie, błąd publikacji lub zmianę generacji sieci. Wyszukiwanie
+UDP nie jest zwykle odczytem usuwającym wpis. Zanim przypiszesz to do awarii
+mapy, porównaj liczniki publikacji, wyszukiwań i generacji wokół kontrolowanego
+przepływu.
+
+W przypadku błędu `bind ...: address already in use` sprawdź błędne gniazdo,
+jego przestrzeń nazw, skonfigurowaną płaszczyznę danych oraz inne działające
+instancje. Przypisywanie gniazd używa izolowanych nasłuchiwaczy TCP/UDP; nie
+czyść tablicy conntrack hosta ani nie usuwaj niepowiązanych gniazd.
+
+Gdy ruch jest pomijany, zweryfikuj rzeczywiste dołączenie i przetestuj adres
+docelowy, który nie pasuje do reguł pomijania UID/źródła, portów ani celów.
+Podczas testowania delegowanego DNS uwzględnij tryb DNS oraz właściciela
+gniazda. Punkty zaczepienia operujące na pakietach z założenia przepuszczają
+fragmenty IPv4 oraz nieatomowe fragmenty IPv6. Zachowanie wobec fragmentów
+wejściowych różni się od fragmentacji generowanych odpowiedzi UDP.
+
+Jeśli podejrzewasz problemy z sumami kontrolnymi, pierwszeństwo mają odebrane
+dane (payload) i zrzuty po stronie zdalnej: zrzut po stronie nadawczej może
+nastąpić przed zakończeniem sprzętowego obliczania sumy kontrolnej. Zobacz
+[Weryfikacja sumy kontrolnej/odciążenia eBPF](/manual/misc/ebpf-checksum-offload-verification/).
+
+## CPU i pamięć [#cpu-and-memory]
+
+Punkt końcowy debugowania może udostępniać profile Go:
+
+```json
+{
+  "experimental": {
+    "debug": {
+      "listen": "127.0.0.1:6060"
+    }
+  }
+}
+```
+
+```sh
+curl -o cpu.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+curl -o heap.pprof 'http://127.0.0.1:6060/debug/pprof/heap?gc=1'
+curl -o goroutine.txt 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=2'
+go tool pprof -top cpu.pprof
+go tool pprof -top heap.pprof
+```
+
+Profile Go nie obejmują wykonywania BPF ani pamięci map jądra. Zgłaszając
+trwały wzrost zużycia, dołącz liczbę sesji, wykorzystanie kolejek oraz
+diagnostykę należących do instancji map.
+
+## Awarie jądra [#kernel-crashes]
+
+Po ponownym uruchomieniu skopiuj katalog `/sys/fs/pstore`, zanim kolejna
+awaria go nadpisze. Dołącz dostępne pliki `console-ramoops-*`,
+`dmesg-ramoops-*` oraz `pmsg-ramoops-*`, a także logi jądra i pełną wersję
+jądra. Samo nagłe urwanie logów przestrzeni użytkownika nie pozwala wskazać
+awarii jądra.
+
+## Zamykanie [#shutdown]
+
+Preferuj normalne zatrzymanie usługi lub sygnał `SIGTERM`. Sygnał `SIGKILL`
+pomija czyszczenie po stronie przestrzeni użytkownika; dowiązania powiązane z
+deskryptorem pliku (FD) mogą zniknąć, podczas gdy trasy, urządzenia lub
+parametry sysctl mogą pozostać. Nie zakładaj, że kolejne uruchomienie
+automatycznie odzyska każdy zewnętrzny zasób.
+
+Zachowaj błędy czyszczenia i dokładne identyfikatory zasobów. Usuwaj wyłącznie
+jednoznacznie zidentyfikowany własny stan; niepowiązane filtry oraz programy
+producenta muszą pozostać. Gdy awaria jest powtarzalna, zbierz dowody przed
+restartem.
+
+### Nieaktualny stan eBPF [#stale-ebpf-state]
+
+Po nieczystym zakończeniu sprawdź i odzyskaj stan pozostawiony przez instancję
+poleceniem:
+
+```sh
+sing-box tools ebpf reclaim
+```
+
+Polecenie raportuje wyniki w formacie JSON. Domyślnie sprawdza widoczny katalog
+główny cgroup v2 wraz z poddrzewami, nieaktualne trasy przekierowania eBPF oraz
+współdzielony stan `route_localnet`. Aktywne sloty instancji są zachowywane.
+Jeśli konfiguracja przychodząca używa jawnego `local.cgroup_path`, przekaż tę
+samą ścieżkę przez `--cgroup-path`, aby sprawdzone zostało odpowiednie poddrzewo
+cgroup:
+
+```sh
+sing-box tools ebpf reclaim --cgroup-path /sys/fs/cgroup/sing-box
+```
+
+W przypadku klasycznego filtru TC pozostawionego na interfejsie najpierw
+wyświetl podgląd dokładnych kandydatów:
+
+```sh
+sing-box tools ebpf cleanup-tc --interface wlan0
+```
+
+Dodaj `--apply` dopiero po sprawdzeniu raportu, aby usunąć pasujące
+nieaktualne filtry sing-ebpf. Polecenie nie usuwa nieznanych filtrów, kolejek
+`clsact` qdisc ani dowiązań TCX. Pomija zajęte sloty instancji. Nie uruchamiaj
+go dla interfejsu, podczas gdy sing-box aktywnie go rekonfiguruje.
+
+Rdzeniowe spakietowane jednostki systemd (`Wants=network-online.target`)
+uruchamiają `tools ebpf reclaim` z poziomu `ExecStopPost` po zakończeniu
+procesu usługi; błędy czyszczenia są logowane, ale nie blokują zatrzymywania.
+Dotyczy to rdzeniowych jednostek systemd (a nie jednostek demona pulpitowego)
+i nie uruchamia `cleanup-tc`, które wymaga jawnie wybranego interfejsu oraz
+jawnej flagi `--apply`, aby cokolwiek usunąć. Jeśli ustawiono
+`local.cgroup_path`, dostosuj polecenie `ExecStopPost` jednostki tak, aby
+przekazywało tę samą ścieżkę.
+
+Logi, profile i zrzuty pakietów mogą zawierać adresy, domeny, nazwy pakietów
+oraz ścieżki. Przed udostępnieniem usuń poświadczenia, zachowując znaczniki
+czasu, błędy, identyfikatory zasobów oraz kolejność zdarzeń.

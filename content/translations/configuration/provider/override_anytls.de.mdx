@@ -1,0 +1,18 @@
+---
+title: Überschreibung von AnyTLS-Feldern
+---
+
+### Struktur [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Felder [#fields]
+
+`client_metadata` `disable_reuse` siehe [AnyTLS-Ausgehend](/configuration/outbound/anytls/).
+
+Weggelassene Felder behalten die Werte des Abonnements bei. Ein explizit leeres `client_metadata` löscht die Metadaten (und überschreibt die Standard-Client-Metadaten `sing-box`), und `disable_reuse: false` aktiviert die Sitzungswiederverwendung explizit wieder.

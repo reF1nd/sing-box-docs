@@ -1,0 +1,258 @@
+---
+title: ارائه‌دهنده
+---
+
+<Callout type="info" title="تغییرات در sing-box 1.14.0">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### ساختار [#structure]
+
+فهرست ارائه‌دهندگان اشتراک.
+
+<Tabs items={["درون‌خطی", "فایل محلی", "فایل از راه دور"]}>
+<Tab value="درون‌خطی">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="فایل محلی">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="فایل از راه دور">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // یا {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // منسوخ‌شده
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### فیلدها [#fields]
+
+#### type
+
+**الزامی**
+
+نوع ارائه‌دهنده. `inline`، `local` یا `remote`.
+
+#### tag
+
+**الزامی**
+
+برچسب ارائه‌دهنده.
+
+گره `node_name` از `provider` با برچسب `provider/node_name` ثبت می‌شود.
+
+<Callout type="info">
+
+ارائه‌دهندگان پویا (`local` و `remote`) پیکربندی‌های درون‌خطی `certificate_provider` را در نقاط پایانی سرور (مانند سرور IKEv2 و سرور SSTP) نمی‌پذیرند؛ به‌جای آن، از طریق برچسب به یک ورودی مشترک سطح بالای `certificate_providers` ارجاع دهید. ارجاع‌های پارامتری خروجی ([گزینه‌های برچسب](/configuration/shared/tag-options/)) می‌توانند به نقاط پایانی ایستا، درون‌خطی یا از پیش ثبت‌شده اشاره کنند، اما نمی‌توانند به‌صورت موردی برای گره‌های ارائه‌دهنده پویا مشتق شوند. برای نقطه‌های پایانی وضعیت‌دار (`netbird` و `tailscale`)، تغییر پیکربندی مؤثر یک گره با حفظ همان برچسب (tag) و `state_directory` (از جمله دایرکتوری پیش‌فرض) نمی‌تواند به‌صورت درجا و داغ بارگذاری مجدد شود: این به‌روزرسانی خطای نیاز به راه‌اندازی مجدد برمی‌گرداند و نمونه در حال اجرا را تا زمان راه‌اندازی مجدد sing-box فعال نگه می‌دارد.
+
+</Callout>
+
+### فیلدهای مشترک [#common-fields]
+
+#### health_check
+
+پیکربندی بررسی سلامت.
+
+##### health_check.enabled
+
+فعال بودن بررسی سلامت.
+
+##### health_check.url
+
+URL بررسی سلامت.
+
+##### health_check.interval
+
+بازه زمانی بررسی سلامت. حداقل مقدار `1m` و مقدار پیش‌فرض `10m` است.
+
+##### health_check.timeout
+
+مهلت زمانی بررسی سلامت. مقدار پیش‌فرض `3s` است.
+
+### فیلدهای درون‌خطی [#inline-fields]
+
+#### outbounds
+
+فهرست تعاریف درون‌خطی [خروجی](/configuration/outbound/).
+
+#### endpoints
+
+فهرست تعاریف درون‌خطی [نقطه پایانی](/configuration/endpoint/).
+
+### فیلدهای محلی یا از راه دور [#local-or-remote-fields]
+
+#### override_anytls
+
+فیلدهای AnyTLS خروجی‌ها را در ارائه‌دهنده بازنویسی می‌کند؛ برای جزئیات به [بازنویسی فیلدهای AnyTLS](/configuration/provider/override_anytls/) مراجعه کنید.
+
+#### override_dialer
+
+فیلدهای Dial خروجی‌ها و نقاط پایانی کلاینت پشتیبانی‌شده را در ارائه‌دهنده بازنویسی می‌کند؛ برای جزئیات به [بازنویسی فیلدهای Dial](/configuration/provider/override_dialer/) مراجعه کنید.
+
+#### override_endpoint
+
+فیلدهای نقطه پایانی نقاط پایانی کلاینت پشتیبانی‌شده را در ارائه‌دهنده بازنویسی می‌کند؛ برای جزئیات به [بازنویسی فیلدهای نقطه پایانی](/configuration/provider/override_endpoint/) مراجعه کنید.
+
+#### override_tls
+
+فیلدهای TLS خروجی‌ها را در ارائه‌دهنده بازنویسی می‌کند (بر نقاط پایانی اعمال نمی‌شود)؛ برای جزئیات به [بازنویسی فیلدهای TLS](/configuration/provider/override_tls/) مراجعه کنید.
+
+### فیلدهای محلی [#local-fields]
+
+#### path [#local-path]
+
+**الزامی**
+
+<Callout type="info">
+
+از sing-box 1.10.0 به بعد، در صورت تغییر فایل به‌صورت خودکار دوباره بارگذاری می‌شود (به‌جز نقطه‌های پایانی وضعیت‌دار `netbird`/`tailscale` که `state_directory` یکسانی دارند و نیازمند راه‌اندازی مجدد هستند).
+
+</Callout>
+
+مسیر فایل محلی.
+
+### فیلدهای از راه دور [#remote-fields]
+
+#### url
+
+**الزامی**
+
+URL ارائه‌دهنده.
+
+#### path [#remote-path]
+
+مسیر ذخیره‌سازی ارائه‌دهنده دانلودشده. فایل‌های کش به‌صورت اتمی نوشته می‌شوند (مجوزهای اولیه `0600`).
+
+فراداده کش در `cache.db` ذخیره می‌شود.
+
+با `initial_path` تداخل دارد.
+
+#### initial_path
+
+مسیر محتوای اولیه ارائه‌دهنده.
+
+این فایل تنها زمانی بارگذاری می‌شود که ذخیره‌سازی کش ارائه‌دهنده در `cache.db` فعال باشد و هیچ ارائه‌دهنده کش‌شده‌ای در دسترس نباشد. از آن به‌عنوان مسیر کش ماندگار استفاده نمی‌شود.
+
+با `path` تداخل دارد.
+
+#### exclude
+
+عبارت باقاعده حذف برای فیلتر کردن گره‌ها.
+
+#### include
+
+عبارت باقاعده شمول برای فیلتر کردن گره‌ها.
+
+#### user_agent
+
+User-Agent مورد استفاده برای دانلود ارائه‌دهنده.
+
+نمی‌تواند همراه با `http_client` غیرخالی روی این ارائه‌دهنده ترکیب شود. به‌جای آن، `User-Agent` را از طریق `http_client.headers` پیکربندی کنید.
+یک هدر `User-Agent` پیکربندی‌شده روی کلاینت HTTP پیش‌فرض نیز بر این فیلد اولویت دارد.
+
+#### http_client
+
+<Callout type="info" title="از sing-box 1.14.0" />
+
+کلاینت HTTP برای دانلود ارائه‌دهنده.
+
+برای جزئیات به [فیلدهای کلاینت HTTP](/configuration/shared/http-client/) مراجعه کنید.
+
+در صورت خالی بودن، از کلاینت HTTP پیش‌فرض استفاده می‌شود: کلاینت انتخاب‌شده توسط
+[`route.default_http_client`](/configuration/route/#default_http_client)، یا در صورت مشخص نشدن برچسب پیش‌فرض، اولین ورودی سطح بالای `http_clients`.
+
+این فیلد نمی‌تواند همراه با `download_detour` ترکیب شود.
+
+<Callout type="error" title="پیش‌فرض ضمنی منسوخ‌شده در sing-box 1.14.0">
+
+اگر نه کلاینتی و نه detour دانلود قدیمی پیکربندی شده باشد، دانلودها به کلاینت HTTP ضمنی با استفاده از خروجی پیش‌فرض بازمی‌گردند.
+این رفتار جایگزین در sing-box 1.14.0 منسوخ شده است و در sing-box 1.16.0 حذف خواهد شد. `http_clients` را تعریف کنید یا این فیلد را به‌صورت صریح پیکربندی نمایید.
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="منسوخ‌شده در sing-box 1.14.0">
+
+`download_detour` در sing-box 1.14.0 منسوخ شده است و در sing-box 1.16.0 حذف خواهد شد؛ به‌جای آن از `http_client` استفاده کنید.
+
+</Callout>
+
+برچسب (یا شیء ایستای [گزینه‌های برچسب](/configuration/shared/tag-options/)) خروجی مورد استفاده برای دانلود از ارائه‌دهنده.
+
+#### update_interval
+
+بازه زمانی به‌روزرسانی. حداقل مقدار `1h` و مقدار پیش‌فرض `24h` است.

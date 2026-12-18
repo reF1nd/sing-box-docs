@@ -1,0 +1,81 @@
+---
+title: Переопределение полей TLS
+---
+
+Переопределяет поля TLS для поддерживаемых исходящих подключений внутри провайдера (не применяется к конечным точкам).
+
+### Структура [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Поля [#fields]
+
+Подробное описание каждого поля см. в разделе [Поля TLS](/configuration/shared/tls/#outbound).
+
+#### enabled
+
+Определяет, включён ли TLS для исходящих подключений провайдера.
+
+* Не указано: применяет переопределения только к тем исходящим подключениям, у которых уже есть конфигурация TLS.
+* `true`: включает TLS и создаёт конфигурацию TLS для исходящих подключений, у которых её нет.
+* `false`: отключает TLS и очищает параметры TLS исходящего подключения.
+
+#### fragment
+
+Переопределяет режим фрагментации TLS.
+
+| Конфигурация | Итоговое поведение |
+| --- | --- |
+| Не указано | Сохраняет исходное значение `fragment` из подписки |
+| `""` | Явно отключает фрагментацию |
+| `"segment"` | Сегментация TCP |
+| `"disorder"` | Сегментация TCP с нарушением порядка сегментов |
+| `"record"` | Фрагментация записей TLS |
+| `true` (старый формат) | Устаревший псевдоним совместимости для `"segment"` |
+| `false` (старый формат) | Псевдоним совместимости для `""` (явно отключает фрагментацию) |
+| `record_fragment: true` (старый формат) | Устаревший псевдоним совместимости для `"record"` |
+
+`fragment_fallback_delay` применяется только к `"segment"`. Непустое значение `fragment` нельзя сочетать с `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+Установка `certificate_pin_sha256` очищает любое существующее значение `certificate_public_key_sha256` в исходящем подключении, если `certificate_public_key_sha256` также не указано явно, и наоборот. В итоговой объединённой конфигурации TLS параметр `certificate_pin_sha256` остаётся взаимоисключающим с `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` и включённым `reality`; одновременное указание конфликтующих непустых параметров приводит к ошибке валидации.

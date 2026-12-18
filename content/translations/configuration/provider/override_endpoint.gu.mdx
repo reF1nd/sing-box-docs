@@ -1,0 +1,25 @@
+---
+title: એન્ડપોઇન્ટ ફીલ્ડ ઓવરરાઇડ
+---
+
+### માળખું [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### ફીલ્ડ [#fields]
+
+#### on_demand
+
+પ્રદાતામાં સમર્થિત ક્લાયન્ટ એન્ડપોઇન્ટ પરના `on_demand` ફીલ્ડને ઓવરરાઇડ કરે છે: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, અને `sstp-client`.
+
+| ગોઠવણી | અસરકારક મૂલ્ય |
+| --- | --- |
+| છોડી દીધેલ અથવા `{}` | સબસ્ક્રિપ્શનનું `on_demand` મૂલ્ય જાળવી રાખે છે |
+| `true` | `on_demand` ને ફરજિયાત `true` કરે છે |
+| `false` | `on_demand` ને ફરજિયાત `false` કરે છે |
+
+સર્વર એન્ડપોઇન્ટને અસર થતી નથી.

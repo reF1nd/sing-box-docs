@@ -1,0 +1,25 @@
+---
+title: Nadjačavanje polja krajnje točke
+---
+
+### Struktura [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Polja [#fields]
+
+#### on_demand
+
+Nadjačava polje `on_demand` na podržanim klijentskim krajnjim točkama u pružatelju: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` i `sstp-client`.
+
+| Konfiguracija | Efektivna vrijednost |
+| --- | --- |
+| Izostavljeno ili `{}` | Zadržava vrijednost `on_demand` iz pretplate |
+| `true` | Prisilno postavlja `on_demand` na `true` |
+| `false` | Prisilno postavlja `on_demand` na `false` |
+
+Ne utječe na poslužiteljske krajnje točke.

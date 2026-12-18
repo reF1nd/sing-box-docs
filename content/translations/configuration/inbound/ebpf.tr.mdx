@@ -1,0 +1,405 @@
+---
+title: eBPF
+---
+
+<Callout type="info" title="sing-box 1.15.0 sürümünden itibaren">
+
+Deneyseldir. `with_ebpf` derleme etiketiyle Linux ve Android üzerinde kullanılabilir.
+
+</Callout>
+
+eBPF gelen bağlantısı, seçili yerel veya alt akış TCP/UDP trafiğini şeffaf biçimde
+yakalar. [Listen Alanları](/configuration/shared/listen/) kullanmaz.
+
+### Yapı [#structure]
+
+```json
+{
+  "type": "ebpf",
+  "tag": "ebpf-in",
+  "network": ["tcp", "udp"],
+  "udp_timeout": "5m",
+  "udp_fragment": false,
+  "tc_priority": 1,
+  "fakeip_icmp": "off",
+  "local": {
+    "enabled": true,
+    "data_plane": "cgroup",
+    "cgroup_path": "",
+    "netns_filter": false,
+    "dns_mode": "respect_policy",
+    "ipv6": true,
+    "bypass_mark": [],
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_uid": [],
+    "include_uid_range": [],
+    "exclude_uid": [],
+    "exclude_uid_range": [],
+    "include_android_user": [],
+    "include_package": [],
+    "exclude_package": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  },
+  "shared": {
+    "enabled": true,
+    "allow_default_upstream_interface": false,
+    "data_plane": "packet_rewrite",
+    "dns_mode": "respect_policy",
+    "interface": ["br-lan"],
+    "ipv6": true,
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_source_cidr": [],
+    "exclude_source_cidr": [],
+    "include_mac_address": [],
+    "exclude_mac_address": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  }
+}
+```
+
+Yapı her iki kapsamı da göstermektedir. `br-lan` değerini istemciye bakan
+arabirimle değiştirin. Bir kapsamı devre dışı bırakmak için seçeneklerini atlayın
+ve yalnızca `enabled: false` ayarlayın; devre dışı bırakılan yollara ait seçenekler
+reddedilir.
+
+### Veri düzlemleri [#data-planes]
+
+| Kapsam | Değer | Davranış |
+| --- | --- | --- |
+| Yerel | `cgroup` (varsayılan) | Bir cgroup v2 alt ağacındaki soket işlemlerini yakalar. |
+| Yerel | `socket_assign` | IP adreslerini veya bağlantı noktalarını değiştirmeden geçerli varsayılan arabirimdeki paketleri yakalar. |
+| Paylaşılan | `packet_rewrite` (varsayılan) | Ethernet çerçeveli alt akış arabirimlerindeki istemci paketlerini yeniden yazar ve yanıtları geri yükler. |
+| Paylaşılan | `socket_assign` | IP adreslerini veya bağlantı noktalarını değiştirmeden istemci paketlerini yakalar; seçili raw-IP ve tünel bağlantılarını da destekler. |
+
+Her iki kapsam tek başına çalışabilir. Bağımsız IPv6 ve baypas ilkeleriyle tüm
+yerel/paylaşılan birleşimler desteklenir. `cgroup` ve `packet_rewrite` uyumluluğa
+öncelik verir; `socket_assign` ek çekirdek özellikleri gerektirir ve deneysel
+kalmaya devam eder. Gerekli yetenekler eksikse yapılandırılan veri düzlemini
+sessizce değiştirmek yerine başlatma başarısız olur.
+
+Dağıtımdan önce [Çekirdek gereksinimleri](/manual/misc/ebpf-kernel-requirements/) bölümüne bakın.
+
+### Statik pre-match [#static-pre-match]
+
+Başlangıçta gelen (inbound), [yönlendirme kurallarını](/configuration/route/rule/) sırayla okur. Uygun kuralları `sniff`, `resolve` veya olağan bir `route` eyleminin önüne yerleştirin. Örneğin bu yapılandırma TCP 22 numaralı bağlantı noktasının çekirdekten (kernel) geçmesine izin verir ve seçilen UDP 443 numaralı bağlantı noktası trafiğini TC üzerinde sessizce düşürür (drop). TC düşürmesini yerel olarak test etmek için yukarıdaki örnekte `local.data_plane` değerini `socket_assign` olarak değiştirin. Varsayılan `cgroup` ile yönlendirici (router) aynı düşürme işlemini kullanıcı alanında (userspace) gerçekleştirir.
+
+```json
+{
+  "route": {
+    "rules": [
+      { "inbound": "ebpf-in", "network": "tcp", "port": 22, "action": "bypass" },
+      { "inbound": "ebpf-in", "network": "udp", "port": 443, "action": "reject", "method": "drop" },
+      { "inbound": "ebpf-in", "action": "sniff" },
+      { "inbound": "ebpf-in", "protocol": "dns", "action": "hijack-dns" }
+    ]
+  }
+}
+```
+
+- Bir giden (outbound) veya hedef geçersiz kılması olmadan `bypass` kullanın. Bir kural hedef bağlantı noktalarını veya aralıklarını, hedef CIDR'leri (`ip_is_private` dahil) ya da tamamen düz hedef CIDR'lerden oluşan bir kural kümesini eşleştirebilir. Karma kural kümeleri herhangi bir önek (prefix) sağlamaz. Güncellemeler önceki önekleri değiştirir veya geri çeker. Gelen (inbound) seçeneği olan `bypass_rule_set`, karma kümelerden IP girdilerini çıkarmaya devam eder.
+- Paylaşılan trafik kaynak CIDR'leri ve kaynak MAC adreslerini de destekler. MAC eşleştirmesi için `packet_rewrite` veya mevcut bir Ethernet MAC filtresi gerekir. `respect_policy` ile bu kaynak istisnaları DNS için de geçerli olur.
+- TC, hedef bağlantı noktaları ve aralıkları için açık `"method": "drop"` ile `reject` eylemini destekler. Yerel `cgroup` veri düzlemi reddetme işlemini yönlendiriciye (router) bırakır. Ön eşleştirme (pre-match) TCP sıfırlamaları (reset) veya ICMP hataları üretmez.
+- `inbound` ve `network` dışında kural başına tek bir koşul grubu kullanın. Önek ve MAC kuralları etkinleştirilen tüm protokolleri kapsamalıdır. Mantıksal kurallar, ters çevirme (inversion), süreç veya alan adı kontrolleri ve desteklenmeyen diğer koşullar bu gelen için derlemeyi durdurur. Önceki kararların sırasını değiştirecek kurallar kullanıcı alanında (userspace) kalır. Bir bağlantı noktası kuralı kalan map kapasitesini aştığında, tüm bağlantı noktası kuralı kullanıcı alanında kalır. Gideni olmayan bir `bypass` orada atlanır.
+
+Gelen seçimi, zorunlu yakalama (FakeIP dahil) ve 53 numaralı bağlantı noktası ilkesi geçerliliğini korur. `dns_mode` yakalamayı kontrol eder. Sorguları DNS modülüne göndermek için `hijack-dns` kullanın. UDP koklama (sniffing), kuyruktaki ilk datagramı yeniden kullanabilir ve her yanıt için özgün hedefi korur.
+
+Bu fork'ta, yönlendirme kurallarını (route rules) geçici olarak etkinleştirmek veya devre dışı bırakmak ve kural kümelerini (rule sets) güncellemek çalışma zamanında statik ön eşleme politikasını da (static pre-match policy) yeniden derler ve günceller. Yeniden derleme başarısız olursa son onaylanan politika etkin kalır; güncellenen politikayı uygulamak başarısız olursa önceki politikaya geri dönülür.
+
+### Alanlar [#fields]
+
+#### network
+
+Etkinleştirilen protokoller: `tcp`, `udp` veya her ikisi. Varsayılan olarak her ikisi de etkindir.
+
+#### udp_timeout
+
+UDP boşta kalma zaman aşımı. Varsayılan olarak `5m` kullanılır.
+
+Süre dizeleri ve saniye cinsinden eski sayılar kabul edilir. En küçük değer
+`5s` şeklindedir; çekirdek zaman aşımı tam saniyeye yukarı yuvarlanır.
+
+#### udp_fragment
+
+Aşırı büyük UDP yanıtlarının parçalanmasına izin verir. Varsayılan olarak devre dışıdır.
+
+Bu ayar oluşturulan yanıtlar için geçerlidir. TC hook’larında zaten parçalanmış
+paketlerin yakalanmasını etkinleştirmez.
+
+#### tc_priority
+
+`1` ile `65535` arasında TC önceliği. Varsayılan olarak `1` kullanılır.
+
+Herhangi bir öncelikte kullanılabilir olduğunda TCX tercih edilir; aksi hâlde clsact
+kullanılır. Önceliği yalnızca diğer TC programlarıyla eşgüdüm gerektiğinde değiştirin.
+
+#### fakeip_icmp
+
+| Değer | Davranış |
+| --- | --- |
+| `off` | FakeIP ICMP Echo İsteklerini yanıtlamaz. Varsayılan. |
+| `reply` | Yapılandırılan FakeIP öneklerine gönderilen güvenli, parçalanmamış Echo İsteklerini yerel olarak yanıtlar. |
+
+Yapılandırılmış bir FakeIP aralığı ve yerel `socket_assign` veya etkin bir
+paylaşılan yol gerektirir. Yerel `cgroup` ICMP yanıtlayamaz. Yerel cgroup ve
+paylaşılan yol birlikte kullanıldığında yalnızca paylaşılan yol yanıt verir.
+Bir yanıt, eşlenen hedefi değil bu ana bilgisayarı ölçer.
+
+#### local
+
+Yerel yakalama seçenekleri.
+
+#### local.enabled
+
+Bu ana bilgisayarda oluşturulan trafiği yakalar.
+
+Her iki kapsamda da açık bir `enabled` yoksa yerel etkinleştirilir ve paylaşılan
+devre dışı bırakılır. Herhangi biri açıkça belirtildiğinde yalnızca açıkça
+etkinleştirilen kapsamlar çalışır. En az bir kapsam etkinleştirilmelidir.
+
+sing-box örneği başına yalnızca bir gelen bağlantı yerel yakalamayı etkinleştirebilir.
+Ek eBPF gelen bağlantıları yalnızca paylaşılan olmalıdır.
+
+#### local.data_plane
+
+`cgroup` veya `socket_assign`. Varsayılan olarak `cgroup` kullanılır.
+
+cgroup yolu bir cgroup v2 alt ağacını izler; socket assignment geçerli varsayılan
+ağ arabirimini izler.
+
+#### local.cgroup_path
+
+Yakalanacak mutlak cgroup v2 alt ağacı. `local.data_plane: cgroup` gerektirir.
+
+Boş bırakıldığında görünür cgroup v2 kökü ve alt düğümleri kullanılır.
+
+#### local.netns_filter
+
+Yerel yakalamayı gelen bağlantının normal dinleyicileriyle aynı ağ ad alanındaki
+soketlerle sınırlandırır. Varsayılan olarak devre dışıdır. `cgroup` ve
+`socket_assign` ile desteklenir; özel TC teslim ad alanı karşılaştırma için
+kullanılmaz.
+
+Bu seçeneği etkinleştirmek, seçili hook için `bpf_get_netns_cookie` (`cgroup`
+soket adresi veya TC sınıflandırıcısı) ve `SO_NETNS_COOKIE` desteği gerektirir
+(Linux 5.7 veya ilgili geri taşımanın (backport) bulunduğu bir çekirdek).
+Yeteneklerden herhangi biri kullanılamıyorsa yakalamayı ad alanı filtresi olmadan
+uygulamak yerine başlatma başarısız olur.
+
+#### local.dns_mode
+
+53 numaralı hedef bağlantı noktası için davranış:
+
+| Değer | Davranış |
+| --- | --- |
+| `hijack` | UID/paket seçiminden önce yakalar. |
+| `respect_policy` | UID/paket seçimini uygular, ardından yakalar. Varsayılan. |
+| `off` | Baypas eder. |
+
+Yalnızca etkin TCP/UDP protokolleri etkilenir. Bu seçenek DoH veya DoT’u algılamaz.
+Seçili DNS, hedef adresi baypasından önce yakalanır. Hizmet/güvenlik baypasları ve
+zorunlu yakalama önekleri önceliklerini korur.
+
+Örneğin `include_package` ile `hijack`, paket listesi normal trafiği seçmeye devam
+ederken 53 numaralı bağlantı noktasındaki tüm uygun trafiği yakalar. UID ilkesi
+soket sahibiyle eşleşir; bir sistem çözümleyicisine devredilen DNS, çözümleyicinin
+UID’sine ait olabilir.
+
+#### local.ipv6
+
+Yerel IPv6 trafiğini yakalar. Varsayılan olarak etkindir.
+
+#### local.bypass_private_address
+
+Özel ve özel amaçlı hedefleri baypas eder. Varsayılan olarak etkindir.
+
+#### local.bypass_exclude
+
+UID, bağlantı noktası ve hedef baypas ilkesinden önce zorunlu olarak yakalanacak
+hedef CIDR önekleri. Birden fazla IPv4 ve IPv6 öneki desteklenir.
+
+Güvenlik, hizmet trafiği ve öz baypas denetimleri yine uygulanır. Yerel ve
+paylaşılan önek kümeleri bağımsızdır. Örneğin `100.64.0.0/10`, tailnet trafiğini
+işletim sistemine baypas etmek yerine yönlendirme hattında tutabilir.
+
+#### local.bypass_rule_set
+
+Hedef IP CIDR’leri yerel yakalamayı baypas edecek kural setleri. IP dışı kurallar
+yoksayılır. Güncellemeler, paylaşılan ilkeden bağımsız olarak yerel yola uygulanır.
+
+#### local.include_uid
+
+Yakalanacak UID’ler. Herhangi bir dahil etme UID’si, aralığı, Android kullanıcısı
+veya paket seçimi eşleşmeyen UID’lerin baypas edilmesine neden olur.
+
+#### local.include_uid_range
+
+Yakalanacak UID aralıkları (`start:end` biçiminde, uç değerler dahil).
+
+#### local.exclude_uid
+
+Baypas edilecek UID’ler. Seçici aşamasında hariç tutmalar dahil etmelere göre
+önceliklidir.
+
+#### local.exclude_uid_range
+
+Baypas edilecek UID aralıkları (`start:end` biçiminde, uç değerler dahil).
+
+#### local.include_android_user
+
+Yakalanacak Android kullanıcı kimlikleri. Yalnızca Android.
+
+#### local.include_package
+
+UID’leri yakalanacak Android paketleri. Yalnızca Android.
+
+#### local.exclude_package
+
+UID’leri yakalamayı baypas edecek Android paketleri. Yalnızca Android.
+
+Aynı UID’yi paylaşan paketler ayırt edilemez. Başka bir UID’ye devredilen iş o UID
+altında eşleştirilir.
+
+#### local.bypass_port
+
+Baypas edilecek hedef bağlantı noktaları. Zorunlu yakalama önekleri ve DNS
+yakalama önceliklidir; çakışan bir 53 numaralı bağlantı noktası baypası bir uyarı
+üretir.
+
+#### local.bypass_port_range
+
+Baypas edilecek hedef bağlantı noktası aralıkları (`start:end` biçiminde, uç değerler dahil).
+
+#### local.bypass_mark
+
+Paket işareti `(packet_mark & rule.mask) == rule.mark` ile eşleşen yerel akışları
+baypas eder. 32 bit `mark` ve sıfır olmayan `mask` değerlerine sahip nesnelerden
+oluşan bir liste belirtin (`mark`, `mask` dışındaki bitleri ayarlamamalıdır;
+onaltılık dizeler kabul edilir; yinelenen kurallar tekilleştirilir ve en fazla 16
+benzersiz kural desteklenir). Bu ilke normal yerel yakalama ilkesinden önce çalışır
+ve hem `cgroup` (`SO_MARK`) hem de `socket_assign` (TC skb mark) için geçerlidir.
+Paylaşılan/yönlendirilen trafiğe uygulanmaz. İlgisiz yönlendirme veya güvenlik duvarı
+işaret bitleriyle çakışmamak için bir maske kullanın; işaret ataması operatörün
+sorumluluğundadır. cgroup yolu, soket adresi programları için `bpf_getsockopt`
+gerektirir (Linux 5.8 veya ilgili geri taşımanın bulunduğu bir çekirdek); kullanılamıyorsa
+başlatma yalnızca bu seçenek yapılandırıldığında başarısız olur. TC mevcut skb mark
+değerini okur ve ek yardımcı gereksinimi getirmez.
+
+#### shared
+
+Alt akış yakalama seçenekleri.
+
+#### shared.enabled
+
+Yapılandırılan istemci arabirimlerinden gelen trafiği yakalar.
+
+Bu seçenek işletim sistemi yönlendirmesini, NAT, DHCP, IPv6 yönlendirici duyurularını
+veya etkin nokta (hotspot) hizmetlerini etkinleştirmez.
+
+#### shared.allow_default_upstream_interface
+
+Yapılandırılan bir paylaşılan arabirimin aynı zamanda geçerli varsayılan üst akış
+arabirimi olduğunda da uygun kalmasına izin verir. Varsayılan olarak devre dışıdır.
+
+İstemcilerin ve üst akış yönlendiricisinin aynı ağı paylaştığı tek arabirimli bir
+ağ geçidi için bunu etkinleştirin. İstemciler bu ana bilgisayarı ağ geçitleri ve DNS
+sunucuları olarak kullanır. Arabirimi yine de `shared.interface` içinde listelemeniz
+gerekir; bu seçenek arabirimi otomatik olarak seçmez. Yerel trafik `local`
+tarafından yönetilmeye devam eder.
+
+Yönlendirme ve güvenlik duvarı kurallarını ayrı olarak yapılandırın. Baypas edilen
+IPv4 trafiği, yanıtların bu ana bilgisayar üzerinden dönmesi için genellikle
+SNAT/masquerade gerektirir. Erişim noktası, istemciler arasındaki iletişime izin
+vermelidir.
+
+Hücresel üst akışla `wlan0` kullanan bir etkin nokta, ayrı bir `wlan2`/`wlan3` etkin
+nokta arabirimi gibi olağan bir alt akış yoludur. Her ikisi de yalnızca adı
+nedeniyle bu seçeneğe ihtiyaç duymaz.
+
+#### shared.data_plane
+
+`packet_rewrite` veya `socket_assign`. Varsayılan olarak `packet_rewrite` kullanılır.
+
+Packet rewrite Ethernet çerçeveleme gerektirir. Socket assignment ayrıca desteklenen
+raw-IP, PPP ve tünel bağlantılarını kabul eder ve ad alanı izinleri gerektirir.
+Yerel ve paylaşılan seçimler bağımsızdır.
+
+#### shared.dns_mode
+
+`local.dns_mode` ile aynı değerleri kullanır. `respect_policy`, 53 numaralı bağlantı
+noktasını yakalamadan önce kaynak CIDR/MAC seçimini uygular.
+
+#### shared.interface
+
+**Paylaşılan yakalama etkinleştirildiğinde zorunludur**
+
+İstemciye bakan arabirim adları. Birden fazla ad kabul edilir; geri döngü (loopback)
+reddedilir.
+
+Eksik arabirimler yeniden denenir. `shared.allow_default_upstream_interface`
+etkinleştirilmediği sürece yapılandırılan bir arabirim, varsayılan üst akış olduğu
+sürece hariç tutulur.
+
+#### shared.ipv6
+
+Paylaşılan IPv6 trafiğini yakalar. Varsayılan olarak etkindir.
+
+İstemci adreslemesi, yönlendirme ve üst akış IPv6 rotaları ayrı olarak yapılandırılmalıdır.
+
+#### shared.bypass_private_address
+
+Özel ve özel amaçlı hedefleri baypas eder. Varsayılan olarak etkindir.
+
+#### shared.bypass_exclude
+
+Paylaşılan trafik için `local.bypass_exclude` gibidir. Yerel kümeden bağımsızdır.
+
+#### shared.bypass_rule_set
+
+Hedef IP CIDR’leri paylaşılan yakalamayı baypas edecek kural setleri. IP dışı kurallar
+yoksayılır. Güncellemeler yerel ilkeden bağımsızdır.
+
+#### shared.include_source_cidr
+
+Yakalanacak istemci kaynak CIDR’leri. Bir CIDR veya MAC dahil etme listesi
+yapılandırılmışsa her iki listeden herhangi birindeki eşleşme istemciyi seçer;
+eşleşmeyen istemciler baypas edilir.
+
+#### shared.exclude_source_cidr
+
+Baypas edilecek istemci kaynak CIDR’leri. Seçici aşamasında eşleşen bir CIDR veya
+MAC hariç tutması öncelik kazanır.
+
+#### shared.include_mac_address
+
+Yakalanacak 48 bit istemci kaynak MAC adresleri. Ethernet çerçeveleme gerektirir.
+
+MAC ve CIDR dahil etme listeleri birleşik bir gereksinim değil, alternatiftir.
+
+#### shared.exclude_mac_address
+
+Baypas edilecek 48 bit istemci kaynak MAC adresleri. Ethernet çerçeveleme gerektirir.
+Seçici aşamasında hariç tutmalar dahil etmelere göre önceliklidir.
+
+#### shared.bypass_port
+
+Baypas edilecek hedef bağlantı noktaları. Zorunlu yakalama ve DNS önceliği yerel
+trafikle aynıdır.
+
+#### shared.bypass_port_range
+
+Baypas edilecek hedef bağlantı noktası aralıkları (`start:end` biçiminde, uç değerler dahil).
+
+### Tanılama [#diagnostics]
+
+Bağlama (attach) yapmayan yetenek ve nesne yükleme denetimleri için
+`sing-box tools ebpf status`, çalışan örnek için `sing-box api ebpf` kullanın.
+İkincisi [sing-box API hizmeti](/configuration/service/api/) gerektirir.
+
+Komutlar, çalışma durumları ve rapor toplama için
+[Sorun giderme](/manual/misc/ebpf-troubleshooting/) bölümüne bakın.

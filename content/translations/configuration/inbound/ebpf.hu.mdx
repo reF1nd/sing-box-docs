@@ -1,0 +1,436 @@
+---
+title: eBPF
+---
+
+<Callout type="info" title="A sing-box 1.15.0 verziója óta">
+
+Kísérleti. Linux és Android rendszeren érhető el a `with_ebpf` build címkével.
+
+</Callout>
+
+Az eBPF bejövő átlátszóan elfogja a kiválasztott helyi vagy downstream TCP/UDP
+forgalmat. Nem használja a [Listen-mezők](/configuration/shared/listen/) beállításait.
+
+### Struktúra [#structure]
+
+```json
+{
+  "type": "ebpf",
+  "tag": "ebpf-in",
+  "network": ["tcp", "udp"],
+  "udp_timeout": "5m",
+  "udp_fragment": false,
+  "tc_priority": 1,
+  "fakeip_icmp": "off",
+  "local": {
+    "enabled": true,
+    "data_plane": "cgroup",
+    "cgroup_path": "",
+    "netns_filter": false,
+    "dns_mode": "respect_policy",
+    "ipv6": true,
+    "bypass_mark": [],
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_uid": [],
+    "include_uid_range": [],
+    "exclude_uid": [],
+    "exclude_uid_range": [],
+    "include_android_user": [],
+    "include_package": [],
+    "exclude_package": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  },
+  "shared": {
+    "enabled": true,
+    "allow_default_upstream_interface": false,
+    "data_plane": "packet_rewrite",
+    "dns_mode": "respect_policy",
+    "interface": ["br-lan"],
+    "ipv6": true,
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_source_cidr": [],
+    "exclude_source_cidr": [],
+    "include_mac_address": [],
+    "exclude_mac_address": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  }
+}
+```
+
+A struktúra mindkét hatókört bemutatja. Cserélje le a `br-lan` értéket a
+kliensoldali interfészre. Egy hatókör letiltásához hagyja el a beállításait, és
+csak az `enabled: false` értéket adja meg; a letiltott útvonalakhoz tartozó
+beállításokat a rendszer elutasítja.
+
+### Adatsíkok [#data-planes]
+
+| Hatókör | Érték | Viselkedés |
+| --- | --- | --- |
+| Helyi | `cgroup` (alapértelmezett) | Elfogja a socketműveleteket egy cgroup v2 részfában. |
+| Helyi | `socket_assign` | Elfogja a csomagokat az aktuális alapértelmezett interfészen az IP-címek vagy portok megváltoztatása nélkül. |
+| Megosztott | `packet_rewrite` (alapértelmezett) | Átírja a klienscsomagokat az Ethernet-keretezésű downstream interfészeken, és helyreállítja a válaszokat. |
+| Megosztott | `socket_assign` | Elfogja a klienscsomagokat az IP-címek vagy portok megváltoztatása nélkül; támogat egyes raw-IP és tunnel kapcsolatokat is. |
+
+Bármelyik hatókör futhat önállóan. Minden helyi/megosztott kombináció
+támogatott, egymástól független IPv6- és megkerülési házirendekkel. A `cgroup`
+és a `packet_rewrite` a kompatibilitást helyezi előtérbe; a `socket_assign`
+további kernelfunkciókat igényel, és továbbra is kísérleti. A szükséges
+képességek hiánya indítási hibához vezet, ahelyett hogy a rendszer csendben
+lecserélné a konfigurált adatsíkot.
+
+Telepítés előtt tekintse meg a [Kernelkövetelmények](/manual/misc/ebpf-kernel-requirements/) dokumentációt.
+
+### Statikus előillesztés (pre-match) [#static-pre-match]
+
+Induláskor az inbound sorrendben beolvassa az [útválasztási szabályokat](/configuration/route/rule/). Helyezze a jogosult szabályokat a `sniff`, a `resolve` vagy egy szokásos `route` művelet elé. Ez a konfiguráció például átengedi a TCP 22-es portot a kernelen, és csendben eldobja a kiválasztott UDP 443-as portú forgalmat a TC-n. A TC-eldobás helyi teszteléséhez módosítsa a fenti példában a `local.data_plane` értékét `socket_assign` értékre. Az alapértelmezett `cgroup` mellett az útválasztó ugyanazt az eldobást a felhasználói térben (userspace) kezeli.
+
+```json
+{
+  "route": {
+    "rules": [
+      { "inbound": "ebpf-in", "network": "tcp", "port": 22, "action": "bypass" },
+      { "inbound": "ebpf-in", "network": "udp", "port": 443, "action": "reject", "method": "drop" },
+      { "inbound": "ebpf-in", "action": "sniff" },
+      { "inbound": "ebpf-in", "protocol": "dns", "action": "hijack-dns" }
+    ]
+  }
+}
+```
+
+- Használja a `bypass` műveletet outbound vagy célfelülbírálás nélkül. Egy szabály illeszthet célportokat vagy -tartományokat, cél-CIDR-eket (beleértve az `ip_is_private` opciót), vagy kizárólag egyszerű cél-CIDR-ekből álló szabálykészletet. A vegyes szabálykészletek nem adnak hozzá előtagokat. A frissítések lecserélik vagy visszavonják a korábbi előtagokat. A `bypass_rule_set` inbound-opció továbbra is kinyeri az IP-bejegyzéseket a vegyes készletekből.
+- A megosztott forgalom támogatja a forrás-CIDR-eket és a forrás-MAC-címeket is. A MAC-illesztéshez `packet_rewrite` vagy egy meglévő Ethernet MAC-szűrő szükséges. A `respect_policy` használatával ezek a forráskizárások a DNS-re is vonatkoznak.
+- A TC támogatja a `reject` műveletet explicit `"method": "drop"` beállítással célportokhoz és -tartományokhoz. A helyi `cgroup` adatsík (data plane) az elutasítást az útválasztóra (router) bízza. Az előillesztés (pre-match) nem generál TCP-visszaállításokat (reset) vagy ICMP-hibákat.
+- Szabályonként egyetlen feltételcsoportot használjon az `inbound` és a `network` mellett. Az előtag- és MAC-szabályoknak minden engedélyezett protokollt le kell fedniük. A logikai szabályok, a negálás, a folyamat- vagy tartományellenőrzések és más nem támogatott feltételek megállítják a fordítást ennél az inboundnál. Azok a szabályok, amelyek megváltoztatnák a korábbi döntések sorrendjét, a felhasználói térben (userspace) maradnak. Ha egy portszabály túllépi a fennmaradó táblakapacitást, a teljes portszabály a felhasználói térben marad. Az outbound nélküli `bypass` ott átugrásra kerül.
+
+Az inbound kiválasztása, a kényszerített elfogás (beleértve a FakeIP-t) és az 53-as port házirendje továbbra is érvényes. A `dns_mode` szabályozza az elfogást. Használja a `hijack-dns` műveletet a lekérdezések DNS-modulhoz küldéséhez. Az UDP-sniffing újra felhasználhatja az első sorba állított datagramot, és minden válaszhoz megőrzi az eredeti célállomást.
+
+Ebben a forkban az útválasztási szabályok ideiglenes engedélyezése vagy letiltása, valamint a szabálykészletek frissítése futásidőben újrakompilálja és frissíti a statikus előillesztési szabályzatot is. Ha az újrakompilálás sikertelen, az utolsó megerősített szabályzat marad aktív; ha a frissített szabályzat alkalmazása sikertelen, visszaáll az előző szabályzatra.
+
+### Mezők [#fields]
+
+#### network
+
+Engedélyezett protokollok: `tcp`, `udp` vagy mindkettő. Alapértelmezés szerint
+mindkettő engedélyezve van.
+
+#### udp_timeout
+
+UDP tétlenségi időtúllépés. Alapértelmezés szerint `5m`.
+
+Időtartam-karakterláncok és másodpercben megadott örökölt számértékek
+egyaránt elfogadhatók. A minimum `5s`; a kernel időtúllépését a rendszer egész
+másodpercre kerekíti felfelé.
+
+#### udp_fragment
+
+Engedélyezi a túlméretes UDP-válaszok fragmentálását. Alapértelmezés szerint
+letiltva.
+
+Ez a generált válaszokra vonatkozik. Nem engedélyezi a TC-hookokon már
+fragmentált csomagok elfogását.
+
+#### tc_priority
+
+TC-prioritás `1` és `65535` között. Alapértelmezés szerint `1`.
+
+Ha elérhető, bármely prioritás mellett a TCX élvez előnyt; ellenkező esetben
+a clsact kerül felhasználásra. Csak akkor módosítsa a prioritást, ha más
+TC-programokkal kell összehangolni.
+
+#### fakeip_icmp
+
+| Érték | Viselkedés |
+| --- | --- |
+| `off` | Nem válaszol a FakeIP ICMP Echo Request kérésekre. Alapértelmezett. |
+| `reply` | Helyben megválaszolja a konfigurált FakeIP-előtagokra érkező biztonságos, nem fragmentált Echo Request kéréseket. |
+
+Konfigurált FakeIP-tartományt, valamint helyi `socket_assign` módot vagy
+engedélyezett megosztott útvonalat igényel. A helyi `cgroup` nem tud ICMP-re
+válaszolni. Helyi cgroup és megosztott útvonal együttes használatakor csak a
+megosztott útvonal válaszol. A válasz ezt a hosztot méri, nem a leképezett célt.
+
+#### local
+
+Helyi elfogási beállítások.
+
+#### local.enabled
+
+Az ezen a hoszton keletkező forgalom elfogása.
+
+Ha egyik hatókör sem rendelkezik explicit `enabled` értékkel, a helyi hatókör
+engedélyezve, a megosztott pedig letiltva lesz. Amint bármelyik explicit módon
+meg van adva, kizárólag az explicit módon engedélyezett hatókörök futnak.
+Legalább egy hatókört engedélyezni kell.
+
+Egy sing-box példányban csak egyetlen bejövő engedélyezheti a helyi elfogást.
+A további eBPF bejövőknek kizárólag megosztott módúnak kell lenniük.
+
+#### local.data_plane
+
+`cgroup` vagy `socket_assign`. Alapértelmezés szerint `cgroup`.
+
+A cgroup útvonal egy cgroup v2 részfát követ; a socket-hozzárendelés az
+aktuális alapértelmezett hálózati interfészt követi.
+
+#### local.cgroup_path
+
+Az elfogandó cgroup v2 részfa abszolút elérési útja. A
+`local.data_plane: cgroup` beállítást igényli.
+
+Üresen hagyva a látható cgroup v2 gyökeret és annak leszármazottait használja.
+
+#### local.netns_filter
+
+A helyi elfogás korlátozása azokra a socketekre, amelyek a bejövő normál
+figyelőivel azonos hálózati névtérben találhatók. Alapértelmezés szerint
+letiltva. Támogatott `cgroup` és `socket_assign` módban is; a privát TC
+kézbesítési névtér nem kerül felhasználásra az összehasonlításhoz.
+
+Ennek a beállításnak az engedélyezése megköveteli a `bpf_get_netns_cookie`
+támogatását a kiválasztott hookhoz (`cgroup` socket-address vagy TC
+classifier), valamint a `SO_NETNS_COOKIE` támogatást (Linux 5.7 vagy megfelelő
+visszaportolással rendelkező kernel). Ha bármelyik képesség nem érhető el, az
+indítás sikertelen lesz, ahelyett hogy a rendszer a névtérszűrő nélkül
+alkalmazná az elfogást.
+
+#### local.dns_mode
+
+Viselkedés az 53-as célportra:
+
+| Érték | Viselkedés |
+| --- | --- |
+| `hijack` | Elfogás a UID-/csomagkiválasztás előtt. |
+| `respect_policy` | A UID-/csomagkiválasztás alkalmazása, majd elfogás. Alapértelmezett. |
+| `off` | Megkerülés. |
+
+Csak az engedélyezett TCP/UDP protokollokat érinti. Nem észleli a DoH vagy DoT
+forgalmat. A kiválasztott DNS-forgalom a célcím-megkerülés előtt kerül
+elfogásra. A szolgáltatási és biztonsági megkerülések, valamint a kényszerített
+elfogási előtagok megőrzik elsőbbségüket.
+
+Például a `hijack` az `include_package` beállítással együtt elfog minden
+jogosult, 53-as portra irányuló forgalmat, miközben a csomaglista továbbra is
+a normál forgalmat választja ki. A UID-házirend a socket tulajdonosával
+egyezik; a rendszerfeloldóra bízott DNS a feloldó UID-jához tartozhat.
+
+#### local.ipv6
+
+Helyi IPv6-forgalom elfogása. Alapértelmezés szerint engedélyezve.
+
+#### local.bypass_private_address
+
+Privát és speciális célú célcímek megkerülése. Alapértelmezés szerint
+engedélyezve.
+
+#### local.bypass_exclude
+
+Cél-CIDR-előtagok, amelyeket a UID-, port- és célcím-megkerülési házirend
+előtt kényszerítetten el kell fogni. Több IPv4- és IPv6-előtag is támogatott.
+
+A biztonsági, szolgáltatási forgalmi és önmegkerülési ellenőrzések továbbra is
+érvényesülnek. A helyi és a megosztott előtagkészletek egymástól függetlenek.
+Például a `100.64.0.0/10` az útválasztási folyamatban tarthatja a tailnet
+forgalmat, ahelyett hogy megkerülné és az operációs rendszerre hagyná.
+
+#### local.bypass_rule_set
+
+Szabálykészletek, amelyek cél-IP-CIDR-jei megkerülik a helyi elfogást. A nem
+IP-alapú szabályok figyelmen kívül maradnak. A frissítések a megosztott
+házirendtől függetlenül érvényesülnek a helyi útvonalon.
+
+#### local.include_uid
+
+Elfogandó UID-k. Bármely UID-, tartomány-, Android-felhasználói vagy
+csomagkiválasztási lista megadása esetén a nem egyező UID-k megkerülik az
+elfogást.
+
+#### local.include_uid_range
+
+Elfogandó UID-tartományok, mindkét végértéket tartalmazó `start:end`
+formátumban.
+
+#### local.exclude_uid
+
+Megkerülendő UID-k. A kizárások elsőbbséget élveznek a bevonásokkal szemben a
+kiválasztási szakaszban.
+
+#### local.exclude_uid_range
+
+Megkerülendő UID-tartományok, mindkét végértéket tartalmazó `start:end`
+formátumban.
+
+#### local.include_android_user
+
+Elfogandó Android-felhasználói azonosítók. Csak Android rendszeren.
+
+#### local.include_package
+
+Android-csomagok, amelyek UID-jei elfogásra kerülnek. Csak Android rendszeren.
+
+#### local.exclude_package
+
+Android-csomagok, amelyek UID-jei megkerülik az elfogást. Csak Android
+rendszeren.
+
+A közös UID-n osztozó csomagok nem különböztethetők meg egymástól. A másik
+UID-ra bízott műveletek az adott UID alapján kerülnek egyeztetésre.
+
+#### local.bypass_port
+
+Megkerülendő célportok. A kényszerített elfogási előtagok és a DNS-elfogás
+elsőbbséget élveznek; az 53-as porttal ütköző megkerülés figyelmeztetést vált
+ki.
+
+#### local.bypass_port_range
+
+Megkerülendő célport-tartományok, mindkét végértéket tartalmazó `start:end`
+formátumban.
+
+#### local.bypass_mark
+
+Megkerüli azokat a helyi adatfolyamokat, amelyek csomagjelölése teljesíti a
+`(packet_mark & rule.mask) == rule.mark` feltételt. Adjon meg egy 32 bites
+`mark` és nem nulla `mask` értékeket tartalmazó objektumlistát (a `mark` nem
+állíthat be biteket a `mask` értékén kívül; hexadecimális karakterláncok
+elfogadhatók; az ismétlődő szabályok szűrésre kerülnek, legfeljebb 16 egyedi
+szabály engedélyezett). Ez a házirend a normál helyi elfogási házirend előtt
+fut le, és mind a `cgroup` (`SO_MARK`), mind a `socket_assign` (TC skb mark)
+útvonalra vonatkozik. Nem vonatkozik a megosztott/továbbított forgalomra.
+Használjon maszkot a független útválasztási vagy tűzfal-jelölőbitekkel való
+ütközés elkerülésére; a jelölések kiosztása továbbra is az üzemeltető
+felelőssége. A cgroup útvonal megköveteli a `bpf_getsockopt` támogatását a
+socket-address programokhoz (Linux 5.8 vagy megfelelő visszaportolással
+rendelkező kernel); ha nem érhető el, az indítás csak akkor hiúsul meg, ha ez a
+beállítás konfigurálva van. A TC a meglévő skb markot olvassa, és nem támaszt
+további helper-követelményt.
+
+#### shared
+
+Downstream elfogási beállítások.
+
+#### shared.enabled
+
+A konfigurált kliensinterfészekről érkező forgalom elfogása.
+
+Ez nem engedélyezi az operációs rendszer továbbítási, NAT-, DHCP-, IPv6
+routerhirdetési vagy hotspot-szolgáltatásait.
+
+#### shared.allow_default_upstream_interface
+
+Engedélyezi, hogy egy konfigurált megosztott interfész akkor is választható
+maradjon, ha egyben az aktuális alapértelmezett upstream interfész is.
+Alapértelmezés szerint letiltva.
+
+Akkor engedélyezze, ha olyan egyinterfészes átjárót használ, ahol a kliensek
+és az upstream útválasztó ugyanazon a hálózaton osztoznak. A kliensek ezt a
+hosztot használják átjáróként és DNS-szerverként. Az interfészt továbbra is
+fel kell sorolni a `shared.interface` mezőben; ez a beállítás nem választja ki
+automatikusan. A helyi forgalmat továbbra is a `local` szabályozza.
+
+A továbbítási és tűzfalszabályokat külön kell konfigurálni. A megkerült
+IPv4-forgalomhoz általában SNAT/masquerade szükséges, hogy a válaszok ezen a
+hoszton keresztül térjenek vissza. A hozzáférési pontnak engedélyeznie kell a
+kliensek közötti kommunikációt.
+
+A mobilnetes upstreammel rendelkező `wlan0` hotspot normál downstream útvonal,
+akárcsak egy külön `wlan2`/`wlan3` hotspot-interfész. Egyikhez sem szükséges
+ez a beállítás pusztán a neve miatt.
+
+#### shared.data_plane
+
+`packet_rewrite` vagy `socket_assign`. Alapértelmezés szerint
+`packet_rewrite`.
+
+A csomag-átírás (`packet_rewrite`) Ethernet-keretezést igényel. A
+socket-hozzárendelés támogatott raw-IP, PPP- és tunnel kapcsolatokat is
+elfogad, és névtér-jogosultságokat igényel. A helyi és a megosztott választás
+egymástól független.
+
+#### shared.dns_mode
+
+Ugyanazokat az értékeket használja, mint a `local.dns_mode`. A `respect_policy`
+a forrás-CIDR/MAC-kiválasztást alkalmazza az 53-as port elfogása előtt.
+
+#### shared.interface
+
+**Kötelező, ha a megosztott elfogás engedélyezve van**
+
+Kliensoldali interfésznevek. Több név is elfogadható; a loopback elutasításra
+kerül.
+
+A hiányzó interfészeket a rendszer újrapróbálja. Egy konfigurált interfész
+kizárásra kerül, amíg az az alapértelmezett upstream interfész, kivéve, ha a
+`shared.allow_default_upstream_interface` engedélyezve van.
+
+#### shared.ipv6
+
+Megosztott IPv6-forgalom elfogása. Alapértelmezés szerint engedélyezve.
+
+A klienscímzést, a továbbítást és az upstream IPv6-útvonalakat külön kell
+konfigurálni.
+
+#### shared.bypass_private_address
+
+Privát és speciális célú célcímek megkerülése. Alapértelmezés szerint
+engedélyezve.
+
+#### shared.bypass_exclude
+
+Hasonló a `local.bypass_exclude` mezőhöz, a megosztott forgalom számára.
+Független a helyi készlettől.
+
+#### shared.bypass_rule_set
+
+Szabálykészletek, amelyek cél-IP-CIDR-jei megkerülik a megosztott elfogást. A
+nem IP-alapú szabályok figyelmen kívül maradnak. A frissítések függetlenek a
+helyi házirendtől.
+
+#### shared.include_source_cidr
+
+Elfogandó kliensoldali forrás-CIDR-ek. Ha CIDR vagy MAC engedélyezőlista
+(`include`) van konfigurálva, bármelyik listával való egyezés kiválasztja a
+klienst; a nem egyező kliensek megkerülik az elfogást.
+
+#### shared.exclude_source_cidr
+
+Megkerülendő kliensoldali forrás-CIDR-ek. Egyező CIDR- vagy MAC-kizárás esetén
+a kizárás győz a kiválasztási szakaszban.
+
+#### shared.include_mac_address
+
+Elfogandó 48 bites kliensoldali forrás-MAC-címek. Ethernet-keretezést igényel.
+
+A MAC- és a CIDR-engedélyezőlista vagylagos feltétel, nem együttes
+követelmény.
+
+#### shared.exclude_mac_address
+
+Megkerülendő 48 bites kliensoldali forrás-MAC-címek. Ethernet-keretezést
+igényel. A kizárások elsőbbséget élveznek a bevonásokkal szemben a
+kiválasztási szakaszban.
+
+#### shared.bypass_port
+
+Megkerülendő célportok. A kényszerített elfogás és a DNS elsőbbsége megegyezik
+a helyi forgalomnál leírtakkal.
+
+#### shared.bypass_port_range
+
+Megkerülendő célport-tartományok, mindkét végértéket tartalmazó `start:end`
+formátumban.
+
+### Diagnosztika [#diagnostics]
+
+Használja a `sing-box tools ebpf status` parancsot a csatolás nélküli
+képesség- és objektumbetöltési ellenőrzésekhez, illetve a `sing-box api ebpf`
+parancsot a futó példány vizsgálatához. Utóbbi a
+[sing-box API-szolgáltatás](/configuration/service/api/) használatát igényli.
+
+A parancsokért, működési állapotokért és jelentésgyűjtésért lásd:
+[Hibaelhárítás](/manual/misc/ebpf-troubleshooting/).

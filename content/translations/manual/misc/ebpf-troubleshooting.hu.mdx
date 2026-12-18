@@ -1,0 +1,291 @@
+---
+title: eBPF hibaelhárítás
+---
+
+Gyűjtsön naplókat és diagnosztikai adatokat az indítástól a reprodukáláson át
+egész a szabályos leállításig. Egyetlen indítási napló ritkán magyarázza meg
+az időszakos csomagvesztést vagy az erőforrás-növekedést.
+
+## Jelentés-ellenőrzőlista [#report-checklist]
+
+Mellékelje az alábbiakat:
+
+1. A teljes `sing-box version` kimenet, commit és build címkék.
+2. Az eBPF-konfiguráció és a kapcsolódó útválasztási/DNS-szabályok, a
+   hitelesítési adatok eltávolításával.
+3. Eszköz, operációs rendszer és teljes kernelverzió. Androidon mellékelje a
+   build ujjlenyomatot és a vonatkozó SELinux-elutasításokat; OpenWrt rendszeren
+   a `ubus call system board` kimenetét.
+4. Hibakeresési (debug) naplók az indításról, az első hibáról, a reprodukálásról
+   és a leállításról.
+5. Az érintett protokoll, a helyi/megosztott hatókör, a forrás-UID vagy kliens,
+   a reprodukálási lépések, valamint hogy az újraindítás megváltoztatja-e az
+   eredményt.
+6. A konfigurált adatsíkoknak megfelelő képességjelentés, valamint egy
+   futásidejű jelentés a hiba előtti és utáni állapotról.
+
+Az ellenőrzést ugyanazokkal a jogosultságokkal és szolgáltatási környezettel
+futtassa:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+```
+
+Kombinált konfigurációhoz mindkét adatsík-kapcsolót adja meg. Szükség esetén
+egészítse ki a `--ipv6=false` kapcsolóval. Az ellenőrzés betölti az
+objektumokat, de nem csatol forgalmi hookokat és nem ellenőrzi a teljes bejövő
+házirendet; a sikeres előzetes ellenőrzés nem helyettesíti a forgalmi tesztet.
+
+Engedélyezett [sing-box API-szolgáltatás](/configuration/service/api/) esetén:
+
+```sh
+sing-box api ebpf --url http://127.0.0.1:9090
+sing-box api ebpf --url http://127.0.0.1:9090 --deep
+```
+
+Hitelesítés esetén használja a `--secret` kapcsolót vagy a `BOX_API_SECRET`
+környezeti változót. Az API-szolgáltatás címét adja meg, amely nem
+feltétlenül azonos a Clash API címével. A mélyvizsgálat igény szerint sorolja
+fel a birtokolt kernelerőforrásokat, és legfeljebb öt másodpercig újrahasznosíthat
+egy eredményt. Normál állapotfigyeléshez nincs szükség ismételt mélyvizsgálati
+lekérdezésre.
+
+## Futásidejű állapot [#runtime-status]
+
+| Állapot | Jelentés | Teendő |
+| --- | --- | --- |
+| `normal` | A konfigurált útvonalak csatolva vannak, és nincs függőben helyreállítás. | Hasonlítsa össze a számlálókat egy szabályozott adatfolyam előtt és után. |
+| `waiting_for_interface` | Egy konfigurált TC-útvonalnak nincs választható interfésze. | Ellenőrizze az interfészneveket és az alapértelmezett interfész-házirendet. |
+| `recovering` | Egy helyreállítható módosítás meghiúsult, és újrapróbálás van ütemezve. | Mentse el a hibát, majd a `nextRetryAt` után készítsen újabb jelentést. |
+| `needs_attention` | A biztonságos egyeztetés vagy visszaállítás nem folytatható. | Mentse a bizonyítékokat, majd indítsa újra a bejövőt. |
+
+A `recovery.currentIssue` egy fennálló problémát ír le. A `lastError` a
+helyreállítás után is megmaradhat, és nem bizonyít aktuális hibát. Egy futó
+bejövőből hiányzó helyi cgroup backend nem számít interfészre várakozó
+állapotnak.
+
+Az indítás egy rövid Info eseményt bocsát ki. A hibakeresési események, például
+a `tc_runtime` és a `cgroup_runtime`, tartalmazzák a tényleges útvonalat. A
+csatolási változások rögzítik a korábbi és az aktuális erőforrásokat. A
+hiányzó alapértelmezett interfészre vonatkozó figyelmeztetések állapotváltáskor
+jelennek meg, nem minden újrapróbálkozáskor.
+
+A `selections` a kért és a tényleges backendeket írja le. Egy sikeres előzetes
+ellenőrzés önmagában nem jelenti a tényleges használatot: ellenőrizze a
+`verified`, a `selected` mezőket és a valós csatolást. A tartalék útvonal
+választásának oka magyarázza a kiválasztást; ez nem jelenti feltétlenül azt,
+hogy a kiválasztott tartalék útvonal hibázik.
+
+### Mapek és számlálók [#maps-and-counters]
+
+- Egy nem megfigyelhető map – beleértve a socket-tárolót is – nem egészségtelen
+  pusztán azért, mert a kihasználtsága nem érhető el. A konfigurált
+  házirend-mapek jogosan lehetnek tele.
+- A részleges vagy sikertelen vizsgálat nem jelent nulla kihasználtságot, és
+  nem bizonyítja a helyreállást. A mintavételezett csúcsértékek elmulaszthatják
+  a rövid kiugrásokat.
+- Az összesítő számlálókat csak olyan elérhető minták között hasonlítsa össze,
+  amelyek `instanceID` értéke és forrásazonosítója változatlan. A hiányzó
+  minták nem jelentenek nullát.
+- A kerneles felszabadítási eseményvesztés, a felhasználói téri sor
+  túlcsordulása és az olvasási hiba különálló állapotok. Őrizze meg a jelentést,
+  ahelyett hogy mindegyiket map-sérülésként csoportosítaná.
+- A `recovery.cgroupReclaim` jelenléte esetén jelenti a felszabadított socketek
+  átvizsgálási munkáját, a visszanyert socketeket, az átugrott vizsgálatokat,
+  a hibákat és az aktuális visszanyerési nyomást. A hiányzó csoport nem mért
+  nulla. Az utolsó átugrási ok történeti adat; a nyomás mód felgyorsított
+  karbantartást jelez, nem feltétlenül csomagvesztést.
+- A növekvő UDP-sor-eldobások sornyomást jeleznek. A sorok bájtkorlátosak:
+  munkamenetenként 208 KiB és eBPF UDP NAT szolgáltatásonként 32 MiB,
+  felhasználói finomhangolás nélkül.
+- A `sendBusyDrops` a socketnyomás alatt eldobott válaszokat számlálja; a
+  `sendTooLargeDrops` a túlméretes válaszokat; a `replyRejectedDrops` (core JSON:
+  `reply_rejected_drops`, szöveg: `reply_rejected`) a kernel-/partner-útválasztási
+  ellenőrzések által elutasított válaszokat. Ezek eltérnek a vételi eldobásoktól
+  és a munkamenet-létrehozási hibáktól. Ha tovább nőnek, ellenőrizze az MTU-t,
+  a socketnyomást és a visszatérési útvonalat.
+- Ha az `inbounds[].selections["tc.udp_delivery"].selected` értéke
+  `private_sk_lookup`, az `sb_tc_udplook` tükrözött map aktív UDP-forgalom
+  mellett is üres maradhat (a régebbi tükörbejegyzések is rövid ideig
+  megmaradhatnak, amíg a kivezetett hozzárendelések leürülnek). Az aktív
+  forgalom igazolásához ellenőrizze ugyanazon példány UDP vételi számlálóit és
+  az `sb_tc_assign` kihasználtságát.
+
+Az API tartalmazza a `schemaVersion` mezőt; használjon egymáshoz illő
+szerver-/irányítópult-verziókat. Az API JSON olyan neveket használ, mint a
+`counterSamples` és a `recovery.currentIssue`. Az önálló könyvtár JSON-ja
+eltérő mezőelnevezési konvenciót követ. A részletes fejlesztői szerződések a
+[sing-ebpf diagnosztika](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/diagnostics.md)
+dokumentációban találhatók.
+
+## Indítási hibák [#startup-failures]
+
+Ellenőrizze a [Kernelkövetelmények](/manual/misc/ebpf-kernel-requirements/)
+dokumentációt, és őrizze meg a teljes hibaüzenetet, beleértve a verifier
+kimenetét is.
+
+| Hiba | Ellenőrizendő |
+| --- | --- |
+| Objektumbetöltés megtagadva | BPF-képességek, verifier, lockdown és SELinux/LSM-házirend |
+| Cgroup-csatolás megtagadva vagy foglalt | Kiválasztott részfa, meglévő hook-tulajdonos és szolgáltatási jogosultságok |
+| A TC-csatolás sikeres előzetes ellenőrzés után hiúsul meg | Tényleges interfész-keretezés, TC-állapot, tulajdonjog és netlink-hiba |
+| Névtér-/kézbesítésbeállítási hiba | Névtér-jogosultságok, netkit/veth, útvonalak és írható sysctlek |
+| LPM-házirend elutasítva | Teljes kernelverzió és a dokumentált LPM biztonsági korlátozás |
+
+Ne távolítsa el a gyártói házirend- vagy elszámolási programokat egy foglalt
+hook hiba megkerüléséhez. Egy elutasított opcionális felszabadítási, gyorsított
+figyelői (listener fast path) vagy folyamatkövető hook jogszerűen választhat
+támogatott tartalék útvonalat.
+
+## Interfész- és hálózati változások [#interface-and-network-changes]
+
+A helyi cgroup a saját cgroup-részfáját követi. A helyi socket-hozzárendelés
+az alapértelmezett interfészt követi. A megosztott útvonal a konfigurált
+kliensinterfészeket követi, a hiányzókat újrapróbálva. Az alapértelmezett
+upstreammé váló megosztott interfész kizárásra kerül, kivéve, ha a
+`shared.allow_default_upstream_interface` engedélyezve van.
+
+Ha rendelkezésre állnak az eszközök, rögzítse az interfész- és útválasztási
+állapotot az esemény előtt és után:
+
+```sh
+ip -details link show
+ip route show table all
+ip -6 route show table all
+tc -details qdisc show
+tc -statistics -details filter show dev wlan0 ingress
+tc -statistics -details filter show dev wlan0 egress
+```
+
+Cserélje le a `wlan0` értéket a tényleges interfészre. A clsact szűrőkimenet
+nem írja le teljesen a TCX-csatolásokat; őrizze meg az API csatolási jelentését
+is. Ne távolítsa el a belső kézbesítési kapcsolatokat vagy szűrőket a sing-box
+futása közben.
+
+Hasonlítsa össze a hálózati generáció- és ifindex-változásokat az első
+figyelmeztetéssel. Az utolsó helyi csatolás megmaradhat, amíg egy
+helyettesítő alapértelmezett interfész nem érhető el. A helyreállítás nem
+hozza újra létre az Android által eltávolított továbbítást, NAT-ot, DHCP-t,
+hotspot-előtagokat vagy útvonalakat. Ezeket az operációs rendszeri
+szolgáltatásokat külön kell konfigurálni.
+
+## UDP-hibák és megkerült forgalom [#udp-errors-and-bypassed-traffic]
+
+A `lookup TC eBPF UDP assignment: no such file or directory` azt jelenti, hogy
+a keresés nem talált érvényes hozzárendelést. Lehetséges okok a lejárat, a
+közzétételi hiba vagy a hálózati generáció megváltozása. Az UDP-keresés
+normál esetben nem fogyasztó olvasás. Hasonlítsa össze a közzétételi, keresési
+és generációs számlálókat egy szabályozott adatfolyam körül, mielőtt ezt
+map-hibának tulajdonítaná.
+
+A `bind ...: address already in use` hiba esetén ellenőrizze a sikertelen
+socketet, annak névterét, a konfigurált adatsíkot és a többi futó példányt. A
+socket-hozzárendelés elszigetelt TCP/UDP figyelőket használ; ne ürítse ki a
+hoszt conntrack tábláját, és ne töröljön független socketeket.
+
+Megkerült forgalom esetén ellenőrizze a tényleges csatolást, és teszteljen egy
+olyan célcímet, amely nem egyezik UID-/forrás-, port- vagy
+célcím-megkerülési szabályokkal. Delegált DNS tesztelésekor vegye figyelembe a
+DNS-módot és a socket tulajdonjogát. A csomagalapú hookok szándékosan
+átengedik az IPv4-fragmentumokat és a nem atomi IPv6-fragmentumokat. A bejövő
+fragmentumok kezelése eltér a generált UDP-válaszok fragmentálásától.
+
+Ha ellenőrzőösszeg-hibára gyanakszik, a fogadott hasznos adat és a távoli
+csomagrögzítés élvez elsőbbséget: a küldő oldali rögzítés megelőzheti a
+hardveres ellenőrzőösszeg-számítás befejezését. Lásd:
+[Ellenőrzőösszeg-/offload-ellenőrzés](/manual/misc/ebpf-checksum-offload-verification/).
+
+## CPU és memória [#cpu-and-memory]
+
+A hibakeresési végpont Go-profilokat tud szolgáltatni:
+
+```json
+{
+  "experimental": {
+    "debug": {
+      "listen": "127.0.0.1:6060"
+    }
+  }
+}
+```
+
+```sh
+curl -o cpu.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+curl -o heap.pprof 'http://127.0.0.1:6060/debug/pprof/heap?gc=1'
+curl -o goroutine.txt 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=2'
+go tool pprof -top cpu.pprof
+go tool pprof -top heap.pprof
+```
+
+A Go-profilok nem tartalmazzák a BPF-végrehajtást vagy a kernel map-memóriát.
+Tartós növekedés jelentésekor mellékelje a munkamenetszámokat, a sorhasználatot
+és a birtokolt map-diagnosztikákat is.
+
+## Kernelösszeomlások [#kernel-crashes]
+
+Újraindítás után másolja ki a `/sys/fs/pstore` könyvtárat, mielőtt egy újabb
+összeomlás felülírja. Mellékelje az elérhető `console-ramoops-*`,
+`dmesg-ramoops-*` és `pmsg-ramoops-*` fájlokat, valamint a kernelnaplókat és a
+teljes kernelverziót. Önmagában a hirtelen megszakadó felhasználói téri napló
+nem képes azonosítani egy kernelhibát.
+
+## Leállítás [#shutdown]
+
+Előnyben részesítse a szolgáltatás normál leállítását vagy a `SIGTERM`
+jelet. A `SIGKILL` kihagyja a felhasználói téri takarítást; az FD-tulajdonú
+kapcsolatok eltűnhetnek, míg az útvonalak, eszközök vagy sysctlek
+megmaradhatnak. Ne feltételezze, hogy a következő indítás minden külső
+erőforrást automatikusan helyre tud állítani.
+
+Őrizze meg a takarítási hibákat és a pontos erőforrás-azonosítókat. Csak az
+egyértelműen azonosított, saját tulajdonú állapotot távolítsa el; a független
+szűrőknek és a gyártói programoknak meg kell maradniuk. Reprodukálható hiba
+esetén az újraindítás előtt rögzítse a bizonyítékokat.
+
+### Visszamaradt eBPF-állapot [#stale-ebpf-state]
+
+Rendellenes kilépés után vizsgálja meg és nyerje vissza a példány által
+hátrahagyott állapotot az alábbi paranccsal:
+
+```sh
+sing-box tools ebpf reclaim
+```
+
+A parancs JSON formátumban jelenti az eredményt. Alapértelmezés szerint
+ellenőrzi a látható cgroup v2 gyökeret és annak leszármazottait, a visszamaradt
+eBPF-átirányítási útvonalakat és a megosztott `route_localnet` állapotot. Az
+aktív példányhelyek megmaradnak. Ha a bejövő explicit `local.cgroup_path`
+értéket használ, adja meg ugyanazt az elérési utat a `--cgroup-path`
+kapcsolóval, hogy a megfelelő cgroup-részfa kerüljön ellenőrzésre:
+
+```sh
+sing-box tools ebpf reclaim --cgroup-path /sys/fs/cgroup/sing-box
+```
+
+Egy interfészen maradt klasszikus TC-szűrő esetén először nézze meg a pontos
+jelölteket:
+
+```sh
+sing-box tools ebpf cleanup-tc --interface wlan0
+```
+
+Csak a jelentés ellenőrzése után adja hozzá a `--apply` kapcsolót az egyező,
+visszamaradt sing-ebpf szűrők eltávolításához. A parancs nem távolítja el az
+ismeretlen szűrőket, a `clsact` qdiscet vagy a TCX-kapcsolatokat. A foglalt
+példányhelyeket kihagyja. Ne futtassa olyan interfészen, amelyet a sing-box
+éppen újrakonfigurál.
+
+A csomagolt alap systemd-egységek (`Wants=network-online.target`) a
+szolgáltatásfolyamat kilépése után az `ExecStopPost` lépésből futtatják a
+`tools ebpf reclaim` parancsot; a takarítási hibák naplózásra kerülnek, de nem
+blokkolják a leállítást. Ez a csomagolt alap systemd-egységekre vonatkozik (az
+asztali démon-egységekre nem), és nem futtatja a `cleanup-tc` parancsot, amely
+bármi törléséhez explicit módon kiválasztott interfészt és explicit `--apply`
+kapcsolót igényel. Ha a `local.cgroup_path` be van állítva, módosítsa az
+egység `ExecStopPost` parancsát, hogy ugyanazt az elérési utat adja át.
+
+A naplók, profilok és csomagrögzítések címeket, domaineket, csomagneveket és
+elérési utakat tartalmazhatnak. Megosztás előtt távolítsa el a hitelesítési
+adatokat, de őrizze meg az időbélyegeket, a hibákat, az erőforrás-azonosítókat
+és az események sorrendjét.

@@ -1,0 +1,50 @@
+---
+title: 다이얼 필드 재정의
+---
+
+### 구조
+
+<Callout type="info">
+
+아래 스니펫은 하나의 통합 구성이 아니라 참조용으로 지원되는 모든 재정의 필드를 나열한 것입니다. 예를 들어 `detour`를 설정하면 다른 소켓 다이얼 필드가 무시되며(quic-go용 `udp_gso` 제외), `network_strategy`는 `bind_interface`, `inet4_bind_address`, `inet6_bind_address`와 충돌합니다. `tailscale` 및 `netbird` 엔드포인트의 경우 `override_dialer`는 중첩된 dialer(`derp_dialer`/`relay_dialer` 및 `wireguard_dialer`; 여기서 `wireguard_dialer.udp_gso`는 독립적으로 구성되며 중첩된 `detour` 참조는 별도의 태그 재작성 및 종속성 검증을 거침)가 아니라 최상위 제어 플레인 dialer에 적용됩니다.
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // 또는 {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // 사용 중단됨
+
+  "domain_strategy": ""
+}
+```
+
+### 필드
+
+프로바이더 내부의 아웃바운드 및 지원되는 클라이언트 엔드포인트(`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, `sstp-client`)에 적용됩니다.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy`에 대해서는 [다이얼 필드](/configuration/shared/dial/)를 참조하세요.
+
+`inet4_bind_address` 및 `inet6_bind_address`는 단일 IP 주소와 CIDR 접두사를 모두 허용합니다.
+
+노드가 이미 같은 프로바이더 내의 다른 노드를 참조하는 `detour`(일반 태그 형식)를 정의하고 있는 경우, 해당 프로바이더 내부 참조는 `provider/` 접두사가 붙도록 다시 작성되며 `override_dialer.detour`로 덮어쓰이지 않고 유지됩니다. 정적 또는 사전 등록된 엔드포인트를 대상으로 하는 매개변수화된 `detour` 참조([태그 옵션](/configuration/shared/tag-options/))는 접두사 재작성 없이 유지됩니다. `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, `sstp-client` 엔드포인트의 경우 엔드포인트에 명시적으로 지정된 외부 `detour`도 유지됩니다.

@@ -1,0 +1,50 @@
+---
+title: Suprascriere câmpuri de conectare
+---
+
+### Structură [#structure]
+
+<Callout type="info">
+
+Fragmentul de mai jos enumeră toate câmpurile de suprascriere acceptate ca referință, nu o configurație combinată unică. De exemplu, setarea `detour` determină ignorarea celorlalte câmpuri de conectare ale socket-ului (cu excepția `udp_gso` pentru quic-go), iar `network_strategy` intră în conflict cu `bind_interface`, `inet4_bind_address` și `inet6_bind_address`. Pentru endpointurile `tailscale` și `netbird`, `override_dialer` se aplică dialer-ului planului de control de nivel superior, nu dialer-elor imbricate (`derp_dialer`/`relay_dialer` și `wireguard_dialer`, unde `wireguard_dialer.udp_gso` este configurat independent, iar referințele `detour` imbricate trec printr-o rescriere separată a etichetelor și validare a dependențelor).
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // sau {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // Învechit
+
+  "domain_strategy": ""
+}
+```
+
+### Câmpuri [#fields]
+
+Se aplică ieșirilor și punctelor finale client acceptate (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` și `sstp-client`) din interiorul furnizorului.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` consultați [Câmpuri de conectare](/configuration/shared/dial/).
+
+`inet4_bind_address` și `inet6_bind_address` acceptă atât o singură adresă IP, cât și un prefix CIDR.
+
+Atunci când un nod definește deja un `detour` care face referire la un alt nod din același furnizor (ca etichetă simplă), acea referință internă din cadrul furnizorului este rescrisă cu prefixul `provider/` și păstrată în loc să fie suprascrisă de `override_dialer.detour`. Referințele `detour` parametrizate ([Opțiuni etichetă](/configuration/shared/tag-options/)) care vizează puncte finale statice sau preînregistrate sunt păstrate fără rescrierea prefixului. Pentru punctele finale `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` și `sstp-client`, un `detour` extern explicit de pe punctul final este, de asemenea, păstrat.

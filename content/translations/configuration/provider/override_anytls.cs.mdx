@@ -1,0 +1,18 @@
+---
+title: Přepsání polí AnyTLS
+---
+
+### Struktura [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Pole [#fields]
+
+`client_metadata` `disable_reuse` viz [Odchozí AnyTLS](/configuration/outbound/anytls/).
+
+Vynechaná pole zachovávají hodnoty z předplatného. Explicitně prázdná hodnota `client_metadata` vymaže metadata (přepíše výchozí klientská metadata `sing-box`) a `disable_reuse: false` explicitně znovu povolí opětovné použití relace.

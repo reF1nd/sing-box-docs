@@ -1,0 +1,50 @@
+---
+title: Nadjačavanje polja za povezivanje
+---
+
+### Struktura [#structure]
+
+<Callout type="info">
+
+Isječak u nastavku navodi sva podržana polja za nadjačavanje radi reference, a ne kao jednu kombiniranu konfiguraciju. Na primjer, postavljanje polja `detour` uzrokuje zanemarivanje ostalih polja za povezivanje utičnice (osim `udp_gso` za quic-go), a `network_strategy` je u sukobu s poljima `bind_interface`, `inet4_bind_address` i `inet6_bind_address`. Za krajnje točke `tailscale` i `netbird`, `override_dialer` se primjenjuje na dialer kontrolne ravnine najviše razine umjesto na ugniježđene dialere (`derp_dialer`/`relay_dialer` i `wireguard_dialer`, gdje se `wireguard_dialer.udp_gso` konfigurira neovisno, a ugniježđene reference `detour` prolaze zasebno prepisivanje oznaka i provjeru ovisnosti).
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // ili {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // Zastarjelo
+
+  "domain_strategy": ""
+}
+```
+
+### Polja [#fields]
+
+Primjenjuje se na odlazne veze i podržane klijentske krajnje točke (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` i `sstp-client`) unutar pružatelja.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` pogledajte [Polja za povezivanje](/configuration/shared/dial/).
+
+`inet4_bind_address` i `inet6_bind_address` prihvaćaju i pojedinačnu IP adresu i CIDR prefiks.
+
+Kada čvor već definira `detour` koji upućuje na drugi čvor u istom pružatelju (kao obična oznaka), ta se referenca unutar pružatelja prepisuje s prefiksom `provider/` i zadržava umjesto da je prebriše `override_dialer.detour`. Parametrizirane reference `detour` ([Opcije oznake](/configuration/shared/tag-options/)) koje ciljaju statične ili unaprijed registrirane krajnje točke zadržavaju se bez prepisivanja prefiksa. Za krajnje točke `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` i `sstp-client`, izričito definirani vanjski `detour` na krajnjoj točki također se zadržava.

@@ -1,0 +1,221 @@
+---
+title: eBPF 疑難排解
+---
+
+請收集從啟動、重現問題到正常停止整個過程的日誌與診斷資料。
+單憑啟動日誌很少足以解釋間歇性掉包或資源增長。
+
+## 報告清單
+
+請包含以下內容：
+
+1. 完整的 `sing-box version` 輸出、commit 及編譯標籤。
+2. 已移除憑據的 eBPF 配置及相關路由／DNS 規則。
+3. 裝置、作業系統及完整內核版本。在 Android 上請附上 build fingerprint
+   及相關 SELinux 拒絕日誌；在 OpenWrt 上請附上 `ubus call system board`。
+4. 涵蓋啟動、首次錯誤、重現及停止過程的 Debug 日誌。
+5. 受影響的協議、local/shared 範圍、來源 UID 或客戶端、重現步驟，
+   以及重新啟動是否會改變結果。
+6. 與所配置數據面相符的能力報告，以及故障前後的運行報告。
+
+請使用與服務相同的權限及環境執行探測：
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+```
+
+對於組合配置，請同時傳入兩個數據面旗標。視需要加上 `--ipv6=false`。
+探測會載入物件，但不會掛載流量 hook，也不會檢查完整的入站策略；
+預檢成功不等同於流量測試通過。
+
+啟用 [sing-box API 服務](/configuration/service/api/) 後：
+
+```sh
+sing-box api ebpf --url http://127.0.0.1:9090
+sing-box api ebpf --url http://127.0.0.1:9090 --deep
+```
+
+若啟用了認證，請使用 `--secret` 或 `BOX_API_SECRET`。請使用 API 服務的地址，
+它未必是 Clash API 的地址。深度檢查會按需枚舉擁有的內核資源，並可能重用結果最多
+五秒。一般狀態監控無需重複進行深度輪詢。
+
+## 運行狀態
+
+| 狀態 | 含義 | 操作 |
+| --- | --- | --- |
+| `normal` | 已配置的路徑均已掛載，且沒有待處理的恢復任務。 | 圍繞受控流量比較計數器。 |
+| `waiting_for_interface` | 已配置的 TC 路徑沒有符合條件的介面。 | 檢查介面名稱與預設介面策略。 |
+| `recovering` | 可恢復的變更失敗，並已排程重試。 | 保存錯誤並在 `nextRetryAt` 之後再收集一份報告。 |
+| `needs_attention` | 無法安全繼續協調或回滾。 | 保存證據並重新啟動該入站。 |
+
+`recovery.currentIssue` 描述目前未解決的問題。`lastError` 在恢復後仍可能保留，
+並非目前仍在故障的證明。運行中的入站缺少本機 cgroup 後端並不屬於等待介面的狀態。
+
+啟動會輸出一條簡短的 Info 事件。`tc_runtime` 及 `cgroup_runtime` 等 Debug 事件
+會包含實際生效的路徑。掛載變更會記錄先前及目前的資源。預設介面缺失警告會在狀態
+轉換時輸出，而非每次重試均輸出。
+
+`selections` 描述所請求與實際生效的後端。單憑初步探測成功並不能說明已被使用：
+請檢查 `verified`、`selected` 及實際掛載情況。回退原因用來解釋選取過程；
+這未必表示所選的回退路徑發生故障。
+
+### Map 與計數器
+
+- 不可觀測的 map（包括 socket storage）不會僅因佔用量不可用而代表異常。
+  已配置的策略 map 在正常情況下亦可能已滿。
+- 部分或失敗的檢查不等於零佔用，也不能證明已恢復。採樣峰值可能遺漏短暫的尖峰。
+- 僅在 `instanceID` 與來源身份未變的可用樣本之間比較累計計數器。缺失樣本不等於零。
+- 內核釋放事件遺失、用戶空間佇列溢出及 reader 失敗屬於不同情況。
+  請保留完整報告，切勿一概歸類為 map 損壞。
+- 當 `recovery.cgroupReclaim` 存在時，會報告已釋放 socket 的掃描工作、已回收 socket、
+  已跳過掃描、失敗次數及目前回收壓力。缺少該欄位組不等於實測為零。上次跳過原因屬於
+  歷史記錄；壓力模式表示維護已加速，未必代表掉包。
+- UDP 佇列掉包增加表示佇列壓力。佇列以位元組為上限：每個會話 208 KiB、每個 eBPF
+  UDP NAT 服務 32 MiB，不設用戶調校選項。
+- `sendBusyDrops` 統計在 socket 壓力下丟棄的回應；`sendTooLargeDrops` 統計過大的
+  回應；`replyRejectedDrops`（核心 JSON 為 `reply_rejected_drops`，文字輸出為
+  `reply_rejected`）統計被內核／對端路由檢查拒絕的回應。這些指標與接收掉包及會話
+  建立失敗不同。若它們持續上升，請檢查 MTU、socket 壓力及回程路由。
+- 當 `inbounds[].selections["tc.udp_delivery"].selected` 為 `private_sk_lookup` 時，
+  即使 UDP 流量活躍，`sb_tc_udplook` 鏡像 map 仍可能保持為空（較舊的鏡像項目在已退役
+  的 assignment 排空前亦可能短暫留存）。請檢查同一實例的 UDP 接收計數器及
+  `sb_tc_assign` 佔用量以確認活躍流量。
+
+API 包含 `schemaVersion`；請使用版本匹配的伺服器與儀表板。API JSON 使用例如
+`counterSamples` 及 `recovery.currentIssue` 等名稱。獨立函式庫 JSON 採用不同的欄位
+命名慣例。詳細的開發者規格載於
+[sing-ebpf 診斷文件](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/diagnostics.md)。
+
+## 啟動失敗
+
+請檢查 [內核要求](/manual/misc/ebpf-kernel-requirements/) 並保留完整錯誤訊息，
+包括 verifier 輸出。
+
+| 失敗 | 檢查項目 |
+| --- | --- |
+| 物件載入被拒 | BPF capability、verifier、lockdown 及 SELinux/LSM 策略 |
+| Cgroup 掛載被拒或已被佔用 | 所選子樹、現有 hook 擁有者及服務權限 |
+| 預檢成功但 TC 掛載失敗 | 實際介面幀類型、TC 狀態、所有權及 netlink 錯誤 |
+| 命名空間／交付設定失敗 | 命名空間權限、netkit/veth、路由及可寫 sysctl |
+| LPM 策略被拒 | 完整內核版本及文件記載的 LPM 安全限制 |
+
+切勿移除廠商策略／記帳程式來繞過 hook 被佔用的錯誤。
+當可選的 release、監聽器快速路徑或進程追蹤 hook 被拒時，系統可能按設計正常選用受支援的回退路徑。
+
+## 介面與網絡變更
+
+本機 cgroup 跟隨其 cgroup 子樹。本機 socket assignment 跟隨預設介面。
+shared 跟隨已配置的客戶端介面，並重試缺失的介面。若 shared 介面成為預設上游，
+它會被排除，除非已啟用 `shared.allow_default_upstream_interface`。
+
+當工具可用時，請在事件前後擷取介面與路由狀態：
+
+```sh
+ip -details link show
+ip route show table all
+ip -6 route show table all
+tc -details qdisc show
+tc -statistics -details filter show dev wlan0 ingress
+tc -statistics -details filter show dev wlan0 egress
+```
+
+請將 `wlan0` 替換為實際介面。clsact filter 輸出無法完整描述 TCX 掛載情況，
+因此請同時保留 API 掛載報告。在 sing-box 運行期間，切勿移除內部交付鏈路或 filter。
+
+將網絡代數與 ifindex 的變更與首次警告進行比對。當替代的預設介面尚不可用時，
+最後一次的本機掛載可能會繼續保留。恢復過程不會重建已被 Android 移除的轉發、NAT、
+DHCP、熱點前綴或路由。請另行配置這些作業系統服務。
+
+## UDP 錯誤與被繞過的流量
+
+`lookup TC eBPF UDP assignment: no such file or directory` 表示查詢時未找到有效的
+assignment。可能原因包括已過期、發布失敗或網絡代數變更。UDP 查詢通常不是消費式
+讀取。在將問題歸因於 map 故障之前，請圍繞受控流量比較發布、查詢及代數計數器。
+
+若出現 `bind ...: address already in use`，請檢查失敗的 socket、其命名空間、
+所配置的數據面及其他正在運行的實例。socket assignment 使用隔離的 TCP/UDP 監聽器；
+切勿清除主機 conntrack 或刪除無關的 socket。
+
+對於被繞過的流量，請確認實際掛載情況，並測試不符合 UID／來源、端口或目的繞過規則的
+目的地。測試委託的 DNS 時，請留意 DNS 模式及 socket 擁有權。基於封包的 hook 按設計
+會放行 IPv4 分片及非 atomic 的 IPv6 分片。輸入分片行為與生成的 UDP 回應分片是兩回事。
+
+若懷疑校驗和有問題，應以接收端 payload 及遠端封包擷取為準：發送端的封包擷取可能
+早於硬體完成校驗和計算。請參閱 [校驗和/卸載驗證](/manual/misc/ebpf-checksum-offload-verification/)。
+
+## CPU 與記憶體
+
+debug 端點可提供 Go profile：
+
+```json
+{
+  "experimental": {
+    "debug": {
+      "listen": "127.0.0.1:6060"
+    }
+  }
+}
+```
+
+```sh
+curl -o cpu.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+curl -o heap.pprof 'http://127.0.0.1:6060/debug/pprof/heap?gc=1'
+curl -o goroutine.txt 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=2'
+go tool pprof -top cpu.pprof
+go tool pprof -top heap.pprof
+```
+
+Go profile 不包含 BPF 執行或內核 map 記憶體。報告持續增長時，請一併提供會話數、
+佇列使用情況及所擁有的 map 診斷資訊。
+
+## 內核崩潰
+
+重新開機後，請在下一次崩潰覆蓋前複製 `/sys/fs/pstore`。請附上可用的
+`console-ramoops-*`、`dmesg-ramoops-*` 及 `pmsg-ramoops-*` 檔案，以及內核日誌和
+完整內核版本。用戶空間日誌突然中斷本身無法單獨識別內核故障。
+
+## 停止
+
+請優先使用服務的正常停止方式或 `SIGTERM`。`SIGKILL` 會跳過用戶空間清理；
+由 FD 持有的 link 可能會消失，但路由、裝置或 sysctl 可能會殘留。
+切勿假設下次啟動能自動恢復每一項外部資源。
+
+請保留清理錯誤及確切的資源身份。僅移除已明確確認歸屬的狀態；無關的 filter 及廠商
+程式必須保留。當故障可重現時，請在重新啟動前收集證據。
+
+### 陳舊 eBPF 狀態
+
+在非正常退出後，可使用以下命令檢查並回收實例遺留的狀態：
+
+```sh
+sing-box tools ebpf reclaim
+```
+
+此命令會以 JSON 報告結果。預設會檢查可見的 cgroup v2 根層級及其子層級、陳舊的
+eBPF redirect 路由，以及共享的 `route_localnet` 狀態。活躍實例的 slot 會被保留。
+若入站使用了顯式的 `local.cgroup_path`，請透過 `--cgroup-path` 傳入相同路徑，
+以便檢查相應的 cgroup 子樹：
+
+```sh
+sing-box tools ebpf reclaim --cgroup-path /sys/fs/cgroup/sing-box
+```
+
+對於介面上遺留的傳統 TC filter，請先預覽確切的候選項目：
+
+```sh
+sing-box tools ebpf cleanup-tc --interface wlan0
+```
+
+確認報告無誤後，才加上 `--apply` 以移除相符的陳舊 sing-ebpf filter。
+此命令不會移除未知的 filter、`clsact` qdisc 或 TCX link，並會跳過忙碌中的實例 slot。
+切勿在 sing-box 正在積極重新配置某介面時對該介面執行此命令。
+
+核心隨附的 systemd 單元（`Wants=network-online.target`）會在服務進程退出後，
+從 `ExecStopPost` 執行 `tools ebpf reclaim`；清理錯誤會被記錄，但不會阻礙停止流程。
+這僅適用於核心 systemd 單元（而非桌面端守護進程單元），且不會執行 `cleanup-tc`，
+因為後者需要明確指定介面並顯式加上 `--apply` 才會刪除任何項目。若已設定
+`local.cgroup_path`，請調整該單元的 `ExecStopPost` 命令以傳入相同的路徑。
+
+日誌、profile 及封包擷取可能包含地址、域名、套件名稱及路徑。
+分享前請移除憑據，但保留時間戳、錯誤訊息、資源 ID 及事件順序。

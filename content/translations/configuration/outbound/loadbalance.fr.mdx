@@ -1,0 +1,93 @@
+---
+title: LoadBalance
+---
+
+Lorsque ce groupe est référencé, tous les sortants candidats, y compris les membres
+des fournisseurs, sont considérés comme référencés pour la gestion des connexions
+inactives, quels que soient les résultats de la vérification d’état. Cela maintient
+leurs dépendances à la demande disponibles pour la sélection.
+
+### Structure
+
+```json
+{
+  "type": "loadbalance",
+  "tag": "balance",
+  "strategy": "round-robin",
+
+  "outbounds": [
+    "proxy-a",
+    {
+      "tag": "wg",
+      "peer": "peer-b"
+    },
+    {
+      "tag": "ts",
+      "exit_node": "exit-a"
+    }
+  ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
+  "url": "",
+  "interval": "",
+  "idle_timeout": "",
+  "ttl": "10m",
+  "use_all_providers": false
+}
+```
+
+### Champs [#fields]
+
+#### strategy
+
+Stratégies d’équilibrage de charge.
+
+* `round-robin` : répartit toutes les requêtes entre les différents nœuds proxy du groupe.
+* `consistent-hashing` : attribue les requêtes ayant la même adresse cible au même nœud proxy du groupe.
+* `sticky-sessions` : dirige les requêtes ayant la même adresse source et la même adresse cible vers le même nœud proxy du groupe, avec une expiration du cache égale à `ttl`.
+
+<Callout type="info">
+
+Lorsque l’adresse cible est un nom de domaine, la correspondance s’effectue sur le domaine de premier niveau.
+
+</Callout>
+
+#### outbounds
+
+Liste des étiquettes de sortants ou des objets [Options d’étiquette](/configuration/shared/tag-options/) à tester (par exemple, `peer` sur un point de terminaison WireGuard ou `exit_node` sur un point de terminaison Tailscale). Les paramètres arbitraires ne sont pas acceptés sur les sortants ordinaires ou les groupes de sortants, et les membres résolus en double sont rejetés. Peut être omis lorsque `providers` ou `use_all_providers` fournit les membres du groupe.
+
+#### providers
+
+Liste des étiquettes de [Fournisseur](/configuration/provider/) (chaînes simples, et non objets de sortant paramétrés) à tester.
+
+#### exclude
+
+Expression régulière d’exclusion pour filtrer les nœuds de `providers`.
+
+#### include
+
+Expression régulière d’inclusion pour filtrer les nœuds de `providers`.
+
+#### url
+
+L’URL à tester. `https://www.gstatic.com/generate_204` est utilisé si ce champ est vide.
+
+#### interval
+
+L’intervalle de test. `3m` est utilisé si ce champ est vide.
+
+#### idle_timeout
+
+Le délai d’inactivité. `30m` est utilisé si ce champ est vide.
+
+#### ttl
+
+La durée de vie utilisée pour l’expiration de la stratégie `sticky-sessions`. `10m` est utilisé si ce champ est vide.
+
+#### use_all_providers
+
+Indique s’il faut utiliser tous les fournisseurs pour les tests. `false` est utilisé si ce champ est vide.

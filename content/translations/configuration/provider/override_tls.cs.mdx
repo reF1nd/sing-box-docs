@@ -1,0 +1,81 @@
+---
+title: Přepsání polí TLS
+---
+
+Přepíše odchozí pole TLS u podporovaných odchozích položek uvnitř poskytovatele (neaplikuje se na koncové body).
+
+### Struktura [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Pole [#fields]
+
+Podrobný popis jednotlivých polí najdete v sekci [Pole TLS](/configuration/shared/tls/#outbound).
+
+#### enabled
+
+Určuje, zda je TLS povoleno na odchozích položkách poskytovatele.
+
+* Vynecháno: Aplikuje přepsání pouze na odchozí položky, které již konfiguraci TLS mají.
+* `true`: Povolí TLS a vytvoří konfiguraci TLS na odchozích položkách, které ji nemají.
+* `false`: Zakáže TLS a vymaže volby TLS dané odchozí položky.
+
+#### fragment
+
+Přepíše režim fragmentace TLS.
+
+| Konfigurace | Výsledné chování |
+| --- | --- |
+| Vynecháno | Zachová původní hodnotu `fragment` z předplatného |
+| `""` | Explicitně vypne fragmentaci |
+| `"segment"` | Segmentace TCP |
+| `"disorder"` | Segmentace TCP se segmenty mimo pořadí |
+| `"record"` | Fragmentace záznamů TLS |
+| `true` (starší) | Zastaralý alias pro zpětnou kompatibilitu pro `"segment"` |
+| `false` (starší) | Alias pro zpětnou kompatibilitu pro `""` (explicitně vypne fragmentaci) |
+| `record_fragment: true` (starší) | Zastaralý alias pro zpětnou kompatibilitu pro `"record"` |
+
+`fragment_fallback_delay` se vztahuje pouze na `"segment"`. Neprázdné `fragment` nelze kombinovat s `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+Nastavením `certificate_pin_sha256` se vymaže jakékoli stávající `certificate_public_key_sha256` na odchozí položce, pokud není `certificate_public_key_sha256` rovněž explicitně uvedeno, a naopak. Ve výsledné sloučené konfiguraci TLS zůstává `certificate_pin_sha256` vzájemně výlučné s `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` a zapnutým `reality`; současné zadání kolidujících neprázdných voleb způsobí selhání ověření.

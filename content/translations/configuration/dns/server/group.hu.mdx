@@ -1,0 +1,38 @@
+---
+title: Group
+---
+
+### Struktúra [#structure]
+
+```json
+{
+  "dns": {
+    "servers": [
+      {
+        "type": "group",
+        "tag": "dns-group",
+
+        "servers": [
+          "dns-a",
+          "dns-b"
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Mezők [#fields]
+
+#### servers
+
+**Kötelező**
+
+A csoportba felvenni kívánt DNS-szervercímkék listája.
+
+Korlátozások:
+
+- Egy csoport nem tartalmazhat másik csoportot.
+- Egy csoport nem tartalmazhat `fakeip` szervert.
+
+Lekérdezéskor a csoport összes szerverét párhuzamosan kérdezi le a rendszer, és az első sikeres választ adja vissza.

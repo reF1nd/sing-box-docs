@@ -1,0 +1,81 @@
+---
+title: تجاوز حقول TLS
+---
+
+يتجاوز حقول TLS للصادر بالنسبة إلى الصادرات المدعومة داخل المزود (لا يُطبَّق على نقاط النهاية).
+
+### البنية [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### الحقول [#fields]
+
+راجع [حقول TLS](/configuration/shared/tls/#outbound) للحصول على وصف تفصيلي لكل حقل.
+
+#### enabled
+
+يتحكم في ما إذا كان TLS مفعَّلًا على صادرات المزود.
+
+* محذوف: يطبِّق التجاوزات فقط على الصادرات التي تحتوي بالفعل على إعداد TLS.
+* `true`: يفعِّل TLS وينشئ إعداد TLS للصادرات التي لا تحتوي عليه.
+* `false`: يعطِّل TLS ويمسح خيارات TLS الخاصة بالصادر.
+
+#### fragment
+
+يتجاوز وضع تجزئة TLS.
+
+| الإعداد | السلوك الفعلي |
+| --- | --- |
+| محذوف | يحتفظ بقيمة `fragment` الأصلية في الاشتراك |
+| `""` | يعطِّل التجزئة صراحةً |
+| `"segment"` | تقسيم TCP إلى مقاطع |
+| `"disorder"` | تقسيم TCP إلى مقاطع مع إرسال غير مرتَّب |
+| `"record"` | تجزئة سجلات TLS |
+| `true` (قديم) | اسم مستعار مُهمَل للتوافق يساوي `"segment"` |
+| `false` (قديم) | اسم مستعار للتوافق يساوي `""` (يعطِّل التجزئة صراحةً) |
+| `record_fragment: true` (قديم) | اسم مستعار مُهمَل للتوافق يساوي `"record"` |
+
+لا ينطبق `fragment_fallback_delay` إلا على `"segment"`. ولا يمكن دمج `fragment` غير فارغ مع `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+يؤدي تعيين `certificate_pin_sha256` إلى مسح أي قيمة موجودة مسبقًا لحقل `certificate_public_key_sha256` على الصادر ما لم يُحدَّد `certificate_public_key_sha256` صراحةً أيضًا، والعكس صحيح. وفي إعداد TLS النهائي المدمَج، يظل `certificate_pin_sha256` متعارضًا (غير قابل للجمع) مع `certificate_sha256` و`certificate_public_key_sha256` و`certificate` و`certificate_path` و`reality` المفعَّل؛ ويؤدي تحديد خيارات متعارضة غير فارغة معًا إلى فشل التحقق.

@@ -1,0 +1,81 @@
+---
+title: Tilsidesættelse af TLS-felter
+---
+
+Tilsidesætter udgående TLS-felter for understøttede udgående forbindelser i en udbyder (anvendes ikke på slutpunkter).
+
+### Struktur [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Felter [#fields]
+
+Se [TLS-felter](/configuration/shared/tls/#outbound) for detaljerede beskrivelser af hvert felt.
+
+#### enabled
+
+Styrer, om TLS er aktiveret på udgående forbindelser i udbyderen.
+
+* Udeladt: Anvender kun tilsidesættelser på udgående forbindelser, der allerede har en TLS-konfiguration.
+* `true`: Aktiverer TLS og opretter en TLS-konfiguration på udgående forbindelser, der ikke har en.
+* `false`: Deaktiverer TLS og rydder TLS-indstillingerne på den udgående forbindelse.
+
+#### fragment
+
+Tilsidesætter TLS-fragmenteringstilstanden.
+
+| Konfiguration | Effektiv adfærd |
+| --- | --- |
+| Udeladt | Bevarer abonnementets oprindelige `fragment`-værdi |
+| `""` | Deaktiverer eksplicit fragmentering |
+| `"segment"` | TCP-segmentering |
+| `"disorder"` | TCP-segmentering med segmenter ude af rækkefølge |
+| `"record"` | TLS-record-fragmentering |
+| `true` (ældre) | Forældet kompatibilitetsalias for `"segment"` |
+| `false` (ældre) | Kompatibilitetsalias for `""` (deaktiverer eksplicit fragmentering) |
+| `record_fragment: true` (ældre) | Forældet kompatibilitetsalias for `"record"` |
+
+`fragment_fallback_delay` gælder kun for `"segment"`. En ikke-tom `fragment` kan ikke kombineres med `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+Hvis `certificate_pin_sha256` angives, ryddes enhver eksisterende `certificate_public_key_sha256` på den udgående forbindelse, medmindre `certificate_public_key_sha256` også er eksplicit angivet, og omvendt. I den endeligt flettede TLS-konfiguration forbliver `certificate_pin_sha256` gensidigt udelukkende med `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` og aktiveret `reality`; angivelse af modstridende ikke-tomme indstillinger sammen medfører, at valideringen fejler.

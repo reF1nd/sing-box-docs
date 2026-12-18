@@ -1,0 +1,18 @@
+---
+title: Nadjačavanje AnyTLS polja
+---
+
+### Struktura [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Polja [#fields]
+
+`client_metadata` `disable_reuse` pogledajte [AnyTLS odlazna veza](/configuration/outbound/anytls/).
+
+Izostavljena polja zadržavaju vrijednosti iz pretplate. Izričito prazan `client_metadata` briše metapodatke (nadjačavajući zadane metapodatke klijenta `sing-box`), a `disable_reuse: false` izričito ponovno omogućuje ponovnu upotrebu sesije.

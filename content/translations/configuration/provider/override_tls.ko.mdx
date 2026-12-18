@@ -1,0 +1,81 @@
+---
+title: TLS 필드 재정의
+---
+
+프로바이더 내부의 지원되는 아웃바운드에 대해 아웃바운드 TLS 필드를 재정의합니다(엔드포인트에는 적용되지 않음).
+
+### 구조
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### 필드
+
+각 필드에 대한 자세한 설명은 [TLS 필드](/configuration/shared/tls/#아웃바운드)를 참조하세요.
+
+#### enabled
+
+프로바이더 아웃바운드에서 TLS 활성화 여부를 제어합니다.
+
+* 생략: 이미 TLS 구성이 있는 아웃바운드에만 재정의를 적용합니다.
+* `true`: TLS를 활성화하고 TLS 구성이 없는 아웃바운드에 TLS 구성을 생성합니다.
+* `false`: TLS를 비활성화하고 아웃바운드의 TLS 옵션을 지웁니다.
+
+#### fragment
+
+TLS 단편화 모드를 재정의합니다.
+
+| 구성 | 실제 동작 |
+| --- | --- |
+| 생략 | 구독의 원래 `fragment` 값을 유지 |
+| `""` | 단편화를 명시적으로 비활성화 |
+| `"segment"` | TCP 세그먼테이션 |
+| `"disorder"` | 순서가 뒤섞인 세그먼트를 사용한 TCP 세그먼테이션 |
+| `"record"` | TLS 레코드 단편화 |
+| `true` (레거시) | 사용 중단된 `"segment"`의 호환성 별칭 |
+| `false` (레거시) | `""`의 호환성 별칭(단편화를 명시적으로 비활성화) |
+| `record_fragment: true` (레거시) | 사용 중단된 `"record"`의 호환성 별칭 |
+
+`fragment_fallback_delay`는 `"segment"`에만 적용됩니다. 비어 있지 않은 `fragment`는 `record_fragment: true`와 함께 사용할 수 없습니다.
+
+#### certificate_server_name / certificate_pin_sha256
+
+`certificate_public_key_sha256`도 함께 명시적으로 지정하지 않는 한, `certificate_pin_sha256`을 설정하면 아웃바운드의 기존 `certificate_public_key_sha256`이 지워지며, 그 반대의 경우도 마찬가지입니다. 최종 병합된 TLS 구성에서도 `certificate_pin_sha256`은 `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` 및 활성화된 `reality`와 상호 배타적이며, 충돌하는 비어 있지 않은 옵션을 함께 지정하면 유효성 검사에 실패합니다.

@@ -1,0 +1,427 @@
+---
+title: eBPF
+---
+
+<Callout type="info" title="Od sing-box 1.15.0">
+
+Funkcja eksperymentalna. Dostępna w systemach Linux i Android z tagiem
+kompilacji `with_ebpf`.
+
+</Callout>
+
+Przychodzące eBPF w sposób przezroczysty przechwytuje wybrany lokalny lub
+podrzędny ruch TCP/UDP. Nie używa sekcji [Pola nasłuchiwania](/configuration/shared/listen/).
+
+### Struktura [#structure]
+
+```json
+{
+  "type": "ebpf",
+  "tag": "ebpf-in",
+  "network": ["tcp", "udp"],
+  "udp_timeout": "5m",
+  "udp_fragment": false,
+  "tc_priority": 1,
+  "fakeip_icmp": "off",
+  "local": {
+    "enabled": true,
+    "data_plane": "cgroup",
+    "cgroup_path": "",
+    "netns_filter": false,
+    "dns_mode": "respect_policy",
+    "ipv6": true,
+    "bypass_mark": [],
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_uid": [],
+    "include_uid_range": [],
+    "exclude_uid": [],
+    "exclude_uid_range": [],
+    "include_android_user": [],
+    "include_package": [],
+    "exclude_package": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  },
+  "shared": {
+    "enabled": true,
+    "allow_default_upstream_interface": false,
+    "data_plane": "packet_rewrite",
+    "dns_mode": "respect_policy",
+    "interface": ["br-lan"],
+    "ipv6": true,
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_source_cidr": [],
+    "exclude_source_cidr": [],
+    "include_mac_address": [],
+    "exclude_mac_address": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  }
+}
+```
+
+Struktura ilustruje oba zakresy. Zastąp `br-lan` interfejsem skierowanym w
+stronę klientów. Aby wyłączyć zakres, pomiń jego opcje i ustaw wyłącznie
+`enabled: false`; opcje dla wyłączonych ścieżek są odrzucane.
+
+### Płaszczyzny danych [#data-planes]
+
+| Zakres | Wartość | Zachowanie |
+| --- | --- | --- |
+| Lokalny | `cgroup` (domyślnie) | Przechwytuje operacje na gniazdach w poddrzewie cgroup v2. |
+| Lokalny | `socket_assign` | Przechwytuje pakiety na bieżącym domyślnym interfejsie bez zmiany adresów IP ani portów. |
+| Współdzielony | `packet_rewrite` (domyślnie) | Przepisuje pakiety klientów na podrzędnych interfejsach z ramkowaniem Ethernet i przywraca odpowiedzi. |
+| Współdzielony | `socket_assign` | Przechwytuje pakiety klientów bez zmiany adresów IP ani portów; obsługuje również wybrane łącza raw-IP i tunelowe. |
+
+Każdy zakres może działać samodzielnie. Obsługiwane są wszystkie kombinacje
+trybów lokalnego i współdzielonego, z niezależnymi politykami IPv6 oraz
+pomijania. `cgroup` i `packet_rewrite` stawiają na zgodność; `socket_assign`
+wymaga dodatkowych mechanizmów jądra i pozostaje funkcją eksperymentalną.
+Brak wymaganych funkcji powoduje błąd uruchamiania zamiast cichej zmiany
+skonfigurowanej płaszczyzny danych.
+
+Przed wdrożeniem zapoznaj się z dokumentem [Wymagania jądra dla eBPF](/manual/misc/ebpf-kernel-requirements/).
+
+### Statyczny pre-match [#static-pre-match]
+
+Podczas uruchamiania inbound wczytuje [reguły routingu](/configuration/route/rule/) po kolei. Umieść kwalifikujące się reguły przed akcją `sniff`, `resolve` lub zwykłą akcją `route`. Na przykład ta konfiguracja przepuszcza port TCP 22 przez jądro i po cichu odrzuca wybrany ruch na porcie UDP 443 w warstwie TC. Aby przetestować odrzucanie TC lokalnie, zmień `local.data_plane` w powyższym przykładzie na `socket_assign`. Przy domyślnym `cgroup` router obsługuje to samo odrzucanie w przestrzeni użytkownika.
+
+```json
+{
+  "route": {
+    "rules": [
+      { "inbound": "ebpf-in", "network": "tcp", "port": 22, "action": "bypass" },
+      { "inbound": "ebpf-in", "network": "udp", "port": 443, "action": "reject", "method": "drop" },
+      { "inbound": "ebpf-in", "action": "sniff" },
+      { "inbound": "ebpf-in", "protocol": "dns", "action": "hijack-dns" }
+    ]
+  }
+}
+```
+
+- Użyj `bypass` bez obiektu outbound ani nadpisania adresu docelowego. Reguła może dopasowywać porty lub zakresy docelowe, docelowe prefiksy CIDR (w tym `ip_is_private`) albo zestaw reguł złożony wyłącznie ze zwykłych docelowych prefiksów CIDR. Mieszane zestawy reguł nie dodają żadnych prefiksów. Aktualizacje zastępują lub wycofują poprzednie prefiksy. Opcja inbound `bypass_rule_set` nadal wyodrębnia wpisy IP z mieszanych zestawów.
+- Ruch współdzielony obsługuje także źródłowe prefiksy CIDR oraz źródłowe adresy MAC. Dopasowywanie MAC wymaga `packet_rewrite` lub istniejącego filtra MAC sieci Ethernet. Z opcją `respect_policy` te wykluczenia źródłowe dotyczą również DNS.
+- TC obsługuje `reject` z jawnym `"method": "drop"` dla portów i zakresów docelowych. Lokalna płaszczyzna danych `cgroup` pozostawia odrzucanie routerowi. Pre-match nie generuje pakietów TCP reset ani błędów ICMP.
+- Oprócz `inbound` i `network` użyj jednej grupy warunków na regułę. Reguły prefiksów i adresów MAC muszą obejmować wszystkie włączone protokoły. Reguły logiczne, inwersja, sprawdzanie procesów lub domen oraz inne nieobsługiwane warunki zatrzymują kompilację dla tego inbounda. Reguły, które zmieniłyby kolejność wcześniejszych decyzji, pozostają w przestrzeni użytkownika. Gdy reguła portów przekroczy pozostałą pojemność mapy, cała reguła portów pozostaje w przestrzeni użytkownika. Akcja `bypass` bez outboundu jest tam pomijana.
+
+Wybór inbounda, wymuszone przechwytywanie (w tym FakeIP) oraz polityka portu 53 nadal mają zastosowanie. `dns_mode` steruje przechwytywaniem. Użyj `hijack-dns`, aby wysyłać zapytania do modułu DNS. Sniffing UDP może ponownie wykorzystać pierwszy zakolejkowany datagram i zachowuje pierwotny adres docelowy dla każdej odpowiedzi.
+
+W tym forku tymczasowe włączanie lub wyłączanie reguł trasowania oraz aktualizowanie zestawów reguł powoduje również ponowną kompilację i aktualizację statycznej polityki wstępnego dopasowania (pre-match) w czasie działania. Jeśli ponowna kompilacja się nie powiedzie, aktywna pozostaje ostatnia potwierdzona polityka; jeśli nie powiedzie się zastosowanie zaktualizowanej polityki, następuje wycofanie do poprzedniej polityki.
+
+### Pola [#fields]
+
+#### network
+
+Włączone protokoły: `tcp`, `udp` lub oba. Domyślnie włączone są oba.
+
+#### udp_timeout
+
+Limit czasu bezczynności UDP. Domyślnie używana jest wartość `5m`.
+
+Akceptowane są ciągi czasu trwania oraz starsze wartości liczbowe w sekundach.
+Minimalna wartość to `5s`; limit czasu w jądrze jest zaokrąglany w górę do
+pełnych sekund.
+
+#### udp_fragment
+
+Zezwala na fragmentację zbyt dużych odpowiedzi UDP. Domyślnie wyłączone.
+
+Dotyczy to generowanych odpowiedzi. Nie włącza przechwytywania pakietów już
+pofragmentowanych w punktach zaczepienia TC.
+
+#### tc_priority
+
+Priorytet TC od `1` do `65535`. Domyślnie używana jest wartość `1`.
+
+Gdy dostępny jest TCX, jest on preferowany dla dowolnego priorytetu; w
+przeciwnym razie używany jest clsact. Zmieniaj priorytet wyłącznie wtedy, gdy
+trzeba go skoordynować z innymi programami TC.
+
+#### fakeip_icmp
+
+| Wartość | Zachowanie |
+| --- | --- |
+| `off` | Nie odpowiada na żądania FakeIP ICMP Echo Request. Wartość domyślna. |
+| `reply` | Lokalnie odpowiada na bezpieczne, niepofragmentowane żądania Echo Request kierowane do skonfigurowanych prefiksów FakeIP. |
+
+Wymaga skonfigurowanego zakresu FakeIP oraz lokalnego `socket_assign` lub
+włączonej ścieżki współdzielonej. Lokalny `cgroup` nie może odpowiadać na ICMP.
+Przy połączeniu lokalnego cgroup ze ścieżką współdzieloną odpowiada wyłącznie
+ścieżka współdzielona. Odpowiedź mierzy ten host, a nie zmapowany cel.
+
+#### local
+
+Opcje przechwytywania lokalnego.
+
+#### local.enabled
+
+Przechwytuje ruch generowany na tym hoście.
+
+Jeśli żaden zakres nie ma jawnie ustawionego pola `enabled`, włączony jest
+zakres lokalny, a współdzielony jest wyłączony. Gdy którekolwiek z tych pól
+zostanie ustawione jawnie, działają wyłącznie jawnie włączone zakresy. Co
+najmniej jeden zakres musi być włączony.
+
+Tylko jedna konfiguracja przychodząca na instancję sing-box może włączyć
+przechwytywanie lokalne. Dodatkowe konfiguracje przychodzące eBPF muszą działać
+wyłącznie w trybie współdzielonym.
+
+#### local.data_plane
+
+`cgroup` lub `socket_assign`. Domyślnie używana jest wartość `cgroup`.
+
+Ścieżka cgroup obejmuje poddrzewo cgroup v2; przypisywanie gniazd śledzi
+bieżący domyślny interfejs sieciowy.
+
+#### local.cgroup_path
+
+Bezwzględna ścieżka poddrzewa cgroup v2 do przechwytywania. Wymaga
+`local.data_plane: cgroup`.
+
+Gdy jest pusta, używany jest widoczny katalog główny cgroup v2 wraz z jego
+elementami podrzędnymi.
+
+#### local.netns_filter
+
+Ogranicza lokalne przechwytywanie do gniazd w tej samej przestrzeni nazw sieci
+co zwykłe nasłuchiwacze tego przychodzącego. Domyślnie wyłączone. Obsługiwane
+z `cgroup` oraz `socket_assign`; prywatna przestrzeń nazw dostarczania TC nie
+jest używana do porównania.
+
+Włączenie tej opcji wymaga obsługi `bpf_get_netns_cookie` dla wybranego punktu
+zaczepienia (program `cgroup` socket-address lub klasyfikator TC) oraz obsługi
+`SO_NETNS_COOKIE` (Linux 5.7 lub jądro z odpowiednim backportem). Jeśli
+którakolwiek z tych możliwości jest niedostępna, uruchamianie kończy się błędem
+zamiast uruchomienia przechwytywania bez filtra przestrzeni nazw.
+
+#### local.dns_mode
+
+Zachowanie dla docelowego portu 53:
+
+| Wartość | Zachowanie |
+| --- | --- |
+| `hijack` | Przechwytuje przed wyborem UID/pakietu. |
+| `respect_policy` | Stosuje wybór UID/pakietu, a następnie przechwytuje. Wartość domyślna. |
+| `off` | Pomija. |
+
+Dotyczy wyłącznie włączonych protokołów TCP/UDP. Nie wykrywa DoH ani DoT.
+Wybrany ruch DNS jest przechwytywany przed pominięciem adresu docelowego.
+Pominięcia usługowe/bezpieczeństwa oraz prefiksy wymuszonego przechwytywania
+zachowują swój priorytet.
+
+Na przykład `hijack` w połączeniu z `include_package` przechwytuje cały
+kwalifikujący się ruch na porcie 53, podczas gdy lista pakietów nadal wybiera
+zwykły ruch. Polityka UID dopasowuje właściciela gniazda; ruch DNS delegowany
+do systemowego resolvera może należeć do UID tego resolvera.
+
+#### local.ipv6
+
+Przechwytuje lokalny ruch IPv6. Domyślnie włączone.
+
+#### local.bypass_private_address
+
+Pomija prywatne i specjalne adresy docelowe. Domyślnie włączone.
+
+#### local.bypass_exclude
+
+Docelowe prefiksy CIDR, które mają być wymuszanie przechwytywane przed
+polityką UID, portów oraz pomijania celów. Obsługiwanych jest wiele prefiksów
+IPv4 i IPv6.
+
+Sprawdzenia bezpieczeństwa, ruchu usługowego oraz samopomijania nadal
+obowiązują. Zestawy prefiksów lokalnych i współdzielonych są niezależne. Na
+przykład `100.64.0.0/10` pozwala kierować ruch tailnet do potoku routingu
+zamiast pomijać go do systemu operacyjnego.
+
+#### local.bypass_rule_set
+
+Zestawy reguł, których docelowe prefiksy IP CIDR pomijają lokalne
+przechwytywanie. Reguły inne niż IP są ignorowane. Aktualizacje stosują się
+do ścieżki lokalnej niezależnie od polityki współdzielonej.
+
+#### local.include_uid
+
+Identyfikatory UID do przechwytywania. Ustawienie dowolnego wyboru include
+dla UID, zakresu, użytkownika Android lub pakietu sprawia, że niedopasowane
+UID są pomijane.
+
+#### local.include_uid_range
+
+Zakresy UID do przechwytywania w domkniętej postaci `start:end`.
+
+#### local.exclude_uid
+
+Identyfikatory UID do pominięcia. Na etapie selektora wykluczenia mają
+pierwszeństwo przed uwzględnieniami.
+
+#### local.exclude_uid_range
+
+Zakresy UID do pominięcia w domkniętej postaci `start:end`.
+
+#### local.include_android_user
+
+Identyfikatory użytkowników Android do przechwytywania. Tylko Android.
+
+#### local.include_package
+
+Pakiety Android, których UID są przechwytywane. Tylko Android.
+
+#### local.exclude_package
+
+Pakiety Android, których UID są pomijane. Tylko Android.
+
+Nie można rozróżnić pakietów współdzielących ten sam UID. Zadania delegowane
+do innego UID są dopasowywane według tamtego UID.
+
+#### local.bypass_port
+
+Porty docelowe do pominięcia. Prefiksy wymuszonego przechwytywania oraz
+przechwytywanie DNS mają pierwszeństwo; kolidujące pominięcie portu 53 generuje
+ostrzeżenie.
+
+#### local.bypass_port_range
+
+Zakresy portów docelowych do pominięcia w domkniętej postaci `start:end`.
+
+#### local.bypass_mark
+
+Pomija lokalne przepływy, których znacznik pakietu spełnia warunek
+`(packet_mark & rule.mask) == rule.mark`. Podaj listę obiektów z 32-bitowymi
+wartościami `mark` oraz niezerowymi `mask` (wartość `mark` nie może ustawiać
+bitów spoza `mask`; akceptowane są ciągi szesnastkowe; duplikaty reguł są
+usuwane, przy maksymalnie 16 unikalnych regułach). Ta polityka działa przed
+zwykłą lokalną polityką przechwytywania i dotyczy zarówno `cgroup` (`SO_MARK`),
+jak i `socket_assign` (znacznik skb TC). Nie dotyczy ruchu współdzielonego ani
+przekazywanego. Użyj maski, aby uniknąć kolizji z niepowiązanymi bitami
+znaczników routingu lub zapory sieciowej; przydzielanie znaczników pozostaje
+odpowiedzialnością operatora. Ścieżka cgroup wymaga `bpf_getsockopt` dla
+programów socket-address (Linux 5.8 lub jądro z odpowiednim backportem); jeśli
+funkcja jest niedostępna, uruchamianie kończy się błędem tylko wtedy, gdy ta
+opcja jest skonfigurowana. TC odczytuje istniejący znacznik skb i nie dodaje
+wymagań co do funkcji pomocniczych.
+
+#### shared
+
+Opcje przechwytywania podrzędnego.
+
+#### shared.enabled
+
+Przechwytuje ruch przychodzący ze skonfigurowanych interfejsów klienckich.
+
+Nie włącza przekazywania pakietów w systemie operacyjnym, NAT, DHCP, ogłoszeń
+routerów IPv6 ani usług hotspotu.
+
+#### shared.allow_default_upstream_interface
+
+Zezwala skonfigurowanemu interfejsowi współdzielonemu pozostać aktywnym, gdy
+jednocześnie pełni rolę bieżącego domyślnego interfejsu nadrzędnego. Domyślnie
+wyłączone.
+
+Włącz tę opcję dla bramy z jednym interfejsem, gdzie klienci i router
+nadrzędny współdzielą sieć. Klienci używają tego hosta jako swojej bramy i
+serwera DNS. Interfejs nadal musi znajdować się na liście `shared.interface`;
+ta opcja nie wybiera go automatycznie. Ruch lokalny nadal podlega ustawieniom
+`local`.
+
+Przekazywanie pakietów oraz reguły zapory sieciowej należy skonfigurować
+osobno. Pomijany ruch IPv4 zwykle wymaga SNAT/masquerade, aby odpowiedzi
+wracały przez ten host. Punkt dostępowy musi zezwalać na komunikację między
+klientami.
+
+Hotspot używający `wlan0` z komórkowym łączem nadrzędnym jest zwykłą ścieżką
+podrzędną, podobnie jak osobny interfejs hotspotu `wlan2`/`wlan3`. Żaden z
+nich nie wymaga tej opcji wyłącznie ze względu na swoją nazwę.
+
+#### shared.data_plane
+
+`packet_rewrite` lub `socket_assign`. Domyślnie używana jest wartość
+`packet_rewrite`.
+
+Przepisywanie pakietów wymaga ramkowania Ethernet. Przypisywanie gniazd
+akceptuje także obsługiwane łącza raw-IP, PPP i tunelowe oraz wymaga
+uprawnień przestrzeni nazw. Wybory dla trybu lokalnego i współdzielonego są
+niezależne.
+
+#### shared.dns_mode
+
+Używa tych samych wartości co `local.dns_mode`. Tryb `respect_policy` stosuje
+wybór źródłowego CIDR/MAC przed przechwyceniem portu 53.
+
+#### shared.interface
+
+**Wymagane, gdy włączone jest przechwytywanie współdzielone**
+
+Nazwy interfejsów skierowanych w stronę klientów. Akceptowanych jest wiele
+nazw; interfejs loopback jest odrzucany.
+
+Brakujące interfejsy są ponownie sprawdzane. Skonfigurowany interfejs jest
+wykluczany, gdy pełni rolę domyślnego łącza nadrzędnego, chyba że włączono
+`shared.allow_default_upstream_interface`.
+
+#### shared.ipv6
+
+Przechwytuje współdzielony ruch IPv6. Domyślnie włączone.
+
+Adresację klientów, przekazywanie pakietów oraz trasy nadrzędne IPv6 należy
+skonfigurować osobno.
+
+#### shared.bypass_private_address
+
+Pomija prywatne i specjalne adresy docelowe. Domyślnie włączone.
+
+#### shared.bypass_exclude
+
+Działa jak `local.bypass_exclude`, ale dla ruchu współdzielonego. Niezależne
+od zestawu lokalnego.
+
+#### shared.bypass_rule_set
+
+Zestawy reguł, których docelowe prefiksy IP CIDR pomijają współdzielone
+przechwytywanie. Reguły inne niż IP są ignorowane. Aktualizacje są niezależne
+od polityki lokalnej.
+
+#### shared.include_source_cidr
+
+Źródłowe prefiksy CIDR klientów do przechwytywania. Jeśli skonfigurowano listę
+include CIDR lub MAC, dopasowanie w dowolnej z nich wybiera klienta;
+niedopasowani klienci są pomijani.
+
+#### shared.exclude_source_cidr
+
+Źródłowe prefiksy CIDR klientów do pominięcia. Na etapie selektora wygrywa
+pasujące wykluczenie CIDR lub MAC.
+
+#### shared.include_mac_address
+
+48-bitowe źródłowe adresy MAC klientów do przechwytywania. Wymaga ramkowania
+Ethernet.
+
+Listy include MAC oraz CIDR są alternatywami, a nie łącznym wymaganiem.
+
+#### shared.exclude_mac_address
+
+48-bitowe źródłowe adresy MAC klientów do pominięcia. Wymaga ramkowania
+Ethernet. Na etapie selektora wykluczenia mają pierwszeństwo przed
+uwzględnieniami.
+
+#### shared.bypass_port
+
+Porty docelowe do pominięcia. Priorytet wymuszonego przechwytywania i DNS jest
+taki sam jak dla ruchu lokalnego.
+
+#### shared.bypass_port_range
+
+Zakresy portów docelowych do pominięcia w domkniętej postaci `start:end`.
+
+### Diagnostyka [#diagnostics]
+
+Użyj `sing-box tools ebpf status` do sprawdzenia możliwości i ładowania
+obiektów bez ich dołączania oraz `sing-box api ebpf` dla działającej instancji.
+Drugie polecenie wymaga włączonej [usługi API sing-box](/configuration/service/api/).
+
+Polecenia, stany operacyjne i zbieranie raportów opisano w sekcji
+[Rozwiązywanie problemów z eBPF](/manual/misc/ebpf-troubleshooting/).

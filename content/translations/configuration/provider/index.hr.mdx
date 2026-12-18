@@ -1,0 +1,258 @@
+---
+title: Pružatelj
+---
+
+<Callout type="info" title="Promjene u verziji sing-box 1.14.0">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### Struktura [#structure]
+
+Popis pružatelja pretplata.
+
+<Tabs items={["Ugrađeno", "Lokalna datoteka", "Udaljena datoteka"]}>
+<Tab value="Ugrađeno">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Lokalna datoteka">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Udaljena datoteka">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // ili {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // Zastarjelo
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### Polja [#fields]
+
+#### type
+
+**Obavezno**
+
+Vrsta pružatelja. `inline`, `local` ili `remote`.
+
+#### tag
+
+**Obavezno**
+
+Oznaka pružatelja.
+
+Čvor `node_name` iz pružatelja `provider` imat će oznaku `provider/node_name`.
+
+<Callout type="info">
+
+Dinamični pružatelji (`local` i `remote`) odbijaju ugrađene konfiguracije `certificate_provider` na poslužiteljskim krajnjim točkama (kao što su IKEv2 poslužitelj i SSTP poslužitelj); umjesto toga referencirajte dijeljeni unos na vršnoj razini `certificate_providers` putem oznake. Parametrizirane odlazne reference ([Opcije oznake](/configuration/shared/tag-options/)) mogu upućivati na statične, ugrađene ili unaprijed registrirane krajnje točke, ali se ne mogu ad-hoc izvoditi prema čvorovima dinamičnih pružatelja. Za krajnje točke sa stanjem (`netbird` i `tailscale`), izmjena efektivne konfiguracije čvora uz zadržavanje iste oznake i `state_directory` (uključujući zadani direktorij) ne može se vruće ponovno učitati na mjestu: ažuriranje vraća pogrešku koja zahtijeva ponovno pokretanje i zadržava pokrenutu instancu aktivnom dok se sing-box ponovno ne pokrene.
+
+</Callout>
+
+### Zajednička polja [#common-fields]
+
+#### health_check
+
+Konfiguracija provjere ispravnosti.
+
+##### health_check.enabled
+
+Omogućuje provjeru ispravnosti.
+
+##### health_check.url
+
+URL za provjeru ispravnosti.
+
+##### health_check.interval
+
+Interval provjere ispravnosti. Minimalna vrijednost je `1m`, a zadana vrijednost je `10m`.
+
+##### health_check.timeout
+
+Vrijeme isteka provjere ispravnosti. Zadana vrijednost je `3s`.
+
+### Ugrađena polja [#inline-fields]
+
+#### outbounds
+
+Popis ugrađenih definicija [odlaznih veza](/configuration/outbound/).
+
+#### endpoints
+
+Popis ugrađenih definicija [krajnjih točaka](/configuration/endpoint/).
+
+### Lokalna ili udaljena polja [#local-or-remote-fields]
+
+#### override_anytls
+
+Nadjačava AnyTLS polja odlaznih veza u pružatelju; za pojedinosti pogledajte [Nadjačavanje AnyTLS polja](/configuration/provider/override_anytls/).
+
+#### override_dialer
+
+Nadjačava polja za povezivanje odlaznih veza i podržanih klijentskih krajnjih točaka u pružatelju; za pojedinosti pogledajte [Nadjačavanje polja za povezivanje](/configuration/provider/override_dialer/).
+
+#### override_endpoint
+
+Nadjačava polja krajnje točke podržanih klijentskih krajnjih točaka u pružatelju; za pojedinosti pogledajte [Nadjačavanje polja krajnje točke](/configuration/provider/override_endpoint/).
+
+#### override_tls
+
+Nadjačava TLS polja odlaznih veza u pružatelju (ne primjenjuje se na krajnje točke); za pojedinosti pogledajte [Nadjačavanje TLS polja](/configuration/provider/override_tls/).
+
+### Lokalna polja [#local-fields]
+
+#### path [#local-path]
+
+**Obavezno**
+
+<Callout type="info">
+
+Automatski će se ponovno učitati ako se datoteka izmijeni od verzije sing-box 1.10.0 (osim krajnjih točaka sa stanjem `netbird`/`tailscale` koje dijele isti `state_directory`, za koje je potrebno ponovno pokretanje).
+
+</Callout>
+
+Putanja lokalne datoteke.
+
+### Udaljena polja [#remote-fields]
+
+#### url
+
+**Obavezno**
+
+URL pružatelja.
+
+#### path [#remote-path]
+
+Putanja koja se koristi za pohranu preuzetog pružatelja. Datoteke predmemorije zapisuju se atomski (početne dozvole `0600`).
+
+Metapodaci predmemorije pohranjuju se u `cache.db`.
+
+U sukobu s poljem `initial_path`.
+
+#### initial_path
+
+Putanja do početnog sadržaja pružatelja.
+
+Učitava se samo kada je predmemoriranje pružatelja u `cache.db` omogućeno i nije dostupan nijedan predmemorirani pružatelj. Ne koristi se kao trajna putanja predmemorije.
+
+U sukobu s poljem `path`.
+
+#### exclude
+
+Regularni izraz za isključivanje radi filtriranja čvorova.
+
+#### include
+
+Regularni izraz za uključivanje radi filtriranja čvorova.
+
+#### user_agent
+
+Korisnički agent koji se koristi za preuzimanje pružatelja.
+
+Ne može se kombinirati s nepraznim poljem `http_client` na ovom pružatelju. Umjesto toga konfigurirajte `User-Agent` putem `http_client.headers`.
+Zaglavlje `User-Agent` konfigurirano na zadanom HTTP klijentu također ima prednost nad ovim poljem.
+
+#### http_client
+
+<Callout type="info" title="Od verzije sing-box 1.14.0" />
+
+HTTP klijent za preuzimanje pružatelja.
+
+Za pojedinosti pogledajte [Polja HTTP klijenta](/configuration/shared/http-client/).
+
+Ako je prazno, koristi se zadani HTTP klijent: klijent odabran poljem
+[`route.default_http_client`](/configuration/route/#default_http_client), ili prvi unos u `http_clients` na vršnoj razini ako zadana oznaka nije navedena.
+
+Ovo se polje ne može kombinirati s poljem `download_detour`.
+
+<Callout type="error" title="Implicitna zadana vrijednost zastarjela je u verziji sing-box 1.14.0">
+
+Ako nije konfiguriran ni klijent ni naslijeđeno preusmjeravanje preuzimanja, preuzimanja se vraćaju na implicitni HTTP klijent pomoću zadane odlazne veze.
+Ovo zamjensko ponašanje zastarjelo je u verziji sing-box 1.14.0 i bit će uklonjeno u verziji sing-box 1.16.0. Definirajte `http_clients` ili izričito konfigurirajte ovo polje.
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="Zastarjelo u verziji sing-box 1.14.0">
+
+`download_detour` je zastarjelo u verziji sing-box 1.14.0 i bit će uklonjeno u verziji sing-box 1.16.0, umjesto toga koristite `http_client`.
+
+</Callout>
+
+Oznaka (ili statični objekt [Opcije oznake](/configuration/shared/tag-options/)) odlazne veze koja se koristi za preuzimanje od pružatelja.
+
+#### update_interval
+
+Interval ažuriranja. Minimalna vrijednost je `1h`, a zadana vrijednost je `24h`.

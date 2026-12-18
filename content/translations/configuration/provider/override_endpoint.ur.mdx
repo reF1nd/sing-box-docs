@@ -1,0 +1,25 @@
+---
+title: اینڈ پوائنٹ فیلڈز اوور رائیڈ
+---
+
+### ساخت [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### فیلڈز [#fields]
+
+#### on_demand
+
+پرووائیڈر میں حمایت یافتہ کلائنٹ اینڈ پوائنٹس پر `on_demand` فیلڈ کو اوور رائیڈ کرتا ہے: `wireguard`، `tailscale`، `netbird`، `masque-client`، `openvpn-client`، `openconnect`، `ikev2-client`، اور `sstp-client`۔
+
+| کنفیگریشن | مؤثر قدر |
+| --- | --- |
+| چھوڑ دیا گیا یا `{}` | سبسکرپشن کی `on_demand` قدر محفوظ رکھتا ہے |
+| `true` | `on_demand` کو زبردستی `true` کرتا ہے |
+| `false` | `on_demand` کو زبردستی `false` کرتا ہے |
+
+سرور اینڈ پوائنٹس متاثر نہیں ہوتے۔

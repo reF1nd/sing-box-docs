@@ -1,0 +1,269 @@
+---
+title: Felsökning av eBPF
+---
+
+Samla in loggar och diagnostik från start genom reproduktion och ordnad
+avstängning. Enbart en startlogg förklarar sällan intermittent förlust eller
+resurstillväxt.
+
+## Rapportchecklista [#report-checklist]
+
+Inkludera:
+
+1. Fullständig utdata från `sing-box version`, commit och byggtaggar.
+2. eBPF-konfigurationen och relevanta rutt-/DNS-regler, med autentiseringsuppgifter borttagna.
+3. Enhet, OS och fullständig kärnversion. På Android, inkludera build fingerprint
+   och relevanta SELinux-nekanden; på OpenWrt, inkludera `ubus call system board`.
+4. Debug-loggar som täcker start, det första felet, reproduktion och avstängning.
+5. Berört protokoll, lokalt/delat omfång, käll-UID eller klient,
+   reproduktionssteg och om en omstart ändrar resultatet.
+6. En kapabilitetsrapport som matchar de konfigurerade dataplanen och en
+   körtidsrapport före och efter felet.
+
+Använd samma behörigheter och tjänstemiljö för kontrollen:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+```
+
+Skicka med båda dataplansflaggorna för en kombinerad konfiguration. Lägg till
+`--ipv6=false` när det är lämpligt. Kontrollen laddar objekt men ansluter inga
+trafik-hooks och kontrollerar inte den fullständiga inkommande policyn; en
+lyckad förkontroll är inte ett trafiktest.
+
+Med [sing-box API-tjänsten](/configuration/service/api/) aktiverad:
+
+```sh
+sing-box api ebpf --url http://127.0.0.1:9090
+sing-box api ebpf --url http://127.0.0.1:9090 --deep
+```
+
+Använd `--secret` eller `BOX_API_SECRET` om autentisering är aktiverad. Använd
+API-tjänstens adress, som inte nödvändigtvis är Clash API-adressen.
+Djupinspektion listar ägda kärnresurser på begäran och kan återanvända ett
+resultat i upp till fem sekunder. Upprepad djuppolling är onödig för normal
+statusövervakning.
+
+## Körtidsstatus [#runtime-status]
+
+| Tillstånd | Betydelse | Åtgärd |
+| --- | --- | --- |
+| `normal` | Konfigurerade sökvägar är anslutna och ingen återställning väntar. | Jämför räknare kring ett kontrollerat flöde. |
+| `waiting_for_interface` | En konfigurerad TC-sökväg har inget lämpligt gränssnitt. | Kontrollera gränssnittsnamn och policyn för standardgränssnitt. |
+| `recovering` | En återställningsbar ändring misslyckades och ett nytt försök är schemalagt. | Spara felet och en ny rapport efter `nextRetryAt`. |
+| `needs_attention` | Säker avstämning eller återställning kan inte fortsätta. | Spara underlag och starta om den inkommande konfigurationen. |
+
+`recovery.currentIssue` beskriver ett pågående problem. `lastError` kan finnas
+kvar efter återställning och är inte ett bevis på ett aktuellt fel. En lokal
+cgroup-backend som saknas från en körande inkommande konfiguration är inte ett
+väntetillstånd för gränssnitt.
+
+Starten skickar en kort Info-händelse. Debug-händelser som `tc_runtime` och
+`cgroup_runtime` inkluderar den effektiva sökvägen. Ändringar i anslutningar
+registrerar tidigare och aktuella resurser. Varningar om saknat
+standardgränssnitt inträffar vid tillståndsövergångar, snarare än vid varje
+nytt försök.
+
+`selections` beskriver begärda och effektiva backends. Enbart en lyckad
+inledande kontroll indikerar inte användning: kontrollera `verified`, `selected`
+och den faktiska anslutningen. En reservorsak förklarar valet; det betyder inte
+nödvändigtvis att den valda reservlösningen misslyckas.
+
+### Maps och räknare [#maps-and-counters]
+
+- En icke-observerbar map, inklusive socket storage, är inte ohälsosam enbart
+  för att beläggningen inte är tillgänglig. Konfigurerade policymaps kan
+  legitimt vara fulla.
+- Partiell eller misslyckad inspektion innebär inte noll beläggning och kan inte
+  bevisa återställning. Samplade toppar kan missa korta spikar.
+- Jämför kumulativa räknare endast mellan tillgängliga mätningar med oförändrat
+  `instanceID` och oförändrad källidentitet. Saknade mätningar är inte noll.
+- Förlust av release-händelser i kärnan, köspill i användarrymden och läsfel
+  är separata tillstånd. Bevara rapporten i stället för att gruppera alla som
+  map-korruption.
+- `recovery.cgroupReclaim` rapporterar, när det finns, skanningsarbete för
+  frigjorda sockets, återvunna sockets, överhoppade skanningar, fel och
+  aktuellt återvinningstryck. En saknad grupp är inte en uppmätt nolla. Den
+  senaste orsaken till överhoppning är historisk; tryckläget indikerar
+  accelererat underhåll, inte nödvändigtvis paketförlust.
+- Ökande UDP-kösläpp indikerar kötryck. Köerna är bytebegränsade: 208 KiB per
+  session och 32 MiB per eBPF UDP NAT-tjänst, utan användarjustering.
+- `sendBusyDrops` räknar svar som släpps under socket-tryck;
+  `sendTooLargeDrops` räknar överstora svar; `replyRejectedDrops` (core JSON
+  `reply_rejected_drops`, text `reply_rejected`) räknar svar som avvisas av
+  kärnans/motpartens routingkontroller. Dessa skiljer sig från mottagningssläpp
+  och misslyckade sessionsupprättanden. Kontrollera MTU, socket-tryck och
+  retursökvägsrouting om de fortsätter att öka.
+- När `inbounds[].selections["tc.udp_delivery"].selected` är `private_sk_lookup`
+  kan spegel-mapen `sb_tc_udplook` förbli tom medan UDP-trafik är aktiv (äldre
+  spegelposter kan också ligga kvar kort tills utgångna tilldelningar har
+  tömts). Kontrollera UDP-mottagningsräknare för samma instans och beläggningen
+  för `sb_tc_assign` för att bekräfta aktiv trafik.
+
+API:et inkluderar `schemaVersion`; använd matchande server-/instrumentpanelsversioner.
+API-JSON använder namn som `counterSamples` och `recovery.currentIssue`.
+Fristående biblioteks-JSON har en annan namngivningskonvention för fält.
+Detaljerade utvecklarkontrakt finns i
+[sing-ebpf diagnostik](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/diagnostics.md).
+
+## Startfel [#startup-failures]
+
+Kontrollera [Kärnkrav](/manual/misc/ebpf-kernel-requirements/) och spara det
+fullständiga felet, inklusive utdata från verifiern.
+
+| Fel | Kontrollera |
+| --- | --- |
+| Objektinläsning nekad | BPF-kapabiliteter, verifier, lockdown och SELinux-/LSM-policy |
+| Cgroup-anslutning nekad eller upptagen | Valt underträd, befintlig hookägare och tjänstebehörigheter |
+| TC-anslutning misslyckas efter lyckad förkontroll | Faktisk gränssnittsinramning, TC-tillstånd, ägarskap och netlink-fel |
+| Konfigurering av namnrymd/leverans misslyckas | Namnrymdsbehörigheter, netkit/veth, rutter och skrivbara sysctls |
+| LPM-policy avvisad | Fullständig kärnversion och den dokumenterade LPM-säkerhetsbegränsningen |
+
+Ta inte bort leverantörers policy-/redovisningsprogram för att kringgå ett fel
+om upptagen hook. En nekad valfri release-, listener fast path- eller
+processpårnings-hook kan legitimt välja en reservlösning som stöds.
+
+## Gränssnitts- och nätverksändringar [#interface-and-network-changes]
+
+Lokal cgroup följer sitt cgroup-underträd. Lokal socket assignment följer
+standardgränssnittet. Delad uppfångning följer konfigurerade klientgränssnitt
+och provar saknade igen. Ett delat gränssnitt som blir standarduppström
+exkluderas om inte `shared.allow_default_upstream_interface` är aktiverat.
+
+Samla in gränssnitts- och ruttillstånd före och efter händelsen när verktygen
+finns tillgängliga:
+
+```sh
+ip -details link show
+ip route show table all
+ip -6 route show table all
+tc -details qdisc show
+tc -statistics -details filter show dev wlan0 ingress
+tc -statistics -details filter show dev wlan0 egress
+```
+
+Ersätt `wlan0` med det faktiska gränssnittet. TCX-anslutningar beskrivs inte
+fullständigt av utdata från clsact-filter; spara även API-anslutningsrapporten.
+Ta inte bort interna leveranslänkar eller filter medan sing-box körs.
+
+Jämför nätverksgeneration och ifindex-ändringar med den första varningen. Den
+senaste lokala anslutningen kan finnas kvar medan ett ersättande
+standardgränssnitt inte är tillgängligt. Återställning återskapar inte
+vidarebefordran, NAT, DHCP, hotspotprefix eller rutter som tagits bort av
+Android. Konfigurera dessa operativsystemtjänster separat.
+
+## UDP-fel och kringgången trafik [#udp-errors-and-bypassed-traffic]
+
+`lookup TC eBPF UDP assignment: no such file or directory` betyder att ingen
+giltig tilldelning hittades vid uppslagningen. Möjliga orsaker inkluderar
+utgångstid, publiceringsfel eller en ändrad nätverksgeneration. UDP-uppslagning
+är normalt inte en konsumerande läsning. Jämför publicerings-, uppslagnings-
+och generationsräknare kring ett kontrollerat flöde innan du tillskriver detta
+ett map-fel.
+
+För `bind ...: address already in use` ska du kontrollera den misslyckade
+socketen, dess namnrymd, det konfigurerade dataplanet och andra körande
+instanser. Socket assignment använder isolerade TCP-/UDP-lyssnare; rensa inte
+värdens conntrack och ta inte bort orelaterade sockets.
+
+För trafik som kringgås ska du verifiera den faktiska anslutningen och testa
+en destination som inte matchar UID-/käll-, port- eller
+målkringgåenderegler. Ta hänsyn till DNS-läge och socket-ägarskap när du testar
+delegerad DNS. Paketbaserade hooks släpper avsiktligt igenom IPv4-fragment och
+icke-atomiska IPv6-fragment. Beteendet för inkommande fragment skiljer sig från
+fragmentering av genererade UDP-svar.
+
+Om kontrollsummor misstänks har mottagen nyttolast och paketfångst på
+fjärrsidan företräde: en paketfångst på sändarsidan kan ske innan hårdvaran har
+slutfört kontrollsumman. Se
+[Verifiering av kontrollsumma/avlastning](/manual/misc/ebpf-checksum-offload-verification/).
+
+## CPU och minne [#cpu-and-memory]
+
+Debug-slutpunkten kan tillhandahålla Go-profiler:
+
+```json
+{
+  "experimental": {
+    "debug": {
+      "listen": "127.0.0.1:6060"
+    }
+  }
+}
+```
+
+```sh
+curl -o cpu.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+curl -o heap.pprof 'http://127.0.0.1:6060/debug/pprof/heap?gc=1'
+curl -o goroutine.txt 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=2'
+go tool pprof -top cpu.pprof
+go tool pprof -top heap.pprof
+```
+
+Go-profiler inkluderar inte BPF-körning eller kärnans map-minne. Inkludera
+sessionsantal, köanvändning och diagnostik för ägda maps när du rapporterar
+ihållande tillväxt.
+
+## Kärnkrascher [#kernel-crashes]
+
+Efter omstart ska du kopiera `/sys/fs/pstore` innan en ny krasch skriver över
+innehållet. Inkludera tillgängliga `console-ramoops-*`-, `dmesg-ramoops-*`- och
+`pmsg-ramoops-*`-filer, plus kärnloggar och den fullständiga kärnversionen.
+Användarrymdsloggar som slutar abrupt kan inte ensamma identifiera ett kärnfel.
+
+## Avstängning [#shutdown]
+
+Föredra tjänstens normala stopp eller `SIGTERM`. `SIGKILL` hoppar över städning
+i användarrymden; FD-ägda länkar kan försvinna, medan rutter, enheter eller
+sysctls kan bli kvar. Anta inte att nästa start automatiskt kan återställa
+varje extern resurs.
+
+Spara städfel och exakta resursidentiteter. Ta endast bort positivt
+identifierat ägt tillstånd; orelaterade filter och leverantörsprogram måste
+finnas kvar. Samla in underlag före omstart när ett fel kan reproduceras.
+
+### Kvarlämnat eBPF-tillstånd [#stale-ebpf-state]
+
+Efter en oren avslutning kan du inspektera och återvinna tillstånd som lämnats
+kvar av en instans med:
+
+```sh
+sing-box tools ebpf reclaim
+```
+
+Kommandot rapporterar sina resultat som JSON. Som standard kontrollerar det den
+synliga cgroup v2-roten och dess undernivåer, kvarlämnade
+eBPF-omdirigeringsrutter och delat `route_localnet`-tillstånd. Aktiva
+instansplatser bevaras. Om den inkommande konfigurationen använder en explicit
+`local.cgroup_path`, ange samma sökväg med `--cgroup-path` så att motsvarande
+cgroup-underträd kontrolleras:
+
+```sh
+sing-box tools ebpf reclaim --cgroup-path /sys/fs/cgroup/sing-box
+```
+
+För ett klassiskt TC-filter som lämnats kvar på ett gränssnitt, förhandsgranska
+först de exakta kandidaterna:
+
+```sh
+sing-box tools ebpf cleanup-tc --interface wlan0
+```
+
+Lägg till `--apply` först efter att ha kontrollerat rapporten för att ta bort
+matchande kvarlämnade sing-ebpf-filter. Kommandot tar inte bort okända filter,
+en `clsact` qdisc eller TCX-länkar. Det hoppar över upptagna instansplatser.
+Kör det inte mot ett gränssnitt medan sing-box aktivt konfigurerar om det
+gränssnittet.
+
+De medföljande paketerade systemd-enheterna (`Wants=network-online.target`) kör
+`tools ebpf reclaim` från `ExecStopPost` efter att tjänsteprocessen avslutas;
+städfel loggas men blockerar inte avstängningen. Detta gäller kärnans
+systemd-enheter (inte skrivbordsdaemon-enheter) och kör inte `cleanup-tc`, som
+kräver ett explicit valt gränssnitt och ett explicit `--apply` för att ta bort
+något. Om `local.cgroup_path` är satt, justera enhetens `ExecStopPost`-kommando
+för att skicka med samma sökväg.
+
+Loggar, profiler och paketfångster kan innehålla adresser, domäner, paketnamn
+och sökvägar. Ta bort autentiseringsuppgifter före delning, men behåll
+tidsstämplar, fel, resurs-ID:n och händelseordning.

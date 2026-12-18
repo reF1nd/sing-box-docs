@@ -1,0 +1,23 @@
+---
+title: eBPF-Prüfsummen-/Offload-Verifizierung
+---
+
+Eine sendeseitige Aufzeichnung kann eine unvollständige Prüfsumme anzeigen,
+bevor die Netzwerkkarte (NIC) das Hardware-Offloading abgeschlossen hat.
+Prüfen Sie die empfangenen Nutzdaten und eine Aufzeichnung auf der Gegenseite,
+bevor Sie dies auf eBPF zurückführen.
+
+Erfassen Sie für einen reproduzierbaren Bericht die Schnittstelle, MTU, den
+Kernel, den NIC-Treiber und die Firmware, die Eingehend-Datenebene sowie die
+Information, ob das Problem lokalen oder `shared`-Datenverkehr betrifft.
+Vergleichen Sie einen umgangenen mit einem abgefangenen Flow und speichern
+Sie die Diagnose vor und nach dem Test.
+
+Das Testverfahren für physische Netzwerkkarten und die Werkzeugoptionen werden
+in [sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md)
+gepflegt. Dabei handelt es sich um einen Entwicklertest, der die
+Offload-Einstellungen der NIC ändert. Virtuelle Verbindungen allein können das
+Verhalten physischer Firmware nicht validieren.
+
+Für die allgemeine Berichtserfassung siehe
+[Fehlerbehebung](/manual/misc/ebpf-troubleshooting/).

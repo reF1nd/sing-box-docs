@@ -1,0 +1,25 @@
+---
+title: การแทนที่ฟิลด์ปลายทาง
+---
+
+### โครงสร้าง [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### ฟิลด์ [#fields]
+
+#### on_demand
+
+แทนที่ฟิลด์ `on_demand` บนปลายทางฝั่งไคลเอนต์ที่รองรับในผู้ให้บริการ ได้แก่ `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` และ `sstp-client`
+
+| การกำหนดค่า | ค่าที่มีผลจริง |
+| --- | --- |
+| ละเว้นหรือ `{}` | คงค่า `on_demand` เดิมจากรายการสมัครรับข้อมูล |
+| `true` | บังคับให้ `on_demand` เป็น `true` |
+| `false` | บังคับให้ `on_demand` เป็น `false` |
+
+ปลายทางฝั่งเซิร์ฟเวอร์จะไม่ได้รับผลกระทบ

@@ -1,0 +1,18 @@
+---
+title: דריסת שדות AnyTLS
+---
+
+### מבנה [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### שדות [#fields]
+
+`client_metadata` `disable_reuse` ראו [יוצא AnyTLS](/configuration/outbound/anytls/).
+
+שדות מושמטים שומרים על ערכי המנוי. `client_metadata` ריק מפורש מנקה את המטא-נתונים (ודורס את מטא-נתוני הלקוח המוגדרים כברירת מחדל `sing-box`), ו-`disable_reuse: false` מפעיל מחדש במפורש שימוש חוזר בסשנים.

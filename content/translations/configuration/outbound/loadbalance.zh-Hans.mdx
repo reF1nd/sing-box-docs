@@ -1,0 +1,91 @@
+---
+title: LoadBalance
+---
+
+当此组被引用时，所有候选出站（包括 provider 成员）都会在空闲连接管理中被视为已引用，
+不受健康检查结果影响，以保持它们依赖的按需端点可供选择。
+
+### 结构
+
+```json
+{
+  "type": "loadbalance",
+  "tag": "balance",
+  "strategy": "round-robin",
+
+  "outbounds": [
+    "proxy-a",
+    {
+      "tag": "wg",
+      "peer": "peer-b"
+    },
+    {
+      "tag": "ts",
+      "exit_node": "exit-a"
+    }
+  ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
+  "url": "",
+  "interval": "",
+  "idle_timeout": "",
+  "ttl": "10m",
+  "use_all_providers": false
+}
+```
+
+### 字段
+
+#### strategy
+
+负载均衡策略。
+
+* `round-robin`：在策略组内的不同代理节点之间轮询分配请求。
+* `consistent-hashing`：将具有相同目标地址的请求分配给策略组内的同一代理节点。
+* `sticky-sessions`：将具有相同源地址和目标地址的请求导向策略组内的同一代理节点，缓存过期时间为指定的 `ttl`。
+
+<Callout type="info">
+
+当目标地址是域名时，使用顶级域名匹配。
+
+</Callout>
+
+#### outbounds
+
+用于测试的出站标签或 [标签选项](/configuration/shared/tag-options/) 对象列表（例如 WireGuard 端点的 `peer` 或 Tailscale 端点的 `exit_node`）。普通出站和出站组不接受任意额外参数，解析后重复的成员会被拒绝。当成员由 `providers` 或 `use_all_providers` 提供时可省略。
+
+#### providers
+
+用于测试的 [订阅提供者](/configuration/provider/) 标签列表（仅接受纯字符串标签，不支持参数化出站对象）。
+
+#### exclude
+
+排除 `providers` 节点的正则表达式。
+
+#### include
+
+包含 `providers` 节点的正则表达式。
+
+#### url
+
+用于测试的链接。默认使用 `https://www.gstatic.com/generate_204`。
+
+#### interval
+
+测试间隔。默认使用 `3m`。
+
+#### idle_timeout
+
+空闲超时。默认使用 `30m`。
+
+#### ttl
+
+用于 `sticky-sessions` 策略超时的生存时间。默认使用 `10m`。
+
+#### use_all_providers
+
+是否使用所有订阅提供者。默认使用 `false`。

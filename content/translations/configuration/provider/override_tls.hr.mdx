@@ -1,0 +1,81 @@
+---
+title: Nadjačavanje TLS polja
+---
+
+Nadjačava TLS polja odlaznih veza za podržane odlazne veze unutar pružatelja (ne primjenjuje se na krajnje točke).
+
+### Struktura [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Polja [#fields]
+
+Za detaljan opis pojedinih polja pogledajte [TLS polja](/configuration/shared/tls/#outbound).
+
+#### enabled
+
+Kontrolira je li TLS omogućen na odlaznim vezama pružatelja.
+
+* Izostavljeno: Primjenjuje nadjačavanja samo na odlazne veze koje već imaju TLS konfiguraciju.
+* `true`: Omogućuje TLS i stvara TLS konfiguraciju na odlaznim vezama koje je nemaju.
+* `false`: Onemogućuje TLS i briše TLS opcije odlazne veze.
+
+#### fragment
+
+Nadjačava način TLS fragmentacije.
+
+| Konfiguracija | Efektivno ponašanje |
+| --- | --- |
+| Izostavljeno | Zadržava izvornu vrijednost `fragment` iz pretplate |
+| `""` | Izričito onemogućuje fragmentaciju |
+| `"segment"` | TCP segmentacija |
+| `"disorder"` | TCP segmentacija sa segmentima izvan redoslijeda |
+| `"record"` | Fragmentacija TLS zapisa |
+| `true` (naslijeđeno) | Zastarjeli alias za kompatibilnost za `"segment"` |
+| `false` (naslijeđeno) | Alias za kompatibilnost za `""` (izričito onemogućuje fragmentaciju) |
+| `record_fragment: true` (naslijeđeno) | Zastarjeli alias za kompatibilnost za `"record"` |
+
+`fragment_fallback_delay` primjenjuje se samo na `"segment"`. Neprazno polje `fragment` ne može se kombinirati s `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+Postavljanje polja `certificate_pin_sha256` briše postojeće polje `certificate_public_key_sha256` na odlaznoj vezi osim ako `certificate_public_key_sha256` također nije izričito navedeno, i obrnuto. U konačnoj spojenoj TLS konfiguraciji polje `certificate_pin_sha256` ostaje međusobno isključivo s poljima `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` i omogućenim poljem `reality`; zajedničko navođenje sukobljenih nepraznih opcija uzrokuje neuspjeh provjere valjanosti.

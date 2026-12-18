@@ -1,0 +1,25 @@
+---
+title: エンドポイントフィールドの上書き
+---
+
+### 構造
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### フィールド
+
+#### on_demand
+
+プロバイダー内の対応するクライアントエンドポイント（`wireguard`、`tailscale`、`netbird`、`masque-client`、`openvpn-client`、`openconnect`、`ikev2-client`、`sstp-client`）の `on_demand` フィールドを上書きします。
+
+| 設定 | 有効な値 |
+| --- | --- |
+| 省略または `{}` | サブスクリプションの `on_demand` の値を保持 |
+| `true` | `on_demand` を強制的に `true` に設定 |
+| `false` | `on_demand` を強制的に `false` に設定 |
+
+サーバーエンドポイントには影響しません。

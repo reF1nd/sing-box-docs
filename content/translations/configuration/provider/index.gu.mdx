@@ -1,0 +1,257 @@
+---
+title: પ્રદાતા
+---
+
+<Callout type="info" title="sing-box 1.14.0 માં ફેરફારો">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### માળખું [#structure]
+
+સબસ્ક્રિપ્શન પ્રદાતાઓની સૂચિ.
+
+<Tabs items={["ઇનલાઇન", "સ્થાનિક ફાઇલ", "રિમોટ ફાઇલ"]}>
+<Tab value="ઇનલાઇન">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="સ્થાનિક ફાઇલ">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="રિમોટ ફાઇલ">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // અથવા {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // અપ્રચલિત
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### ફીલ્ડ [#fields]
+
+#### type
+
+**આવશ્યક**
+
+પ્રદાતાનો પ્રકાર. `inline`, `local`, અથવા `remote`.
+
+#### tag
+
+**આવશ્યક**
+
+પ્રદાતાનો ટેગ.
+
+`provider` માંથી આવતા નોડ `node_name` ને `provider/node_name` તરીકે ટેગ કરવામાં આવશે.
+
+<Callout type="info">
+
+ડાયનેમિક પ્રદાતાઓ (`local` અને `remote`) સર્વર એન્ડપોઇન્ટ (જેમ કે IKEv2 સર્વર અને SSTP સર્વર) પર ઇનલાઇન `certificate_provider` ગોઠવણીઓને નકારે છે; તેના બદલે ટેગ દ્વારા શેર કરેલી ટોચના સ્તરની `certificate_providers` એન્ટ્રીનો સંદર્ભ લો. પેરામીટરાઇઝ્ડ આઉટબાઉન્ડ સંદર્ભો ([ટેગ વિકલ્પો](/configuration/shared/tag-options/)) સ્થિર, ઇનલાઇન અથવા પૂર્વ-નોંધાયેલા એન્ડપોઇન્ટનો સંદર્ભ લઈ શકે છે, પરંતુ ડાયનેમિક પ્રદાતા નોડ્સ માટે અસ્થાયી રીતે વ્યૂત્પન્ન કરી શકાતા નથી. સ્ટેટફુલ એન્ડપોઇન્ટ્સ (`netbird` અને `tailscale`) માટે, સમાન ટૅગ અને `state_directory` (ડિફોલ્ટ ડિરેક્ટરી સહિત) જાળવી રાખીને નોડની અસરકારક ગોઠવણીમાં ફેરફાર કરવાથી તેને તે જ સ્થાને હોટ-રીલોડ કરી શકાતું નથી: અપડેટ રીસ્ટાર્ટ જરૂરી હોવાની ભૂલ પરત કરે છે અને sing-box ફરીથી શરૂ ન થાય ત્યાં સુધી ચાલુ ઇન્સ્ટન્સને સક્રિય રાખે છે.
+
+</Callout>
+
+### સામાન્ય ફીલ્ડ [#common-fields]
+
+#### health_check
+
+હેલ્થ ચેક ગોઠવણી.
+
+##### health_check.enabled
+
+હેલ્થ ચેક સક્ષમ છે કે નહીં.
+
+##### health_check.url
+
+હેલ્થ ચેક URL.
+
+##### health_check.interval
+
+હેલ્થ ચેક અંતરાલ. ન્યૂનતમ મૂલ્ય `1m` છે, ડિફોલ્ટ મૂલ્ય `10m` છે.
+
+##### health_check.timeout
+
+હેલ્થ ચેક ટાઇમઆઉટ. ડિફોલ્ટ મૂલ્ય `3s` છે.
+
+### ઇનલાઇન ફીલ્ડ [#inline-fields]
+
+#### outbounds
+
+ઇનલાઇન [આઉટબાઉન્ડ](/configuration/outbound/) વ્યાખ્યાઓની સૂચિ.
+
+#### endpoints
+
+ઇનલાઇન [એન્ડપોઇન્ટ](/configuration/endpoint/) વ્યાખ્યાઓની સૂચિ.
+
+### સ્થાનિક અથવા રિમોટ ફીલ્ડ [#local-or-remote-fields]
+
+#### override_anytls
+
+પ્રદાતામાં રહેલા આઉટબાઉન્ડના AnyTLS ફીલ્ડને ઓવરરાઇડ કરો, વિગતો માટે [AnyTLS ફીલ્ડ ઓવરરાઇડ](/configuration/provider/override_anytls/) જુઓ.
+
+#### override_dialer
+
+પ્રદાતામાં રહેલા આઉટબાઉન્ડ અને સમર્થિત ક્લાયન્ટ એન્ડપોઇન્ટના ડાયલ ફીલ્ડને ઓવરરાઇડ કરો, વિગતો માટે [ડાયલ ફીલ્ડ ઓવરરાઇડ](/configuration/provider/override_dialer/) જુઓ.
+
+#### override_endpoint
+
+પ્રદાતામાં રહેલા સમર્થિત ક્લાયન્ટ એન્ડપોઇન્ટના એન્ડપોઇન્ટ ફીલ્ડને ઓવરરાઇડ કરો, વિગતો માટે [એન્ડપોઇન્ટ ફીલ્ડ ઓવરરાઇડ](/configuration/provider/override_endpoint/) જુઓ.
+
+#### override_tls
+
+પ્રદાતામાં રહેલા આઉટબાઉન્ડના TLS ફીલ્ડને ઓવરરાઇડ કરો (એન્ડપોઇન્ટ પર લાગુ થતું નથી), વિગતો માટે [TLS ફીલ્ડ ઓવરરાઇડ](/configuration/provider/override_tls/) જુઓ.
+
+### સ્થાનિક ફીલ્ડ [#local-fields]
+
+#### path [#local-path]
+
+**આવશ્યક**
+
+<Callout type="info">
+
+જો ફાઇલમાં ફેરફાર કરવામાં આવે તો sing-box 1.10.0 થી તે આપમેળે ફરીથી લોડ થશે (સમાન `state_directory` શેર કરતા સ્ટેટફુલ `netbird`/`tailscale` એન્ડપોઇન્ટ્સ સિવાય, જેના માટે રીસ્ટાર્ટ જરૂરી છે).
+
+</Callout>
+
+સ્થાનિક ફાઇલ પાથ.
+
+### રિમોટ ફીલ્ડ [#remote-fields]
+
+#### url
+
+**આવશ્યક**
+
+પ્રદાતાનું URL.
+
+#### path [#remote-path]
+
+ડાઉનલોડ કરેલા પ્રદાતાને સંગ્રહિત કરવા માટે વપરાતો પાથ. કેશ ફાઇલો એટોમિક રીતે લખાય છે (પ્રારંભિક પરવાનગીઓ `0600`).
+
+કેશ મેટાડેટા `cache.db` માં સંગ્રહિત થાય છે.
+
+`initial_path` સાથે વિરોધાભાસ ધરાવે છે.
+
+#### initial_path
+
+પ્રારંભિક પ્રદાતા સામગ્રીનો પાથ.
+
+તે ફક્ત ત્યારે જ લોડ થાય છે જ્યારે `cache.db` માં પ્રદાતા કેશિંગ સક્ષમ હોય અને કોઈ કેશ કરેલો પ્રદાતા ઉપલબ્ધ ન હોય. તેનો ઉપયોગ કાયમી કેશ પાથ તરીકે થતો નથી.
+
+`path` સાથે વિરોધાભાસ ધરાવે છે.
+
+#### exclude
+
+નોડ્સને ફિલ્ટર કરવા માટેનું એક્સક્લુડ રેગ્યુલર એક્સપ્રેશન.
+
+#### include
+
+નોડ્સને ફિલ્ટર કરવા માટેનું ઇન્ક્લુડ રેગ્યુલર એક્સપ્રેશન.
+
+#### user_agent
+
+પ્રદાતા ડાઉનલોડ કરવા માટે વપરાતું User-Agent.
+
+આ પ્રદાતા પર બિન-ખાલી `http_client` સાથે જોડી શકાતું નથી. તેના બદલે `http_client.headers` દ્વારા `User-Agent` ગોઠવો.
+ડિફોલ્ટ HTTP ક્લાયન્ટ પર ગોઠવેલ `User-Agent` હેડરને પણ આ ફીલ્ડ કરતાં પ્રાધાન્ય મળે છે.
+
+#### http_client
+
+<Callout type="info" title="sing-box 1.14.0 થી" />
+
+પ્રદાતા ડાઉનલોડ કરવા માટેનો HTTP ક્લાયન્ટ.
+
+વિગતો માટે [HTTP ક્લાયન્ટ ફીલ્ડ](/configuration/shared/http-client/) જુઓ.
+
+જો ખાલી હોય, તો ડિફોલ્ટ HTTP ક્લાયન્ટનો ઉપયોગ થાય છે: [`route.default_http_client`](/configuration/route/#default_http_client) દ્વારા પસંદ કરાયેલ ક્લાયન્ટ, અથવા જો કોઈ ડિફોલ્ટ ટેગ નિર્દિષ્ટ ન હોય તો ટોચના સ્તરની પ્રથમ `http_clients` એન્ટ્રી.
+
+આ ફીલ્ડને `download_detour` સાથે જોડી શકાતું નથી.
+
+<Callout type="error" title="sing-box 1.14.0 માં ગર્ભિત ડિફોલ્ટ અપ્રચલિત">
+
+જો ન તો ક્લાયન્ટ ગોઠવેલ હોય કે ન તો જૂનો ડાઉનલોડ detour, તો ડાઉનલોડ્સ ડિફોલ્ટ આઉટબાઉન્ડનો ઉપયોગ કરતા ગર્ભિત HTTP ક્લાયન્ટ પર પાછા પડે છે.
+આ ફોલબેક sing-box 1.14.0 માં અપ્રચલિત છે અને sing-box 1.16.0 માં દૂર કરવામાં આવશે. `http_clients` વ્યાખ્યાયિત કરો અથવા આ ફીલ્ડને સ્પષ્ટપણે ગોઠવો.
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="sing-box 1.14.0 માં અપ્રચલિત">
+
+`download_detour` sing-box 1.14.0 માં અપ્રચલિત છે અને sing-box 1.16.0 માં દૂર કરવામાં આવશે, તેના બદલે `http_client` નો ઉપયોગ કરો.
+
+</Callout>
+
+પ્રદાતા પાસેથી ડાઉનલોડ કરવા માટે વપરાતા આઉટબાઉન્ડનો ટેગ (અથવા સ્થિર [ટેગ વિકલ્પો](/configuration/shared/tag-options/) ઑબ્જેક્ટ).
+
+#### update_interval
+
+અપડેટ અંતરાલ. ન્યૂનતમ મૂલ્ય `1h` છે, ડિફોલ્ટ મૂલ્ય `24h` છે.

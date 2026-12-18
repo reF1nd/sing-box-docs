@@ -1,0 +1,393 @@
+---
+title: eBPF
+---
+
+<Callout type="info" title="Siden sing-box 1.15.0">
+
+Eksperimentelt. Tilgjengelig på Linux og Android med build tag-en `with_ebpf`.
+
+</Callout>
+
+Den innkommende eBPF-typen avskjærer utvalgt lokal eller nedstrøms TCP/UDP-trafikk
+transparent. Den bruker ikke [Listen-felt](/configuration/shared/listen/).
+
+### Struktur [#structure]
+
+```json
+{
+  "type": "ebpf",
+  "tag": "ebpf-in",
+  "network": ["tcp", "udp"],
+  "udp_timeout": "5m",
+  "udp_fragment": false,
+  "tc_priority": 1,
+  "fakeip_icmp": "off",
+  "local": {
+    "enabled": true,
+    "data_plane": "cgroup",
+    "cgroup_path": "",
+    "netns_filter": false,
+    "dns_mode": "respect_policy",
+    "ipv6": true,
+    "bypass_mark": [],
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_uid": [],
+    "include_uid_range": [],
+    "exclude_uid": [],
+    "exclude_uid_range": [],
+    "include_android_user": [],
+    "include_package": [],
+    "exclude_package": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  },
+  "shared": {
+    "enabled": true,
+    "allow_default_upstream_interface": false,
+    "data_plane": "packet_rewrite",
+    "dns_mode": "respect_policy",
+    "interface": ["br-lan"],
+    "ipv6": true,
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_source_cidr": [],
+    "exclude_source_cidr": [],
+    "include_mac_address": [],
+    "exclude_mac_address": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  }
+}
+```
+
+Strukturen illustrerer begge omfangene. Erstatt `br-lan` med grensesnittet som
+vender mot klientene. For å deaktivere et omfang utelater du alternativene og
+setter bare `enabled: false`; alternativer for deaktiverte baner avvises.
+
+### Dataplan [#data-planes]
+
+| Omfang | Verdi | Virkemåte |
+| --- | --- | --- |
+| Lokalt | `cgroup` (standard) | Avskjærer socket-operasjoner i et cgroup v2-undertre. |
+| Lokalt | `socket_assign` | Avskjærer pakker på gjeldende standardgrensesnitt uten å endre IP-adresser eller porter. |
+| Delt | `packet_rewrite` (standard) | Skriver om klientpakker på nedstrøms grensesnitt med Ethernet-rammeformat og gjenoppretter svar. |
+| Delt | `socket_assign` | Avskjærer klientpakker uten å endre IP-adresser eller porter; støtter også utvalgte raw-IP- og tunnellinker. |
+
+Begge omfangene kan kjøre alene. Alle kombinasjoner av lokalt/delt støttes, med
+uavhengige IPv6- og omgåelsespolicyer. `cgroup` og `packet_rewrite` prioriterer
+kompatibilitet; `socket_assign` krever ekstra kjernefunksjoner og er fortsatt
+eksperimentelt. Manglende påkrevde kapabiliteter gjør at oppstarten feiler i stedet
+for å endre det konfigurerte dataplanet i det stille.
+
+Se [Kjernekrav](/manual/misc/ebpf-kernel-requirements/) før utrulling.
+
+### Statisk forhåndsmatching [#static-pre-match]
+
+Ved oppstart leser inbound [rutingregler](/configuration/route/rule/) i rekkefølge. Plasser kvalifiserte regler før `sniff`, `resolve` eller en vanlig `route`-handling. Denne konfigurasjonen lar for eksempel TCP-port 22 passere gjennom kjernen og forkaster valgt trafikk på UDP-port 443 stille i TC. For å teste TC-forkasting lokalt endrer du `local.data_plane` i eksempelet over til `socket_assign`. Med standardverdien `cgroup` håndterer ruteren den samme forkastingen i brukerrommet.
+
+```json
+{
+  "route": {
+    "rules": [
+      { "inbound": "ebpf-in", "network": "tcp", "port": 22, "action": "bypass" },
+      { "inbound": "ebpf-in", "network": "udp", "port": 443, "action": "reject", "method": "drop" },
+      { "inbound": "ebpf-in", "action": "sniff" },
+      { "inbound": "ebpf-in", "protocol": "dns", "action": "hijack-dns" }
+    ]
+  }
+}
+```
+
+- Bruk `bypass` uten overstyring av outbound eller mål. En regel kan matche målporter eller portområder, mål-CIDR-er (inkludert `ip_is_private`), eller et regelsett som utelukkende består av rene mål-CIDR-er. Blandede regelsett bidrar ikke med noen prefikser. Oppdateringer erstatter eller trekker tilbake de tidligere prefiksene. Inbound-alternativet `bypass_rule_set` trekker fortsatt ut IP-oppføringer fra blandede sett.
+- Delt trafikk støtter også kilde-CIDR-er og kilde-MAC-adresser. MAC-matching krever `packet_rewrite` eller et eksisterende Ethernet MAC-filter. Med `respect_policy` gjelder disse kildeunntakene også for DNS.
+- TC støtter `reject` med eksplisitt `"method": "drop"` for målporter og portområder. Det lokale `cgroup`-dataplanet overlater avvisningen til ruteren. Forhåndsmatching genererer ikke TCP-tilbakestillinger eller ICMP-feil.
+- Bruk én enkelt betingelsesgruppe per regel i tillegg til `inbound` og `network`. Prefiks- og MAC-regler må dekke alle aktiverte protokoller. Logiske regler, invertering, prosess- eller domenekontroller og andre ustøttede betingelser stopper kompileringen for denne inbound-en. Regler som ville endret rekkefølgen på tidligere avgjørelser, forblir i brukerrommet. Når en portregel overskrider gjenværende kartkapasitet, forblir hele portregelen i brukerrommet. En `bypass` uten outbound hoppes over der.
+
+Inbound-valg, tvungen avskjæring (inkludert FakeIP) og policyen for port 53 gjelder fortsatt. `dns_mode` styrer avskjæringen. Bruk `hijack-dns` for å sende spørringer til DNS-modulen. UDP-sniffing kan gjenbruke det første datagrammet i køen og beholder det opprinnelige målet for hvert svar.
+
+I denne forken fører midlertidig aktivering eller deaktivering av ruteregler og oppdatering av regelsett også til at den statiske forhåndssamsvarspolicyen rekompileres og oppdateres under kjøring. Hvis rekompileringen mislykkes, forblir den sist bekreftede policyen aktiv; hvis anvendelsen av den oppdaterte policyen mislykkes, rulles det tilbake til den forrige policyen.
+
+### Felt [#fields]
+
+#### network
+
+Aktiverte protokoller: `tcp`, `udp` eller begge. Begge er aktivert som standard.
+
+#### udp_timeout
+
+Tidsavbrudd ved inaktivitet for UDP. `5m` brukes som standard.
+
+Varighetsstrenger og eldre tall i sekunder godtas. Minimumsverdien er
+`5s`; tidsavbruddet i kjernen rundes opp til hele sekunder.
+
+#### udp_fragment
+
+Tillat fragmentering av for store UDP-svar. Deaktivert som standard.
+
+Dette gjelder genererte svar. Det aktiverer ikke avskjæring av allerede
+fragmenterte pakker i TC-hooks.
+
+#### tc_priority
+
+TC-prioritet, fra `1` til og med `65535`. `1` brukes som standard.
+
+TCX foretrekkes når det er tilgjengelig på enhver prioritet; ellers brukes clsact.
+Endre prioriteten bare når du koordinerer med andre TC-programmer.
+
+#### fakeip_icmp
+
+| Verdi | Virkemåte |
+| --- | --- |
+| `off` | Ikke svar på FakeIP ICMP Echo Requests. Standard. |
+| `reply` | Svar lokalt på sikre, ufragmenterte Echo Requests til konfigurerte FakeIP-prefikser. |
+
+Krever et konfigurert FakeIP-område og enten lokal `socket_assign` eller en aktivert delt
+bane. Lokal `cgroup` kan ikke svare på ICMP. Med lokal cgroup og en delt bane svarer bare
+den delte banen. Et svar måler denne verten, ikke det tilordnede målet.
+
+#### local
+
+Alternativer for lokal avskjæring.
+
+#### local.enabled
+
+Avskjær trafikk som genereres på denne verten.
+
+Hvis ingen av omfangene har en eksplisitt `enabled`, er lokalt aktivert og delt
+deaktivert. Når ett av dem er eksplisitt, kjører bare eksplisitt aktiverte omfang.
+Minst ett omfang må være aktivert.
+
+Bare én innkommende per sing-box-instans kan aktivere lokal avskjæring. Ytterligere
+innkommende eBPF-er må kun bruke delt modus.
+
+#### local.data_plane
+
+`cgroup` eller `socket_assign`. `cgroup` brukes som standard.
+
+cgroup-banen følger et cgroup v2-undertre; socket-tildeling følger det
+gjeldende standard nettverksgrensesnittet.
+
+#### local.cgroup_path
+
+Absolutt cgroup v2-undertre som skal avskjæres. Krever `local.data_plane: cgroup`.
+
+Når feltet er tomt, brukes den synlige cgroup v2-roten og dens underliggende noder.
+
+#### local.netns_filter
+
+Begrens lokal avskjæring til sockets i samme nettverksnavnerom som den
+innkommendes vanlige lyttere. Deaktivert som standard. Støttes med `cgroup` og
+`socket_assign`; det private TC-leveringsnavnerommet brukes ikke til sammenligning.
+
+Aktivering av dette alternativet krever `bpf_get_netns_cookie` for den valgte hook-en
+(`cgroup` socket-address eller TC classifier) og støtte for `SO_NETNS_COOKIE` (Linux
+5.7 eller en kjerne med tilsvarende backport). Hvis noen av kapabilitetene ikke er
+tilgjengelige, feiler oppstarten i stedet for å bruke avskjæring uten
+navneromfilteret.
+
+#### local.dns_mode
+
+Virkemåte for målport 53:
+
+| Verdi | Virkemåte |
+| --- | --- |
+| `hijack` | Avskjær før UID-/pakkevalg. |
+| `respect_policy` | Bruk UID-/pakkevalg, og avskjær deretter. Standard. |
+| `off` | Omgå. |
+
+Bare aktiverte TCP/UDP-protokoller påvirkes. Dette oppdager ikke DoH eller DoT.
+Valgt DNS avskjæres før omgåelse basert på måladresse. Tjeneste-/sikkerhetsomgåelser
+og prefikser for tvungen avskjæring beholder prioriteten sin.
+
+For eksempel avskjærer `hijack` sammen med `include_package` all kvalifisert trafikk
+på port 53, mens pakkelisten fortsatt velger vanlig trafikk. UID-policyen matcher
+eieren av socket-en; DNS som delegeres til en systemnavneløser kan tilhøre
+navneløserens UID.
+
+#### local.ipv6
+
+Avskjær lokal IPv6-trafikk. Aktivert som standard.
+
+#### local.bypass_private_address
+
+Omgå private og spesialbrukte mål. Aktivert som standard.
+
+#### local.bypass_exclude
+
+Mål-CIDR-prefikser som skal tvangsavskjæres før UID-, port- og
+målomgåelsespolicyen. Flere IPv4- og IPv6-prefikser støttes.
+
+Kontroller for sikkerhet, tjenestetrafikk og selvomgåelse gjelder fortsatt. Lokale og
+delte prefikssett er uavhengige. For eksempel kan `100.64.0.0/10` holde tailnet-trafikk
+i rutingskjeden i stedet for å omgå til operativsystemet.
+
+#### local.bypass_rule_set
+
+Regelsett hvis mål-IP-CIDR-er omgår lokal avskjæring. Ikke-IP-regler ignoreres.
+Oppdateringer gjelder den lokale banen uavhengig av den delte policyen.
+
+#### local.include_uid
+
+UID-er som skal avskjæres. Enhver inkludering av UID, område, Android-bruker eller
+pakke gjør at UID-er som ikke matcher, blir omgått.
+
+#### local.include_uid_range
+
+UID-områder som skal avskjæres, i inklusiv `start:end`-form.
+
+#### local.exclude_uid
+
+UID-er som skal omgås. Ekskluderinger har prioritet over inkluderinger i utvelgelsestrinnet.
+
+#### local.exclude_uid_range
+
+UID-områder som skal omgås, i inklusiv `start:end`-form.
+
+#### local.include_android_user
+
+Android-bruker-ID-er som skal avskjæres. Bare på Android.
+
+#### local.include_package
+
+Android-pakker hvis UID-er skal avskjæres. Bare på Android.
+
+#### local.exclude_package
+
+Android-pakker hvis UID-er omgår avskjæring. Bare på Android.
+
+Pakker som deler en UID kan ikke skilles fra hverandre. Arbeid som delegeres til en
+annen UID matches under den UID-en.
+
+#### local.bypass_port
+
+Målporter som skal omgås. Prefikser for tvungen avskjæring og DNS-avskjæring har
+prioritet; en motstridende omgåelse av port 53 gir en advarsel.
+
+#### local.bypass_port_range
+
+Målportområder som skal omgås, i inklusiv `start:end`-form.
+
+#### local.bypass_mark
+
+Omgå lokale strømmer hvis pakkemerke matcher `(packet_mark & rule.mask) == rule.mark`. Angi en
+liste over objekter med 32-biters `mark`- og ikke-null `mask`-verdier (`mark` må ikke sette biter utenfor `mask`; heksadesimale
+strenger godtas; dupliserte regler deduplikeres, med maksimalt 16 unike regler). Denne policyen kjører før den vanlige lokale
+avskjæringspolicyen og gjelder både `cgroup` (`SO_MARK`) og `socket_assign` (TC skb-merke).
+Den gjelder ikke for delt/videresendt trafikk. Bruk en maske for å unngå kollisjon med
+uvedkommende rutings- eller brannmurmerkebiter; tildeling av merker er fortsatt operatørens
+ansvar. cgroup-banen krever `bpf_getsockopt` for socket-address-programmer (Linux 5.8 eller
+en kjerne med tilsvarende backport); hvis det ikke er tilgjengelig, feiler oppstarten bare når
+dette alternativet er konfigurert. TC leser det eksisterende skb-merket og stiller ingen ekstra
+krav til helper-funksjoner.
+
+#### shared
+
+Alternativer for nedstrøms avskjæring.
+
+#### shared.enabled
+
+Avskjær trafikk som ankommer fra konfigurerte klientgrensesnitt.
+
+Dette aktiverer ikke operativsystemets videresending, NAT, DHCP,
+IPv6-ruterannonseringer eller hotspot-tjenester.
+
+#### shared.allow_default_upstream_interface
+
+Tillat at et konfigurert delt grensesnitt fortsatt kan velges når det også er det
+gjeldende standard oppstrøms grensesnittet. Deaktivert som standard.
+
+Aktiver dette for en gateway med ett enkelt grensesnitt der klienter og
+oppstrøms ruter deler nettverk. Klientene bruker denne verten som gateway og DNS-server.
+Du må fortsatt føre opp grensesnittet i `shared.interface`; dette alternativet velger
+det ikke automatisk. Lokal trafikk styres fortsatt av `local`.
+
+Konfigurer videresending og brannmurregler separat. Omgått IPv4-trafikk trenger
+normalt SNAT/masquerade slik at svar går tilbake via denne verten. Tilgangspunktet
+må tillate kommunikasjon mellom klienter.
+
+Et hotspot som bruker `wlan0` med mobildata som oppstrøms er en vanlig nedstrøms bane,
+på samme måte som et separat hotspot-grensesnitt `wlan2`/`wlan3`. Ingen av dem trenger
+dette alternativet bare på grunn av navnet sitt.
+
+#### shared.data_plane
+
+`packet_rewrite` eller `socket_assign`. `packet_rewrite` brukes som standard.
+
+Pakkeomskriving krever Ethernet-rammeformat. Socket-tildeling godtar også støttede
+raw-IP-, PPP- og tunnellinker og krever navneromtillatelser. Valgene for lokalt og
+delt er uavhengige.
+
+#### shared.dns_mode
+
+Bruker de samme verdiene som `local.dns_mode`. `respect_policy` bruker valg basert på
+kilde-CIDR/MAC før port 53 avskjæres.
+
+#### shared.interface
+
+**Påkrevd når delt avskjæring er aktivert**
+
+Grensesnittnavn som vender mot klientene. Flere navn godtas; loopback avvises.
+
+Manglende grensesnitt prøves på nytt. Et konfigurert grensesnitt ekskluderes mens det
+er standard oppstrøms med mindre `shared.allow_default_upstream_interface` er aktivert.
+
+#### shared.ipv6
+
+Avskjær delt IPv6-trafikk. Aktivert som standard.
+
+Klientadressering, videresending og oppstrøms IPv6-ruter må konfigureres separat.
+
+#### shared.bypass_private_address
+
+Omgå private og spesialbrukte mål. Aktivert som standard.
+
+#### shared.bypass_exclude
+
+Som `local.bypass_exclude`, for delt trafikk. Uavhengig av det lokale settet.
+
+#### shared.bypass_rule_set
+
+Regelsett hvis mål-IP-CIDR-er omgår delt avskjæring. Ikke-IP-regler ignoreres.
+Oppdateringer er uavhengige av lokal policy.
+
+#### shared.include_source_cidr
+
+Klient-kilde-CIDR-er som skal avskjæres. Hvis en inkluderingsliste for CIDR eller MAC
+er konfigurert, velger et treff i en av listene klienten; klienter som ikke matcher, omgås.
+
+#### shared.exclude_source_cidr
+
+Klient-kilde-CIDR-er som skal omgås. En matchende CIDR- eller MAC-ekskludering vinner i
+utvelgelsestrinnet.
+
+#### shared.include_mac_address
+
+48-biters klient-kilde-MAC-adresser som skal avskjæres. Krever Ethernet-rammeformat.
+
+Inkluderingslister for MAC og CIDR er alternativer, ikke et kombinert krav.
+
+#### shared.exclude_mac_address
+
+48-biters klient-kilde-MAC-adresser som skal omgås. Krever Ethernet-rammeformat.
+Ekskluderinger har prioritet over inkluderinger i utvelgelsestrinnet.
+
+#### shared.bypass_port
+
+Målporter som skal omgås. Prioriteten for tvungen avskjæring og DNS er den samme som
+for lokal trafikk.
+
+#### shared.bypass_port_range
+
+Målportområder som skal omgås, i inklusiv `start:end`-form.
+
+### Diagnostikk [#diagnostics]
+
+Bruk `sing-box tools ebpf status` for kapabilitets- og objektlastingskontroller uten
+tilkobling av hooks, og `sing-box api ebpf` for den kjørende instansen. Sistnevnte krever
+[sing-box API-tjenesten](/configuration/service/api/).
+
+Se [Feilsøking](/manual/misc/ebpf-troubleshooting/) for kommandoer, driftstilstander
+og innsamling av rapporter.

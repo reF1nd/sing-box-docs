@@ -1,0 +1,25 @@
+---
+title: Overstyring av endepunktfelt
+---
+
+### Struktur [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Felt [#fields]
+
+#### on_demand
+
+Overstyrer `on_demand`-feltet på støttede klientendepunkter i leverandøren: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` og `sstp-client`.
+
+| Konfigurasjon | Effektiv verdi |
+| --- | --- |
+| Utelatt eller `{}` | Beholder abonnementets `on_demand`-verdi |
+| `true` | Tvinger `on_demand` til `true` |
+| `false` | Tvinger `on_demand` til `false` |
+
+Serverendepunkter påvirkes ikke.

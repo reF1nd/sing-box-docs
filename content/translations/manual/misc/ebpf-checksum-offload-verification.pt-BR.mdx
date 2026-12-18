@@ -1,0 +1,22 @@
+---
+title: Verificação de checksum/offload do eBPF
+---
+
+Uma captura no lado de envio pode exibir um checksum incompleto antes que a
+placa de rede conclua o offload de hardware. Verifique o payload recebido e uma
+captura remota antes de atribuir o problema ao eBPF.
+
+Para um relatório reproduzível, registre a interface, o MTU, o kernel, o driver
+e o firmware da placa de rede, o plano de dados da Entrada e se o problema afeta
+tráfego local ou compartilhado. Compare um fluxo ignorado (bypass) com um fluxo
+interceptado e salve os diagnósticos antes e depois do teste.
+
+O procedimento de teste em placa de rede física e as opções da ferramenta são
+mantidos em
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md).
+Trata-se de um teste para desenvolvedores que altera as configurações de
+offload da placa de rede. Links virtuais isoladamente não validam o
+comportamento do firmware físico.
+
+Para coleta geral de relatórios, consulte
+[Solução de problemas](/manual/misc/ebpf-troubleshooting/).

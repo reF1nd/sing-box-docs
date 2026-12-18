@@ -1,0 +1,150 @@
+---
+title: eBPF çekirdek gereksinimleri
+---
+
+[eBPF gelen bağlantısı](/configuration/inbound/ebpf/), Linux veya root Android ve
+`with_ebpf` içeren bir derleme gerektirir. Tek başına çekirdek sürümü desteği
+kanıtlamaz: satıcı geri taşımaları (backport), çekirdek yapılandırması, izinler ve
+güvenlik ilkesi önemlidir.
+
+## Veri düzlemleri [#data-planes]
+
+| Gereksinim | Yerel `cgroup` | Paylaşılan `packet_rewrite` | Herhangi bir kapsamda `socket_assign` |
+| --- | --- | --- | --- |
+| BPF syscall ve gerekli programlar/map’ler | Gerekli | Gerekli | Gerekli |
+| cgroup v2 ve `CONFIG_CGROUP_BPF` | Gerekli | Gerekli değil | İsteğe bağlı öz baypas/işlem izleme |
+| TC sınıflandırıcısı ve bağlama desteği | Gerekli değil | Gerekli | Gerekli |
+| Dış bağlantı | Arabirim bağlaması yok | Ethernet | Ethernet veya desteklenen raw-IP, PPP ve tünel bağlantıları |
+| `CONFIG_NET_NS` ve ad alanı izinleri | Gerekli değil | Gerekli değil | Gerekli |
+| Netkit veya veth teslimi | Gerekli değil | Gerekli değil | Gerekli |
+| Socket-assignment yardımcıları | Gerekli değil | Gerekli değil | Gerekli |
+
+Yerel ve paylaşılan seçimler bağımsızdır. Kaynak MAC eşleştirmesi her zaman
+Ethernet çerçeveleme gerektirir. Geri döngü ve tanınmayan çerçeveleme desteklenen TC
+girdileri değildir.
+
+Cgroup UDP recvmsg hook’ları ana hatta Linux 5.2’de girmiştir; test edilen 4.19.325
+kararlı çekirdeği geri taşımalar içerir. Socket assignment, ana hatta 5.7’de eklenen
+`bpf_sk_assign` gerektirir. Bunlar genel en düşük sürüm vaatleri değil, üst akış
+özellik sınırlarıdır.
+
+Netkit isteğe bağlıdır; `CONFIG_NETKIT` ile üst akışta 6.7’den itibaren mevcuttur.
+Reddedilen bir netkit kurulumu veth’e geri döner. TCX her TC önceliğinde isteğe
+bağlıdır ve clsact’e geri döner. Her ikisi de geri dönüşün uyumluluk gereksinimini
+artırmaz. Seçilen bir netkit bağlantısı tek başına bir performans artışı kanıtlamaz.
+
+Paylaşılan `socket_assign` veth kullandığında sing-box, etiketsiz Ethernet trafiği
+için `bpf_redirect_peer` kullanabilir. Bu yardımcı üst akış Linux’ta 5.10 sürümünden
+itibaren mevcuttur. Çekirdekte destek yoksa, nesne yükleme başarısız olursa veya ham
+paket soketi teslim yoklaması başarısız olursa sing-box otomatik olarak `bpf_redirect`
+kullanımına geri döner; VLAN etiketli çerçeveler normal yolu kullanmaya devam eder.
+
+## Standart Linux ve OpenWrt [#standard-linux-and-openwrt]
+
+sing-box’ı root olarak çalıştırın. Yalnızca yetenek (capability) kullanan kurulumlar,
+BPF oluşturmaya, ağ yönetimine ve tüm seçili bağlama işlemlerine izin vermelidir.
+Ad alanı oluşturma ve giriş, daha yeni çekirdeklerde bile `CAP_SYS_ADMIN` gerektirir;
+başlangıç program incelemesi ve TCX sıralaması da bunu gerektirebilir. Daha eski
+çekirdekler memlock sınırını yükseltme izni gerektirebilir. LSM veya lockdown ilkesi
+yine de işlemleri reddedebilir.
+
+`CONFIG_BPF`, `CONFIG_BPF_SYSCALL` ve seçili yolun olanaklarını etkinleştirin.
+TC için clsact geri dönüşüne yönelik `CONFIG_NET_CLS_BPF`, `CONFIG_NET_SCH_INGRESS`
+ve `CONFIG_NET_CLS_ACT` seçeneklerini koruyun. Socket assignment ayrıca
+`CONFIG_NET_NS` ve kullanılabilir bir `CONFIG_NETKIT` veya `CONFIG_VETH` bağlantısı
+gerektirir. IPv6 yakalaması isterken IPv6 olanaklarını etkinleştirin.
+`CONFIG_BPF_JIT` kesinlikle önerilir.
+
+Yerel cgroup yakalaması için cgroup2 bağlayın. bpffs her dağıtım için değil, pin
+tabanlı tümleştirme için gereklidir. Gerekli rota ve arabirim sysctl’leri
+yazılabilir olmalıdır.
+
+OpenWrt’de tam çalışan hedef çekirdek ve mimari için derlenmiş modülleri yükleyin.
+Yaygın paket adları arasında `kmod-bpf`, `kmod-sched-core` ve `kmod-veth` bulunur;
+ancak adlar ve sağlanan sınıflandırıcılar sürüme göre değişir. İlgisiz bir ana
+bilgisayar paketi yüklemek yerine gerçek çekirdek olanaklarını doğrulayın.
+
+Normal derlemeler ve çalışma; Android NDK, clang, cgo, libbpf, `bpftool`, `tc` veya
+`ip` gerektirmez. Sorun giderme kılavuzundaki sistem inceleme komutları isteğe bağlı
+tanılama araçlarıdır.
+
+## Root Android [#root-android]
+
+Hizmetin gerçek root ortamı ve SELinux etki alanıyla test edin. Etkileşimli bir kabukta
+root olmak, yönetilen bir hizmetin BPF yükleyebileceğini, hook bağlayabileceğini veya
+ağ ayarlarını değiştirebileceğini kanıtlamaz.
+
+Yerel cgroup, seçili cgroup v2 alt ağacına erişim gerektirir. Satıcı netd programları
+hook’ları işgal edebilir; çalışma zamanı muhasebe ve ilke programlarını korur ve
+güvensiz değiştirmeyi reddeder. Reddedilen isteğe bağlı bir serbest bırakma/işlem
+hook’u, birincil yolu desteklenmez hâle getirmeden geri dönüşünü kullanabilir.
+
+Socket assignment ayrıca ad alanı oluşturma/yeniden giriş, netkit veya veth, TC,
+şeffaf soketler, rotalar ve sysctl izinleri gerektirir. Ad alanı TCP ve UDP için
+kullanılır. Başarısızlık sessizce ana bilgisayar dinleyicilerini seçmez. Yalnızca
+yerel cgroup ne TC’ye ne de bu teslim ad alanına ihtiyaç duyar.
+
+Aygıt modelini, derleme parmak izini (build fingerprint), tam çekirdek sürümünü,
+SELinux reddetmelerini ve geçerli çalışma zamanı yolunu kaydedin. Wi-Fi/mobil/etkin
+nokta geçişleri ve satıcı raw-IP bağlantıları aygıt testi gerektirir.
+
+## LPM trie güvenliği [#lpm-trie-safety]
+
+Linux 6.6.0 ile 6.6.46 arası sürümler, güncellemeler sırasında etkilenen
+UBSAN/fortify derlemelerinde hataya neden olabilen bir LPM trie anahtar düzeni kusuru
+içerir. Düzeltme 6.6.47’de yer alır ve geri taşınmış olabilir.
+
+İlke yazımlarından önce sing-ebpf, bu sürüm aralığında düzeltilmiş
+`bpf_lpm_trie_key_u8` BTF düzenine ilişkin kesin kanıt gerektirir. Bu kanıt olmadan
+başlatma veya bir ilke güncellemesi, güvensiz yazımdan önce reddedilir. Güvensiz bir
+geçersiz kılma yoktur.
+
+Denetim; UID/kaynak seçimi, özel/hedef önek ilkesi, zorunlu önekler veya daha sonra
+CIDR yayınlayabilen yapılandırılmış eBPF baypas kural setleri dahil olmak üzere ilke
+LPM yazımları gerektirdiğinde uygulanır. Tek başına boş map’ler yazım gerektirmez.
+Gereksiz olduğunda bir FakeIP aralığı zorunlu ilkeden çıkarılabilir; daha düşük
+öncelikli baypas veya bir ICMP yanıtlayıcı etkinleştirmek bunu gerekli kılabilir.
+Normal yönlendirme kural setleri eBPF baypas kural setleri değildir.
+
+Bağımsız status komutu gelen bağlantı yapılandırmasını ayrıştırmaz ve LPM ilkesini
+doğrulayamaz. Yapılandırılan ilkeyi gerçek başlatma doğrular.
+
+## Yoklama ve dağıtım [#probe-and-deploy]
+
+Hizmetle aynı ayrıcalıklarla hedeflenen yol için bir yoklama çalıştırın:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+sing-box tools ebpf status --local-data-plane socket_assign --shared-data-plane socket_assign --interface br-lan --json
+```
+
+Açık bir veri düzlemi bayrağı, belirtilmeyen kapsamı devre dışı bırakır. İki bayrak
+da verilmezse `--mode local|shared|all` varsayılan mekanizmaları seçer; varsayılan
+mod `all` şeklindedir. Uygun olduğunda `--ipv6=false` ekleyin.
+
+`--cgroup-path` seçili bir cgroup’u inceler; yoklama varsayılanı geçerli işlem
+cgroup’uyken gelen bağlantının varsayılan yakalama kapsamı görünür köktür.
+`--local-interface` yerel bir TC arabirimini inceler. `--process-tracking` ve
+`--fakeip-icmp` bu isteğe bağlı denetimleri ekler.
+
+Komut nesneleri yükler ve kapatır ancak programları bağlamaz, teslim bağlantıları
+oluşturmaz, rota yapılandırmaz veya sysctl değiştirmez. Gerekli `FAIL` veya `UNKNOWN`
+sonuçları sıfır olmayan çıkışa neden olur. Başarılı bir ön denetim hâlâ gerçek bir
+başlatma, TCP/UDP trafik testi ve düzgün kapatma gerektirir.
+
+Paylaşılan çalışma için işletim sistemi yönlendirmesini, güvenlik duvarını, NAT’ı ve
+istemci adreslemesini ayrı olarak yapılandırın. `shared.allow_default_upstream_interface`
+etkinleştirilmediği sürece varsayılan üst akış hâline gelen arabirimler hariç
+tutulur. Birden fazla çalışma zamanı, sahiplik ve hook kısıtlamalarına tabi olarak
+bir arabirimi paylaşabilir; sing-box yine de işlem başına yalnızca bir yerel eBPF
+gelen bağlantısına izin verir.
+
+Paket tabanlı hook’lar haricî IPv4 parçalarını ve atomik olmayan IPv6 parçalarını
+geçirir; atomik IPv6 parçaları işlenir. `udp_fragment`, girdi parçası yakalamayla
+değil oluşturulan yanıtlarla ilgilidir.
+
+Uygulama ayrıntıları ve güncel uyumluluk test matrisi için
+[sing-ebpf platform gereksinimleri](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/platforms.md)
+belgesine bakın. Hata toplama için [Sorun giderme](/manual/misc/ebpf-troubleshooting/)
+bölümüne bakın.

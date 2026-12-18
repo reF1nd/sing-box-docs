@@ -1,0 +1,81 @@
+---
+title: Ghi đè trường TLS
+---
+
+Ghi đè các trường TLS đầu ra cho các đầu ra được hỗ trợ bên trong nhà cung cấp (không áp dụng cho điểm cuối).
+
+### Cấu trúc [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Trường [#fields]
+
+Xem [Trường TLS](/configuration/shared/tls/#outbound) để biết mô tả chi tiết của từng trường.
+
+#### enabled
+
+Kiểm soát việc TLS có được bật trên các đầu ra của nhà cung cấp hay không.
+
+* Bỏ qua: Chỉ áp dụng ghi đè cho các đầu ra đã có sẵn cấu hình TLS.
+* `true`: Bật TLS và tạo cấu hình TLS cho các đầu ra chưa có.
+* `false`: Tắt TLS và xóa các tùy chọn TLS của đầu ra.
+
+#### fragment
+
+Ghi đè chế độ phân mảnh TLS.
+
+| Cấu hình | Hành vi thực tế |
+| --- | --- |
+| Bỏ qua | Giữ nguyên giá trị `fragment` ban đầu của đăng ký |
+| `""` | Tắt phân mảnh một cách tường minh |
+| `"segment"` | Phân đoạn TCP |
+| `"disorder"` | Phân đoạn TCP với các phân đoạn không theo thứ tự |
+| `"record"` | Phân mảnh bản ghi TLS |
+| `true` (cũ) | Bí danh tương thích đã ngừng hỗ trợ cho `"segment"` |
+| `false` (cũ) | Bí danh tương thích cho `""` (tắt phân mảnh một cách tường minh) |
+| `record_fragment: true` (cũ) | Bí danh tương thích đã ngừng hỗ trợ cho `"record"` |
+
+`fragment_fallback_delay` chỉ áp dụng cho `"segment"`. Giá trị `fragment` không rỗng không thể kết hợp với `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+Việc đặt `certificate_pin_sha256` sẽ xóa mọi giá trị `certificate_public_key_sha256` hiện có trên đầu ra trừ khi `certificate_public_key_sha256` cũng được chỉ định tường minh, và ngược lại. Trong cấu hình TLS cuối cùng sau khi hợp nhất, `certificate_pin_sha256` vẫn loại trừ lẫn nhau với `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` và `reality` đang bật; việc chỉ định cùng lúc các tùy chọn không rỗng xung đột nhau sẽ làm xác thực thất bại.

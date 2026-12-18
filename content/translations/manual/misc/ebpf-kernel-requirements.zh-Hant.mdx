@@ -1,0 +1,79 @@
+---
+title: eBPF 核心需求
+---
+
+[eBPF 入站](/configuration/inbound/ebpf/) 需要 Linux 或 root Android，以及帶有 `with_ebpf` 的建置。光憑核心版本無法判定是否支援：廠商向後移植、核心設定、權限與安全性策略皆會產生影響。
+
+## 資料平面
+
+| 需求 | 本機 `cgroup` | 下游 `packet_rewrite` | 任一範圍的 `socket_assign` |
+| --- | --- | --- | --- |
+| BPF syscall 與所需程式／map | 必要 | 必要 | 必要 |
+| cgroup v2 與 `CONFIG_CGROUP_BPF` | 必要 | 不需要 | 可選的自身繞過／處理程序追蹤 |
+| TC classifier 與掛載支援 | 不需要 | 必要 | 必要 |
+| 外部連結 | 不掛載介面 | 乙太網路 | 乙太網路或受支援的 raw-IP、PPP 與通道連結 |
+| `CONFIG_NET_NS` 與命名空間權限 | 不需要 | 不需要 | 必要 |
+| Netkit 或 veth 交付 | 不需要 | 不需要 | 必要 |
+| Socket assignment helper | 不需要 | 不需要 | 必要 |
+
+本機與下游的選擇相互獨立。來源 MAC 比對始終需要乙太網路訊框。TC 輸入不支援 loopback 與無法辨識的訊框格式。
+
+cgroup UDP recvmsg hook 於 Linux 5.2 進入主線核心；測試所用的 4.19.325 穩定版核心包含向後移植。Socket assignment 需要於主線 5.7 引入的 `bpf_sk_assign`。這些是上游功能邊界，而非統一的最低版本承諾。
+
+Netkit 為可選功能，自上游 6.7 起透過 `CONFIG_NETKIT` 提供。被拒絕的 netkit 設定會回退至 veth。TCX 在任何 TC 優先順序下皆為可選，並會回退至 clsact。兩者皆不會提高回退路徑的相容性需求。單憑已選取 netkit 連結本身，並不能證明效能有所提升。
+
+當下游 `socket_assign` 使用 veth 時，sing-box 可對未帶 VLAN 標籤的乙太網路流量使用 `bpf_redirect_peer`。此 helper 自上游 Linux 5.10 起提供。若核心缺乏支援、物件載入失敗或原始封包 socket 交付探測失敗，sing-box 會自動回退至 `bpf_redirect`；帶 VLAN 標籤的訊框則繼續使用一般路徑。
+
+## 標準 Linux 與 OpenWrt
+
+請以 root 身分執行 sing-box。僅授予 capability 的設定必須允許建立 BPF、網路管理與所有已選取的掛載操作。即使在較新的核心上，建立與進入命名空間仍需要 `CAP_SYS_ADMIN`；啟動時的程式檢查與 TCX 排序也可能需要此權限。較舊的核心可能需要提高 memlock 上限的權限。LSM 或 lockdown 策略仍可能拒絕相關操作。
+
+請啟用 `CONFIG_BPF`、`CONFIG_BPF_SYSCALL` 以及所選路徑的功能。對於 TC，請保留 `CONFIG_NET_CLS_BPF`、`CONFIG_NET_SCH_INGRESS` 與 `CONFIG_NET_CLS_ACT` 以供 clsact 回退使用。Socket assignment 還需要 `CONFIG_NET_NS` 以及可用的 `CONFIG_NETKIT` 或 `CONFIG_VETH` 連結。要求攔截 IPv6 時，請啟用 IPv6 功能。強烈建議啟用 `CONFIG_BPF_JIT`。
+
+本機 cgroup 攔截需要掛載 cgroup2。只有基於 pin 的整合才需要 bpffs，並非所有部署皆需要。所需的路由與介面 sysctl 必須為可寫入狀態。
+
+在 OpenWrt 上，請安裝針對正在執行的確切目標核心與架構建置的模組。常見套件名稱包括 `kmod-bpf`、`kmod-sched-core` 與 `kmod-veth`，但名稱與提供的 classifier 會隨版本而異。請驗證實際的核心功能，而非安裝不相關的主機套件。
+
+一般建置與運作不需要 Android NDK、clang、cgo、libbpf、`bpftool`、`tc` 或 `ip`。疑難排解指南中的系統檢查命令僅為可選的診斷工具。
+
+## Root Android
+
+請在服務實際的 root 環境與 SELinux domain 下進行測試。互動式 shell 中的 root 權限，並不能證明受管理的服務能夠載入 BPF、掛載 hook 或變更網路設定。
+
+本機 cgroup 需要存取所選的 cgroup v2 子樹。廠商的 netd 程式可能已佔用 hook；執行時期會保留流量統計與策略程式，並拒絕不安全的替換。被拒絕的可選 release／處理程序 hook 可使用其回退路徑，而不會使主要路徑變得不受支援。
+
+Socket assignment 還需要命名空間建立／重新進入、netkit 或 veth、TC、透明 socket、路由與 sysctl 權限。TCP 與 UDP 皆會使用此命名空間。失敗時不會靜默選取主機監聽器。單獨使用本機 cgroup 時，既不需要 TC 也不需要此交付命名空間。
+
+請記錄裝置型號、build fingerprint、完整核心版本、SELinux 拒絕記錄以及實際執行的路徑。Wi-Fi／行動數據／熱點切換以及廠商的 raw-IP 連結都需要進行實機測試。
+
+## LPM trie 安全性
+
+Linux 6.6.0 至 6.6.46 存在 LPM trie 鍵值佈局缺陷，在更新期間可能會於受影響的 UBSAN/fortify 建置上引發故障。此修復已包含在 6.6.47 中，且可能已被向後移植。
+
+在寫入策略之前，sing-ebpf 要求在該版本範圍上獲得已修復 `bpf_lpm_trie_key_u8` BTF 佈局的明確證據。若缺少該證據，啟動或策略更新會在不安全的寫入發生之前遭到拒絕。不提供不安全的強制覆寫選項。
+
+當策略需要寫入 LPM 時會套用此檢查，包括 UID／來源篩選、私人／目標前綴策略、強制前綴，或後續可能發布 CIDR 的已設定 eBPF 繞過規則集。僅有空 map 並不需要寫入。當 FakeIP 範圍屬於多餘設定時，可將其自強制策略中省略；但啟用較低優先順序的繞過或 ICMP 回應器可能會使其成為必要設定。一般路由規則集並不是 eBPF 繞過規則集。
+
+獨立的 status 命令不會解析入站設定，因此無法驗證其 LPM 策略。實際啟動時會驗證所設定的策略。
+
+## 探測與部署
+
+請使用與服務相同的權限對預期路徑執行探測：
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+sing-box tools ebpf status --local-data-plane socket_assign --shared-data-plane socket_assign --interface br-lan --json
+```
+
+明確傳入資料平面旗標會停用未指定的範圍。若兩個旗標皆未傳入，`--mode local|shared|all` 會選取預設機制；預設模式為 `all`。必要時請加上 `--ipv6=false`。
+
+`--cgroup-path` 會檢查指定的 cgroup；其探測預設值為目前處理程序的 cgroup，而入站的預設攔截範圍為可見的根目錄。`--local-interface` 會檢查本機 TC 介面。`--process-tracking` 與 `--fakeip-icmp` 會加入這些可選檢查。
+
+此命令會載入並關閉物件，但不會掛載程式、建立交付連結、設定路由或變更 sysctl。必要項目出現 `FAIL` 或 `UNKNOWN` 結果會導致非零結束碼。預檢成功後，仍需要進行實際啟動、TCP/UDP 流量測試與正常停止。
+
+對於下游運作，請另外設定作業系統轉送、防火牆、NAT 與客戶端位址。當介面成為預設上游時會被排除，除非已啟用 `shared.allow_default_upstream_interface`。多個 runtime 可共用同一個介面，但受擁有權與 hook 限制；sing-box 仍僅允許每個處理程序有一個本機 eBPF 入站。
+
+基於封包的 hook 會放行外部 IPv4 分片與非 atomic 的 IPv6 分片；atomic IPv6 分片會進行處理。`udp_fragment` 關係到產生的回覆，而非輸入分片的攔截。
+
+如需實作細節與目前的相容性測試矩陣，請參閱 [sing-ebpf 平台需求](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/platforms.md)。如需失敗報告收集方式，請參閱 [疑難排解](/manual/misc/ebpf-troubleshooting/)。

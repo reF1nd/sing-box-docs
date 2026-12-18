@@ -1,0 +1,93 @@
+---
+title: LoadBalance
+---
+
+Amikor erre a csoportra hivatkozás történik, a rendszer minden jelölt kimenőt –
+beleértve a szolgáltatói tagokat is – hivatkozottként kezel a tétlen kapcsolatok
+kezelése során, függetlenül az állapotellenőrzés eredményétől. Ez biztosítja, hogy
+az igény szerinti függőségeik elérhetők maradjanak a kiválasztáshoz.
+
+### Struktúra [#structure]
+
+```json
+{
+  "type": "loadbalance",
+  "tag": "balance",
+  "strategy": "round-robin",
+
+  "outbounds": [
+    "proxy-a",
+    {
+      "tag": "wg",
+      "peer": "peer-b"
+    },
+    {
+      "tag": "ts",
+      "exit_node": "exit-a"
+    }
+  ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
+  "url": "",
+  "interval": "",
+  "idle_timeout": "",
+  "ttl": "10m",
+  "use_all_providers": false
+}
+```
+
+### Mezők [#fields]
+
+#### strategy
+
+Terheléselosztási stratégiák.
+
+* `round-robin`: Az összes kérést szétosztja a csoporton belüli különböző proxycsomópontok között.
+* `consistent-hashing`: Az azonos célcímmel rendelkező kéréseket a csoporton belül ugyanahhoz a proxycsomóponthoz rendeli.
+* `sticky-sessions`: Az azonos forrás- és célcímmel rendelkező kéréseket a csoporton belül ugyanahhoz a proxycsomóponthoz irányítja, a `ttl` által meghatározott gyorsítótár-lejárati idővel.
+
+<Callout type="info">
+
+Amikor a célcím domainnév, felső szintű domain-egyeztetést használ.
+
+</Callout>
+
+#### outbounds
+
+A tesztelendő kimenőcímkék vagy [Címkeopciók](/configuration/shared/tag-options/) objektumok listája (például `peer` egy WireGuard végponton vagy `exit_node` egy Tailscale végponton). Hagyományos kimenők és kimenőcsoportok esetében tetszőleges paraméterek nem fogadhatók el, és a feloldás után ismétlődő tagokat a rendszer elutasítja. Elhagyható, ha a csoport tagjait a `providers` vagy a `use_all_providers` biztosítja.
+
+#### providers
+
+A tesztelendő [Szolgáltató](/configuration/provider/) címkék listája (egyszerű karakterláncok, nem paraméterezett kimenő objektumok).
+
+#### exclude
+
+A `providers` csomópontjainak kizárására szolgáló reguláris kifejezés.
+
+#### include
+
+A `providers` csomópontjainak bevonására szolgáló reguláris kifejezés.
+
+#### url
+
+A tesztelendő URL. Ha üres, a rendszer a `https://www.gstatic.com/generate_204` címet használja.
+
+#### interval
+
+A tesztelési időköz. Ha üres, a `3m` érték lép érvénybe.
+
+#### idle_timeout
+
+A tétlenségi időtúllépés. Ha üres, a `30m` érték lép érvénybe.
+
+#### ttl
+
+A `sticky-sessions` stratégia időtúllépéséhez használt élettartam (TTL). Ha üres, a `10m` érték lép érvénybe.
+
+#### use_all_providers
+
+Annak megadása, hogy minden szolgáltatót használjon-e a teszteléshez. Ha üres, a `false` érték lép érvénybe.

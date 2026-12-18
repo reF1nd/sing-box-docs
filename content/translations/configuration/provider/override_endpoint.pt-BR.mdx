@@ -1,0 +1,25 @@
+---
+title: Substituição de campos de Endpoint
+---
+
+### Estrutura [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Campos [#fields]
+
+#### on_demand
+
+Substitui o campo `on_demand` nos Endpoints de cliente compatíveis no provedor: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` e `sstp-client`.
+
+| Configuração | Valor efetivo |
+| --- | --- |
+| Omitido ou `{}` | Preserva o valor de `on_demand` da assinatura |
+| `true` | Força `on_demand` para `true` |
+| `false` | Força `on_demand` para `false` |
+
+Endpoints de servidor não são afetados.

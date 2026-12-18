@@ -1,0 +1,93 @@
+---
+title: LoadBalance
+---
+
+Saat grup ini direferensikan, semua outbound kandidat, termasuk anggota penyedia,
+diperlakukan sebagai direferensikan untuk pengelolaan koneksi diam (idle), terlepas
+dari hasil pemeriksaan kesehatan. Hal ini menjaga agar dependensi on-demand mereka
+tetap tersedia untuk dipilih.
+
+### Struktur [#structure]
+
+```json
+{
+  "type": "loadbalance",
+  "tag": "balance",
+  "strategy": "round-robin",
+
+  "outbounds": [
+    "proxy-a",
+    {
+      "tag": "wg",
+      "peer": "peer-b"
+    },
+    {
+      "tag": "ts",
+      "exit_node": "exit-a"
+    }
+  ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
+  "url": "",
+  "interval": "",
+  "idle_timeout": "",
+  "ttl": "10m",
+  "use_all_providers": false
+}
+```
+
+### Field [#fields]
+
+#### strategy
+
+Strategi penyeimbangan beban (load balancing).
+
+* `round-robin`: Mendistribusikan semua permintaan di antara node proxy yang berbeda di dalam grup.
+* `consistent-hashing`: Menetapkan permintaan dengan alamat tujuan yang sama ke node proxy yang sama di dalam grup.
+* `sticky-sessions`: Mengarahkan permintaan dengan alamat sumber dan alamat tujuan yang sama ke node proxy yang sama di dalam grup, dengan masa kedaluwarsa cache sebesar `ttl`.
+
+<Callout type="info">
+
+Jika alamat tujuan berupa domain, pencocokan domain tingkat atas (top-level domain) akan digunakan.
+
+</Callout>
+
+#### outbounds
+
+Daftar tag outbound atau objek [Opsi Tag](/configuration/shared/tag-options/) untuk diuji (misalnya, `peer` pada endpoint WireGuard atau `exit_node` pada endpoint Tailscale). Parameter sembarang tidak diterima pada outbound biasa atau grup outbound, dan anggota hasil resolusi yang duplikat akan ditolak. Dapat dihilangkan ketika `providers` atau `use_all_providers` menyediakan anggota grup.
+
+#### providers
+
+Daftar tag [Penyedia](/configuration/provider/) (string biasa, bukan objek outbound berparameter) untuk diuji.
+
+#### exclude
+
+Ekspresi reguler pengecualian untuk memfilter node `providers`.
+
+#### include
+
+Ekspresi reguler penyertaan untuk memfilter node `providers`.
+
+#### url
+
+URL untuk diuji. `https://www.gstatic.com/generate_204` akan digunakan jika kosong.
+
+#### interval
+
+Interval pengujian. `3m` akan digunakan jika kosong.
+
+#### idle_timeout
+
+Batas waktu diam (idle). `30m` akan digunakan jika kosong.
+
+#### ttl
+
+Time to live yang digunakan untuk batas waktu strategi `sticky-sessions`. `10m` akan digunakan jika kosong.
+
+#### use_all_providers
+
+Apakah akan menggunakan semua penyedia untuk pengujian. `false` akan digunakan jika kosong.

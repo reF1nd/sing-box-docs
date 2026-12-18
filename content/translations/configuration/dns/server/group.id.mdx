@@ -1,0 +1,38 @@
+---
+title: Group
+---
+
+### Struktur [#structure]
+
+```json
+{
+  "dns": {
+    "servers": [
+      {
+        "type": "group",
+        "tag": "dns-group",
+
+        "servers": [
+          "dns-a",
+          "dns-b"
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Field [#fields]
+
+#### servers
+
+**Wajib**
+
+Daftar tag server DNS yang akan disertakan dalam grup ini.
+
+Batasan:
+
+- Sebuah grup tidak dapat berisi grup lain.
+- Sebuah grup tidak dapat berisi server `fakeip`.
+
+Saat dikueri, semua server dalam grup akan dikueri secara bersamaan, dan respons berhasil pertama akan dikembalikan.

@@ -1,0 +1,297 @@
+---
+title: قابلية المراقبة
+---
+
+تتيح خدمة قابلية المراقبة مقاييس وقت التشغيل وبيانات الاتصالات الحديثة
+دون الاحتفاظ بقاعدة بيانات سجل محلية. وهي معطَّلة ما لم
+يُضبَط `experimental.observability.enabled` على `true`.
+
+تُخزَّن السلاسل الزمنية طويلة الأمد في Prometheus. يحتفظ sing-box
+فقط بحلقة اتصالات محدودة في الذاكرة ولا ينشئ ملف قاعدة بيانات محليًا
+ولا يضيف إليه ولا يقلِّمه.
+
+### البنية [#structure]
+
+```json
+{
+  "enabled": true,
+  "recent_connections": 1000,
+  "recent_ttl": "30m",
+  "top_k_size": 100,
+  "expose_sensitive": false
+}
+```
+
+### الحقول [#fields]
+
+#### enabled
+
+تفعيل خدمة قابلية المراقبة.
+
+تتوفر الخدمة في الإصدارات العادية، ولا تتطلب وسم بناء (build tag).
+
+#### recent_connections
+
+الحد الأقصى لعدد الاتصالات المغلقة المحتفَظ بها في الذاكرة لنقاط نهاية الاتصالات
+الحديثة وTop-K. القيمة الافتراضية هي `1000`، وتُرفَض القيم الأكبر من `100000`.
+تؤدي القيمة الأكبر إلى زيادة استهلاك الذاكرة، وزمن استجابة قابلية المراقبة،
+وتكلفة فحص لقطات إجماليات حركة المرور الحالية. أبقِ هذه القيمة
+ضمن بضعة آلاف ما لم تبرر القياسات استخدام حلقة أكبر.
+
+تتشارك هذه الحلقة مع متتبع حركة المرور الحالي، لذا فهي متاحة أيضًا
+لدفق اتصالات API الأصلية في sing-box وتقارير نفاد الذاكرة (OOM).
+
+#### recent_ttl
+
+الحد الأقصى لعمر الاتصال المقبول في استعلامات الاتصالات الحديثة وTop-K. القيمة الافتراضية هي `30m`.
+أثناء تفعيل قابلية المراقبة، لا يزيل جامع القمامة (garbage collection) من السجل المشترك سوى
+الاتصالات المغلقة الأقدم من هذه المدة. ويمكن أن يظل حد السعة `recent_connections`
+يُخرج الاتصالات الأحدث في وقت أبكر.
+هذه نافذة استعلام في الذاكرة وليست فترة احتفاظ على القرص. وتُفقَد جميع القيم
+عند إعادة تشغيل sing-box.
+
+#### top_k_size
+
+الحد الأقصى لعدد القيم التي يعيدها استعلام Top-K. القيمة الافتراضية هي `100`
+والحد الأقصى هو `1000`.
+
+تُحسَب نتائج Top-K من حلقة الاتصالات الحديثة المحتفَظ بها. وهي
+ليست بديلًا عن مخزن أحداث تاريخي كامل.
+
+#### expose_sensitive
+
+إظهار النطاقات، وعناوين IP للمصدر والوجهة، وأسماء العمليات، والمستخدمين،
+والقواعد المتطابقة، والبيانات الوصفية للمصدر في استجابات JSON وTop-K والأحداث.
+القيمة الافتراضية هي `false`.
+
+لا تحتوي مقاييس Prometheus أبدًا على هذه القيم كتسميات (labels). أبقِ هذا الخيار
+معطَّلًا عندما تكون واجهة API قابلة للوصول من مستخدمين أو شبكات أخرى.
+
+## تفعيل مستمع API [#enabling-an-api-listener]
+
+تُثبَّت واجهة API المخصَّصة نفسها على كل من Clash Controller وخدمة
+API الأصلية في sing-box. استخدم أيًا منهما؛ ولا تُعدَّ مستمعًا ثانيًا
+لقابلية المراقبة.
+
+### Clash Controller [#clash-controller]
+
+```json
+{
+  "experimental": {
+    "clash_api": {
+      "external_controller": "127.0.0.1:9090",
+      "secret": "replace-with-a-long-secret"
+    },
+    "observability": {
+      "enabled": true,
+      "recent_connections": 2000,
+      "recent_ttl": "1h",
+      "top_k_size": 100,
+      "expose_sensitive": false
+    }
+  }
+}
+```
+
+تتوفر واجهة API أدناه:
+
+```text
+http://127.0.0.1:9090/observability/v1/
+```
+
+### خدمة API الأصلية [#native-api-service]
+
+```json
+{
+  "services": [
+    {
+      "type": "api",
+      "listen": "127.0.0.1",
+      "listen_port": 9091,
+      "secret": "replace-with-a-long-secret"
+    }
+  ],
+  "experimental": {
+    "observability": {
+      "enabled": true
+    }
+  }
+}
+```
+
+تتوفر المسارات نفسها على `http://127.0.0.1:9091/observability/v1/`.
+كما تحمي إعدادات TLS الخاصة بواجهة API الأصلية نقاط نهاية قابلية المراقبة عند
+تفعيل TLS للخدمة.
+
+يستخدم كلا المستمعين `Authorization: Bearer <secret>` عند تعيين سر.
+اضبط سرًا دائمًا قبل ربط أي من المستمعين بعنوان غير استرجاعي (non-loopback).
+
+## نقاط النهاية [#endpoints]
+
+جميع المسارات أدناه نسبية إلى `/observability/v1` وتستخدم `GET`.
+
+| المسار | المحتوى | الوصف |
+|------|---------|-------------|
+| `/` | JSON | إصدار API وقائمة نقاط النهاية |
+| `/capabilities` | JSON | الحدود والأبعاد وسلوك API المدعوم |
+| `/metrics` | نص Prometheus | مقاييس (gauges) وعدادات (counters) وقت التشغيل |
+| `/status` | JSON | الإصدار ومدة التشغيل والذاكرة والاتصالات النشطة والحدود |
+| `/connections/active` | JSON | الاتصالات الحالية، الأحدث أولًا |
+| `/connections/recent` | JSON | الاتصالات المغلقة المحتفَظ بها |
+| `/top` | JSON | أبرز القيم من الاتصالات المحتفَظ بها |
+| `/events` | Server-Sent Events | أحداث الفتح والإغلاق مع تعليقات إبقاء الاتصال (keepalive) |
+
+تحتوي الأخطاء على كائن `error` ثابت يتضمن `code` و`message`، وعند
+الاقتضاء `parameter` و`maximum`. وتُرفَض معاملات الاستعلام غير المعروفة.
+
+### ترقيم صفحات الاتصالات [#connection-pagination]
+
+تعيد كلتا نقطتي نهاية الاتصالات `data` و`total` و`hasMore`، وعند وجود صفحة أخرى
+تعيد `nextCursor`. تقبل الاتصالات النشطة 500 صف كحد أقصى لكل طلب:
+
+```text
+/connections/active?limit=100
+/connections/active?limit=100&cursor=<nextCursor>
+```
+
+### الاتصالات الحديثة [#recent-connections]
+
+```text
+/connections/recent?window=30m&limit=100
+/connections/recent?window=30m&limit=100&cursor=<nextCursor>
+```
+
+لا يمكن أن تتجاوز قيمة `window` قيمة `recent_ttl`. وتُرتَّب النتائج من الأحدث إلى الأقدم.
+تقتصر قيمة `total` على الحلقة الموجودة في الذاكرة، وليس جميع الاتصالات منذ بدء العملية.
+يتجنب الترقيم بالمؤشر (cursor pagination) تكرار الصفوف أو تخطيها أثناء وصول اتصالات جديدة.
+ولا يُدعَم الترقيم بالإزاحة (offset pagination).
+
+### Top-K [#top-k]
+
+```text
+/top?dimension=outbound&window=30m&limit=10
+```
+
+الأبعاد المدعومة هي `network` و`inbound` و`outbound` و`rule` و`domain`
+و`destination_ip` و`source` و`process` و`user`. وتتطلب أبعاد `rule` و`domain`
+و`destination_ip` و`source` و`process` و`user` ضبط `expose_sensitive: true`.
+ويحتوي كل عنصر على عدادات الرفع والتنزيل وعدد الاتصالات.
+
+### دفق الأحداث [#event-stream]
+
+```bash
+curl -N \
+  -H 'Authorization: Bearer replace-with-a-long-secret' \
+  'http://127.0.0.1:9090/observability/v1/events?heartbeat=15s'
+```
+
+تتضمن الأحداث معرِّفًا `id` يتزايد داخل الدفق الحالي، وتستخدم
+`event: open` أو `event: close`، وتحمل سطر `data` بصيغة JSON. يعبِّر المعرِّف
+عن ترتيب التسليم داخل ذلك الدفق، لكن الدفق غير قابل لإعادة التشغيل ولا
+يدعم `Last-Event-ID`. لا يحتفظ sing-box بهذا الدفق بشكل دائم عن قصد.
+ويمكن لجامع خارجي كتابته إلى Loki أو ClickHouse أو أي مخزن أحداث آخر عند
+الحاجة إلى سجل دقيق وطويل الأمد للاتصالات.
+
+## Prometheus [#prometheus]
+
+يجب أن يجمع Prometheus البيانات من sing-box (scrape)؛ لا يدفع sing-box العينات إلى
+Pushgateway أو نقاط نهاية remote-write.
+
+```yaml
+scrape_configs:
+  - job_name: sing-box
+    scrape_interval: 15s
+    metrics_path: /observability/v1/metrics
+    authorization:
+      type: Bearer
+      credentials: replace-with-a-long-secret
+    static_configs:
+      - targets: [127.0.0.1:9090]
+```
+
+يكشف المُصدِّر مقاييس محدودة العدد تشمل:
+
+- `singbox_build_info` و`singbox_uptime_seconds` و`singbox_memory_bytes` و`singbox_goroutines`؛
+- `singbox_connections_active` و`singbox_connections_total`؛
+- `singbox_traffic_upload_bytes_total` و`singbox_traffic_download_bytes_total`؛
+- عدادات ومقاييس `singbox_outbound_*` الموسومة بسلسلة الصادر (outbound chain) فقط؛
+- `singbox_inbound_connections_*` و`singbox_network_connections_*`؛
+- مقاييس أحدث زمن تأخير وطابع زمني لاختبار URL للصادر؛
+- `singbox_recent_connections` و`singbox_recent_connections_capacity`؛
+- عدادات طلبات API وحجم الاستجابة والمدة `singbox_observability_http_*`، إضافةً إلى مشتركي SSE الحاليين والأحداث المرسَلة.
+
+استخدم `rate()` أو `increase()` للعدادات:
+
+```promql
+rate(singbox_traffic_download_bytes_total[5m]) * 8
+topk(10, rate(singbox_outbound_download_bytes_total[5m]))
+```
+
+يتولى Prometheus مسؤولية الاحتفاظ طويل الأمد والتعامل مع إعادة تعيين العدادات بعد
+إعادة تشغيل sing-box. وإذا كان Prometheus غير متاح، فستُفقَد العينات؛ وهذا
+مقصود لمنع أعطال المراقبة من حجب حركة مرور الوكيل.
+
+## لوحة معلومات Grafana [#grafana-dashboard]
+
+تتوفر لوحة معلومات كاملة كملف JSON قابل للاستيراد مباشرةً:
+
+[تنزيل لوحة معلومات قابلية المراقبة في sing-box](/assets/observability/sing-box-grafana-dashboard.json)
+
+تتطلب Grafana الإصدار `11.6` أو أحدث، وإضافة مصدر البيانات Infinity الإصدار `4.0`
+أو أحدث. تستخدم لوحة المعلومات مصدرَي بيانات عن قصد:
+
+- يوفِّر Prometheus السلاسل الزمنية الدائمة والمعدَّلات والزيادات وسلامة الجمع (scrape health)؛
+- يستدعي Infinity واجهة API المخصَّصة للحصول على الحالة الحالية والاتصالات النشطة والاتصالات الحديثة المحدودة ونتائج Top-K.
+
+### تثبيت Infinity وإعداده [#install-and-configure-infinity]
+
+ثبِّت الإضافة على خادم Grafana، ثم أعد تشغيل Grafana:
+
+```bash
+grafana cli plugins install yesoreyeram-infinity-datasource
+```
+
+في **Connections > Data sources > Add new data source > Infinity**، اضبط:
+
+| الإعداد | القيمة |
+|---------|-------|
+| Base URL | `http://127.0.0.1:9090/observability/v1` |
+| Authentication | Bearer Token |
+| Bearer token | قيمة `clash_api.secret` أو قيمة `secret` في API الأصلية |
+| Allowed hosts | المخطط (scheme) والمضيف (host) المستخدمان في Base URL، إن ظهر هذا الحقل |
+
+احفظ الرمز في حقل المصادقة الآمن الخاص بمصدر البيانات؛ ولا تضفه إلى ملف
+JSON للوحة المعلومات. تصدر طلبات Infinity من خادم Grafana وليس من المتصفح.
+لذلك لا يعمل `127.0.0.1` إلا عندما يشترك Grafana وsing-box في مساحة اسم الشبكة
+(network namespace) نفسها. أما عند استخدام Docker أو مضيف آخر أو مساحة اسم
+Android مختلفة، فاستخدم عنوانًا يمكن لعملية Grafana الوصول إليه وقيِّده بجدار حماية.
+
+انقر فوق **Save & test** قبل استيراد لوحة المعلومات.
+
+### الاستيراد [#import]
+
+1. افتح **Dashboards > New > Import** في Grafana.
+2. ارفع `sing-box-grafana-dashboard.json`.
+3. اختر مصدر بيانات Prometheus الذي يجمع البيانات من sing-box.
+4. اختر مصدر بيانات Infinity المُعدَّ أعلاه، ثم انقر فوق **Import**.
+
+تعتمد لوحة المعلومات افتراضيًا على نطاق ست ساعات وتحديث كل 30 ثانية. وتشمل
+نظرة عامة على وقت التشغيل، وحركة المرور الإجمالية، ونشاط الاتصالات، وترتيب سلاسل
+الصادر، وتفصيلات الوارد والشبكة، وزمن تأخير URLTest، وتشخيصات جمع Prometheus،
+وحالة وقت التشغيل، والاتصالات النشطة، والاتصالات المغلقة الحديثة، وجداول Top-K.
+
+تتحكم متغيرات لوحة المعلومات في مثيل Prometheus المحدَّد، وفاصل حساب المعدَّل،
+ونافذة استعلام API، وحدود الصفوف، وبُعد Top-K. يجب ألا تتجاوز `API Window`
+قيمة `recent_ttl`، كما يجب ألا تتجاوز `Top Limit` قيمة `top_k_size`. ولا تحتوي
+أبعاد `rule` و`domain` و`destination_ip` و`source` و`process` و`user`
+على قيم إلا عند تفعيل `expose_sensitive`.
+
+تتبع لوحات Prometheus النطاق الزمني للوحة المعلومات وتظل متاحة طوال فترة
+الاحتفاظ المُعدَّة في Prometheus. أما جداول Infinity فهي لقطات مباشرة من
+حلقة الذاكرة المحدودة في sing-box؛ ولا يؤدي تغيير النطاق الزمني في Grafana إلى
+تمديد سجلها، وتُمسَح البيانات عند إعادة تشغيل sing-box.
+
+عند تفعيل `expose_sensitive`، قد تحتوي الجداول المباشرة على عناوين IP،
+ونطاقات، وأسماء عمليات، ومستخدمين، وقواعد متطابقة. اقصر الوصول إلى Grafana وAPI
+على المستخدمين الموثوق بهم، وأبقِ المصادقة مفعَّلة، وفضِّل استخدام TLS عند عبور
+حركة المرور جهازًا آخر أو شبكة غير موثوقة.

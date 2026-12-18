@@ -1,0 +1,93 @@
+---
+title: LoadBalance
+---
+
+Atunci când acest grup este referit, toate ieșirile candidate, inclusiv membrii
+furnizorilor, sunt tratate ca fiind referite pentru gestionarea conexiunilor
+inactive, indiferent de rezultatele verificării stării de sănătate. Acest lucru
+menține dependențele lor la cerere disponibile pentru selecție.
+
+### Structură [#structure]
+
+```json
+{
+  "type": "loadbalance",
+  "tag": "balance",
+  "strategy": "round-robin",
+
+  "outbounds": [
+    "proxy-a",
+    {
+      "tag": "wg",
+      "peer": "peer-b"
+    },
+    {
+      "tag": "ts",
+      "exit_node": "exit-a"
+    }
+  ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
+  "url": "",
+  "interval": "",
+  "idle_timeout": "",
+  "ttl": "10m",
+  "use_all_providers": false
+}
+```
+
+### Câmpuri [#fields]
+
+#### strategy
+
+Strategii de echilibrare a sarcinii.
+
+* `round-robin`: distribuie toate cererile între diferite noduri proxy din cadrul grupului.
+* `consistent-hashing`: atribuie cererile cu aceeași adresă țintă aceluiași nod proxy din cadrul grupului.
+* `sticky-sessions`: direcționează cererile cu aceeași adresă sursă și adresă țintă către același nod proxy din cadrul grupului, cu o expirare a cache-ului de `ttl`.
+
+<Callout type="info">
+
+Atunci când adresa țintă este un domeniu, se utilizează potrivirea după domeniul de nivel superior.
+
+</Callout>
+
+#### outbounds
+
+Listă de etichete de ieșire sau obiecte [Opțiuni etichetă](/configuration/shared/tag-options/) de testat (de exemplu, `peer` pe un punct final WireGuard sau `exit_node` pe un punct final Tailscale). Parametrii arbitrari nu sunt acceptați pe ieșirile obișnuite sau pe grupurile de ieșire, iar membrii rezolvați duplicat sunt respinși. Poate fi omis atunci când `providers` sau `use_all_providers` furnizează membrii grupului.
+
+#### providers
+
+Listă de etichete [Furnizor](/configuration/provider/) (șiruri simple, nu obiecte de ieșire parametrizate) de testat.
+
+#### exclude
+
+Expresie regulată de excludere pentru filtrarea nodurilor din `providers`.
+
+#### include
+
+Expresie regulată de includere pentru filtrarea nodurilor din `providers`.
+
+#### url
+
+URL-ul de testat. Dacă este gol, se va utiliza `https://www.gstatic.com/generate_204`.
+
+#### interval
+
+Intervalul de testare. Dacă este gol, se va utiliza `3m`.
+
+#### idle_timeout
+
+Timpul de expirare pentru inactivitate. Dacă este gol, se va utiliza `30m`.
+
+#### ttl
+
+Durata de viață (TTL) utilizată pentru expirarea strategiei `sticky-sessions`. Dacă este gol, se va utiliza `10m`.
+
+#### use_all_providers
+
+Indică dacă se utilizează toți furnizorii pentru testare. Dacă este gol, se va utiliza `false`.

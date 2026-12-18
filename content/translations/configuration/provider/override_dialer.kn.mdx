@@ -1,0 +1,50 @@
+---
+title: ಡಯಲ್ ಕ್ಷೇತ್ರಗಳ ಓವರ್‌ರೈಡ್
+---
+
+### ರಚನೆ [#structure]
+
+<Callout type="info">
+
+ಕೆಳಗಿನ ಸ್ನಿಪೆಟ್ ಒಂದೇ ಸಂಯೋಜಿತ ಕಾನ್ಫಿಗರೇಶನ್ ಬದಲಾಗಿ ಉಲ್ಲೇಖಕ್ಕಾಗಿ ಎಲ್ಲಾ ಬೆಂಬಲಿತ ಓವರ್‌ರೈಡ್ ಕ್ಷೇತ್ರಗಳನ್ನು ಪಟ್ಟಿ ಮಾಡುತ್ತದೆ. ಉದಾಹರಣೆಗೆ, `detour` ಅನ್ನು ಹೊಂದಿಸುವುದರಿಂದ ಇತರ ಸಾಕೆಟ್ ಡಯಲ್ ಕ್ಷೇತ್ರಗಳನ್ನು ನಿರ್ಲಕ್ಷಿಸಲಾಗುತ್ತದೆ (quic-go ಗಾಗಿ `udp_gso` ಹೊರತುಪಡಿಸಿ), ಮತ್ತು `network_strategy` ಕ್ಷೇತ್ರವು `bind_interface`, `inet4_bind_address`, ಮತ್ತು `inet6_bind_address` ನೊಂದಿಗೆ ಸಂಘರ್ಷಿಸುತ್ತದೆ. `tailscale` ಮತ್ತು `netbird` ಎಂಡ್‌ಪಾಯಿಂಟ್‌ಗಳಿಗೆ, `override_dialer` ನೆಸ್ಟೆಡ್ dialer ಗಳ ಬದಲಾಗಿ (`derp_dialer`/`relay_dialer` ಮತ್ತು `wireguard_dialer`, ಇಲ್ಲಿ `wireguard_dialer.udp_gso` ಅನ್ನು ಸ್ವತಂತ್ರವಾಗಿ ಕಾನ್ಫಿಗರ್ ಮಾಡಲಾಗುತ್ತದೆ ಮತ್ತು ನೆಸ್ಟೆಡ್ `detour` ಉಲ್ಲೇಖಗಳು ಪ್ರತ್ಯೇಕ ಟ್ಯಾಗ್ ಮರುಬರವಣಿಗೆ ಮತ್ತು ಅವಲಂಬನೆ ಪರಿಶೀಲನೆಗೆ ಒಳಗಾಗುತ್ತವೆ) ಉನ್ನತ-ಮಟ್ಟದ ಕಂಟ್ರೋಲ್-ಪ್ಲೇನ್ dialer ಗೆ ಅನ್ವಯಿಸುತ್ತದೆ.
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // ಅಥವಾ {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // ಅಸಮ್ಮತಗೊಳಿಸಲಾಗಿದೆ
+
+  "domain_strategy": ""
+}
+```
+
+### ಕ್ಷೇತ್ರಗಳು [#fields]
+
+ಪ್ರೊವೈಡರ್ ಒಳಗಿರುವ ಔಟ್‌ಬೌಂಡ್‌ಗಳು ಮತ್ತು ಬೆಂಬಲಿತ ಕ್ಲೈಂಟ್ ಎಂಡ್‌ಪಾಯಿಂಟ್‌ಗಳಿಗೆ (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, ಮತ್ತು `sstp-client`) ಅನ್ವಯಿಸುತ್ತದೆ.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` [ಡಯಲ್ ಕ್ಷೇತ್ರಗಳು](/configuration/shared/dial/) ನೋಡಿ.
+
+`inet4_bind_address` ಮತ್ತು `inet6_bind_address` ಎರಡೂ ಒಂದೇ IP ವಿಳಾಸ ಮತ್ತು CIDR ಪ್ರಿಫಿಕ್ಸ್ ಅನ್ನು ಸ್ವೀಕರಿಸುತ್ತವೆ.
+
+ನೋಡ್ ಈಗಾಗಲೇ ಅದೇ ಪ್ರೊವೈಡರ್‌ನಲ್ಲಿರುವ ಮತ್ತೊಂದು ನೋಡ್ ಅನ್ನು ಉಲ್ಲೇಖಿಸುವ `detour` ಅನ್ನು (ಸರಳ ಟ್ಯಾಗ್ ಆಗಿ) ವ್ಯಾಖ್ಯಾನಿಸಿದ್ದರೆ, ಆ ಆಂತರಿಕ-ಪ್ರೊವೈಡರ್ ಉಲ್ಲೇಖವನ್ನು `provider/` ಪ್ರಿಫಿಕ್ಸ್‌ನೊಂದಿಗೆ ಮರುಬರೆದು ಸಂರಕ್ಷಿಸಲಾಗುತ್ತದೆ ಮತ್ತು `override_dialer.detour` ನಿಂದ ಓವರ್‌ರೈಟ್ ಮಾಡಲಾಗುವುದಿಲ್ಲ. ಸ್ಥಿರ ಅಥವಾ ಪೂರ್ವ-ನೋಂದಾಯಿತ ಎಂಡ್‌ಪಾಯಿಂಟ್‌ಗಳನ್ನು ಗುರಿಯಾಗಿಸುವ ಪ್ಯಾರಾಮೀಟರ್‌ಯುಕ್ತ `detour` ಉಲ್ಲೇಖಗಳನ್ನು ([ಟ್ಯಾಗ್ ಆಯ್ಕೆಗಳು](/configuration/shared/tag-options/)) ಪ್ರಿಫಿಕ್ಸ್ ಮರುಬರವಣಿಗೆ ಇಲ್ಲದೆ ಸಂರಕ್ಷಿಸಲಾಗುತ್ತದೆ. `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, ಮತ್ತು `sstp-client` ಎಂಡ್‌ಪಾಯಿಂಟ್‌ಗಳಿಗೆ, ಎಂಡ್‌ಪಾಯಿಂಟ್‌ನಲ್ಲಿರುವ ಸ್ಪಷ್ಟ ಬಾಹ್ಯ `detour` ಅನ್ನು ಸಹ ಸಂರಕ್ಷಿಸಲಾಗುತ್ತದೆ.

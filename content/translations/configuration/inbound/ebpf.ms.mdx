@@ -1,0 +1,409 @@
+---
+title: eBPF
+---
+
+<Callout type="info" title="Sejak sing-box 1.15.0">
+
+Eksperimen. Tersedia pada Linux dan Android dengan tag binaan `with_ebpf`.
+
+</Callout>
+
+Masuk eBPF memintas trafik TCP/UDP tempatan atau hilir yang dipilih secara telus.
+Ia tidak menggunakan [Medan Dengar](/configuration/shared/listen/).
+
+### Struktur [#structure]
+
+```json
+{
+  "type": "ebpf",
+  "tag": "ebpf-in",
+  "network": ["tcp", "udp"],
+  "udp_timeout": "5m",
+  "udp_fragment": false,
+  "tc_priority": 1,
+  "fakeip_icmp": "off",
+  "local": {
+    "enabled": true,
+    "data_plane": "cgroup",
+    "cgroup_path": "",
+    "netns_filter": false,
+    "dns_mode": "respect_policy",
+    "ipv6": true,
+    "bypass_mark": [],
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_uid": [],
+    "include_uid_range": [],
+    "exclude_uid": [],
+    "exclude_uid_range": [],
+    "include_android_user": [],
+    "include_package": [],
+    "exclude_package": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  },
+  "shared": {
+    "enabled": true,
+    "allow_default_upstream_interface": false,
+    "data_plane": "packet_rewrite",
+    "dns_mode": "respect_policy",
+    "interface": ["br-lan"],
+    "ipv6": true,
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_source_cidr": [],
+    "exclude_source_cidr": [],
+    "include_mac_address": [],
+    "exclude_mac_address": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  }
+}
+```
+
+Struktur di atas menggambarkan kedua-dua skop. Gantikan `br-lan` dengan antara
+muka yang menghadap klien. Untuk melumpuhkan sesuatu skop, tinggalkan pilihannya
+dan tetapkan `enabled: false` sahaja; pilihan untuk laluan yang dilumpuhkan akan
+ditolak.
+
+### Satah data [#data-planes]
+
+| Skop | Nilai | Tingkah laku |
+| --- | --- | --- |
+| Tempatan | `cgroup` (lalai) | Memintas operasi soket dalam subpokok cgroup v2. |
+| Tempatan | `socket_assign` | Memintas paket pada antara muka lalai semasa tanpa menukar alamat IP atau port. |
+| Dikongsi | `packet_rewrite` (lalai) | Menulis semula paket klien pada antara muka hilir berbingkai Ethernet dan memulihkan balasan. |
+| Dikongsi | `socket_assign` | Memintas paket klien tanpa menukar alamat IP atau port; turut menyokong pautan raw-IP dan terowong terpilih. |
+
+Mana-mana skop boleh dijalankan secara bersendirian. Semua gabungan tempatan/dikongsi
+disokong, dengan dasar IPv6 dan langkau yang bebas. `cgroup` dan `packet_rewrite`
+mengutamakan keserasian; `socket_assign` memerlukan kemudahan kernel tambahan dan
+kekal bersifat eksperimen. Kekurangan keupayaan yang diperlukan akan menyebabkan
+permulaan gagal dan bukannya menukar satah data yang dikonfigurasikan secara senyap.
+
+Lihat [Keperluan kernel](/manual/misc/ebpf-kernel-requirements/) sebelum digunakan.
+
+### Prapadanan statik [#static-pre-match]
+
+Semasa permulaan, inbound membaca [peraturan penghalaan](/configuration/route/rule/) mengikut urutan. Letakkan peraturan yang layak sebelum tindakan `sniff`, `resolve`, atau `route` biasa. Sebagai contoh, konfigurasi ini membenarkan port TCP 22 melalui kernel dan menggugurkan trafik port UDP 443 terpilih secara senyap pada TC. Untuk menguji pengguguran TC secara setempat, tukar `local.data_plane` dalam contoh di atas kepada `socket_assign`. Dengan `cgroup` lalai, penghala mengendalikan pengguguran yang sama dalam ruang pengguna.
+
+```json
+{
+  "route": {
+    "rules": [
+      { "inbound": "ebpf-in", "network": "tcp", "port": 22, "action": "bypass" },
+      { "inbound": "ebpf-in", "network": "udp", "port": 443, "action": "reject", "method": "drop" },
+      { "inbound": "ebpf-in", "action": "sniff" },
+      { "inbound": "ebpf-in", "protocol": "dns", "action": "hijack-dns" }
+    ]
+  }
+}
+```
+
+- Gunakan `bypass` tanpa penggantian outbound atau destinasi. Sesuatu peraturan boleh memadankan port atau julat destinasi, CIDR destinasi (termasuk `ip_is_private`), atau set peraturan yang terdiri sepenuhnya daripada CIDR destinasi biasa. Set peraturan bercampur tidak menyumbangkan sebarang awalan. Kemas kini menggantikan atau menarik balik awalan sebelumnya. Pilihan inbound `bypass_rule_set` masih mengekstrak entri IP daripada set bercampur.
+- Trafik kongsi juga menyokong CIDR sumber dan alamat MAC sumber. Padanan MAC memerlukan `packet_rewrite` atau penapis MAC Ethernet sedia ada. Dengan `respect_policy`, pengecualian sumber ini turut terpakai kepada DNS.
+- TC menyokong `reject` dengan `"method": "drop"` yang eksplisit untuk port dan julat destinasi. Satah data `cgroup` setempat menyerahkan penolakan kepada penghala. Prapadanan tidak menjana tetapan semula TCP atau ralat ICMP.
+- Gunakan satu kumpulan syarat sahaja bagi setiap peraturan selain `inbound` dan `network`. Peraturan awalan dan MAC mesti merangkumi semua protokol yang didayakan. Peraturan logik, penyongsangan, semakan proses atau domain serta syarat lain yang tidak disokong menghentikan pengkompilan untuk inbound ini. Peraturan yang akan mengubah susunan keputusan terdahulu kekal dalam ruang pengguna. Apabila peraturan port melebihi kapasiti peta yang tinggal, keseluruhan peraturan port kekal dalam ruang pengguna. `bypass` tanpa outbound dilangkau di sana.
+
+Pemilihan inbound, pemintasan paksa (termasuk FakeIP), dan dasar port 53 masih terpakai. `dns_mode` mengawal pemintasan. Gunakan `hijack-dns` untuk menghantar pertanyaan ke modul DNS. Pengintipan UDP boleh menggunakan semula datagram beratur yang pertama dan mengekalkan destinasi asal bagi setiap balasan.
+
+Dalam fork ini, mengaktifkan atau menyahaktifkan peraturan laluan secara sementara serta mengemas kini set peraturan juga menyusun semula dan mengemas kini dasar prapadan statik pada masa jalan. Jika penyusunan semula gagal, dasar terakhir yang disahkan kekal aktif; jika penggunaan dasar yang dikemas kini gagal, ia akan kembali ke dasar sebelumnya.
+
+### Medan [#fields]
+
+#### network
+
+Protokol yang didayakan: `tcp`, `udp`, atau kedua-duanya. Kedua-duanya didayakan
+secara lalai.
+
+#### udp_timeout
+
+Tamat masa melahu UDP. `5m` digunakan secara lalai.
+
+Rentetan tempoh dan nombor warisan dalam saat diterima. Nilai minimum ialah
+`5s`; tamat masa kernel dibundarkan ke atas kepada saat penuh.
+
+#### udp_fragment
+
+Benarkan balasan UDP bersaiz besar dipecahkan (fragment). Dilumpuhkan secara lalai.
+
+Ini terpakai pada balasan yang dijana. Ia tidak mendayakan pemintasan paket yang
+sudah terpecah pada cangkuk (hook) TC.
+
+#### tc_priority
+
+Keutamaan TC, dari `1` hingga `65535`. `1` digunakan secara lalai.
+
+TCX diutamakan apabila tersedia pada mana-mana keutamaan; jika tidak, clsact
+digunakan. Tukar keutamaan hanya apabila menyelaraskan dengan program TC lain.
+
+#### fakeip_icmp
+
+| Nilai | Tingkah laku |
+| --- | --- |
+| `off` | Jangan jawab Permintaan Gema ICMP (ICMP Echo Requests) FakeIP. Lalai. |
+| `reply` | Jawab Permintaan Gema yang selamat dan tidak terpecah ke awalan FakeIP yang dikonfigurasikan secara tempatan. |
+
+Memerlukan julat FakeIP yang dikonfigurasikan dan `socket_assign` tempatan atau
+laluan dikongsi yang didayakan. `cgroup` tempatan tidak boleh menjawab ICMP. Dengan
+cgroup tempatan dan laluan dikongsi, hanya laluan dikongsi yang menjawab. Balasan
+mengukur hos ini, bukan destinasi yang dipetakan.
+
+#### local
+
+Pilihan pemintasan tempatan.
+
+#### local.enabled
+
+Memintas trafik yang dijana pada hos ini.
+
+Jika tiada skop mempunyai `enabled` eksplisit, skop tempatan didayakan dan skop
+dikongsi dilumpuhkan. Sebaik sahaja salah satu bersifat eksplisit, hanya skop yang
+didayakan secara eksplisit akan dijalankan. Sekurang-kurangnya satu skop mesti
+didayakan.
+
+Hanya satu masuk bagi setiap tika sing-box boleh mendayakan pemintasan tempatan.
+Masuk eBPF tambahan mestilah untuk skop dikongsi sahaja.
+
+#### local.data_plane
+
+`cgroup` atau `socket_assign`. `cgroup` digunakan secara lalai.
+
+Laluan cgroup mengikuti subpokok cgroup v2; penugasan soket mengikuti antara muka
+rangkaian lalai semasa.
+
+#### local.cgroup_path
+
+Subpokok cgroup v2 mutlak untuk dipintas. Memerlukan `local.data_plane: cgroup`.
+
+Apabila kosong, akar cgroup v2 yang kelihatan dan turunannya akan digunakan.
+
+#### local.netns_filter
+
+Hadkan pemintasan tempatan kepada soket dalam ruang nama rangkaian yang sama
+dengan pendengar biasa masuk tersebut. Dilumpuhkan secara lalai. Disokong dengan
+`cgroup` dan `socket_assign`; ruang nama penghantaran TC peribadi tidak digunakan
+untuk perbandingan.
+
+Mendayakan pilihan ini memerlukan `bpf_get_netns_cookie` bagi cangkuk yang dipilih
+(alamat soket `cgroup` atau pengelas TC) dan sokongan `SO_NETNS_COOKIE` (Linux 5.7
+atau kernel dengan backport yang sepadan). Jika salah satu keupayaan tidak
+tersedia, permulaan akan gagal dan bukannya menerapkan pemintasan tanpa penapis
+ruang nama.
+
+#### local.dns_mode
+
+Tingkah laku untuk port destinasi 53:
+
+| Nilai | Tingkah laku |
+| --- | --- |
+| `hijack` | Pintas sebelum pemilihan UID/pakej. |
+| `respect_policy` | Terapkan pemilihan UID/pakej, kemudian pintas. Lalai. |
+| `off` | Langkau. |
+
+Hanya protokol TCP/UDP yang didayakan terjejas. Ini tidak mengesan DoH atau DoT.
+DNS yang dipilih dipintas sebelum langkau alamat destinasi. Langkau
+perkhidmatan/keselamatan dan awalan paksa-pintas mengekalkan keutamaannya.
+
+Sebagai contoh, `hijack` dengan `include_package` memintas semua trafik port-53
+yang layak, manakala senarai pakej masih memilih trafik biasa. Dasar UID memadankan
+pemilik soket; DNS yang diwakilkan kepada penyelesai sistem mungkin dimiliki oleh
+UID penyelesai tersebut.
+
+#### local.ipv6
+
+Memintas trafik IPv6 tempatan. Didayakan secara lalai.
+
+#### local.bypass_private_address
+
+Melangkau destinasi persendirian dan kegunaan khas. Didayakan secara lalai.
+
+#### local.bypass_exclude
+
+Awalan CIDR destinasi untuk dipaksa pintas sebelum dasar langkau UID, port dan
+destinasi. Pelbagai awalan IPv4 dan IPv6 disokong.
+
+Semakan keselamatan, trafik perkhidmatan dan langkau-sendiri masih terpakai. Set
+awalan tempatan dan dikongsi adalah bebas. Sebagai contoh, `100.64.0.0/10` boleh
+mengekalkan trafik tailnet dalam saluran penghalaan dan bukannya melangkau ke sistem
+pengendalian.
+
+#### local.bypass_rule_set
+
+Set peraturan yang CIDR IP destinasinya melangkau pemintasan tempatan. Peraturan
+bukan IP diabaikan. Kemas kini digunakan pada laluan tempatan secara bebas daripada
+dasar dikongsi.
+
+#### local.include_uid
+
+UID untuk dipintas. Sebarang pemilihan UID sertakan, julat, pengguna Android atau
+pakej menyebabkan UID yang tidak sepadan dilangkau.
+
+#### local.include_uid_range
+
+Julat UID untuk dipintas, dalam format `start:end` inklusif.
+
+#### local.exclude_uid
+
+UID untuk dilangkau. Pengecualian mengambil keutamaan berbanding penyertaan pada
+peringkat pemilih.
+
+#### local.exclude_uid_range
+
+Julat UID untuk dilangkau, dalam format `start:end` inklusif.
+
+#### local.include_android_user
+
+ID pengguna Android untuk dipintas. Android sahaja.
+
+#### local.include_package
+
+Pakej Android yang UID-nya dipintas. Android sahaja.
+
+#### local.exclude_package
+
+Pakej Android yang UID-nya melangkau pemintasan. Android sahaja.
+
+Pakej yang berkongsi UID tidak dapat dibezakan. Kerja yang diwakilkan kepada UID
+lain dipadankan di bawah UID tersebut.
+
+#### local.bypass_port
+
+Port destinasi untuk dilangkau. Awalan paksa-pintas dan pemintasan DNS mengambil
+keutamaan; langkau port-53 yang bercanggah menghasilkan amaran.
+
+#### local.bypass_port_range
+
+Julat port destinasi untuk dilangkau, dalam format `start:end` inklusif.
+
+#### local.bypass_mark
+
+Melangkau aliran tempatan yang tanda paketnya sepadan dengan
+`(packet_mark & rule.mask) == rule.mark`. Nyatakan senarai objek dengan nilai
+`mark` 32-bit dan `mask` bukan sifar (`mark` tidak boleh menetapkan bit di luar
+`mask`; rentetan perenambelasan diterima; peraturan pendua dinyahduplikasi, dengan
+paling banyak 16 peraturan unik). Dasar ini dijalankan sebelum dasar pemintasan
+tempatan biasa dan terpakai pada kedua-dua `cgroup` (`SO_MARK`) dan
+`socket_assign` (tanda skb TC). Ia tidak terpakai pada trafik dikongsi/dimajukan.
+Gunakan topeng (mask) untuk mengelakkan perlanggaran dengan bit tanda penghalaan
+atau tembok api yang tidak berkaitan; peruntukan tanda kekal menjadi tanggungjawab
+pengendali. Laluan cgroup memerlukan `bpf_getsockopt` untuk program alamat soket
+(Linux 5.8 atau kernel dengan backport yang sepadan); jika tidak tersedia,
+permulaan gagal hanya apabila pilihan ini dikonfigurasikan. TC membaca tanda skb
+sedia ada dan tidak menambah keperluan helper.
+
+#### shared
+
+Pilihan pemintasan hilir.
+
+#### shared.enabled
+
+Memintas trafik yang tiba daripada antara muka klien yang dikonfigurasikan.
+
+Ini tidak mendayakan pemajuan sistem pengendalian, NAT, DHCP, pengiklanan
+penghala IPv6 atau perkhidmatan hotspot.
+
+#### shared.allow_default_upstream_interface
+
+Benarkan antara muka dikongsi yang dikonfigurasikan kekal layak apabila ia juga
+merupakan antara muka huluan lalai semasa. Dilumpuhkan secara lalai.
+
+Dayakan ini untuk get laluan antara muka tunggal apabila klien dan penghala
+huluan berkongsi rangkaian yang sama. Klien menggunakan hos ini sebagai get laluan
+dan pelayan DNS mereka. Anda masih mesti menyenaraikan antara muka tersebut dalam
+`shared.interface`; pilihan ini tidak memilihnya secara automatik. Trafik tempatan
+kekal dikawal oleh `local`.
+
+Konfigurasikan peraturan pemajuan dan tembok api secara berasingan. Trafik IPv4
+yang dilangkau biasanya memerlukan SNAT/masquerade supaya balasan kembali melalui
+hos ini. Titik capaian mesti membenarkan komunikasi antara klien.
+
+Hotspot yang menggunakan `wlan0` dengan huluan selular ialah laluan hilir biasa,
+begitu juga antara muka hotspot `wlan2`/`wlan3` yang berasingan. Kedua-duanya tidak
+memerlukan pilihan ini semata-mata kerana namanya.
+
+#### shared.data_plane
+
+`packet_rewrite` atau `socket_assign`. `packet_rewrite` digunakan secara lalai.
+
+Penulisan semula paket memerlukan pembingkaian Ethernet. Penugasan soket turut
+menerima pautan raw-IP, PPP dan terowong yang disokong serta memerlukan kebenaran
+ruang nama. Pilihan tempatan dan dikongsi adalah bebas.
+
+#### shared.dns_mode
+
+Menggunakan nilai yang sama seperti `local.dns_mode`. `respect_policy` menerapkan
+pemilihan CIDR/MAC sumber sebelum memintas port 53.
+
+#### shared.interface
+
+**Diperlukan apabila pemintasan dikongsi didayakan**
+
+Nama antara muka yang menghadap klien. Pelbagai nama diterima; gelung balik
+(loopback) ditolak.
+
+Antara muka yang tiada akan dicuba semula. Antara muka yang dikonfigurasikan akan
+dikecualikan selagi ia merupakan huluan lalai melainkan
+`shared.allow_default_upstream_interface` didayakan.
+
+#### shared.ipv6
+
+Memintas trafik IPv6 dikongsi. Didayakan secara lalai.
+
+Pengalamatan klien, pemajuan dan laluan IPv6 huluan mesti dikonfigurasikan secara
+berasingan.
+
+#### shared.bypass_private_address
+
+Melangkau destinasi persendirian dan kegunaan khas. Didayakan secara lalai.
+
+#### shared.bypass_exclude
+
+Seperti `local.bypass_exclude`, untuk trafik dikongsi. Bebas daripada set tempatan.
+
+#### shared.bypass_rule_set
+
+Set peraturan yang CIDR IP destinasinya melangkau pemintasan dikongsi. Peraturan
+bukan IP diabaikan. Kemas kini adalah bebas daripada dasar tempatan.
+
+#### shared.include_source_cidr
+
+CIDR sumber klien untuk dipintas. Jika senarai sertakan CIDR atau MAC
+dikonfigurasikan, padanan dalam mana-mana senarai akan memilih klien tersebut;
+klien yang tidak sepadan akan dilangkau.
+
+#### shared.exclude_source_cidr
+
+CIDR sumber klien untuk dilangkau. Pengecualian CIDR atau MAC yang sepadan
+mengambil keutamaan pada peringkat pemilih.
+
+#### shared.include_mac_address
+
+Alamat MAC sumber klien 48-bit untuk dipintas. Memerlukan pembingkaian Ethernet.
+
+Senarai sertakan MAC dan CIDR ialah alternatif, bukan keperluan gabungan.
+
+#### shared.exclude_mac_address
+
+Alamat MAC sumber klien 48-bit untuk dilangkau. Memerlukan pembingkaian Ethernet.
+Pengecualian mengambil keutamaan berbanding penyertaan pada peringkat pemilih.
+
+#### shared.bypass_port
+
+Port destinasi untuk dilangkau. Keutamaan paksa-pintas dan DNS adalah sama seperti
+untuk trafik tempatan.
+
+#### shared.bypass_port_range
+
+Julat port destinasi untuk dilangkau, dalam format `start:end` inklusif.
+
+### Diagnostik [#diagnostics]
+
+Gunakan `sing-box tools ebpf status` untuk semakan keupayaan dan pemuatan objek
+tanpa pelekapan (non-attaching), dan `sing-box api ebpf` untuk tika yang sedang
+berjalan. Pilihan kedua memerlukan [perkhidmatan API sing-box](/configuration/service/api/).
+
+Lihat [Penyelesaian masalah](/manual/misc/ebpf-troubleshooting/) untuk arahan,
+keadaan operasi dan pengumpulan laporan.

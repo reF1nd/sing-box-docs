@@ -1,0 +1,50 @@
+---
+title: Dial laukų perrašymas
+---
+
+### Struktūra [#structure]
+
+<Callout type="info">
+
+Žemiau esantis fragmentas išvardija visus palaikomus perrašymo laukus kaip nuorodą, o ne kaip vieną bendrą konfigūraciją. Pavyzdžiui, nustačius `detour`, kiti socket dial laukai yra ignoruojami (išskyrus `udp_gso`, skirtą quic-go), o `network_strategy` konfliktuoja su `bind_interface`, `inet4_bind_address` ir `inet6_bind_address`. `tailscale` ir `netbird` galiniams taškams `override_dialer` taikomas aukščiausio lygio valdymo plokštumos rinkikliui, o ne įdėtiesiems rinkikliams (`derp_dialer`/`relay_dialer` ir `wireguard_dialer`, kur `wireguard_dialer.udp_gso` konfigūruojamas nepriklausomai, o įdėtosioms `detour` nuorodoms taikomas atskiras žymų perrašymas ir priklausomybių tikrinimas).
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // arba {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // Nenaudotina
+
+  "domain_strategy": ""
+}
+```
+
+### Laukai [#fields]
+
+Taikoma tiekėjo viduje esantiems išeinantiems ryšiams ir palaikomiems kliento galiniams taškams (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` ir `sstp-client`).
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` žr. [Dial laukai](/configuration/shared/dial/).
+
+`inet4_bind_address` ir `inet6_bind_address` priima tiek vieną IP adresą, tiek CIDR prefiksą.
+
+Kai mazgas jau apibrėžia `detour`, nurodantį kitą to paties tiekėjo mazgą (kaip paprastą žymą), ši vidinė tiekėjo nuoroda perrašoma su prefiksu `provider/` ir išsaugoma, užuot buvusi perrašyta `override_dialer.detour`. Parametrizuotos `detour` nuorodos ([žymos parinktys](/configuration/shared/tag-options/)), nukreiptos į statinius arba iš anksto užregistruotus galinius taškus, išsaugomos neperrašant prefikso. Galiniams taškams `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` ir `sstp-client` taip pat išsaugomas galiniame taške aiškiai nurodytas išorinis `detour`.

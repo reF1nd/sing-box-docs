@@ -1,0 +1,25 @@
+---
+title: بازنویسی فیلدهای نقطه پایانی
+---
+
+### ساختار [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### فیلدها [#fields]
+
+#### on_demand
+
+فیلد `on_demand` را در نقاط پایانی کلاینت پشتیبانی‌شده درون ارائه‌دهنده بازنویسی می‌کند: `wireguard`، `tailscale`، `netbird`، `masque-client`، `openvpn-client`، `openconnect`، `ikev2-client` و `sstp-client`.
+
+| پیکربندی | مقدار مؤثر |
+| --- | --- |
+| حذف‌شده یا `{}` | مقدار `on_demand` اشتراک را حفظ می‌کند |
+| `true` | `on_demand` را به `true` اجبار می‌کند |
+| `false` | `on_demand` را به `false` اجبار می‌کند |
+
+نقاط پایانی سرور تحت تأثیر قرار نمی‌گیرند.

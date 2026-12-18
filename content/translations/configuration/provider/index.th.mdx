@@ -1,0 +1,257 @@
+---
+title: ผู้ให้บริการ
+---
+
+<Callout type="info" title="การเปลี่ยนแปลงใน sing-box 1.14.0">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### โครงสร้าง [#structure]
+
+รายการผู้ให้บริการการสมัครรับข้อมูล
+
+<Tabs items={["อินไลน์", "ไฟล์ในเครื่อง", "ไฟล์ระยะไกล"]}>
+<Tab value="อินไลน์">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="ไฟล์ในเครื่อง">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="ไฟล์ระยะไกล">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // หรือ {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // เลิกใช้แล้ว
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### ฟิลด์ [#fields]
+
+#### type
+
+**จำเป็น**
+
+ประเภทของผู้ให้บริการ `inline`, `local` หรือ `remote`
+
+#### tag
+
+**จำเป็น**
+
+แท็กของผู้ให้บริการ
+
+โหนด `node_name` จาก `provider` จะถูกกำหนดแท็กเป็น `provider/node_name`
+
+<Callout type="info">
+
+ผู้ให้บริการแบบไดนามิก (`local` และ `remote`) ไม่ยอมรับการกำหนดค่า `certificate_provider` แบบอินไลน์บนปลายทางฝั่งเซิร์ฟเวอร์ (เช่น IKEv2 Server และ SSTP Server) โปรดอ้างอิงรายการ `certificate_providers` ระดับบนสุดที่ใช้ร่วมกันผ่านแท็กแทน การอ้างอิงขาออกแบบกำหนดพารามิเตอร์ ([ตัวเลือกแท็ก](/configuration/shared/tag-options/)) สามารถอ้างอิงปลายทางแบบคงที่ แบบอินไลน์ หรือที่ลงทะเบียนไว้ล่วงหน้าได้ แต่ไม่สามารถสร้างแบบเฉพาะกิจกับโหนดของผู้ให้บริการแบบไดนามิกได้ สำหรับ stateful endpoints (`netbird` และ `tailscale`) การแก้ไขการกำหนดค่าที่มีผลของ node โดยยังคง tag และ `state_directory` เดิม (รวมถึงไดเรกทอรีเริ่มต้น) ไม่สามารถ hot-reload แทนที่ได้ทันที: การอัปเดตจะส่งคืนข้อผิดพลาดที่ระบุว่าต้องรีสตาร์ท และคงอินสแตนซ์ที่กำลังทำงานอยู่ไว้จนกว่าจะรีสตาร์ท sing-box
+
+</Callout>
+
+### ฟิลด์ทั่วไป [#common-fields]
+
+#### health_check
+
+การกำหนดค่าการตรวจสอบสถานะ
+
+##### health_check.enabled
+
+เปิดใช้งานการตรวจสอบสถานะ
+
+##### health_check.url
+
+URL สำหรับการตรวจสอบสถานะ
+
+##### health_check.interval
+
+ช่วงเวลาการตรวจสอบสถานะ ค่าต่ำสุดคือ `1m` ค่าเริ่มต้นคือ `10m`
+
+##### health_check.timeout
+
+เวลาหมดอายุสำหรับการตรวจสอบสถานะ ค่าเริ่มต้นคือ `3s`
+
+### ฟิลด์แบบอินไลน์ [#inline-fields]
+
+#### outbounds
+
+รายการนิยาม [ขาออก](/configuration/outbound/) แบบอินไลน์
+
+#### endpoints
+
+รายการนิยาม [ปลายทาง](/configuration/endpoint/) แบบอินไลน์
+
+### ฟิลด์ในเครื่องหรือระยะไกล [#local-or-remote-fields]
+
+#### override_anytls
+
+แทนที่ฟิลด์ AnyTLS ของขาออกในผู้ให้บริการ ดูรายละเอียดได้ที่ [การแทนที่ฟิลด์ AnyTLS](/configuration/provider/override_anytls/)
+
+#### override_dialer
+
+แทนที่ฟิลด์ Dial ของขาออกและปลายทางฝั่งไคลเอนต์ที่รองรับในผู้ให้บริการ ดูรายละเอียดได้ที่ [การแทนที่ฟิลด์ Dial](/configuration/provider/override_dialer/)
+
+#### override_endpoint
+
+แทนที่ฟิลด์ปลายทางของปลายทางฝั่งไคลเอนต์ที่รองรับในผู้ให้บริการ ดูรายละเอียดได้ที่ [การแทนที่ฟิลด์ปลายทาง](/configuration/provider/override_endpoint/)
+
+#### override_tls
+
+แทนที่ฟิลด์ TLS ของขาออกในผู้ให้บริการ (ไม่นำไปใช้กับปลายทาง) ดูรายละเอียดได้ที่ [การแทนที่ฟิลด์ TLS](/configuration/provider/override_tls/)
+
+### ฟิลด์ในเครื่อง [#local-fields]
+
+#### path [#local-path]
+
+**จำเป็น**
+
+<Callout type="info">
+
+จะโหลดซ้ำโดยอัตโนมัติหากไฟล์มีการแก้ไขตั้งแต่ sing-box 1.10.0 (ยกเว้น stateful endpoints อย่าง `netbird`/`tailscale` ที่ใช้ `state_directory` เดียวกัน ซึ่งจำเป็นต้องรีสตาร์ท)
+
+</Callout>
+
+เส้นทางไฟล์ในเครื่อง
+
+### ฟิลด์ระยะไกล [#remote-fields]
+
+#### url
+
+**จำเป็น**
+
+URL ของผู้ให้บริการ
+
+#### path [#remote-path]
+
+เส้นทางที่ใช้จัดเก็บข้อมูลผู้ให้บริการที่ดาวน์โหลดมา ไฟล์แคชจะถูกเขียนแบบอะตอมมิก (สิทธิ์เริ่มต้น `0600`)
+
+ข้อมูลเมตาของแคชจะถูกจัดเก็บไว้ใน `cache.db`
+
+ขัดแย้งกับ `initial_path`
+
+#### initial_path
+
+เส้นทางไปยังเนื้อหาผู้ให้บริการเริ่มต้น
+
+ระบบจะโหลดไฟล์นี้เฉพาะเมื่อเปิดใช้งานการแคชผู้ให้บริการใน `cache.db` และยังไม่มีผู้ให้บริการที่แคชไว้ โดยจะไม่ถูกใช้เป็นเส้นทางแคชถาวร
+
+ขัดแย้งกับ `path`
+
+#### exclude
+
+นิพจน์ทั่วไปสำหรับคัดโหนดออก
+
+#### include
+
+นิพจน์ทั่วไปสำหรับรวมโหนดเข้า
+
+#### user_agent
+
+User-Agent ที่ใช้ดาวน์โหลดข้อมูลจากผู้ให้บริการ
+
+ไม่สามารถใช้ร่วมกับ `http_client` ที่ไม่ว่างบนผู้ให้บริการนี้ได้ โปรดกำหนดค่า `User-Agent` ผ่าน `http_client.headers` แทน
+ส่วนหัว `User-Agent` ที่กำหนดค่าไว้บนไคลเอนต์ HTTP เริ่มต้นจะมีลำดับความสำคัญเหนือฟิลด์นี้ด้วย
+
+#### http_client
+
+<Callout type="info" title="ตั้งแต่ sing-box 1.14.0" />
+
+ไคลเอนต์ HTTP สำหรับดาวน์โหลดข้อมูลจากผู้ให้บริการ
+
+ดูรายละเอียดได้ที่ [ฟิลด์ไคลเอนต์ HTTP](/configuration/shared/http-client/)
+
+หากเว้นว่างไว้ ระบบจะใช้ไคลเอนต์ HTTP เริ่มต้น ได้แก่ ไคลเอนต์ที่เลือกโดย [`route.default_http_client`](/configuration/route/#default_http_client) หรือรายการแรกของ `http_clients` ระดับบนสุดหากไม่ได้ระบุแท็กเริ่มต้น
+
+ฟิลด์นี้ไม่สามารถใช้ร่วมกับ `download_detour` ได้
+
+<Callout type="error" title="เลิกใช้ค่าเริ่มต้นโดยนัยใน sing-box 1.14.0">
+
+หากไม่ได้กำหนดค่าทั้งไคลเอนต์และ download detour แบบเดิม การดาวน์โหลดจะถอยกลับไปใช้ไคลเอนต์ HTTP โดยนัยซึ่งเชื่อมต่อผ่านขาออกเริ่มต้น
+การถอยกลับนี้เลิกใช้ใน sing-box 1.14.0 และจะถูกนำออกใน sing-box 1.16.0 โปรดกำหนด `http_clients` หรือกำหนดค่าฟิลด์นี้อย่างชัดเจน
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="เลิกใช้ใน sing-box 1.14.0">
+
+`download_detour` เลิกใช้ใน sing-box 1.14.0 และจะถูกนำออกใน sing-box 1.16.0 โปรดใช้ `http_client` แทน
+
+</Callout>
+
+แท็ก (หรือออบเจ็กต์ [ตัวเลือกแท็ก](/configuration/shared/tag-options/) แบบคงที่) ของขาออกที่ใช้สำหรับดาวน์โหลดจากผู้ให้บริการ
+
+#### update_interval
+
+ช่วงเวลาการอัปเดต ค่าต่ำสุดคือ `1h` ค่าเริ่มต้นคือ `24h`

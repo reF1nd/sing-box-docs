@@ -1,0 +1,92 @@
+---
+title: LoadBalance
+---
+
+Když je na tuto skupinu odkazováno, všechny kandidátní odchozí položky, včetně členů poskytovatele,
+jsou pro správu nečinných připojení považovány za odkazované bez ohledu na výsledky kontroly stavu.
+Tím zůstávají jejich závislosti na vyžádání dostupné pro výběr.
+
+### Struktura [#structure]
+
+```json
+{
+  "type": "loadbalance",
+  "tag": "balance",
+  "strategy": "round-robin",
+
+  "outbounds": [
+    "proxy-a",
+    {
+      "tag": "wg",
+      "peer": "peer-b"
+    },
+    {
+      "tag": "ts",
+      "exit_node": "exit-a"
+    }
+  ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
+  "url": "",
+  "interval": "",
+  "idle_timeout": "",
+  "ttl": "10m",
+  "use_all_providers": false
+}
+```
+
+### Pole [#fields]
+
+#### strategy
+
+Strategie vyvažování zátěže.
+
+* `round-robin`: Rozděluje všechny požadavky mezi různé proxy uzly ve skupině.
+* `consistent-hashing`: Přiřazuje požadavky se stejnou cílovou adresou stejnému proxy uzlu ve skupině.
+* `sticky-sessions`: Směruje požadavky se stejnou zdrojovou a cílovou adresou ke stejnému proxy uzlu ve skupině s dobou platnosti mezipaměti `ttl`.
+
+<Callout type="info">
+
+Pokud je cílová adresa doménou, použije se shoda podle domény nejvyšší úrovně.
+
+</Callout>
+
+#### outbounds
+
+Seznam štítků odchozích položek nebo objektů [Možnosti štítku](/configuration/shared/tag-options/) k testování (například `peer` u koncového bodu WireGuard nebo `exit_node` u koncového bodu Tailscale). U běžných odchozích položek ani odchozích skupin se nepřijímají libovolné parametry a duplicitní členové po vyhodnocení jsou odmítnuti. Lze vynechat, pokud členy skupiny dodávají pole `providers` nebo `use_all_providers`.
+
+#### providers
+
+Seznam štítků [Poskytovatel](/configuration/provider/) (prosté řetězce, nikoli parametrizované odchozí objekty) k testování.
+
+#### exclude
+
+Regulární výraz pro vyloučení uzlů z `providers`.
+
+#### include
+
+Regulární výraz pro zahrnutí uzlů z `providers`.
+
+#### url
+
+URL pro testování. Pokud je prázdné, použije se `https://www.gstatic.com/generate_204`.
+
+#### interval
+
+Interval testování. Pokud je prázdný, použije se `3m`.
+
+#### idle_timeout
+
+Časový limit nečinnosti. Pokud je prázdný, použije se `30m`.
+
+#### ttl
+
+Doba života (TTL) používaná pro časový limit strategie `sticky-sessions`. Pokud je prázdná, použije se `10m`.
+
+#### use_all_providers
+
+Zda pro testování použít všechny poskytovatele. Pokud je prázdné, použije se `false`.

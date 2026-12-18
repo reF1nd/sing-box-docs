@@ -1,0 +1,410 @@
+---
+title: eBPF
+---
+
+<Callout type="info" title="Sejak sing-box 1.15.0">
+
+Eksperimental. Tersedia di Linux dan Android dengan build tag `with_ebpf`.
+
+</Callout>
+
+Inbound eBPF mencegat lalu lintas TCP/UDP lokal atau downstream yang dipilih
+secara transparan. Inbound ini tidak menggunakan [Field Listen](/configuration/shared/listen/).
+
+### Struktur [#structure]
+
+```json
+{
+  "type": "ebpf",
+  "tag": "ebpf-in",
+  "network": ["tcp", "udp"],
+  "udp_timeout": "5m",
+  "udp_fragment": false,
+  "tc_priority": 1,
+  "fakeip_icmp": "off",
+  "local": {
+    "enabled": true,
+    "data_plane": "cgroup",
+    "cgroup_path": "",
+    "netns_filter": false,
+    "dns_mode": "respect_policy",
+    "ipv6": true,
+    "bypass_mark": [],
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_uid": [],
+    "include_uid_range": [],
+    "exclude_uid": [],
+    "exclude_uid_range": [],
+    "include_android_user": [],
+    "include_package": [],
+    "exclude_package": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  },
+  "shared": {
+    "enabled": true,
+    "allow_default_upstream_interface": false,
+    "data_plane": "packet_rewrite",
+    "dns_mode": "respect_policy",
+    "interface": ["br-lan"],
+    "ipv6": true,
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_source_cidr": [],
+    "exclude_source_cidr": [],
+    "include_mac_address": [],
+    "exclude_mac_address": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  }
+}
+```
+
+Struktur di atas menggambarkan kedua cakupan. Ganti `br-lan` dengan antarmuka
+yang menghadap klien. Untuk menonaktifkan suatu cakupan, hilangkan opsinya dan
+atur hanya `enabled: false`; opsi untuk jalur yang dinonaktifkan akan ditolak.
+
+### Data plane [#data-planes]
+
+| Cakupan | Nilai | Perilaku |
+| --- | --- | --- |
+| Lokal | `cgroup` (default) | Mencegat operasi soket dalam subtree cgroup v2. |
+| Lokal | `socket_assign` | Mencegat paket pada antarmuka default saat ini tanpa mengubah alamat IP atau port. |
+| Shared | `packet_rewrite` (default) | Menulis ulang paket klien pada antarmuka downstream berbingkai Ethernet dan memulihkan balasannya. |
+| Shared | `socket_assign` | Mencegat paket klien tanpa mengubah alamat IP atau port; juga mendukung tautan raw-IP dan tunnel tertentu. |
+
+Salah satu cakupan dapat berjalan sendiri. Semua kombinasi lokal/shared didukung,
+dengan kebijakan IPv6 dan bypass yang independen. `cgroup` dan `packet_rewrite`
+memprioritaskan kompatibilitas; `socket_assign` memerlukan fasilitas kernel
+tambahan dan masih bersifat eksperimental. Tidak tersedianya kemampuan yang
+diperlukan akan menyebabkan startup gagal, bukan mengubah data plane yang
+dikonfigurasi secara diam-diam.
+
+Lihat [Persyaratan kernel](/manual/misc/ebpf-kernel-requirements/) sebelum
+penerapan.
+
+### Pre-match statis [#static-pre-match]
+
+Saat startup, inbound membaca [aturan rute](/configuration/route/rule/) secara berurutan. Tempatkan aturan yang memenuhi syarat sebelum `sniff`, `resolve`, atau tindakan `route` biasa. Misalnya, konfigurasi ini melewatkan port TCP 22 melalui kernel dan secara diam-diam menjatuhkan (drop) lalu lintas port UDP 443 terpilih di TC. Untuk menguji drop TC secara lokal, ubah `local.data_plane` pada contoh di atas menjadi `socket_assign`. Dengan `cgroup` bawaan, router menangani drop yang sama di userspace.
+
+```json
+{
+  "route": {
+    "rules": [
+      { "inbound": "ebpf-in", "network": "tcp", "port": 22, "action": "bypass" },
+      { "inbound": "ebpf-in", "network": "udp", "port": 443, "action": "reject", "method": "drop" },
+      { "inbound": "ebpf-in", "action": "sniff" },
+      { "inbound": "ebpf-in", "protocol": "dns", "action": "hijack-dns" }
+    ]
+  }
+}
+```
+
+- Gunakan `bypass` tanpa outbound atau penggantian tujuan (destination override). Aturan dapat mencocokkan port atau rentang port tujuan, CIDR tujuan (termasuk `ip_is_private`), atau rule set yang seluruhnya terdiri dari CIDR tujuan biasa. Rule set campuran tidak menyumbangkan prefiks apa pun. Pembaruan mengganti atau mencabut prefiks sebelumnya. Opsi inbound `bypass_rule_set` tetap mengekstrak entri IP dari set campuran.
+- Lalu lintas bersama juga mendukung CIDR sumber dan alamat MAC sumber. Pencocokan MAC memerlukan `packet_rewrite` atau filter MAC Ethernet yang ada. Dengan `respect_policy`, pengecualian sumber ini juga berlaku untuk DNS.
+- TC mendukung `reject` dengan `"method": "drop"` eksplisit untuk port dan rentang port tujuan. Data plane lokal `cgroup` menyerahkan penolakan ke router. Pre-match tidak menghasilkan reset TCP atau kesalahan ICMP.
+- Gunakan satu grup kondisi per aturan selain `inbound` dan `network`. Aturan prefiks dan MAC harus mencakup semua protokol yang diaktifkan. Aturan logika, inversi, pemeriksaan proses atau domain, serta kondisi lain yang tidak didukung akan menghentikan kompilasi untuk inbound ini. Aturan yang akan mengubah urutan keputusan sebelumnya tetap berada di userspace. Ketika aturan port melebihi kapasitas map yang tersisa, seluruh aturan port tetap berada di userspace. `bypass` tanpa outbound dilewati di sana.
+
+Pemilihan inbound, intersepsi paksa (termasuk FakeIP), dan kebijakan port 53 tetap berlaku. `dns_mode` mengontrol intersepsi. Gunakan `hijack-dns` untuk mengirim kueri ke modul DNS. Sniffing UDP dapat menggunakan kembali datagram pertama yang antre dan mempertahankan tujuan asli untuk setiap balasan.
+
+Di fork ini, mengaktifkan atau menonaktifkan aturan rute sementara serta memperbarui set aturan juga mengompilasi ulang dan memperbarui kebijakan pra-pencocokan statis saat runtime. Jika kompilasi ulang gagal, kebijakan terakhir yang terkonfirmasi tetap aktif; jika penerapan kebijakan yang diperbarui gagal, sistem akan kembali ke kebijakan sebelumnya.
+
+### Field [#fields]
+
+#### network
+
+Protokol yang diaktifkan: `tcp`, `udp`, atau keduanya. Keduanya diaktifkan secara default.
+
+#### udp_timeout
+
+Batas waktu diam (idle) UDP. `5m` digunakan secara default.
+
+String durasi dan angka lama dalam detik diterima. Nilai minimumnya adalah
+`5s`; batas waktu kernel dibulatkan ke atas ke detik penuh.
+
+#### udp_fragment
+
+Mengizinkan balasan UDP berukuran besar untuk difragmentasi. Dinonaktifkan secara default.
+
+Ini berlaku untuk balasan yang dihasilkan. Ini tidak mengaktifkan intersepsi
+paket yang sudah terfragmentasi pada hook TC.
+
+#### tc_priority
+
+Prioritas TC, dari `1` hingga `65535`. `1` digunakan secara default.
+
+TCX diprioritaskan saat tersedia pada prioritas mana pun; jika tidak, clsact
+akan digunakan. Ubah prioritas hanya saat berkoordinasi dengan program TC lain.
+
+#### fakeip_icmp
+
+| Nilai | Perilaku |
+| --- | --- |
+| `off` | Tidak menjawab FakeIP ICMP Echo Request. Default. |
+| `reply` | Menjawab Echo Request yang aman dan tidak terfragmentasi ke prefiks FakeIP yang dikonfigurasi secara lokal. |
+
+Memerlukan rentang FakeIP yang dikonfigurasi dan `socket_assign` lokal atau
+jalur shared yang diaktifkan. `cgroup` lokal tidak dapat menjawab ICMP. Dengan
+cgroup lokal dan jalur shared, hanya jalur shared yang menjawab. Balasan
+mengukur host ini, bukan tujuan yang dipetakan.
+
+#### local
+
+Opsi intersepsi lokal.
+
+#### local.enabled
+
+Mencegat lalu lintas yang dihasilkan di host ini.
+
+Jika tidak satu pun cakupan memiliki `enabled` eksplisit, lokal akan diaktifkan
+dan shared akan dinonaktifkan. Begitu salah satunya eksplisit, hanya cakupan
+yang diaktifkan secara eksplisit yang berjalan. Setidaknya satu cakupan harus
+diaktifkan.
+
+Hanya satu inbound per instans sing-box yang dapat mengaktifkan intersepsi
+lokal. Inbound eBPF tambahan harus khusus shared.
+
+#### local.data_plane
+
+`cgroup` atau `socket_assign`. `cgroup` digunakan secara default.
+
+Jalur cgroup mengikuti subtree cgroup v2; penugasan soket mengikuti antarmuka
+jaringan default saat ini.
+
+#### local.cgroup_path
+
+Subtree cgroup v2 absolut yang akan dicegat. Memerlukan `local.data_plane: cgroup`.
+
+Jika kosong, root cgroup v2 yang terlihat beserta turunannya akan digunakan.
+
+#### local.netns_filter
+
+Membatasi intersepsi lokal pada soket di namespace jaringan yang sama dengan
+listener reguler inbound. Dinonaktifkan secara default. Didukung dengan `cgroup`
+dan `socket_assign`; namespace pengiriman TC privat tidak digunakan untuk
+perbandingan.
+
+Mengaktifkan opsi ini memerlukan `bpf_get_netns_cookie` untuk hook yang dipilih
+(socket-address `cgroup` atau classifier TC) dan dukungan `SO_NETNS_COOKIE`
+(Linux 5.7 atau kernel dengan backport yang sesuai). Jika salah satu kemampuan
+tidak tersedia, startup akan gagal alih-alih menerapkan intersepsi tanpa filter
+namespace.
+
+#### local.dns_mode
+
+Perilaku untuk port tujuan 53:
+
+| Nilai | Perilaku |
+| --- | --- |
+| `hijack` | Mencegat sebelum pemilihan UID/paket. |
+| `respect_policy` | Menerapkan pemilihan UID/paket, lalu mencegat. Default. |
+| `off` | Lewati (bypass). |
+
+Hanya protokol TCP/UDP yang diaktifkan yang terpengaruh. Ini tidak mendeteksi
+DoH atau DoT. DNS yang dipilih dicegat sebelum bypass alamat tujuan. Bypass
+layanan/keamanan dan prefiks intersepsi paksa tetap mempertahankan prioritasnya.
+
+Sebagai contoh, `hijack` dengan `include_package` mencegat semua lalu lintas
+port-53 yang memenuhi syarat, sementara daftar paket tetap memilih lalu lintas
+biasa. Kebijakan UID mencocokkan pemilik soket; DNS yang didelegasikan ke
+resolver sistem dapat dimiliki oleh UID resolver tersebut.
+
+#### local.ipv6
+
+Mencegat lalu lintas IPv6 lokal. Diaktifkan secara default.
+
+#### local.bypass_private_address
+
+Melewati tujuan privat dan tujuan penggunaan khusus. Diaktifkan secara default.
+
+#### local.bypass_exclude
+
+Prefiks CIDR tujuan untuk intersepsi paksa sebelum kebijakan bypass UID, port,
+dan tujuan. Beberapa prefiks IPv4 dan IPv6 didukung.
+
+Pemeriksaan keamanan, lalu lintas layanan, dan self-bypass tetap berlaku. Set
+prefiks lokal dan shared bersifat independen. Sebagai contoh, `100.64.0.0/10`
+dapat menjaga lalu lintas tailnet tetap berada di alur perutean alih-alih
+dilewatkan ke sistem operasi.
+
+#### local.bypass_rule_set
+
+Rule set yang CIDR IP tujuannya melewati intersepsi lokal. Aturan non-IP akan
+diabaikan. Pembaruan diterapkan pada jalur lokal secara independen dari
+kebijakan shared.
+
+#### local.include_uid
+
+UID yang akan dicegat. Pemilihan UID, rentang, pengguna Android, atau paket
+include apa pun akan membuat UID yang tidak cocok dilewati.
+
+#### local.include_uid_range
+
+Rentang UID yang akan dicegat, dalam bentuk inklusif `start:end`.
+
+#### local.exclude_uid
+
+UID yang akan dilewati. Pengecualian diprioritaskan di atas penyertaan pada
+tahap pemilih.
+
+#### local.exclude_uid_range
+
+Rentang UID yang akan dilewati, dalam bentuk inklusif `start:end`.
+
+#### local.include_android_user
+
+ID pengguna Android yang akan dicegat. Khusus Android.
+
+#### local.include_package
+
+Paket Android yang UID-nya akan dicegat. Khusus Android.
+
+#### local.exclude_package
+
+Paket Android yang UID-nya melewati intersepsi. Khusus Android.
+
+Paket yang berbagi UID tidak dapat dibedakan. Pekerjaan yang didelegasikan ke
+UID lain dicocokkan berdasarkan UID tersebut.
+
+#### local.bypass_port
+
+Port tujuan yang akan dilewati. Prefiks intersepsi paksa dan intersepsi DNS
+diprioritaskan; bypass port-53 yang bertentangan akan menghasilkan peringatan.
+
+#### local.bypass_port_range
+
+Rentang port tujuan yang akan dilewati, dalam bentuk inklusif `start:end`.
+
+#### local.bypass_mark
+
+Melewati aliran lokal yang mark paketnya cocok dengan
+`(packet_mark & rule.mask) == rule.mark`. Tentukan daftar objek dengan `mark`
+32-bit dan `mask` bukan nol (`mark` tidak boleh menyetel bit di luar `mask`;
+string heksadesimal diterima; aturan duplikat dideduplikasi, dengan paling
+banyak 16 aturan unik). Kebijakan ini berjalan sebelum kebijakan intersepsi
+lokal reguler dan berlaku untuk `cgroup` (`SO_MARK`) maupun `socket_assign`
+(mark skb TC). Kebijakan ini tidak berlaku untuk lalu lintas shared/diteruskan.
+Gunakan mask agar tidak berbenturan dengan bit mark perutean atau firewall yang
+tidak terkait; alokasi mark tetap menjadi tanggung jawab operator. Jalur cgroup
+memerlukan `bpf_getsockopt` untuk program socket-address (Linux 5.8 atau kernel
+dengan backport yang sesuai); jika tidak tersedia, startup hanya gagal saat opsi
+ini dikonfigurasi. TC membaca mark skb yang ada dan tidak menambah persyaratan
+helper.
+
+#### shared
+
+Opsi intersepsi downstream.
+
+#### shared.enabled
+
+Mencegat lalu lintas yang datang dari antarmuka klien yang dikonfigurasi.
+
+Ini tidak mengaktifkan penerusan sistem operasi, NAT, DHCP, iklan router IPv6,
+atau layanan hotspot.
+
+#### shared.allow_default_upstream_interface
+
+Mengizinkan antarmuka shared yang dikonfigurasi tetap memenuhi syarat saat juga
+menjadi antarmuka upstream default saat ini. Dinonaktifkan secara default.
+
+Aktifkan ini untuk gateway satu antarmuka tempat klien dan router upstream
+berbagi jaringan yang sama. Klien menggunakan host ini sebagai gateway dan
+server DNS mereka. Anda tetap harus mencantumkan antarmuka di
+`shared.interface`; opsi ini tidak memilihnya secara otomatis. Lalu lintas lokal
+tetap diatur oleh `local`.
+
+Konfigurasikan aturan penerusan dan firewall secara terpisah. Lalu lintas IPv4
+yang dilewati biasanya memerlukan SNAT/masquerade agar balasan kembali melalui
+host ini. Titik akses harus mengizinkan komunikasi antarklien.
+
+Hotspot yang menggunakan `wlan0` dengan upstream seluler adalah jalur
+downstream biasa, begitu juga antarmuka hotspot `wlan2`/`wlan3` terpisah.
+Keduanya tidak memerlukan opsi ini hanya karena namanya.
+
+#### shared.data_plane
+
+`packet_rewrite` atau `socket_assign`. `packet_rewrite` digunakan secara default.
+
+Penulisan ulang paket memerlukan pembingkaian Ethernet. Penugasan soket juga
+menerima tautan raw-IP, PPP, dan tunnel yang didukung serta memerlukan izin
+namespace. Pilihan lokal dan shared bersifat independen.
+
+#### shared.dns_mode
+
+Menggunakan nilai yang sama seperti `local.dns_mode`. `respect_policy`
+menerapkan pemilihan CIDR/MAC sumber sebelum mencegat port 53.
+
+#### shared.interface
+
+**Wajib saat intersepsi shared diaktifkan**
+
+Nama antarmuka yang menghadap klien. Beberapa nama diterima; loopback ditolak.
+
+Antarmuka yang tidak ada akan dicoba ulang. Antarmuka yang dikonfigurasi akan
+dikecualikan selama menjadi upstream default kecuali
+`shared.allow_default_upstream_interface` diaktifkan.
+
+#### shared.ipv6
+
+Mencegat lalu lintas IPv6 shared. Diaktifkan secara default.
+
+Pengalamatan klien, penerusan, dan rute IPv6 upstream harus dikonfigurasi
+secara terpisah.
+
+#### shared.bypass_private_address
+
+Melewati tujuan privat dan tujuan penggunaan khusus. Diaktifkan secara default.
+
+#### shared.bypass_exclude
+
+Seperti `local.bypass_exclude`, untuk lalu lintas shared. Independen dari set
+lokal.
+
+#### shared.bypass_rule_set
+
+Rule set yang CIDR IP tujuannya melewati intersepsi shared. Aturan non-IP akan
+diabaikan. Pembaruan bersifat independen dari kebijakan lokal.
+
+#### shared.include_source_cidr
+
+CIDR sumber klien yang akan dicegat. Jika daftar include CIDR atau MAC
+dikonfigurasi, kecocokan di salah satu daftar memilih klien; klien yang tidak
+cocok akan dilewati.
+
+#### shared.exclude_source_cidr
+
+CIDR sumber klien yang akan dilewati. Pengecualian CIDR atau MAC yang cocok
+menang pada tahap pemilih.
+
+#### shared.include_mac_address
+
+Alamat MAC sumber klien 48-bit yang akan dicegat. Memerlukan pembingkaian Ethernet.
+
+Daftar include MAC dan CIDR merupakan alternatif, bukan syarat gabungan.
+
+#### shared.exclude_mac_address
+
+Alamat MAC sumber klien 48-bit yang akan dilewati. Memerlukan pembingkaian
+Ethernet. Pengecualian diprioritaskan di atas penyertaan pada tahap pemilih.
+
+#### shared.bypass_port
+
+Port tujuan yang akan dilewati. Prioritas intersepsi paksa dan DNS sama seperti
+untuk lalu lintas lokal.
+
+#### shared.bypass_port_range
+
+Rentang port tujuan yang akan dilewati, dalam bentuk inklusif `start:end`.
+
+### Diagnostik [#diagnostics]
+
+Gunakan `sing-box tools ebpf status` untuk pemeriksaan kemampuan dan pemuatan
+objek tanpa melakukan attachment, serta `sing-box api ebpf` untuk instans yang
+sedang berjalan. Perintah yang terakhir memerlukan
+[layanan API sing-box](/configuration/service/api/).
+
+Lihat [Pemecahan masalah](/manual/misc/ebpf-troubleshooting/) untuk perintah,
+status operasional, dan pengumpulan laporan.

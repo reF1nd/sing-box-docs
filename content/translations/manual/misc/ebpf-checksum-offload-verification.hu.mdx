@@ -1,0 +1,23 @@
+---
+title: eBPF ellenőrzőösszeg-/offload-ellenőrzés
+---
+
+A küldő oldali csomagrögzítés hiányos ellenőrzőösszeget mutathat, mielőtt a
+hálózati kártya (NIC) befejezi a hardveres offloadot. Mielőtt ezt az eBPF-nek
+tulajdonítaná, ellenőrizze a fogadott hasznos adatot és egy távoli
+csomagrögzítést.
+
+Reprodukálható jelentéshez rögzítse az interfészt, az MTU-t, a kernelt, a NIC
+illesztőprogramját és firmware-jét, a bejövő adatsíkot, valamint azt, hogy a
+probléma a helyi vagy a megosztott forgalmat érinti-e. Hasonlítson össze egy
+megkerült és egy elfogott adatfolyamot, és mentse a diagnosztikát a teszt előtt
+és után.
+
+A fizikai hálózati kártyán végzett tesztelési eljárás és az eszközbeállítások
+a [sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md)
+dokumentációban találhatók. Ez egy fejlesztői teszt, amely módosítja a NIC
+offload-beállításait. Önmagukban a virtuális kapcsolatok nem tudják ellenőrizni
+a fizikai firmware viselkedését.
+
+Az általános jelentésgyűjtésért lásd:
+[Hibaelhárítás](/manual/misc/ebpf-troubleshooting/).

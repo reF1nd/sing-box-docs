@@ -1,0 +1,50 @@
+---
+title: Перевизначення полів підключення
+---
+
+### Структура [#structure]
+
+<Callout type="info">
+
+Наведений нижче фрагмент перелічує всі підтримувані поля перевизначення для довідки, а не є прикладом однієї комбінованої конфігурації. Наприклад, задання `detour` призводить до ігнорування інших полів підключення сокета (крім `udp_gso` для quic-go), а `network_strategy` конфліктує з `bind_interface`, `inet4_bind_address` та `inet6_bind_address`. Для кінцевих точок `tailscale` і `netbird` параметр `override_dialer` застосовується до верхньорівневого дайлера площини керування, а не до вкладених дайлерів (`derp_dialer`/`relay_dialer` та `wireguard_dialer`, де `wireguard_dialer.udp_gso` налаштовується незалежно, а вкладені посилання `detour` проходять окреме переписування тегів і перевірку залежностей).
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // або {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // Застаріло
+
+  "domain_strategy": ""
+}
+```
+
+### Поля [#fields]
+
+Застосовується до вихідних і підтримуваних клієнтських кінцевих точок (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` та `sstp-client`) усередині провайдера.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` див. [Поля підключення](/configuration/shared/dial/).
+
+`inet4_bind_address` і `inet6_bind_address` приймають як окрему IP-адресу, так і префікс CIDR.
+
+Якщо вузол уже визначає `detour`, що посилається на інший вузол у тому самому провайдері (як простий тег), це внутрішнє посилання в межах провайдера переписується з префіксом `provider/` і зберігається, а не перезаписується значенням `override_dialer.detour`. Параметризовані посилання `detour` ([Параметри тегу](/configuration/shared/tag-options/)), спрямовані на статичні або попередньо зареєстровані кінцеві точки, зберігаються без переписування префікса. Для кінцевих точок `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` і `sstp-client` явний зовнішній `detour` на кінцевій точці також зберігається.

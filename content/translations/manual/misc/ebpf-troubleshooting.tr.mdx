@@ -1,0 +1,265 @@
+---
+title: eBPF sorun giderme
+---
+
+Başlangıçtan yeniden üretmeye ve düzgün kapatmaya kadar günlükleri ve tanılamaları
+toplayın. Yalnızca bir başlatma günlüğü, aralıklı paket kaybını veya kaynak
+artışını nadiren açıklar.
+
+## Rapor kontrol listesi [#report-checklist]
+
+Şunları ekleyin:
+
+1. Tam `sing-box version` çıktısı, commit ve derleme etiketleri.
+2. Kimlik bilgileri kaldırılmış eBPF yapılandırması ve ilgili yönlendirme/DNS kuralları.
+3. Aygıt, işletim sistemi ve tam çekirdek sürümü. Android’de derleme parmak izini
+   (build fingerprint) ve ilgili SELinux reddetmelerini; OpenWrt’de
+   `ubus call system board` çıktısını ekleyin.
+4. Başlatmayı, ilk hatayı, yeniden üretmeyi ve kapatmayı kapsayan debug günlükleri.
+5. Etkilenen protokol, yerel/paylaşılan kapsam, kaynak UID veya istemci, yeniden
+   üretme adımları ve yeniden başlatmanın sonucu değiştirip değiştirmediği.
+6. Yapılandırılan veri düzlemleriyle eşleşen bir yetenek raporu ile arıza öncesinde
+   ve sonrasında alınmış bir çalışma zamanı raporu.
+
+Yoklama için aynı ayrıcalıkları ve hizmet ortamını kullanın:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+```
+
+Birleşik bir yapılandırma için her iki veri düzlemi bayrağını da geçirin. Uygun
+olduğunda `--ipv6=false` ekleyin. Yoklama nesneleri yükler ancak trafik hook’larını
+bağlamaz ve tam gelen bağlantı ilkesini denetlemez; başarılı bir ön denetim bir
+trafik testi değildir.
+
+[sing-box API hizmeti](/configuration/service/api/) etkinken:
+
+```sh
+sing-box api ebpf --url http://127.0.0.1:9090
+sing-box api ebpf --url http://127.0.0.1:9090 --deep
+```
+
+Kimlik doğrulama etkinse `--secret` veya `BOX_API_SECRET` kullanın. Clash API
+adresiyle aynı olması gerekmeyen API hizmet adresini kullanın.
+Derin inceleme, sahip olunan çekirdek kaynaklarını talep üzerine listeler ve bir
+sonucu beş saniyeye kadar yeniden kullanabilir. Normal durum izleme için tekrarlı
+derin yoklama gerekmez.
+
+## Çalışma zamanı durumu [#runtime-status]
+
+| Durum | Anlam | Eylem |
+| --- | --- | --- |
+| `normal` | Yapılandırılan yollar bağlıdır ve bekleyen kurtarma yoktur. | Denetimli bir akış çevresinde sayaçları karşılaştırın. |
+| `waiting_for_interface` | Yapılandırılan bir TC yolunun uygun arabirimi yoktur. | Arabirim adlarını ve varsayılan arabirim ilkesini denetleyin. |
+| `recovering` | Kurtarılabilir bir değişiklik başarısız oldu ve yeniden deneme zamanlandı. | Hatayı ve `nextRetryAt` sonrası başka bir raporu kaydedin. |
+| `needs_attention` | Güvenli mutabakat veya geri alma sürdürülemez. | Kanıtları kaydedin ve gelen bağlantıyı yeniden başlatın. |
+
+`recovery.currentIssue` açık bir sorunu açıklar. `lastError` kurtarmadan sonra
+kalabilir ve geçerli bir arızanın kanıtı değildir. Çalışan bir gelen bağlantıda
+yerel cgroup arka ucunun eksik olması bir arabirim bekleme durumu değildir.
+
+Başlatma kısa bir Info olayı yayar. `tc_runtime` ve `cgroup_runtime` gibi debug
+olayları geçerli yolu içerir. Bağlama değişiklikleri önceki ve geçerli kaynakları
+kaydeder. Eksik varsayılan arabirim uyarıları her yeniden denemede değil, durum
+geçişlerinde oluşur.
+
+`selections` istenen ve geçerli arka uçları açıklar. Tek başına başarılı bir ön
+yoklama kullanımı göstermez: `verified`, `selected` ve gerçek bağlamayı denetleyin.
+Bir geri dönüş nedeni seçimi açıklar; seçilen geri dönüşün başarısız olduğu anlamına
+gelmek zorunda değildir.
+
+### Map’ler ve sayaçlar [#maps-and-counters]
+
+- Soket depolama dahil gözlemlenemeyen bir map, yalnızca doluluk bilgisi
+  kullanılamadığı için sağlıksız değildir. Yapılandırılan ilke map’leri haklı
+  olarak dolu olabilir.
+- Kısmi veya başarısız inceleme sıfır doluluk değildir ve kurtarmayı kanıtlayamaz.
+  Örneklenen tepe değerler kısa ani artışları kaçırabilir.
+- Kümülatif sayaçları yalnızca `instanceID` ve kaynak kimliği değişmemiş
+  kullanılabilir örnekler arasında karşılaştırın. Eksik örnekler sıfır değildir.
+- Çekirdek serbest bırakma olayı kaybı, kullanıcı alanı kuyruk taşması ve okuyucu
+  hatası ayrı durumlardır. Hepsini map bozulması olarak gruplamak yerine raporu koruyun.
+- `recovery.cgroupReclaim`, mevcut olduğunda serbest bırakılmış soket tarama işini,
+  geri kazanılan soketleri, atlanan taramaları, hataları ve geçerli geri kazanım
+  baskısını bildirir. Eksik bir grup ölçülmüş bir sıfır değildir. Son atlama nedeni
+  geçmişe aittir; baskı modu hızlandırılmış bakımı gösterir, mutlaka paket kaybı
+  anlamına gelmez.
+- Artan UDP kuyruk düşürmeleri kuyruk baskısını gösterir. Kuyruklar bayt sınırlıdır:
+  oturum başına 208 KiB ve kullanıcı ayarı olmadan eBPF UDP NAT hizmeti başına 32 MiB.
+- `sendBusyDrops` soket baskısı altında düşürülen yanıtları; `sendTooLargeDrops`
+  aşırı büyük yanıtları; `replyRejectedDrops` (çekirdek JSON `reply_rejected_drops`,
+  metin `reply_rejected`) çekirdek/eş yönlendirme denetimleri tarafından reddedilen
+  yanıtları sayar. Bunlar alım düşürmelerinden ve oturum kurulum hatalarından
+  farklıdır. Artmaya devam ediyorlarsa MTU, soket baskısı ve dönüş yolu yönlendirmesini
+  denetleyin.
+- `inbounds[].selections["tc.udp_delivery"].selected` değeri `private_sk_lookup`
+  olduğunda, UDP trafiği etkinken `sb_tc_udplook` yansıtma map’i boş kalabilir
+  (emekliye ayrılan atamalar boşalana kadar eski yansıtma girdileri de kısa süre
+  kalabilir). Etkin trafiği doğrulamak için aynı örneğe ait UDP alım sayaçlarını ve
+  `sb_tc_assign` doluluğunu denetleyin.
+
+API `schemaVersion` içerir; eşleşen sunucu/pano sürümlerini kullanın.
+API JSON’u `counterSamples` ve `recovery.currentIssue` gibi adlar kullanır.
+Bağımsız kitaplık JSON’u farklı bir alan adlandırma kuralına sahiptir.
+Ayrıntılı geliştirici sözleşmeleri
+[sing-ebpf tanılamaları](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/diagnostics.md)
+belgesindedir.
+
+## Başlatma hataları [#startup-failures]
+
+[Çekirdek gereksinimleri](/manual/misc/ebpf-kernel-requirements/) bölümünü denetleyin
+ve verifier çıktısı dahil tam hatayı saklayın.
+
+| Hata | Denetlenecekler |
+| --- | --- |
+| Nesne yükleme reddedildi | BPF yetenekleri, verifier, lockdown ve SELinux/LSM ilkesi |
+| cgroup bağlama reddedildi veya dolu | Seçili alt ağaç, mevcut hook sahibi ve hizmet izinleri |
+| Başarılı ön denetimden sonra TC bağlama başarısız | Gerçek arabirim çerçevelemesi, TC durumu, sahiplik ve netlink hatası |
+| Ad alanı/teslim kurulumu başarısız | Ad alanı izinleri, netkit/veth, rotalar ve yazılabilir sysctl’ler |
+| LPM ilkesi reddedildi | Tam çekirdek sürümü ve belgelenmiş LPM güvenlik kısıtlaması |
+
+Dolu bir hook hatasını aşmak için satıcı ilke/muhasebe programlarını kaldırmayın.
+Reddedilen isteğe bağlı bir serbest bırakma, dinleyici hızlı yolu veya işlem izleme
+hook’u haklı olarak desteklenen bir geri dönüş seçebilir.
+
+## Arabirim ve ağ değişiklikleri [#interface-and-network-changes]
+
+Yerel cgroup kendi cgroup alt ağacını izler. Yerel socket assignment varsayılan
+arabirimi izler. Paylaşılan, yapılandırılan istemci arabirimlerini izler ve eksik
+olanları yeniden dener. Varsayılan üst akış hâline gelen bir paylaşılan arabirim,
+`shared.allow_default_upstream_interface` etkinleştirilmediği sürece hariç tutulur.
+
+Araçlar kullanılabilir olduğunda olaydan önce ve sonra arabirim ve rota durumunu
+yakalayın:
+
+```sh
+ip -details link show
+ip route show table all
+ip -6 route show table all
+tc -details qdisc show
+tc -statistics -details filter show dev wlan0 ingress
+tc -statistics -details filter show dev wlan0 egress
+```
+
+`wlan0` değerini gerçek arabirimle değiştirin. TCX bağlamaları clsact filtre
+çıktısıyla tam olarak açıklanmaz; API bağlama raporunu da saklayın.
+sing-box çalışırken iç teslim bağlantılarını veya filtreleri kaldırmayın.
+
+Ağ nesli ve ifindex değişikliklerini ilk uyarıyla karşılaştırın. Yedek bir
+varsayılan arabirim kullanılamıyorken son yerel bağlama kalabilir.
+Kurtarma, Android tarafından kaldırılan yönlendirmeyi, NAT, DHCP, etkin nokta
+öneklerini veya rotaları yeniden oluşturmaz. Bu işletim sistemi hizmetlerini ayrı
+olarak yapılandırın.
+
+## UDP hataları ve baypas edilen trafik [#udp-errors-and-bypassed-traffic]
+
+`lookup TC eBPF UDP assignment: no such file or directory`, arama için geçerli
+bir atama bulunamadığı anlamına gelir. Olası nedenler arasında süre dolması,
+yayınlama hatası veya ağ nesli değişikliği yer alır. UDP araması normalde tüketen
+bir okuma değildir. Bunu bir map hatasına bağlamadan önce denetimli bir akış
+çevresinde yayınlama, arama ve nesil sayaçlarını karşılaştırın.
+
+`bind ...: address already in use` için başarısız soketi, ad alanını,
+yapılandırılan veri düzlemini ve çalışan diğer örnekleri denetleyin. Socket
+assignment yalıtılmış TCP/UDP dinleyicileri kullanır; ana bilgisayar conntrack’ini
+temizlemeyin veya ilgisiz soketleri silmeyin.
+
+Baypas edilen trafik için gerçek bağlamayı doğrulayın ve UID/kaynak, bağlantı
+noktası veya hedef baypas kurallarıyla eşleşmeyen bir hedefi test edin. Devredilen
+DNS’i test ederken DNS modunu ve soket sahipliğini göz önünde bulundurun. Paket
+tabanlı hook’lar, tasarım gereği IPv4 parçalarını ve atomik olmayan IPv6 parçalarını
+geçirir. Girdi parçası davranışı, oluşturulan UDP yanıt parçalamasından farklıdır.
+
+Sağlama toplamlarından şüpheleniliyorsa alım yükü ve uzak yakalamalar önceliklidir:
+bir gönderim yakalaması, donanım sağlama toplamı tamamlanmadan önce gerçekleşebilir.
+[Sağlama toplamı/offload doğrulaması](/manual/misc/ebpf-checksum-offload-verification/)
+bölümüne bakın.
+
+## CPU ve bellek [#cpu-and-memory]
+
+Debug uç noktası Go profilleri sağlayabilir:
+
+```json
+{
+  "experimental": {
+    "debug": {
+      "listen": "127.0.0.1:6060"
+    }
+  }
+}
+```
+
+```sh
+curl -o cpu.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+curl -o heap.pprof 'http://127.0.0.1:6060/debug/pprof/heap?gc=1'
+curl -o goroutine.txt 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=2'
+go tool pprof -top cpu.pprof
+go tool pprof -top heap.pprof
+```
+
+Go profilleri BPF yürütmesini veya çekirdek map belleğini içermez. Sürekli artışı
+bildirirken oturum sayılarını, kuyruk kullanımını ve sahip olunan map tanılamalarını
+da ekleyin.
+
+## Çekirdek çökmeleri [#kernel-crashes]
+
+Yeniden başlattıktan sonra başka bir çökme üzerine yazmadan `/sys/fs/pstore`
+dizinini kopyalayın. Mevcut `console-ramoops-*`, `dmesg-ramoops-*` ve
+`pmsg-ramoops-*` dosyaları ile çekirdek günlüklerini ve tam çekirdek sürümünü
+ekleyin. Aniden sona eren kullanıcı alanı günlükleri tek başına bir çekirdek
+hatasını belirleyemez.
+
+## Kapatma [#shutdown]
+
+Hizmetin normal durdurma yöntemini veya `SIGTERM` tercih edin. `SIGKILL` kullanıcı
+alanı temizliğini atlar; FD sahipli bağlantılar kaybolabilir ancak rotalar, aygıtlar
+veya sysctl’ler kalabilir. Bir sonraki başlatmanın tüm dış kaynakları otomatik
+olarak kurtarabileceğini varsaymayın.
+
+Temizleme hatalarını ve tam kaynak kimliklerini saklayın. Yalnızca sahipliği
+kesin olarak belirlenmiş durumu kaldırın; ilgisiz filtreler ve satıcı programları
+kalmalıdır. Bir hata yeniden üretilebilir olduğunda yeniden başlatmadan önce kanıt
+toplayın.
+
+### Eski eBPF durumu [#stale-ebpf-state]
+
+Temiz olmayan bir çıkıştan sonra bir örneğin bıraktığı durumu şu komutla inceleyin
+ve geri kazanın:
+
+```sh
+sing-box tools ebpf reclaim
+```
+
+Komut sonuçlarını JSON olarak bildirir. Varsayılan olarak görünür cgroup v2 kökünü
+ve alt düğümlerini, eski eBPF yönlendirme rotalarını ve paylaşılan `route_localnet`
+durumunu denetler. Etkin örnek yuvaları (slot) korunur. Gelen bağlantı açık bir
+`local.cgroup_path` kullanıyorsa eşleşen cgroup alt ağacının denetlenmesi için aynı
+yolu `--cgroup-path` ile geçirin:
+
+```sh
+sing-box tools ebpf reclaim --cgroup-path /sys/fs/cgroup/sing-box
+```
+
+Bir arabirimde kalan klasik bir TC filtresi için önce tam adayları önizleyin:
+
+```sh
+sing-box tools ebpf cleanup-tc --interface wlan0
+```
+
+Eşleşen eski sing-ebpf filtrelerini kaldırmak için yalnızca raporu denetledikten
+sonra `--apply` ekleyin. Komut bilinmeyen filtreleri, bir `clsact` qdisc’i veya TCX
+bağlantılarını kaldırmaz. Meşgul örnek yuvalarını atlar. sing-box o arabirimi etkin
+biçimde yeniden yapılandırırken komutu çalıştırmayın.
+
+Çekirdekle paketlenen systemd birimleri (`Wants=network-online.target`), hizmet işlemi
+sonlandıktan sonra `ExecStopPost` içinden `tools ebpf reclaim` çalıştırır; temizleme
+hataları günlüğe kaydedilir ancak kapatmayı engellemez. Bu yalnızca çekirdek systemd
+birimleri için geçerlidir (masaüstü daemon birimleri için değil) ve hiçbir şeyi silmek
+üzere açıkça seçilmiş bir arabirim ile açık bir `--apply` gerektiren `cleanup-tc`
+komutunu çalıştırmaz. `local.cgroup_path` ayarlıysa birimin `ExecStopPost` komutunu
+aynı yolu geçirecek şekilde düzenleyin.
+
+Günlükler, profiller ve yakalamalar adresler, alan adları, paket adları ve yollar
+içerebilir. Paylaşmadan önce zaman damgalarını, hataları, kaynak kimliklerini ve olay
+sırasını korurken kimlik bilgilerini kaldırın.

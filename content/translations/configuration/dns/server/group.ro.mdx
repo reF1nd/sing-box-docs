@@ -1,0 +1,38 @@
+---
+title: Group
+---
+
+### Structură [#structure]
+
+```json
+{
+  "dns": {
+    "servers": [
+      {
+        "type": "group",
+        "tag": "dns-group",
+
+        "servers": [
+          "dns-a",
+          "dns-b"
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Câmpuri [#fields]
+
+#### servers
+
+**Obligatoriu**
+
+Listă de etichete ale serverelor DNS de inclus în acest grup.
+
+Restricții:
+
+- Un grup nu poate conține un alt grup.
+- Un grup nu poate conține un server `fakeip`.
+
+La interogare, toate serverele din grup sunt interogate simultan, iar primul răspuns reușit este returnat.

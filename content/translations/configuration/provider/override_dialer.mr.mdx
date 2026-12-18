@@ -1,0 +1,50 @@
+---
+title: डायल फील्ड ओव्हरराइड
+---
+
+### रचना [#structure]
+
+<Callout type="info">
+
+खालील स्निपेट हे एकाच एकत्रित कॉन्फिगरेशनऐवजी संदर्भासाठी सर्व समर्थित ओव्हरराइड फील्डची यादी दर्शवते. उदाहरणार्थ, `detour` सेट केल्यास इतर सॉकेट डायल फील्ड दुर्लक्षित केली जातात (quic-go साठी `udp_gso` वगळून), आणि `network_strategy` हे `bind_interface`, `inet4_bind_address`, आणि `inet6_bind_address` सोबत विसंगत आहे. `tailscale` आणि `netbird` एंडपॉइंट्ससाठी, `override_dialer` नेस्टेड डायलर्स (`derp_dialer`/`relay_dialer` आणि `wireguard_dialer`, जेथे `wireguard_dialer.udp_gso` स्वतंत्रपणे कॉन्फिगर केले जाते आणि नेस्टेड `detour` संदर्भांवर स्वतंत्र टॅग रीरायटिंग आणि अवलंबित्व प्रमाणीकरण केले जाते) ऐवजी टॉप-लेव्हल कंट्रोल-प्लेन डायलरला लागू होते.
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // किंवा {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // कालबाह्य
+
+  "domain_strategy": ""
+}
+```
+
+### फील्ड [#fields]
+
+प्रोव्हायडरमधील आउटबाउंड आणि समर्थित क्लायंट एंडपॉइंटला (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, आणि `sstp-client`) लागू होते.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` साठी [डायल फील्ड](/configuration/shared/dial/) पहा.
+
+`inet4_bind_address` आणि `inet6_bind_address` दोन्ही एकच IP ॲड्रेस आणि CIDR प्रीफिक्स स्वीकारतात.
+
+जेव्हा एखादा नोड आधीच त्याच प्रोव्हायडरमधील दुसऱ्या नोडचा संदर्भ देणारा `detour` (साध्या टॅग म्हणून) परिभाषित करतो, तेव्हा तो प्रोव्हायडरअंतर्गत संदर्भ `override_dialer.detour` द्वारे ओव्हरराइट केला जाण्याऐवजी `provider/` प्रीफिक्ससह पुन्हा लिहिला जातो आणि जतन केला जातो. स्टॅटिक किंवा पूर्व-नोंदणीकृत एंडपॉइंटला लक्ष्य करणारे पॅरामीटराइज्ड `detour` संदर्भ ([टॅग पर्याय](/configuration/shared/tag-options/)) प्रीफिक्स रीरायटिंगशिवाय जतन केले जातात. `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, आणि `sstp-client` एंडपॉइंटसाठी, एंडपॉइंटवरील स्पष्ट बाह्य `detour` देखील जतन केला जातो.

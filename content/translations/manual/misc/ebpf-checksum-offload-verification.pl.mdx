@@ -1,0 +1,24 @@
+---
+title: Weryfikacja sumy kontrolnej/odciążenia eBPF
+---
+
+Przechwycenie ruchu po stronie nadawczej może pokazać niepełną sumę kontrolną,
+zanim karta sieciowa zakończy sprzętowe odciążanie (offload). Przed przypisaniem
+tego problemu do eBPF sprawdź odebrane dane (payload) oraz zrzut pakietów po
+stronie zdalnej.
+
+Aby przygotować powtarzalny raport, zanotuj interfejs, MTU, jądro, sterownik i
+oprogramowanie układowe karty sieciowej, płaszczyznę danych konfiguracji
+przychodzącej oraz informację, czy problem dotyczy ruchu lokalnego, czy
+współdzielonego. Porównaj przepływ pomijany z przechwytywanym i zapisz dane
+diagnostyczne przed testem oraz po nim.
+
+Procedura testowania fizycznej karty sieciowej oraz opcje narzędzia są
+utrzymywane w repozytorium
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md).
+Jest to test deweloperski, który zmienia ustawienia odciążania karty sieciowej.
+Same łącza wirtualne nie pozwalają zweryfikować zachowania fizycznego
+oprogramowania układowego.
+
+Ogólne informacje o zbieraniu raportów znajdują się w sekcji
+[Rozwiązywanie problemów z eBPF](/manual/misc/ebpf-troubleshooting/).

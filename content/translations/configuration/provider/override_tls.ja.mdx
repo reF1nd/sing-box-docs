@@ -1,0 +1,81 @@
+---
+title: TLS フィールドの上書き
+---
+
+プロバイダー内の対応するアウトバウンドの TLS フィールドを上書きします（エンドポイントには適用されません）。
+
+### 構造
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### フィールド
+
+各フィールドの詳細は [TLS フィールド](/configuration/shared/tls/#アウトバウンド) を参照してください。
+
+#### enabled
+
+プロバイダーのアウトバウンドで TLS を有効にするかどうかを制御します。
+
+* 省略：すでに TLS 設定を持つアウトバウンドにのみ上書きを適用します。
+* `true`：TLS を有効にし、TLS 設定を持たないアウトバウンドにも TLS 設定を作成します。
+* `false`：TLS を無効にし、アウトバウンドの TLS オプションをクリアします。
+
+#### fragment
+
+TLS フラグメンテーションモードを上書きします。
+
+| 設定 | 実際の動作 |
+| --- | --- |
+| 省略 | サブスクリプション元の `fragment` の値を保持 |
+| `""` | フラグメンテーションを明示的に無効化 |
+| `"segment"` | TCP セグメンテーション |
+| `"disorder"` | 順序入れ替えを伴う TCP セグメンテーション |
+| `"record"` | TLS レコードフラグメンテーション |
+| `true`（レガシー） | `"segment"` の非推奨互換エイリアス |
+| `false`（レガシー） | `""` の互換エイリアス（フラグメンテーションを明示的に無効化） |
+| `record_fragment: true`（レガシー） | `"record"` の非推奨互換エイリアス |
+
+`fragment_fallback_delay` は `"segment"` にのみ適用されます。空でない `fragment` は `record_fragment: true` と併用できません。
+
+#### certificate_server_name / certificate_pin_sha256
+
+`certificate_pin_sha256` を設定すると、`certificate_public_key_sha256` も明示的に指定されていない限り、アウトバウンド上の既存の `certificate_public_key_sha256` はクリアされます（逆も同様です）。最終的なマージ済み TLS 設定において、`certificate_pin_sha256` は `certificate_sha256`、`certificate_public_key_sha256`、`certificate`、`certificate_path`、および有効な `reality` と依然として相互排他です。競合する空でないオプションを同時に指定すると検証に失敗します。

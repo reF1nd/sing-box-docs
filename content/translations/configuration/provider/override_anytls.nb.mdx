@@ -1,0 +1,18 @@
+---
+title: Overstyring av AnyTLS-felt
+---
+
+### Struktur [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Felt [#fields]
+
+`client_metadata` `disable_reuse` se [AnyTLS-utgående](/configuration/outbound/anytls/).
+
+Utelatte felt beholder abonnementets verdier. En eksplisitt tom `client_metadata` tømmer metadataene (og overstyrer standard `sing-box`-klientmetadata), og `disable_reuse: false` aktiverer gjenbruk av økter på nytt eksplisitt.

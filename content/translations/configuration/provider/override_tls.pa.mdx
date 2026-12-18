@@ -1,0 +1,81 @@
+---
+title: TLS ਫ਼ੀਲਡ ਓਵਰਰਾਈਡ
+---
+
+ਪ੍ਰਦਾਤਾ ਦੇ ਅੰਦਰ ਸਮਰਥਿਤ ਆਊਟਬਾਊਂਡਾਂ ਲਈ ਆਊਟਬਾਊਂਡ TLS ਫ਼ੀਲਡ ਓਵਰਰਾਈਡ ਕਰਦਾ ਹੈ (ਐਂਡਪੁਆਇੰਟਾਂ 'ਤੇ ਲਾਗੂ ਨਹੀਂ ਹੁੰਦਾ)।
+
+### ਬਣਤਰ [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### ਫ਼ੀਲਡ [#fields]
+
+ਹਰੇਕ ਫ਼ੀਲਡ ਦੇ ਵਿਸਤ੍ਰਿਤ ਵੇਰਵਿਆਂ ਲਈ [TLS ਫ਼ੀਲਡ](/configuration/shared/tls/#outbound) ਵੇਖੋ।
+
+#### enabled
+
+ਨਿਯੰਤਰਿਤ ਕਰਦਾ ਹੈ ਕਿ ਕੀ ਪ੍ਰਦਾਤਾ ਆਊਟਬਾਊਂਡਾਂ 'ਤੇ TLS ਸਮਰੱਥ ਹੈ।
+
+* ਛੱਡਿਆ ਗਿਆ: ਓਵਰਰਾਈਡ ਸਿਰਫ਼ ਉਹਨਾਂ ਆਊਟਬਾਊਂਡਾਂ 'ਤੇ ਲਾਗੂ ਹੁੰਦੇ ਹਨ ਜਿਨ੍ਹਾਂ ਕੋਲ ਪਹਿਲਾਂ ਹੀ TLS ਸੰਰਚਨਾ ਹੈ।
+* `true`: TLS ਨੂੰ ਸਮਰੱਥ ਕਰਦਾ ਹੈ ਅਤੇ ਉਹਨਾਂ ਆਊਟਬਾਊਂਡਾਂ 'ਤੇ TLS ਸੰਰਚਨਾ ਬਣਾਉਂਦਾ ਹੈ ਜਿਨ੍ਹਾਂ ਕੋਲ ਇਹ ਨਹੀਂ ਹੈ।
+* `false`: TLS ਨੂੰ ਅਸਮਰੱਥ ਕਰਦਾ ਹੈ ਅਤੇ ਆਊਟਬਾਊਂਡ ਦੇ TLS ਵਿਕਲਪਾਂ ਨੂੰ ਸਾਫ਼ ਕਰਦਾ ਹੈ।
+
+#### fragment
+
+TLS ਫ਼ਰੈਗਮੈਂਟੇਸ਼ਨ ਮੋਡ ਨੂੰ ਓਵਰਰਾਈਡ ਕਰਦਾ ਹੈ।
+
+| ਸੰਰਚਨਾ | ਪ੍ਰਭਾਵੀ ਵਿਵਹਾਰ |
+| --- | --- |
+| ਛੱਡਿਆ ਗਿਆ | ਸਬਸਕ੍ਰਿਪਸ਼ਨ ਦੇ ਮੂਲ `fragment` ਮੁੱਲ ਨੂੰ ਬਰਕਰਾਰ ਰੱਖਦਾ ਹੈ |
+| `""` | ਫ਼ਰੈਗਮੈਂਟੇਸ਼ਨ ਨੂੰ ਸਪੱਸ਼ਟ ਤੌਰ 'ਤੇ ਅਸਮਰੱਥ ਕਰਦਾ ਹੈ |
+| `"segment"` | TCP ਸੈਗਮੈਂਟੇਸ਼ਨ |
+| `"disorder"` | ਬੇਤਰਤੀਬੇ (out-of-order) ਸੈਗਮੈਂਟਾਂ ਨਾਲ TCP ਸੈਗਮੈਂਟੇਸ਼ਨ |
+| `"record"` | TLS ਰਿਕਾਰਡ ਫ਼ਰੈਗਮੈਂਟੇਸ਼ਨ |
+| `true` (ਪੁਰਾਣਾ) | `"segment"` ਲਈ ਬਰਤਰਫ਼ ਅਨੁਕੂਲਤਾ ਉਪਨਾਮ |
+| `false` (ਪੁਰਾਣਾ) | `""` ਲਈ ਅਨੁਕੂਲਤਾ ਉਪਨਾਮ (ਫ਼ਰੈਗਮੈਂਟੇਸ਼ਨ ਨੂੰ ਸਪੱਸ਼ਟ ਤੌਰ 'ਤੇ ਅਸਮਰੱਥ ਕਰਦਾ ਹੈ) |
+| `record_fragment: true` (ਪੁਰਾਣਾ) | `"record"` ਲਈ ਬਰਤਰਫ਼ ਅਨੁਕੂਲਤਾ ਉਪਨਾਮ |
+
+`fragment_fallback_delay` ਸਿਰਫ਼ `"segment"` 'ਤੇ ਲਾਗੂ ਹੁੰਦਾ ਹੈ। ਇੱਕ ਗੈਰ-ਖ਼ਾਲੀ `fragment` ਨੂੰ `record_fragment: true` ਨਾਲ ਨਹੀਂ ਜੋੜਿਆ ਜਾ ਸਕਦਾ।
+
+#### certificate_server_name / certificate_pin_sha256
+
+`certificate_pin_sha256` ਸੈੱਟ ਕਰਨ ਨਾਲ ਆਊਟਬਾਊਂਡ 'ਤੇ ਕੋਈ ਵੀ ਮੌਜੂਦਾ `certificate_public_key_sha256` ਸਾਫ਼ ਹੋ ਜਾਂਦਾ ਹੈ ਜਦੋਂ ਤੱਕ `certificate_public_key_sha256` ਨੂੰ ਵੀ ਸਪੱਸ਼ਟ ਤੌਰ 'ਤੇ ਨਿਰਧਾਰਿਤ ਨਾ ਕੀਤਾ ਜਾਵੇ, ਅਤੇ ਇਸ ਦੇ ਉਲਟ ਵੀ ਇਵੇਂ ਹੀ ਹੁੰਦਾ ਹੈ। ਅੰਤਿਮ ਮਰਜ ਕੀਤੀ TLS ਸੰਰਚਨਾ ਵਿੱਚ, `certificate_pin_sha256` ਹਾਲੇ ਵੀ `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path`, ਅਤੇ ਸਮਰੱਥ `reality` ਨਾਲ ਆਪਸੀ ਤੌਰ 'ਤੇ ਅਲਹਿਦਾ (mutually exclusive) ਰਹਿੰਦਾ ਹੈ; ਟਕਰਾਅ ਵਾਲੇ ਗੈਰ-ਖ਼ਾਲੀ ਵਿਕਲਪਾਂ ਨੂੰ ਇਕੱਠੇ ਨਿਰਧਾਰਿਤ ਕਰਨ ਨਾਲ ਪ੍ਰਮਾਣਿਕਤਾ ਅਸਫ਼ਲ ਹੋ ਜਾਂਦੀ ਹੈ।

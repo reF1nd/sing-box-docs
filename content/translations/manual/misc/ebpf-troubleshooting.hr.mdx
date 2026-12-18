@@ -1,0 +1,272 @@
+---
+title: Rješavanje problema s eBPF-om
+---
+
+Prikupljajte zapisnike i dijagnostiku od pokretanja preko reprodukcije do
+urednog gašenja. Sam zapisnik pokretanja rijetko objašnjava povremeni gubitak
+ili rast potrošnje resursa.
+
+## Popis za izvješće [#report-checklist]
+
+Uključite:
+
+1. Potpuni ispis naredbe `sing-box version`, commit i oznake izgradnje.
+2. Konfiguraciju eBPF-a i relevantna pravila usmjeravanja/DNS-a bez vjerodajnica.
+3. Uređaj, operacijski sustav i potpunu verziju jezgre. Na Androidu uključite
+   otisak izgradnje (build fingerprint) i relevantna odbijanja SELinuxa; na
+   OpenWrtu uključite `ubus call system board`.
+4. Zapisnike otklanjanja pogrešaka koji obuhvaćaju pokretanje, prvu pogrešku,
+   reprodukciju i gašenje.
+5. Pogođeni protokol, lokalni/dijeljeni opseg, izvorni UID ili klijenta,
+   korake reprodukcije i mijenja li ponovno pokretanje rezultat.
+6. Izvješće o mogućnostima koje odgovara konfiguriranim podatkovnim ravninama
+   te izvješće o vremenu izvođenja prije i poslije kvara.
+
+Za provjeru koristite iste ovlasti i okruženje usluge:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+```
+
+Za kombiniranu konfiguraciju proslijedite obje zastavice podatkovne ravnine. Po
+potrebi dodajte `--ipv6=false`. Provjera učitava objekte, ali ne pričvršćuje
+prometne hookove niti provjerava cijela pravila dolazne veze; uspješna
+predprovjera nije test prometa.
+
+Uz omogućenu [API uslugu sustava sing-box](/configuration/service/api/):
+
+```sh
+sing-box api ebpf --url http://127.0.0.1:9090
+sing-box api ebpf --url http://127.0.0.1:9090 --deep
+```
+
+Ako je autentifikacija omogućena, koristite `--secret` ili `BOX_API_SECRET`.
+Koristite adresu API usluge, koja nije nužno adresa Clash API-ja. Dubinski
+pregled na zahtjev popisuje vlastite resurse jezgre i može ponovno koristiti
+rezultat do pet sekundi. Ponavljano dubinsko ispitivanje nije potrebno za
+uobičajeno praćenje statusa.
+
+## Status vremena izvođenja [#runtime-status]
+
+| Stanje | Značenje | Radnja |
+| --- | --- | --- |
+| `normal` | Konfigurirane putanje su pričvršćene i nema oporavka na čekanju. | Usporedite brojače oko kontroliranog toka. |
+| `waiting_for_interface` | Konfigurirana TC putanja nema prihvatljivo sučelje. | Provjerite nazive sučelja i pravila zadanog sučelja. |
+| `recovering` | Oporavljiva promjena nije uspjela i zakazan je ponovni pokušaj. | Spremite pogrešku i još jedno izvješće nakon `nextRetryAt`. |
+| `needs_attention` | Sigurno usklađivanje ili vraćanje na prethodno stanje ne može se nastaviti. | Spremite dokaze i ponovno pokrenite dolaznu vezu. |
+
+`recovery.currentIssue` opisuje neriješen problem. `lastError` može ostati
+nakon oporavka i nije dokaz trenutačnog kvara. Nedostatak lokalne pozadine
+cgroup u pokrenutoj dolaznoj vezi nije stanje čekanja sučelja.
+
+Pokretanje emitira kratak Info događaj. Debug događaji poput `tc_runtime` i
+`cgroup_runtime` uključuju stvarnu putanju. Promjene pričvršćivanja bilježe
+prethodne i trenutačne resurse. Upozorenja o nedostajućem zadanom sučelju
+pojavljuju se pri prijelazima stanja, a ne pri svakom ponovnom pokušaju.
+
+`selections` opisuje zatražene i stvarne pozadinske mehanizme. Sama uspješna
+preliminarna provjera ne znači upotrebu: provjerite `verified`, `selected` i
+stvarno pričvršćivanje. Razlog zamjenskog odabira objašnjava odabir; ne znači
+nužno da odabrano zamjensko rješenje ne radi.
+
+### Mape i brojači [#maps-and-counters]
+
+- Nevidljiva mapa, uključujući pohranu utičnice (socket storage), nije neispravna
+  samo zato što zauzetost nije dostupna. Konfigurirane mape pravila mogu
+  opravdano biti pune.
+- Djelomičan ili neuspješan pregled nije nulta zauzetost i ne može dokazati
+  oporavak. Uzorkovani vrhovi mogu propustiti kratke skokove.
+- Uspoređujte kumulativne brojače samo između dostupnih uzoraka s nepromijenjenim
+  `instanceID` i identitetom izvora. Uzorci koji nedostaju nisu nula.
+- Gubitak događaja oslobađanja iz jezgre, preljev reda čekanja u korisničkom
+  prostoru i neuspjeh čitača zasebna su stanja. Sačuvajte izvješće umjesto da
+  ih sve svrstate pod oštećenje mape.
+- `recovery.cgroupReclaim`, kada je prisutan, izvještava o radu skeniranja
+  oslobođenih utičnica, oslobođenim utičnicama, preskočenim skeniranjima,
+  neuspjesima i trenutačnom pritisku oslobađanja. Grupa koja nedostaje nije
+  izmjerena nula. Posljednji razlog preskakanja je povijestan; način rada pod
+  pritiskom označava ubrzano održavanje, ne nužno gubitak paketa.
+- Povećanje odbacivanja u UDP redu čekanja ukazuje na opterećenje reda. Redovi
+  su ograničeni bajtovima: 208 KiB po sesiji i 32 MiB po usluzi eBPF UDP NAT,
+  bez korisničkog podešavanja.
+- `sendBusyDrops` broji odgovore odbačene pod opterećenjem utičnice;
+  `sendTooLargeDrops` broji prevelike odgovore; `replyRejectedDrops` (osnovni
+  JSON `reply_rejected_drops`, tekst `reply_rejected`) broji odgovore koje su
+  odbile provjere usmjeravanja jezgre ili druge strane (peer). Oni se razlikuju
+  od odbacivanja pri prijemu i neuspjeha uspostave sesije. Provjerite MTU,
+  opterećenje utičnice i usmjeravanje povratne putanje ako nastave rasti.
+- Kada je `inbounds[].selections["tc.udp_delivery"].selected` postavljen na
+  `private_sk_lookup`, zrcalna mapa `sb_tc_udplook` može ostati prazna dok je
+  UDP promet aktivan (stariji zrcalni unosi također mogu nakratko ostati dok se
+  povučene dodjele ne isprazne). Provjerite brojače prijema UDP-a iste instance
+  i zauzetost `sb_tc_assign` kako biste potvrdili aktivan promet.
+
+API uključuje `schemaVersion`; koristite usklađene verzije poslužitelja i
+nadzorne ploče. JSON API-ja koristi nazive kao što su `counterSamples` i
+`recovery.currentIssue`. JSON samostalne biblioteke ima drukčiju konvenciju
+imenovanja polja. Detaljni ugovori za razvojne programere nalaze se u
+[dijagnostici sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/diagnostics.md).
+
+## Neuspjesi pri pokretanju [#startup-failures]
+
+Provjerite [Zahtjevi jezgre](/manual/misc/ebpf-kernel-requirements/) i sačuvajte
+potpunu pogrešku, uključujući ispis verifikatora.
+
+| Neuspjeh | Provjera |
+| --- | --- |
+| Učitavanje objekta odbijeno | BPF mogućnosti, verifikator, lockdown i pravila SELinux/LSM |
+| Pričvršćivanje cgroupa odbijeno ili zauzeto | Odabrano podstablo, postojeći vlasnik hooka i dozvole usluge |
+| Pričvršćivanje TC-a ne uspije nakon uspješne predprovjere | Stvarno uokvirivanje sučelja, stanje TC-a, vlasništvo i netlink pogreška |
+| Postavljanje prostora imena/isporuke ne uspije | Dozvole prostora imena, netkit/veth, rute i sysctl postavke dostupne za pisanje |
+| Pravilo LPM odbijeno | Potpuna verzija jezgre i dokumentirano sigurnosno ograničenje LPM-a |
+
+Nemojte uklanjati programe proizvođača za pravila ili praćenje potrošnje kako
+biste zaobišli pogrešku zauzetog hooka. Odbijeni neobavezni hook za
+oslobađanje, brza putanja slušatelja ili praćenje procesa može legitimno
+odabrati podržano zamjensko rješenje.
+
+## Promjene sučelja i mreže [#interface-and-network-changes]
+
+Lokalni cgroup prati svoje podstablo cgroupa. Lokalno dodjeljivanje utičnice
+prati zadano sučelje. Dijeljeni opseg prati konfigurirana klijentska sučelja i
+ponovno provjerava ona koja nedostaju. Dijeljeno sučelje koje postane zadano
+uzvodno sučelje isključuje se osim ako nije omogućeno
+`shared.allow_default_upstream_interface`.
+
+Kada su alati dostupni, snimite stanje sučelja i ruta prije i poslije
+događaja:
+
+```sh
+ip -details link show
+ip route show table all
+ip -6 route show table all
+tc -details qdisc show
+tc -statistics -details filter show dev wlan0 ingress
+tc -statistics -details filter show dev wlan0 egress
+```
+
+Zamijenite `wlan0` stvarnim sučeljem. Pričvršćivanja TCX nisu u potpunosti
+opisana ispisom filtra clsact; sačuvajte i API izvješće o pričvršćivanju.
+Nemojte uklanjati unutarnje veze za isporuku ili filtre dok je sing-box
+pokrenut.
+
+Usporedite generaciju mreže i promjene `ifindex` s prvim upozorenjem.
+Posljednje lokalno pričvršćivanje može ostati dok zamjensko zadano sučelje
+nije dostupno. Oporavak ne stvara ponovno prosljeđivanje, NAT, DHCP, prefikse
+pristupne točke ni rute koje je Android uklonio. Te usluge operacijskog
+sustava konfigurirajte zasebno.
+
+## UDP pogreške i zaobiđeni promet [#udp-errors-and-bypassed-traffic]
+
+`lookup TC eBPF UDP assignment: no such file or directory` znači da za
+pretraživanje nije pronađena valjana dodjela. Mogući uzroci uključuju istek,
+neuspjeh objave ili promjenu generacije mreže. UDP pretraživanje obično nije
+potrošno čitanje (ne uklanja unos). Usporedite brojače objave, pretraživanja i
+generacije oko kontroliranog toka prije nego što to pripišete kvaru mape.
+
+Za `bind ...: address already in use` provjerite neuspjelu utičnicu, njezin
+prostor imena, konfiguriranu podatkovnu ravninu i druge pokrenute instance.
+Dodjeljivanje utičnice koristi izolirane TCP/UDP slušatelje; nemojte prazniti
+conntrack glavnog sustava niti brisati nepovezane utičnice.
+
+Za promet koji se zaobilazi provjerite stvarno pričvršćivanje i testirajte
+odredište koje ne odgovara pravilima za zaobilaženje po UID-u/izvoru, portu ili
+odredištu. Uzmite u obzir DNS način rada i vlasništvo nad utičnicom pri
+testiranju delegiranog DNS-a. Hookovi temeljeni na paketima po dizajnu
+propuštaju IPv4 fragmente i neatomske IPv6 fragmente. Ponašanje ulaznih
+fragmenata razlikuje se od fragmentacije generiranih UDP odgovora.
+
+Ako su kontrolni zbrojevi sumnjivi, primljeni korisni sadržaj i udaljene
+snimke imaju prednost: snimka na strani slanja može prethoditi dovršetku
+hardverskog izračuna kontrolnog zbroja. Pogledajte
+[Provjera kontrolnog zbroja/offloada](/manual/misc/ebpf-checksum-offload-verification/).
+
+## CPU i memorija [#cpu-and-memory]
+
+Krajnja točka za otklanjanje pogrešaka može pružiti Go profile:
+
+```json
+{
+  "experimental": {
+    "debug": {
+      "listen": "127.0.0.1:6060"
+    }
+  }
+}
+```
+
+```sh
+curl -o cpu.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+curl -o heap.pprof 'http://127.0.0.1:6060/debug/pprof/heap?gc=1'
+curl -o goroutine.txt 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=2'
+go tool pprof -top cpu.pprof
+go tool pprof -top heap.pprof
+```
+
+Go profili ne uključuju izvođenje BPF-a niti memoriju mapa jezgre. Prilikom
+prijavljivanja trajnog rasta uključite broj sesija, upotrebu redova čekanja i
+dijagnostiku vlastitih mapa.
+
+## Padovi jezgre [#kernel-crashes]
+
+Nakon ponovnog pokretanja kopirajte `/sys/fs/pstore` prije nego što ga drugi
+pad prepiše. Uključite dostupne datoteke `console-ramoops-*`, `dmesg-ramoops-*`
+i `pmsg-ramoops-*` te zapisnike jezgre i potpunu verziju jezgre. Naglo
+prekinuti zapisnici korisničkog prostora ne mogu sami identificirati kvar
+jezgre.
+
+## Gašenje [#shutdown]
+
+Dajte prednost normalnom zaustavljanju usluge ili signalu `SIGTERM`. `SIGKILL`
+preskače čišćenje u korisničkom prostoru; veze u vlasništvu FD-a mogu nestati,
+dok rute, uređaji ili sysctl postavke mogu ostati. Nemojte pretpostavljati da
+sljedeće pokretanje može automatski oporaviti svaki vanjski resurs.
+
+Sačuvajte pogreške čišćenja i točne identitete resursa. Uklanjajte samo
+pouzdano identificirano vlastito stanje; nepovezani filtri i programi
+proizvođača moraju ostati. Kada je kvar reproducibilan, prikupite dokaze prije
+ponovnog pokretanja.
+
+### Zastarjelo eBPF stanje [#stale-ebpf-state]
+
+Nakon neurednog izlaza pregledajte i oslobodite stanje koje je ostavila
+instanca pomoću:
+
+```sh
+sing-box tools ebpf reclaim
+```
+
+Naredba izvještava o rezultatima kao JSON. Zadano provjerava vidljivi korijen
+cgroup v2 i njegove potomke, zastarjele rute preusmjeravanja eBPF i dijeljeno
+stanje `route_localnet`. Aktivni utori instanci ostaju sačuvani. Ako dolazna
+veza koristi izričit `local.cgroup_path`, proslijedite istu putanju putem
+`--cgroup-path` kako bi se provjerilo odgovarajuće podstablo cgroupa:
+
+```sh
+sing-box tools ebpf reclaim --cgroup-path /sys/fs/cgroup/sing-box
+```
+
+Za klasični TC filtar koji je ostao na sučelju, najprije pregledajte točne
+kandidate:
+
+```sh
+sing-box tools ebpf cleanup-tc --interface wlan0
+```
+
+Dodajte `--apply` tek nakon provjere izvješća kako biste uklonili odgovarajuće
+zastarjele filtre sing-ebpf. Naredba ne uklanja nepoznate filtre, `clsact`
+qdisc ni TCX veze. Preskače zauzete utore instanci. Nemojte je pokretati nad
+sučeljem dok sing-box aktivno ponovno konfigurira to sučelje.
+
+Osnovne zapakirane jedinice systemd (`Wants=network-online.target`) pokreću
+`tools ebpf reclaim` iz `ExecStopPost` nakon završetka procesa usluge; pogreške
+čišćenja bilježe se, ali ne blokiraju gašenje. To se odnosi na osnovne jedinice
+systemd (ne na jedinice demona za radnu površinu) i ne pokreće `cleanup-tc`,
+koji zahtijeva izričito odabrano sučelje i izričit `--apply` za brisanje bilo
+čega. Ako je postavljeno `local.cgroup_path`, prilagodite naredbu
+`ExecStopPost` jedinice tako da proslijedi tu istu putanju.
+
+Zapisnici, profili i snimke mogu sadržavati adrese, domene, nazive paketa i
+putanje. Uklonite vjerodajnice prije dijeljenja, uz očuvanje vremenskih
+oznaka, pogrešaka, ID-ova resursa i redoslijeda događaja.

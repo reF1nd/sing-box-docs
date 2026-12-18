@@ -1,0 +1,258 @@
+---
+title: Leverantör
+---
+
+<Callout type="info" title="Ändringar i sing-box 1.14.0">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### Struktur [#structure]
+
+Lista över prenumerationsleverantörer.
+
+<Tabs items={["Inline", "Lokal fil", "Fjärrfil"]}>
+<Tab value="Inline">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Lokal fil">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Fjärrfil">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // eller {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // Föråldrat
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### Fält [#fields]
+
+#### type
+
+**Krävs**
+
+Typ av leverantör. `inline`, `local` eller `remote`.
+
+#### tag
+
+**Krävs**
+
+Tagg för leverantören.
+
+Noden `node_name` från `provider` kommer att taggas som `provider/node_name`.
+
+<Callout type="info">
+
+Dynamiska leverantörer (`local` och `remote`) avvisar inline-konfigurationer för `certificate_provider` på serverslutpunkter (såsom IKEv2 Server och SSTP Server); referera istället till en delad post i `certificate_providers` på toppnivå via tagg. Parametriserade referenser till utgående ([Taggalternativ](/configuration/shared/tag-options/)) kan referera till statiska, inline-definierade eller förregistrerade slutpunkter, men kan inte härledas ad hoc mot noder i dynamiska leverantörer. För tillståndsberoende slutpunkter (`netbird` och `tailscale`) kan en ändring av en nods faktiska konfiguration med samma tagg och `state_directory` (inklusive standardkatalogen) inte laddas om direkt under körning: uppdateringen returnerar ett fel som kräver omstart och håller den körande instansen aktiv tills sing-box startas om.
+
+</Callout>
+
+### Gemensamma fält [#common-fields]
+
+#### health_check
+
+Konfiguration för hälsokontroll.
+
+##### health_check.enabled
+
+Aktivera hälsokontroll.
+
+##### health_check.url
+
+URL för hälsokontroll.
+
+##### health_check.interval
+
+Intervall för hälsokontroll. Minsta värde är `1m`, standardvärdet är `10m`.
+
+##### health_check.timeout
+
+Tidsgräns för hälsokontroll. Standardvärdet är `3s`.
+
+### Inline-fält [#inline-fields]
+
+#### outbounds
+
+Lista över inline-definitioner för [Utgående](/configuration/outbound/).
+
+#### endpoints
+
+Lista över inline-definitioner för [Slutpunkt](/configuration/endpoint/).
+
+### Lokala eller fjärrbaserade fält [#local-or-remote-fields]
+
+#### override_anytls
+
+Åsidosätt AnyTLS-fält för utgående i leverantören, se [Åsidosättning av AnyTLS-fält](/configuration/provider/override_anytls/) för detaljer.
+
+#### override_dialer
+
+Åsidosätt Dial-fält för utgående och klientslutpunkter som stöds i leverantören, se [Åsidosättning av Dial-fält](/configuration/provider/override_dialer/) för detaljer.
+
+#### override_endpoint
+
+Åsidosätt slutpunktsfält för klientslutpunkter som stöds i leverantören, se [Åsidosättning av slutpunktsfält](/configuration/provider/override_endpoint/) för detaljer.
+
+#### override_tls
+
+Åsidosätt TLS-fält för utgående i leverantören (tillämpas inte på slutpunkter), se [Åsidosättning av TLS-fält](/configuration/provider/override_tls/) för detaljer.
+
+### Lokala fält [#local-fields]
+
+#### path [#local-path]
+
+**Krävs**
+
+<Callout type="info">
+
+Laddas automatiskt om ifall filen ändras sedan sing-box 1.10.0 (förutom tillståndsberoende `netbird`/`tailscale`-slutpunkter som delar samma `state_directory`, vilka kräver omstart).
+
+</Callout>
+
+Lokal filsökväg.
+
+### Fjärrfält [#remote-fields]
+
+#### url
+
+**Krävs**
+
+URL till leverantören.
+
+#### path [#remote-path]
+
+Sökväg som används för att lagra den nedladdade leverantören. Cachefiler skrivs atomiskt (initiala rättigheter `0600`).
+
+Cachemetadata lagras i `cache.db`.
+
+Står i konflikt med `initial_path`.
+
+#### initial_path
+
+Sökväg till det initiala leverantörsinnehållet.
+
+Det laddas endast när cachning av leverantörer i `cache.db` är aktiverad och ingen cachad leverantör finns tillgänglig. Det används inte som persistent cachesökväg.
+
+Står i konflikt med `path`.
+
+#### exclude
+
+Reguljärt uttryck för exkludering för att filtrera noder.
+
+#### include
+
+Reguljärt uttryck för inkludering för att filtrera noder.
+
+#### user_agent
+
+User agent som används för att ladda ned leverantören.
+
+Kan inte kombineras med en icke-tom `http_client` på den här leverantören. Konfigurera `User-Agent` via `http_client.headers` istället.
+En `User-Agent`-header som konfigureras på standard-HTTP-klienten har också företräde framför det här fältet.
+
+#### http_client
+
+<Callout type="info" title="Sedan sing-box 1.14.0" />
+
+HTTP-klient för att ladda ned leverantören.
+
+Se [HTTP-klientfält](/configuration/shared/http-client/) för detaljer.
+
+Om fältet är tomt används standard-HTTP-klienten: den klient som väljs av
+[`route.default_http_client`](/configuration/route/#default_http_client), eller den första toppnivåposten i `http_clients` om ingen standardtagg anges.
+
+Det här fältet kan inte kombineras med `download_detour`.
+
+<Callout type="error" title="Implicit standard föråldrad i sing-box 1.14.0">
+
+Om varken en klient eller den äldre nedladdnings-detouren konfigureras faller nedladdningar tillbaka på den implicita HTTP-klienten genom standardalternativet för utgående.
+Denna reservlösning är föråldrad i sing-box 1.14.0 och kommer att tas bort i sing-box 1.16.0. Definiera `http_clients` eller konfigurera det här fältet explicit.
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="Föråldrat i sing-box 1.14.0">
+
+`download_detour` är föråldrat i sing-box 1.14.0 och kommer att tas bort i sing-box 1.16.0, använd `http_client` istället.
+
+</Callout>
+
+Tagg (eller statiskt [Taggalternativ](/configuration/shared/tag-options/)-objekt) för den utgående anslutning som används för att ladda ned från leverantören.
+
+#### update_interval
+
+Uppdateringsintervall. Minsta värde är `1h`, standardvärdet är `24h`.

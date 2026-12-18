@@ -1,0 +1,317 @@
+---
+title: Kebolehcerapan
+---
+
+Perkhidmatan kebolehcerapan mendedahkan metrik masa jalan dan data sambungan terkini
+tanpa menyelenggara pangkalan data sejarah tempatan. Ia dilumpuhkan melainkan
+`experimental.observability.enabled` ditetapkan kepada `true`.
+
+Siri masa jangka panjang bertujuan untuk disimpan oleh Prometheus. sing-box hanya
+menyimpan gegelang sambungan dalam memori yang terhad dan tidak mencipta,
+menambah, atau memangkas fail pangkalan data tempatan.
+
+### Struktur [#structure]
+
+```json
+{
+  "enabled": true,
+  "recent_connections": 1000,
+  "recent_ttl": "30m",
+  "top_k_size": 100,
+  "expose_sensitive": false
+}
+```
+
+### Medan [#fields]
+
+#### enabled
+
+Dayakan perkhidmatan kebolehcerapan.
+
+Perkhidmatan ini tersedia dalam binaan biasa. Ia tidak memerlukan tag binaan.
+
+#### recent_connections
+
+Bilangan maksimum sambungan tertutup yang dikekalkan dalam memori untuk titik
+akhir sambungan terkini dan Top-K. Nilai lalai ialah `1000`; nilai melebihi
+`100000` akan ditolak. Nilai yang lebih besar meningkatkan penggunaan memori,
+masa respons kebolehcerapan, dan kos imbasan bagi syot kilat jumlah trafik
+sedia ada. Pastikan nilai ini berada dalam lingkungan beberapa ribu sahaja
+melainkan pengukuran mewajarkan gegelang yang lebih besar.
+
+Gegelang ini dikongsi dengan penjejak trafik sedia ada, jadi ia juga tersedia
+untuk strim sambungan API asli sing-box dan laporan OOM.
+
+#### recent_ttl
+
+Umur maksimum yang diterima oleh pertanyaan sambungan terkini dan Top-K. Nilai
+lalai ialah `30m`. Semasa kebolehcerapan didayakan, pengumpulan sampah (garbage
+collection) hanya membuang sambungan tertutup yang lebih lama daripada tempoh
+ini daripada sejarah yang dikongsi. Had kapasiti `recent_connections` masih
+boleh menyingkirkan sambungan yang lebih baharu lebih awal. Ini ialah tetingkap
+pertanyaan dalam memori, bukan tempoh pengekalan cakera. Semua nilai akan hilang
+apabila sing-box dimulakan semula.
+
+#### top_k_size
+
+Bilangan maksimum nilai yang dikembalikan oleh pertanyaan Top-K. Nilai lalai
+ialah `100` dan maksimum ialah `1000`.
+
+Keputusan Top-K dikira daripada gegelang sambungan terkini yang dikekalkan. Ia
+bukan pengganti bagi stor peristiwa sejarah yang lengkap.
+
+#### expose_sensitive
+
+Dedahkan domain, alamat IP sumber dan destinasi, nama proses, pengguna,
+peraturan yang dipadankan dan metadata sumber dalam respons JSON, Top-K dan
+peristiwa. Nilai lalai ialah `false`.
+
+Metrik Prometheus tidak pernah mengandungi nilai ini sebagai label. Pastikan
+pilihan ini dilumpuhkan apabila API boleh dicapai oleh pengguna atau rangkaian
+lain.
+
+## Mendayakan pendengar API [#enabling-an-api-listener]
+
+API khusus yang sama dilekapkan pada kedua-dua Clash Controller dan perkhidmatan
+API asli sing-box. Gunakan salah satu sahaja; jangan konfigurasikan pendengar
+kebolehcerapan kedua.
+
+### Clash Controller [#clash-controller]
+
+```json
+{
+  "experimental": {
+    "clash_api": {
+      "external_controller": "127.0.0.1:9090",
+      "secret": "replace-with-a-long-secret"
+    },
+    "observability": {
+      "enabled": true,
+      "recent_connections": 2000,
+      "recent_ttl": "1h",
+      "top_k_size": 100,
+      "expose_sensitive": false
+    }
+  }
+}
+```
+
+API tersedia di bawah:
+
+```text
+http://127.0.0.1:9090/observability/v1/
+```
+
+### Perkhidmatan API asli [#native-api-service]
+
+```json
+{
+  "services": [
+    {
+      "type": "api",
+      "listen": "127.0.0.1",
+      "listen_port": 9091,
+      "secret": "replace-with-a-long-secret"
+    }
+  ],
+  "experimental": {
+    "observability": {
+      "enabled": true
+    }
+  }
+}
+```
+
+Laluan yang sama tersedia di `http://127.0.0.1:9091/observability/v1/`. Tetapan
+TLS API asli juga melindungi titik akhir kebolehcerapan apabila TLS didayakan
+untuk perkhidmatan tersebut.
+
+Kedua-dua pendengar menggunakan `Authorization: Bearer <secret>` apabila rahsia
+ditetapkan. Sentiasa konfigurasikan rahsia sebelum mengikat mana-mana pendengar
+kepada alamat bukan gelung balik (non-loopback).
+
+## Titik akhir [#endpoints]
+
+Semua laluan di bawah adalah relatif kepada `/observability/v1` dan menggunakan
+`GET`.
+
+| Laluan | Kandungan | Penerangan |
+|--------|-----------|------------|
+| `/` | JSON | Versi API dan senarai titik akhir |
+| `/capabilities` | JSON | Had, dimensi dan tingkah laku API yang disokong |
+| `/metrics` | Teks Prometheus | Tolok (gauge) dan pembilang (counter) masa jalan |
+| `/status` | JSON | Versi, masa aktif, memori, sambungan aktif dan had |
+| `/connections/active` | JSON | Sambungan semasa, paling baharu dahulu |
+| `/connections/recent` | JSON | Sambungan tertutup yang dikekalkan |
+| `/top` | JSON | Nilai teratas daripada sambungan yang dikekalkan |
+| `/events` | Server-Sent Events | Peristiwa buka dan tutup dengan komen keepalive |
+
+Ralat mengandungi objek `error` yang stabil dengan `code`, `message`, dan, jika
+berkenaan, `parameter` dan `maximum`. Parameter pertanyaan yang tidak diketahui
+akan ditolak.
+
+### Paginasi sambungan [#connection-pagination]
+
+Kedua-dua titik akhir sambungan mengembalikan `data`, `total`, `hasMore` dan,
+apabila halaman lain wujud, `nextCursor`. Sambungan aktif menerima paling banyak
+500 baris bagi setiap permintaan:
+
+```text
+/connections/active?limit=100
+/connections/active?limit=100&cursor=<nextCursor>
+```
+
+### Sambungan terkini [#recent-connections]
+
+```text
+/connections/recent?window=30m&limit=100
+/connections/recent?window=30m&limit=100&cursor=<nextCursor>
+```
+
+`window` tidak boleh melebihi `recent_ttl`. Keputusannya disusun paling baharu
+dahulu. `total` terhad kepada gegelang dalam memori, bukan semua sambungan
+sejak proses dimulakan. Paginasi kursor mengelakkan baris pendua atau terlompat
+semasa sambungan baharu tiba. Paginasi ofset (offset) tidak disokong.
+
+### Top-K [#top-k]
+
+```text
+/top?dimension=outbound&window=30m&limit=10
+```
+
+Dimensi yang disokong ialah `network`, `inbound`, `outbound`, `rule`, `domain`,
+`destination_ip`, `source`, `process` dan `user`. Dimensi `rule`, `domain`,
+`destination_ip`, `source`, `process` dan `user` memerlukan
+`expose_sensitive: true`. Setiap item mengandungi kiraan muat naik, muat turun
+dan sambungan.
+
+### Strim peristiwa [#event-stream]
+
+```bash
+curl -N \
+  -H 'Authorization: Bearer replace-with-a-long-secret' \
+  'http://127.0.0.1:9090/observability/v1/events?heartbeat=15s'
+```
+
+Peristiwa merangkumi `id` yang meningkat dalam strim semasa, menggunakan
+`event: open` atau `event: close`, dan membawa baris `data` JSON. ID tersebut
+menyatakan urutan penghantaran dalam strim tersebut, tetapi strim tidak boleh
+dimainkan semula dan `Last-Event-ID` tidak disokong. Strim ini sengaja tidak
+dikekalkan oleh sing-box. Pengumpul (collector) boleh menulisnya ke Loki,
+ClickHouse atau stor peristiwa lain apabila sejarah sambungan jangka panjang
+yang tepat diperlukan.
+
+## Prometheus [#prometheus]
+
+Prometheus harus melakukan scrape terhadap sing-box; sing-box tidak menghantar
+sampel ke Pushgateway atau titik akhir remote-write.
+
+```yaml
+scrape_configs:
+  - job_name: sing-box
+    scrape_interval: 15s
+    metrics_path: /observability/v1/metrics
+    authorization:
+      type: Bearer
+      credentials: replace-with-a-long-secret
+    static_configs:
+      - targets: [127.0.0.1:9090]
+```
+
+Pengeksport mendedahkan metrik terhad termasuk:
+
+- `singbox_build_info`, `singbox_uptime_seconds`, `singbox_memory_bytes` dan
+  `singbox_goroutines`;
+- `singbox_connections_active` dan `singbox_connections_total`;
+- `singbox_traffic_upload_bytes_total` dan
+  `singbox_traffic_download_bytes_total`;
+- pembilang dan tolok `singbox_outbound_*` yang dilabel hanya mengikut rantaian
+  keluar;
+- `singbox_inbound_connections_*` dan `singbox_network_connections_*`;
+- tolok kelewatan dan cap masa ujian URL keluar terkini;
+- `singbox_recent_connections` dan `singbox_recent_connections_capacity`;
+- pembilang permintaan API, saiz respons dan tempoh `singbox_observability_http_*`,
+  serta pelanggan SSE semasa dan peristiwa yang dihantar.
+
+Gunakan `rate()` atau `increase()` untuk pembilang:
+
+```promql
+rate(singbox_traffic_download_bytes_total[5m]) * 8
+topk(10, rate(singbox_outbound_download_bytes_total[5m]))
+```
+
+Prometheus menguruskan pengekalan jangka panjang dan mengendalikan tetapan
+semula pembilang selepas sing-box dimulakan semula. Jika Prometheus tidak
+tersedia, sampel akan terlepas; ini disengajakan dan mengelakkan kegagalan
+pemantauan daripada menyekat trafik proksi.
+
+## Papan pemuka Grafana [#grafana-dashboard]
+
+Papan pemuka lengkap tersedia sebagai fail JSON yang boleh diimport secara terus:
+
+[Muat turun papan pemuka Kebolehcerapan sing-box](/assets/observability/sing-box-grafana-dashboard.json)
+
+Ia memerlukan Grafana `11.6` atau lebih baharu dan pemalam sumber data Infinity
+`4.0` atau lebih baharu. Papan pemuka ini sengaja menggunakan dua sumber data:
+
+- Prometheus membekalkan siri masa yang tahan lama, kadar, peningkatan dan
+  kesihatan scrape;
+- Infinity memanggil API khusus untuk status semasa, sambungan aktif, sambungan
+  terkini yang terhad dan keputusan Top-K.
+
+### Pasang dan konfigurasikan Infinity [#install-and-configure-infinity]
+
+Pasang pemalam pada pelayan Grafana, kemudian mulakan semula Grafana:
+
+```bash
+grafana cli plugins install yesoreyeram-infinity-datasource
+```
+
+Dalam **Connections > Data sources > Add new data source > Infinity**, konfigurasikan:
+
+| Tetapan | Nilai |
+|---------|-------|
+| Base URL | `http://127.0.0.1:9090/observability/v1` |
+| Authentication | Bearer Token |
+| Bearer token | nilai `clash_api.secret` atau `secret` API asli |
+| Allowed hosts | skema dan hos yang digunakan oleh Base URL, jika medan ini dipaparkan |
+
+Simpan token dalam medan pengesahan selamat sumber data; jangan tambahkannya ke
+JSON papan pemuka. Permintaan Infinity berasal daripada pelayan Grafana, bukan
+pelayar. Oleh itu `127.0.0.1` hanya berfungsi apabila Grafana dan sing-box
+berkongsi ruang nama rangkaian (network namespace) yang sama. Bagi Docker, hos
+lain, atau ruang nama Android yang lain, gunakan alamat yang boleh dicapai oleh
+proses Grafana dan hadkannya dengan tembok api.
+
+Klik **Save & test** sebelum mengimport papan pemuka.
+
+### Import [#import]
+
+1. Buka **Dashboards > New > Import** dalam Grafana.
+2. Muat naik `sing-box-grafana-dashboard.json`.
+3. Pilih sumber data Prometheus yang melakukan scrape terhadap sing-box.
+4. Pilih sumber data Infinity yang dikonfigurasikan di atas, kemudian klik **Import**.
+
+Papan pemuka lalai kepada julat enam jam dan penyegaran 30 saat. Ia merangkumi
+gambaran keseluruhan masa jalan, trafik global, aktiviti sambungan, kedudukan
+rantaian keluar, pecahan masuk dan rangkaian, kependaman URLTest, diagnostik
+scrape Prometheus, status masa jalan, sambungan aktif, sambungan tertutup
+terkini dan jadual Top-K.
+
+Pemboleh ubah papan pemuka mengawal tika (instance) Prometheus yang dipilih,
+selang masa kadar, tetingkap pertanyaan API, had baris dan dimensi Top-K.
+`API Window` tidak boleh melebihi `recent_ttl`; `Top Limit` tidak boleh melebihi
+`top_k_size`. Dimensi `rule`, `domain`, `destination_ip`, `source`, `process`
+dan `user` hanya mengandungi nilai apabila `expose_sensitive` didayakan.
+
+Panel Prometheus mengikuti julat masa papan pemuka dan kekal tersedia sepanjang
+tempoh pengekalan yang dikonfigurasikan dalam Prometheus. Jadual Infinity ialah
+syot kilat langsung bagi gegelang dalam memori sing-box yang terhad; menukar
+julat masa Grafana tidak memanjangkan sejarahnya, dan data akan dikosongkan
+apabila sing-box dimulakan semula.
+
+Apabila `expose_sensitive` didayakan, jadual langsung mungkin mengandungi alamat
+IP, domain, nama proses, pengguna dan peraturan yang dipadankan. Hadkan akses
+Grafana dan API kepada pengguna yang dipercayai, kekalkan pengesahan didayakan,
+dan utamakan TLS apabila trafik merentasi peranti atau rangkaian yang tidak
+dipercayai.

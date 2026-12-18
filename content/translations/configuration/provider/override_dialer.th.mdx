@@ -1,0 +1,50 @@
+---
+title: การแทนที่ฟิลด์ Dial
+---
+
+### โครงสร้าง [#structure]
+
+<Callout type="info">
+
+ตัวอย่างด้านล่างแสดงรายการฟิลด์การแทนที่ที่รองรับทั้งหมดเพื่อใช้เป็นข้อมูลอ้างอิง ไม่ใช่การกำหนดค่าที่เปิดใช้งานร่วมกันทั้งหมด ตัวอย่างเช่น การกำหนด `detour` จะทำให้ระบบละเว้นฟิลด์การ Dial ซ็อกเก็ตอื่น ๆ (ยกเว้น `udp_gso` สำหรับ quic-go) และ `network_strategy` ขัดแย้งกับ `bind_interface`, `inet4_bind_address` และ `inet6_bind_address` สำหรับ endpoint แบบ `tailscale` และ `netbird` ตัวเลือก `override_dialer` จะมีผลกับ dialer ของ control-plane ระดับบนสุด แทนที่จะเป็น dialer ที่ซ้อนอยู่ภายใน (`derp_dialer`/`relay_dialer` และ `wireguard_dialer` โดยที่ `wireguard_dialer.udp_gso` จะถูกตั้งค่าแยกต่างหาก และการอ้างอิง `detour` ที่ซ้อนอยู่จะผ่านการเขียน tag ใหม่และการตรวจสอบการพึ่งพาแยกต่างหาก)
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // หรือ {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // เลิกใช้แล้ว
+
+  "domain_strategy": ""
+}
+```
+
+### ฟิลด์ [#fields]
+
+มีผลกับขาออกและปลายทางฝั่งไคลเอนต์ที่รองรับ (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` และ `sstp-client`) ภายในผู้ให้บริการ
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` ดูได้ที่ [ฟิลด์ Dial](/configuration/shared/dial/)
+
+`inet4_bind_address` และ `inet6_bind_address` รองรับทั้งที่อยู่ IP เดี่ยวและคำนำหน้า CIDR
+
+เมื่อโหนดมีการกำหนด `detour` ที่อ้างอิงโหนดอื่นในผู้ให้บริการเดียวกันอยู่แล้ว (ในรูปแบบแท็กธรรมดา) การอ้างอิงภายในผู้ให้บริการนั้นจะถูกเขียนใหม่โดยเติมคำนำหน้า `provider/` และคงไว้แทนที่จะถูกเขียนทับด้วย `override_dialer.detour` การอ้างอิง `detour` แบบกำหนดพารามิเตอร์ ([ตัวเลือกแท็ก](/configuration/shared/tag-options/)) ที่ชี้ไปยังปลายทางแบบคงที่หรือที่ลงทะเบียนไว้ล่วงหน้าจะถูกคงไว้โดยไม่เขียนคำนำหน้าใหม่ สำหรับปลายทาง `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` และ `sstp-client` ค่า `detour` ภายนอกที่ระบุไว้อย่างชัดเจนบนปลายทางจะถูกคงไว้เช่นกัน

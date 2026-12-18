@@ -1,0 +1,81 @@
+---
+title: TLS فیلڈز اوور رائیڈ
+---
+
+پرووائیڈر کے اندر حمایت یافتہ آؤٹ باؤنڈز کے لیے آؤٹ باؤنڈ TLS فیلڈز کو اوور رائیڈ کرتا ہے (اینڈ پوائنٹس پر لاگو نہیں ہوتا)۔
+
+### ساخت [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### فیلڈز [#fields]
+
+ہر فیلڈ کی تفصیلی وضاحت کے لیے [TLS فیلڈز](/configuration/shared/tls/#outbound) دیکھیں۔
+
+#### enabled
+
+کنٹرول کرتا ہے کہ آیا پرووائیڈر آؤٹ باؤنڈز پر TLS فعال ہے۔
+
+* چھوڑ دیا گیا: اوور رائیڈز صرف ان آؤٹ باؤنڈز پر لاگو کرتا ہے جن میں پہلے سے TLS کنفیگریشن موجود ہو۔
+* `true`: TLS فعال کرتا ہے اور ان آؤٹ باؤنڈز پر TLS کنفیگریشن بناتا ہے جن میں یہ موجود نہ ہو۔
+* `false`: TLS غیر فعال کرتا ہے اور آؤٹ باؤنڈ کے TLS اختیارات صاف کر دیتا ہے۔
+
+#### fragment
+
+TLS فریگمنٹیشن موڈ کو اوور رائیڈ کرتا ہے۔
+
+| کنفیگریشن | مؤثر رویہ |
+| --- | --- |
+| چھوڑ دیا گیا | سبسکرپشن کی اصل `fragment` قدر محفوظ رکھتا ہے |
+| `""` | فریگمنٹیشن کو واضح طور پر غیر فعال کرتا ہے |
+| `"segment"` | TCP سیگمنٹیشن |
+| `"disorder"` | بے ترتیب سیگمنٹس کے ساتھ TCP سیگمنٹیشن |
+| `"record"` | TLS ریکارڈ فریگمنٹیشن |
+| `true` (پرانا) | `"segment"` کے لیے فرسودہ مطابقتی متبادل نام |
+| `false` (پرانا) | `""` کے لیے مطابقتی متبادل نام (فریگمنٹیشن کو واضح طور پر غیر فعال کرتا ہے) |
+| `record_fragment: true` (پرانا) | `"record"` کے لیے فرسودہ مطابقتی متبادل نام |
+
+`fragment_fallback_delay` صرف `"segment"` پر لاگو ہوتا ہے۔ غیر خالی `fragment` کو `record_fragment: true` کے ساتھ یکجا نہیں کیا جا سکتا۔
+
+#### certificate_server_name / certificate_pin_sha256
+
+`certificate_pin_sha256` سیٹ کرنے سے آؤٹ باؤنڈ پر موجود کوئی بھی `certificate_public_key_sha256` صاف ہو جاتا ہے جب تک `certificate_public_key_sha256` بھی واضح طور پر متعین نہ کیا گیا ہو، اور اسی طرح اس کے برعکس بھی۔ حتمی ضم شدہ TLS کنفیگریشن میں، `certificate_pin_sha256`، `certificate_sha256`، `certificate_public_key_sha256`، `certificate`، `certificate_path`، اور فعال `reality` کے ساتھ باہمی طور پر متضاد رہتا ہے؛ متصادم غیر خالی اختیارات کو بیک وقت متعین کرنے پر توثیق ناکام ہو جاتی ہے۔

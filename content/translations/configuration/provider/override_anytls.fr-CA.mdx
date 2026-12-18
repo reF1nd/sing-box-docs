@@ -1,0 +1,18 @@
+---
+title: Surcharge des champs AnyTLS
+---
+
+### Structure
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Champs [#fields]
+
+`client_metadata` `disable_reuse` voir [sortant AnyTLS](/configuration/outbound/anytls/).
+
+Les champs omis conservent les valeurs de l’abonnement. Un champ `client_metadata` explicitement vide efface les métadonnées (en remplaçant les métadonnées client `sing-box` par défaut), et `disable_reuse: false` réactive explicitement la réutilisation de session.

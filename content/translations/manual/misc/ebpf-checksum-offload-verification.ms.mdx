@@ -1,0 +1,20 @@
+---
+title: Pengesahan checksum/offload eBPF
+---
+
+Tangkapan paket di bahagian penghantar boleh menunjukkan checksum yang belum
+lengkap sebelum NIC menyelesaikan offload perkakasan. Semak payload penerima
+dan tangkapan paket jauh sebelum mengaitkan perkara ini dengan eBPF.
+
+Untuk laporan yang boleh dihasilkan semula, rekodkan antara muka, MTU, kernel,
+pemacu dan perisian tegar NIC, satah data masuk dan sama ada masalah tersebut
+menjejaskan trafik tempatan atau dikongsi. Bandingkan aliran yang dilangkau
+dengan aliran yang dipintas serta simpan diagnostik sebelum dan selepas ujian.
+
+Prosedur ujian NIC fizikal dan pilihan alat diselenggara dalam
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md).
+Ia ialah ujian pembangun yang mengubah tetapan offload NIC. Pautan maya sahaja
+tidak dapat mengesahkan tingkah laku perisian tegar fizikal.
+
+Untuk pengumpulan laporan umum, lihat
+[Penyelesaian masalah](/manual/misc/ebpf-troubleshooting/).

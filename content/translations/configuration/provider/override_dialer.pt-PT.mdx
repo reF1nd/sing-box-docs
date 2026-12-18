@@ -1,0 +1,50 @@
+---
+title: Substituição de campos de marcação
+---
+
+### Estrutura [#structure]
+
+<Callout type="info">
+
+O excerto abaixo lista todos os campos de substituição suportados para referência, e não uma única configuração combinada. Por exemplo, definir `detour` faz com que outros campos de marcação de socket sejam ignorados (exceto `udp_gso` para quic-go), e `network_strategy` entra em conflito com `bind_interface`, `inet4_bind_address` e `inet6_bind_address`. Para endpoints `tailscale` e `netbird`, `override_dialer` aplica-se ao marcador do plano de controlo de nível superior e não aos marcadores aninhados (`derp_dialer`/`relay_dialer` e `wireguard_dialer`, onde `wireguard_dialer.udp_gso` é configurado independentemente e as referências `detour` aninhadas passam por reescrita de etiquetas e validação de dependências separadas).
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // ou {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // Obsoleto
+
+  "domain_strategy": ""
+}
+```
+
+### Campos [#fields]
+
+Aplica-se às saídas e aos pontos finais de cliente suportados (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` e `sstp-client`) dentro do fornecedor.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` consulte [Campos de marcação](/configuration/shared/dial/).
+
+`inet4_bind_address` e `inet6_bind_address` aceitam tanto um único endereço IP como um prefixo CIDR.
+
+Quando um nó já define um `detour` que referencia outro nó no mesmo fornecedor (como uma etiqueta simples), essa referência interna ao fornecedor é reescrita com o prefixo `provider/` e preservada em vez de ser substituída por `override_dialer.detour`. As referências `detour` parametrizadas ([Opções de etiqueta](/configuration/shared/tag-options/)) direcionadas a pontos finais estáticos ou pré-registados são preservadas sem reescrita do prefixo. Para os pontos finais `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` e `sstp-client`, um `detour` externo explícito no ponto final também é preservado.

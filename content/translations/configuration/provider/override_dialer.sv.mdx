@@ -1,0 +1,50 @@
+---
+title: Åsidosättning av Dial-fält
+---
+
+### Struktur [#structure]
+
+<Callout type="info">
+
+Kodavsnittet nedan listar alla åsidosättningsfält som stöds som referens snarare än som en enskild kombinerad konfiguration. Om du till exempel anger `detour` ignoreras andra Dial-fält för socket (utom `udp_gso` för quic-go), och `network_strategy` står i konflikt med `bind_interface`, `inet4_bind_address` och `inet6_bind_address`. För `tailscale`- och `netbird`-slutpunkter gäller `override_dialer` för kontrollplanets uppringare på toppnivå i stället för nästlade uppringare (`derp_dialer`/`relay_dialer` och `wireguard_dialer`, där `wireguard_dialer.udp_gso` konfigureras oberoende och nästlade `detour`-referenser genomgår separat taggomskrivning och beroendevalidering).
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // eller {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // Föråldrat
+
+  "domain_strategy": ""
+}
+```
+
+### Fält [#fields]
+
+Tillämpas på utgående och klientslutpunkter som stöds (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` och `sstp-client`) i leverantören.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` se [Dial-fält](/configuration/shared/dial/).
+
+`inet4_bind_address` och `inet6_bind_address` accepterar såväl en enskild IP-adress som ett CIDR-prefix.
+
+När en nod redan definierar en `detour` som refererar till en annan nod i samma leverantör (som en ren tagg), skrivs den interna leverantörsreferensen om med prefixet `provider/` och bevaras istället för att skrivas över av `override_dialer.detour`. Parametriserade `detour`-referenser ([Taggalternativ](/configuration/shared/tag-options/)) som riktar sig mot statiska eller förregistrerade slutpunkter bevaras utan prefixomskrivning. För slutpunkterna `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` och `sstp-client` bevaras även en explicit extern `detour` på slutpunkten.

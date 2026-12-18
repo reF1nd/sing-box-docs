@@ -1,0 +1,18 @@
+---
+title: AnyTLS-mezők felülírása
+---
+
+### Struktúra [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Mezők [#fields]
+
+`client_metadata` `disable_reuse` – lásd: [AnyTLS kimenő](/configuration/outbound/anytls/).
+
+Az elhagyott mezők megőrzik az előfizetés értékeit. Az explicit üres `client_metadata` törli a metaadatokat (felülírva az alapértelmezett `sing-box` kliens-metaadatot), a `disable_reuse: false` pedig explicit módon újraengedélyezi a munkamenet-újrafelhasználást.

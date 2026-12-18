@@ -1,0 +1,146 @@
+---
+title: eBPF-kjernekrav
+---
+
+[eBPF-innkommende](/configuration/inbound/ebpf/) krever Linux eller root-Android og et
+bygg med `with_ebpf`. Kjerneversjonen alene avgjør ikke støtte: leverandørens
+backports, kjernekonfigurasjon, rettigheter og sikkerhetspolicy har betydning.
+
+## Dataplan [#data-planes]
+
+| Krav | Lokal `cgroup` | Delt `packet_rewrite` | `socket_assign`, begge omfang |
+| --- | --- | --- | --- |
+| BPF-systemkall og nødvendige programmer/map | Påkrevd | Påkrevd | Påkrevd |
+| cgroup v2 og `CONFIG_CGROUP_BPF` | Påkrevd | Ikke påkrevd | Valgfri selvomgåelse/prosessporing |
+| TC classifier og tilkoblingsstøtte | Ikke påkrevd | Påkrevd | Påkrevd |
+| Ekstern lenke | Ingen grensesnittilkobling | Ethernet | Ethernet eller støttede raw-IP-, PPP- og tunnellinker |
+| `CONFIG_NET_NS` og navneromtillatelser | Ikke påkrevd | Ikke påkrevd | Påkrevd |
+| Netkit- eller veth-levering | Ikke påkrevd | Ikke påkrevd | Påkrevd |
+| Helper-funksjoner for socket-tildeling | Ikke påkrevd | Ikke påkrevd | Påkrevd |
+
+Lokale og delte valg er uavhengige. Matching av kilde-MAC krever alltid
+Ethernet-rammeformat. Loopback og ukjent rammeformat støttes ikke som TC-inndata.
+
+Cgroup UDP recvmsg-hooks kom inn i hovedlinjen i Linux 5.2; den testede stabile
+kjernen 4.19.325 inneholder backports. Socket-tildeling trenger `bpf_sk_assign`, som
+ble introdusert i hovedlinjen i 5.7. Dette er oppstrøms funksjonsgrenser, ikke
+generelle løfter om minimumsversjon.
+
+Netkit er valgfritt og tilgjengelig oppstrøms siden 6.7 med `CONFIG_NETKIT`. Et avvist
+netkit-oppsett faller tilbake til veth. TCX er valgfritt på alle TC-prioriteter og
+faller tilbake til clsact. Ingen av delene øker kompatibilitetskravet for
+tilbakefallsløsningen. At en netkit-lenke er valgt, beviser ikke i seg selv en
+ytelsesforbedring.
+
+Når delt `socket_assign` bruker veth, kan sing-box bruke `bpf_redirect_peer` for
+Ethernet-trafikk uten VLAN-tagg. Helper-funksjonen er tilgjengelig i oppstrøms Linux fra
+5.10. Hvis kjernen mangler støtte, objektlasting feiler eller testen for levering over
+raw packet socket feiler, faller sing-box automatisk tilbake til `bpf_redirect`;
+VLAN-taggede rammer fortsetter å bruke den vanlige banen.
+
+## Standard Linux og OpenWrt [#standard-linux-and-openwrt]
+
+Kjør sing-box som root. Oppsett med bare kapabiliteter må tillate BPF-opprettelse,
+nettverksadministrasjon og alle valgte tilkoblingsoperasjoner. Opprettelse og bytte til
+navnerom krever `CAP_SYS_ADMIN` selv på nyere kjerner; programinspeksjon ved oppstart og
+TCX-rekkefølge kan også kreve det. Eldre kjerner kan kreve tillatelse til å øke
+memlock-grensen. LSM- eller lockdown-policy kan fortsatt nekte operasjoner.
+
+Aktiver `CONFIG_BPF`, `CONFIG_BPF_SYSCALL` og funksjonene for den valgte banen. For TC
+beholder du `CONFIG_NET_CLS_BPF`, `CONFIG_NET_SCH_INGRESS` og `CONFIG_NET_CLS_ACT` for
+clsact-tilbakefallet. Socket-tildeling trenger også `CONFIG_NET_NS` og en brukbar
+`CONFIG_NETKIT`- eller `CONFIG_VETH`-lenke. Aktiver IPv6-funksjoner når du ber om
+IPv6-avskjæring. `CONFIG_BPF_JIT` anbefales sterkt.
+
+Monter cgroup2 for lokal cgroup-avskjæring. bpffs trengs for pin-basert integrasjon,
+ikke for alle utrullinger. Nødvendige rute- og grensesnitt-sysctls må være skrivbare.
+
+På OpenWrt installerer du moduler som er bygget for nøyaktig den kjørende målkjernen og
+arkitekturen. Vanlige pakkenavn inkluderer `kmod-bpf`, `kmod-sched-core` og `kmod-veth`,
+men navn og tilgjengelige classifiers varierer mellom utgivelser. Verifiser de faktiske
+kjernefunksjonene i stedet for å installere en urelatert vertspakke.
+
+Vanlige bygg og drift trenger ikke Android NDK, clang, cgo, libbpf, `bpftool`, `tc`
+eller `ip`. Systeminspeksjonskommandoene i feilsøkingsveiledningen er valgfrie
+diagnostikkverktøy.
+
+## Root-Android [#root-android]
+
+Test med tjenestens faktiske root-miljø og SELinux-domene. Root i et interaktivt skall
+beviser ikke at en administrert tjeneste kan laste BPF, koble på hooks eller endre
+nettverksoppsett.
+
+Lokal cgroup trenger tilgang til det valgte cgroup v2-undertreet. Leverandørens
+netd-programmer kan oppta hooks; kjøretiden bevarer regnskaps- og policyprogrammer og
+nekter utrygg utskifting. En nektet valgfri frigjørings-/prosess-hook kan bruke sitt
+tilbakefall uten at hovedbanen blir regnet som ustøttet.
+
+Socket-tildeling trenger i tillegg tillatelser for opprettelse/bytte til navnerom,
+netkit eller veth, TC, transparente sockets, ruter og sysctl. Navnerommet brukes for
+TCP og UDP. Feil fører ikke til at vertslyttere velges i det stille. Lokal cgroup alene
+trenger verken TC eller dette leveringsnavnerommet.
+
+Registrer enhetsmodell, build fingerprint, fullstendig kjerneversjon, SELinux-avslag og
+den effektive kjøretidsbanen. Overganger mellom Wi-Fi/mobildata/hotspot og leverandørens
+raw-IP-linker krever testing på enhet.
+
+## Sikkerhet for LPM-trie [#lpm-trie-safety]
+
+Linux 6.6.0 til og med 6.6.46 inneholder en feil i LPM-trie-nøkkeloppsettet som kan
+feile på berørte UBSAN-/fortify-bygg under oppdateringer. Rettingen er inkludert i
+6.6.47 og kan være tilbakeført.
+
+Før policyskrivinger krever sing-ebpf positive bevis på det rettede
+`bpf_lpm_trie_key_u8`-BTF-oppsettet på dette versjonsområdet. Uten det avvises oppstart
+eller en policyoppdatering før den utrygge skrivingen skjer. Det finnes ingen utrygg
+overstyring.
+
+Kontrollen gjelder når policyen krever LPM-skrivinger, inkludert UID-/kildevalg,
+privat-/målprefikspolicy, tvangsprefikser eller konfigurerte
+eBPF-omgåelsesregelsett som senere kan publisere CIDR-er. Tomme map alene krever ikke
+skrivinger. Et FakeIP-område kan utelates fra tvangspolicy når det er overflødig;
+aktivering av omgåelse med lavere prioritet eller en ICMP-svarer kan gjøre det
+nødvendig. Vanlige rutingsregelsett er ikke eBPF-omgåelsesregelsett.
+
+Den frittstående statuskommandoen analyserer ikke den innkommende konfigurasjonen og
+kan ikke sertifisere LPM-policyen dens. Reell oppstart validerer den konfigurerte
+policyen.
+
+## Sjekk og utrulling [#probe-and-deploy]
+
+Kjør en probe for den tiltenkte banen med samme rettigheter som tjenesten:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+sing-box tools ebpf status --local-data-plane socket_assign --shared-data-plane socket_assign --interface br-lan --json
+```
+
+Et eksplisitt dataplanflagg deaktiverer omfanget som ikke er angitt. Uten noen av
+flaggene velger `--mode local|shared|all` standardmekanismene; standardmodusen er
+`all`. Legg til `--ipv6=false` når det er aktuelt.
+
+`--cgroup-path` inspiserer en valgt cgroup; standardverdien for proben er gjeldende
+prosess sin cgroup, mens standard avskjæringsomfang for innkommende er den synlige
+roten. `--local-interface` inspiserer et lokalt TC-grensesnitt. `--process-tracking` og
+`--fakeip-icmp` inkluderer disse valgfrie kontrollene.
+
+Kommandoen laster inn og lukker objekter, men kobler ikke på programmer, oppretter ikke
+leveringslenker, konfigurerer ikke ruter og endrer ikke sysctls. Påkrevde `FAIL`- eller
+`UNKNOWN`-resultater gir en avslutningskode forskjellig fra null. Vellykket
+forhåndskontroll krever fortsatt en reell oppstart, TCP/UDP-trafikktest og kontrollert
+avslutning.
+
+For delt drift konfigurerer du operativsystemets videresending, brannmur, NAT og
+klientadressering separat. Grensesnitt som blir standard oppstrøms, ekskluderes med
+mindre `shared.allow_default_upstream_interface` er aktivert. Flere kjøretider kan dele
+et grensesnitt, underlagt eierskaps- og hook-begrensninger; sing-box tillater fortsatt
+bare én lokal innkommende eBPF per prosess.
+
+Pakkebaserte hooks slipper gjennom eksterne IPv4-fragmenter og ikke-atomiske
+IPv6-fragmenter; atomiske IPv6-fragmenter behandles. `udp_fragment` gjelder genererte
+svar, ikke avskjæring av inndatafragmenter.
+
+For implementeringsdetaljer og gjeldende kompatibilitetstestmatrise, se
+[plattformkrav for sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/platforms.md).
+For innsamling av feilinformasjon, se [Feilsøking](/manual/misc/ebpf-troubleshooting/).

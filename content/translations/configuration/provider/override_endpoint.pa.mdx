@@ -1,0 +1,25 @@
+---
+title: ਐਂਡਪੁਆਇੰਟ ਫ਼ੀਲਡ ਓਵਰਰਾਈਡ
+---
+
+### ਬਣਤਰ [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### ਫ਼ੀਲਡ [#fields]
+
+#### on_demand
+
+ਪ੍ਰਦਾਤਾ ਵਿੱਚ ਸਮਰਥਿਤ ਕਲਾਇੰਟ ਐਂਡਪੁਆਇੰਟਾਂ 'ਤੇ `on_demand` ਫ਼ੀਲਡ ਨੂੰ ਓਵਰਰਾਈਡ ਕਰਦਾ ਹੈ: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, ਅਤੇ `sstp-client`।
+
+| ਸੰਰਚਨਾ | ਪ੍ਰਭਾਵੀ ਮੁੱਲ |
+| --- | --- |
+| ਛੱਡਿਆ ਗਿਆ ਜਾਂ `{}` | ਸਬਸਕ੍ਰਿਪਸ਼ਨ ਦੇ `on_demand` ਮੁੱਲ ਨੂੰ ਬਰਕਰਾਰ ਰੱਖਦਾ ਹੈ |
+| `true` | `on_demand` ਨੂੰ ਜ਼ਬਰਦਸਤੀ `true` 'ਤੇ ਸੈੱਟ ਕਰਦਾ ਹੈ |
+| `false` | `on_demand` ਨੂੰ ਜ਼ਬਰਦਸਤੀ `false` 'ਤੇ ਸੈੱਟ ਕਰਦਾ ਹੈ |
+
+ਸਰਵਰ ਐਂਡਪੁਆਇੰਟ ਪ੍ਰਭਾਵਿਤ ਨਹੀਂ ਹੁੰਦੇ।

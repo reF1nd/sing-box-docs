@@ -1,0 +1,18 @@
+---
+title: AnyTLS-velden overschrijven
+---
+
+### Structuur [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Velden [#fields]
+
+`client_metadata` `disable_reuse` zie [AnyTLS uitgaand](/configuration/outbound/anytls/).
+
+Weggelaten velden behouden de waarden van het abonnement. Een expliciet lege `client_metadata` wist de metadata (waarbij de standaard `sing-box`-clientmetadata wordt overschreven), en `disable_reuse: false` schakelt sessiehergebruik expliciet opnieuw in.

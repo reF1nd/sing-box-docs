@@ -1,0 +1,92 @@
+---
+title: LoadBalance
+---
+
+Wanneer naar deze groep wordt verwezen, worden alle kandidaat-uitgaande verbindingen, inclusief aanbiederleden,
+voor het beheer van inactieve verbindingen als actief gerefereerd beschouwd, ongeacht de resultaten van de
+gezondheidscontrole. Hierdoor blijven hun on-demand-afhankelijkheden beschikbaar voor selectie.
+
+### Structuur [#structure]
+
+```json
+{
+  "type": "loadbalance",
+  "tag": "balance",
+  "strategy": "round-robin",
+
+  "outbounds": [
+    "proxy-a",
+    {
+      "tag": "wg",
+      "peer": "peer-b"
+    },
+    {
+      "tag": "ts",
+      "exit_node": "exit-a"
+    }
+  ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
+  "url": "",
+  "interval": "",
+  "idle_timeout": "",
+  "ttl": "10m",
+  "use_all_providers": false
+}
+```
+
+### Velden [#fields]
+
+#### strategy
+
+Loadbalancing-strategieën.
+
+* `round-robin`: verdeelt alle verzoeken over verschillende proxynodes binnen de groep.
+* `consistent-hashing`: wijst verzoeken met hetzelfde doeladres toe aan dezelfde proxynode binnen de groep.
+* `sticky-sessions`: stuurt verzoeken met hetzelfde bronadres en doeladres naar dezelfde proxynode binnen de groep, met een cachevervaltijd van `ttl`.
+
+<Callout type="info">
+
+Wanneer het doeladres een domein is, wordt matching op topleveldomein gebruikt.
+
+</Callout>
+
+#### outbounds
+
+Lijst van uitgaande tags of [Tagopties](/configuration/shared/tag-options/)-objecten om te testen (bijvoorbeeld `peer` op een WireGuard-eindpunt of `exit_node` op een Tailscale-eindpunt). Willekeurige parameters worden niet geaccepteerd op gewone uitgaande verbindingen of uitgaande groepen, en dubbele opgeloste leden worden geweigerd. Mag worden weggelaten wanneer `providers` of `use_all_providers` de groepsleden levert.
+
+#### providers
+
+Lijst van [Aanbieder](/configuration/provider/)-tags (gewone tekenreeksen, geen geparametriseerde uitgaande objecten) om te testen.
+
+#### exclude
+
+Reguliere expressie voor uitsluiting om `providers`-nodes te filteren.
+
+#### include
+
+Reguliere expressie voor opname om `providers`-nodes te filteren.
+
+#### url
+
+De URL om te testen. Als dit leeg is, wordt `https://www.gstatic.com/generate_204` gebruikt.
+
+#### interval
+
+Het testinterval. Als dit leeg is, wordt `3m` gebruikt.
+
+#### idle_timeout
+
+De time-out bij inactiviteit. Als dit leeg is, wordt `30m` gebruikt.
+
+#### ttl
+
+De levensduur (time-to-live) die wordt gebruikt voor de time-out van de `sticky-sessions`-strategie. Als dit leeg is, wordt `10m` gebruikt.
+
+#### use_all_providers
+
+Of alle aanbieders worden gebruikt voor tests. Als dit leeg is, wordt `false` gebruikt.

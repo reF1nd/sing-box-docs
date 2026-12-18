@@ -1,0 +1,25 @@
+---
+title: Nadpisanie pól punktu końcowego
+---
+
+### Struktura [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Pola [#fields]
+
+#### on_demand
+
+Nadpisuje pole `on_demand` w obsługiwanych punktach końcowych klienta u dostawcy: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` oraz `sstp-client`.
+
+| Konfiguracja | Rzeczywista wartość |
+| --- | --- |
+| Pominięte lub `{}` | Zachowuje wartość `on_demand` z subskrypcji |
+| `true` | Wymusza ustawienie `on_demand` na `true` |
+| `false` | Wymusza ustawienie `on_demand` na `false` |
+
+Nie dotyczy punktów końcowych serwera.

@@ -1,0 +1,81 @@
+---
+title: TLS ફીલ્ડ ઓવરરાઇડ
+---
+
+પ્રદાતાની અંદરના સમર્થિત આઉટબાઉન્ડ માટે આઉટબાઉન્ડ TLS ફીલ્ડને ઓવરરાઇડ કરે છે (એન્ડપોઇન્ટ પર લાગુ થતું નથી).
+
+### માળખું [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### ફીલ્ડ [#fields]
+
+દરેક ફીલ્ડના વિગતવાર વર્ણન માટે [TLS ફીલ્ડ](/configuration/shared/tls/#outbound) જુઓ.
+
+#### enabled
+
+પ્રદાતા આઉટબાઉન્ડ પર TLS સક્ષમ છે કે નહીં તે નિયંત્રિત કરે છે.
+
+* છોડી દીધેલ: ફક્ત એવા આઉટબાઉન્ડ પર જ ઓવરરાઇડ લાગુ કરે છે જેમાં પહેલેથી TLS ગોઠવણી હોય.
+* `true`: TLS સક્ષમ કરે છે અને જે આઉટબાઉન્ડમાં TLS ગોઠવણી નથી તેમાં TLS ગોઠવણી બનાવે છે.
+* `false`: TLS અક્ષમ કરે છે અને આઉટબાઉન્ડના TLS વિકલ્પો સાફ કરે છે.
+
+#### fragment
+
+TLS ફ્રેગમેન્ટેશન મોડને ઓવરરાઇડ કરે છે.
+
+| ગોઠવણી | અસરકારક વર્તણૂક |
+| --- | --- |
+| છોડી દીધેલ | સબસ્ક્રિપ્શનનું મૂળ `fragment` મૂલ્ય જાળવી રાખે છે |
+| `""` | ફ્રેગમેન્ટેશનને સ્પષ્ટપણે અક્ષમ કરે છે |
+| `"segment"` | TCP સેગમેન્ટેશન |
+| `"disorder"` | ક્રમરહિત સેગમેન્ટ સાથે TCP સેગમેન્ટેશન |
+| `"record"` | TLS રેકોર્ડ ફ્રેગમેન્ટેશન |
+| `true` (જૂનું) | `"segment"` માટે અપ્રચલિત સુસંગતતા ઉપનામ |
+| `false` (જૂનું) | `""` માટે સુસંગતતા ઉપનામ (ફ્રેગમેન્ટેશનને સ્પષ્ટપણે અક્ષમ કરે છે) |
+| `record_fragment: true` (જૂનું) | `"record"` માટે અપ્રચલિત સુસંગતતા ઉપનામ |
+
+`fragment_fallback_delay` ફક્ત `"segment"` પર લાગુ પડે છે. બિન-ખાલી `fragment` ને `record_fragment: true` સાથે જોડી શકાતું નથી.
+
+#### certificate_server_name / certificate_pin_sha256
+
+`certificate_pin_sha256` સેટ કરવાથી આઉટબાઉન્ડ પરનું કોઈપણ હાલનું `certificate_public_key_sha256` સાફ થઈ જાય છે સિવાય કે `certificate_public_key_sha256` પણ સ્પષ્ટપણે નિર્દિષ્ટ કરવામાં આવ્યું હોય, અને તેનાથી ઊલટું પણ થાય છે. અંતિમ મર્જ કરેલી TLS ગોઠવણીમાં, `certificate_pin_sha256` હજી પણ `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path`, અને સક્ષમ `reality` સાથે પરસ્પર અનન્ય રહે છે; વિરોધાભાસી બિન-ખાલી વિકલ્પો એકસાથે નિર્દિષ્ટ કરવાથી ચકાસણી નિષ્ફળ જાય છે.

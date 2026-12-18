@@ -1,0 +1,18 @@
+---
+title: AnyTLS فیلڈز اوور رائیڈ
+---
+
+### ساخت [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### فیلڈز [#fields]
+
+`client_metadata` `disable_reuse` کے لیے [AnyTLS آؤٹ باؤنڈ](/configuration/outbound/anytls/) دیکھیں۔
+
+چھوڑے گئے فیلڈز سبسکرپشن کی اقدار کو محفوظ رکھتے ہیں۔ واضح طور پر خالی `client_metadata` میٹا ڈیٹا کو صاف کر دیتا ہے (ڈیفالٹ `sing-box` کلائنٹ میٹا ڈیٹا کو اوور رائیڈ کرتے ہوئے)، اور `disable_reuse: false` سیشن کے دوبارہ استعمال کو واضح طور پر دوبارہ فعال کرتا ہے۔

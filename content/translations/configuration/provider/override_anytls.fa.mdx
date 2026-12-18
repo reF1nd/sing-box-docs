@@ -1,0 +1,18 @@
+---
+title: بازنویسی فیلدهای AnyTLS
+---
+
+### ساختار [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### فیلدها [#fields]
+
+`client_metadata` `disable_reuse` به [خروجی AnyTLS](/configuration/outbound/anytls/) مراجعه کنید.
+
+فیلدهای حذف‌شده مقادیر اشتراک را حفظ می‌کنند. مقدار خالی صریح برای `client_metadata` فراداده را پاک می‌کند (و فراداده پیش‌فرض کلاینت `sing-box` را بازنویسی می‌کند)، و `disable_reuse: false` استفاده مجدد از نشست را به‌طور صریح دوباره فعال می‌کند.

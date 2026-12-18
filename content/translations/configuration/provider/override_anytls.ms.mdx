@@ -1,0 +1,18 @@
+---
+title: Penggantian Medan AnyTLS
+---
+
+### Struktur [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Medan [#fields]
+
+`client_metadata` `disable_reuse` lihat [Keluar AnyTLS](/configuration/outbound/anytls/).
+
+Medan yang ditinggalkan mengekalkan nilai langganan. `client_metadata` kosong secara eksplisit mengosongkan metadata (menggantikan metadata klien `sing-box` lalai), dan `disable_reuse: false` mendayakan semula penggunaan semula sesi secara eksplisit.

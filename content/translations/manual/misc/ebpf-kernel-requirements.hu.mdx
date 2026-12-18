@@ -1,0 +1,166 @@
+---
+title: eBPF kernelkövetelmények
+---
+
+Az [eBPF bejövő](/configuration/inbound/ebpf/) Linux vagy rootolt Android
+rendszert, valamint `with_ebpf` címkével készült buildet igényel. Önmagában a
+kernelverzió nem bizonyítja a támogatást: a gyártói visszaportolások, a
+kernelkonfiguráció, a jogosultságok és a biztonsági házirendek is számítanak.
+
+## Adatsíkok [#data-planes]
+
+| Követelmény | Helyi `cgroup` | Megosztott `packet_rewrite` | `socket_assign`, bármely hatókör |
+| --- | --- | --- | --- |
+| BPF rendszerhívás és a szükséges programok/mapek | Szükséges | Szükséges | Szükséges |
+| cgroup v2 és `CONFIG_CGROUP_BPF` | Szükséges | Nem szükséges | Opcionális önmegkerülés/folyamatkövetés |
+| TC classifier és csatolási támogatás | Nem szükséges | Szükséges | Szükséges |
+| Külső kapcsolat | Nincs interfész-csatolás | Ethernet | Ethernet vagy támogatott raw-IP, PPP- és tunnel kapcsolatok |
+| `CONFIG_NET_NS` és névtér-jogosultságok | Nem szükséges | Nem szükséges | Szükséges |
+| Netkit vagy veth kézbesítés | Nem szükséges | Nem szükséges | Szükséges |
+| Socket-hozzárendelési helperek | Nem szükséges | Nem szükséges | Szükséges |
+
+A helyi és a megosztott választások egymástól függetlenek. A forrás-MAC-egyeztetés
+mindig Ethernet-keretezést igényel. A loopback és a fel nem ismert keretezés
+nem támogatott TC-bemenet.
+
+A cgroup UDP recvmsg hookok a Linux 5.2 főágában jelentek meg; a tesztelt
+4.19.325 stabil kernel visszaportolásokat tartalmaz. A socket-hozzárendelés
+a főág 5.7 verziójában bevezetett `bpf_sk_assign` helpert igényli. Ezek
+upstream képességhatárok, nem általános minimális verzióígéretek.
+
+A netkit opcionális, upstream 6.7-től érhető el a `CONFIG_NETKIT` opcióval.
+Az elutasított netkit-beállítás veth-re esik vissza. A TCX minden TC-prioritásnál
+opcionális, és clsact-ra esik vissza. Egyik sem növeli a tartalék útvonal
+kompatibilitási követelményeit. A kiválasztott netkit kapcsolat önmagában nem
+bizonyít teljesítményjavulást.
+
+Amikor a megosztott `socket_assign` veth kapcsolatot használ, a sing-box
+alkalmazhatja a `bpf_redirect_peer` helpert a címkézetlen Ethernet-forgalomhoz.
+A helper az upstream Linux 5.10 verziójától érhető el. Ha a kernel nem
+támogatja, az objektumbetöltés sikertelen, vagy a nyers csomagsocket-kézbesítési
+ellenőrzés meghiúsul, a sing-box automatikusan visszaesik a `bpf_redirect`
+használatára; a VLAN-címkézett keretek továbbra is a normál útvonalon haladnak.
+
+## Szabványos Linux és OpenWrt [#standard-linux-and-openwrt]
+
+Futtassa a sing-box példányt rootként. A csak capability-alapú beállításoknak
+engedélyezniük kell a BPF-létrehozást, a hálózatkezelést és minden kiválasztott
+csatolási műveletet. A névtér-létrehozáshoz és -belépéshez még újabb
+kerneleken is `CAP_SYS_ADMIN` szükséges; az indításkori programvizsgálathoz és a
+TCX-sorrendezéshez szintén kellhet. Régebbi kerneleken szükség lehet a memlock
+korlát emelésének jogosultságára. Az LSM- vagy lockdown-házirend továbbra is
+megtagadhatja a műveleteket.
+
+Engedélyezze a `CONFIG_BPF`, a `CONFIG_BPF_SYSCALL` és a kiválasztott útvonal
+opcióit. TC esetén tartsa meg a `CONFIG_NET_CLS_BPF`, `CONFIG_NET_SCH_INGRESS`
+és `CONFIG_NET_CLS_ACT` opciókat a clsact tartalék útvonalhoz. A
+socket-hozzárendeléshez a `CONFIG_NET_NS`, valamint egy használható
+`CONFIG_NETKIT` vagy `CONFIG_VETH` kapcsolat is kell. IPv6-elfogás igénylésekor
+engedélyezze az IPv6-opciókat. A `CONFIG_BPF_JIT` erősen ajánlott.
+
+Helyi cgroup-elfogáshoz csatolja fel a cgroup2 fájlrendszert. A bpffs a
+pin-alapú integrációhoz szükséges, nem minden telepítéshez. A szükséges
+útválasztási és interfész-sysctleknek írhatónak kell lenniük.
+
+OpenWrt rendszeren a pontosan futó célkernelhez és architektúrához fordított
+modulokat telepítse. Gyakori csomagnevek a `kmod-bpf`, a `kmod-sched-core` és a
+`kmod-veth`, de a nevek és a biztosított classifierek kiadásonként eltérhetnek.
+Ellenőrizze a tényleges kernelképességeket, ahelyett hogy egy nem illeszkedő
+hosztcsomagot telepítene.
+
+A normál buildek és a futtatás nem igényel Android NDK-t, clanget, cgo-t,
+libbpf-et, `bpftool`, `tc` vagy `ip` eszközt. A hibaelhárítási útmutatóban
+szereplő rendszervizsgálati parancsok opcionális diagnosztikai eszközök.
+
+## Rootolt Android [#root-android]
+
+A tesztelést a szolgáltatás tényleges root környezetében és
+SELinux-tartományában végezze. Egy interaktív shellben szerzett root nem
+bizonyítja, hogy egy felügyelt szolgáltatás betölthet BPF-programokat,
+csatolhat hookokat vagy módosíthatja a hálózatot.
+
+A helyi cgroup hozzáférést igényel a kiválasztott cgroup v2 részfához. A
+gyártói netd-programok elfoglalhatják a hookokat; a futásidő megőrzi az
+elszámolási és házirend-programokat, és elutasítja a nem biztonságos cserét.
+Egy elutasított opcionális felszabadítási/folyamatkövető hook használhatja a
+tartalék útvonalát anélkül, hogy az elsődleges útvonal támogatatlanná válna.
+
+A socket-hozzárendelés emellett névtér-létrehozási/-újralépési, netkit vagy
+veth, TC, átlátszó socket-, útválasztási és sysctl-jogosultságokat is igényel.
+A névtér TCP és UDP esetén is használatos. Hiba esetén a rendszer nem választ
+csendben hosztoldali figyelőket. A helyi cgroup önmagában sem TC-t, sem ezt a
+kézbesítési névteret nem igényli.
+
+Jegyezze fel az eszközmodell, a build ujjlenyomat, a teljes kernelverzió, a
+SELinux-elutasítások és a tényleges futásidejű útvonal adatait. A Wi-Fi-,
+mobilnet- és hotspot-átmeneteket, valamint a gyártói raw-IP kapcsolatokat
+eszközön kell tesztelni.
+
+## LPM trie biztonság [#lpm-trie-safety]
+
+A Linux 6.6.0–6.6.46 verziói olyan LPM trie kulcselrendezési hibát
+tartalmaznak, amely az érintett UBSAN/fortify buildeken frissítés közben hibát
+okozhat. A javítást a 6.6.47 tartalmazza, és visszaportolásra is kerülhet.
+
+A házirend-írások előtt a sing-ebpf egyértelmű bizonyítékot követel meg a
+javított `bpf_lpm_trie_key_u8` BTF-elrendezésről ebben a kiadási tartományban.
+Enélkül az indítás vagy a házirend-frissítés még a nem biztonságos írás előtt
+elutasításra kerül. Nem létezik nem biztonságos felülbírálás.
+
+Az ellenőrzés akkor érvényes, amikor a házirend LPM-írásokat igényel, beleértve
+a UID-/forráskiválasztást, a privát/cél-előtag-házirendet, a kényszerített
+előtagokat vagy azokat a konfigurált eBPF-megkerülési szabálykészleteket,
+amelyek később CIDR-eket tehetnek közzé. Önmagukban az üres mapek nem igényelnek
+írást. Egy FakeIP-tartomány elhagyható a kényszerített házirendből, ha
+felesleges; az alacsonyabb prioritású megkerülés vagy az ICMP-válaszadó
+engedélyezése azonban szükségessé teheti. A normál útválasztási szabálykészletek
+nem minősülnek eBPF-megkerülési szabálykészleteknek.
+
+Az önálló status parancs nem dolgozza fel a bejövő konfigurációt, és nem tudja
+tanúsítani annak LPM-házirendjét. A konfigurált házirendet a valós indítás
+ellenőrzi.
+
+## Ellenőrzés és telepítés [#probe-and-deploy]
+
+Futtasson ellenőrzést a kívánt útvonalra a szolgáltatással azonos
+jogosultságokkal:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+sing-box tools ebpf status --local-data-plane socket_assign --shared-data-plane socket_assign --interface br-lan --json
+```
+
+Az explicit adatsík-kapcsoló letiltja a nem megadott hatókört. Ha egyik
+kapcsoló sincs megadva, a `--mode local|shared|all` választja ki az
+alapértelmezett mechanizmusokat; az alapértelmezett mód az `all`. Szükség
+esetén adja hozzá a `--ipv6=false` kapcsolót.
+
+A `--cgroup-path` egy kiválasztott cgroupot vizsgál; az ellenőrzés
+alapértelmezése az aktuális folyamat cgroupja, míg a bejövő alapértelmezett
+elfogási hatóköre a látható gyökér. A `--local-interface` egy helyi
+TC-interfészt vizsgál. A `--process-tracking` és a `--fakeip-icmp` bevonja
+ezeket az opcionális ellenőrzéseket.
+
+A parancs betölti és lezárja az objektumokat, de nem csatol programokat, nem
+hoz létre kézbesítési kapcsolatokat, nem konfigurál útvonalakat és nem módosít
+sysctleket. A kötelező `FAIL` vagy `UNKNOWN` eredmények nem nulla kilépési
+kódot okoznak. A sikeres előzetes ellenőrzés után továbbra is szükséges a valós
+indítás, a TCP/UDP forgalmi teszt és a szabályos leállítás.
+
+Megosztott működéshez külön konfigurálja az operációs rendszer továbbítási,
+tűzfal-, NAT- és klienscímzési beállításait. Az alapértelmezett upstreammé
+váló interfészek kizárásra kerülnek, kivéve, ha a
+`shared.allow_default_upstream_interface` engedélyezve van. Több futásidő is
+megoszthat egy interfészt a tulajdonosi és hook-korlátok figyelembevételével;
+a sing-box folyamatonként továbbra is csak egy helyi eBPF bejövőt engedélyez.
+
+A csomagalapú hookok átengedik a külső IPv4-fragmentumokat és a nem atomi
+IPv6-fragmentumokat; az atomi IPv6-fragmentumok feldolgozásra kerülnek. Az
+`udp_fragment` a generált válaszokra vonatkozik, nem a bejövő fragmentumok
+elfogására.
+
+A megvalósítási részletekért és az aktuális kompatibilitási tesztmátrixért lásd:
+[sing-ebpf platformkövetelmények](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/platforms.md).
+A hibajelentések gyűjtéséhez lásd:
+[Hibaelhárítás](/manual/misc/ebpf-troubleshooting/).

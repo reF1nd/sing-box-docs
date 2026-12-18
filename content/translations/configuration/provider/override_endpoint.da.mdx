@@ -1,0 +1,25 @@
+---
+title: Tilsidesættelse af slutpunktsfelter
+---
+
+### Struktur [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Felter [#fields]
+
+#### on_demand
+
+Tilsidesætter feltet `on_demand` på understøttede klientslutpunkter i udbyderen: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` og `sstp-client`.
+
+| Konfiguration | Effektiv værdi |
+| --- | --- |
+| Udeladt eller `{}` | Bevarer abonnementets `on_demand`-værdi |
+| `true` | Tvinger `on_demand` til `true` |
+| `false` | Tvinger `on_demand` til `false` |
+
+Serverslutpunkter påvirkes ikke.

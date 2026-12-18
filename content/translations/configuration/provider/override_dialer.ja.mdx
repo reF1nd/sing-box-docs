@@ -1,0 +1,50 @@
+---
+title: ダイヤルフィールドの上書き
+---
+
+### 構造
+
+<Callout type="info">
+
+以下のスニペットは、単独で組み合わせて使用する設定ではなく、リファレンスとしてサポートされるすべての上書きフィールドを列挙したものです。たとえば、`detour` を設定すると他のソケットダイヤルフィールドは無視され（quic-go の `udp_gso` を除く）、`network_strategy` は `bind_interface`、`inet4_bind_address`、`inet6_bind_address` と競合します。`tailscale` および `netbird` エンドポイントでは、`override_dialer` はネストされた dialer（`derp_dialer`/`relay_dialer` や `wireguard_dialer`。ここで `wireguard_dialer.udp_gso` は独立して設定され、ネストされた `detour` 参照には個別のタグ書き換えと依存関係検証が行われます）ではなく、トップレベルのコントロールプレーン dialer に適用されます。
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // または {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // 非推奨
+
+  "domain_strategy": ""
+}
+```
+
+### フィールド
+
+プロバイダー内のアウトバウンドおよび対応するクライアントエンドポイント（`wireguard`、`tailscale`、`netbird`、`masque-client`、`openvpn-client`、`openconnect`、`ikev2-client`、`sstp-client`）に適用されます。
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` については、[ダイヤルフィールド](/configuration/shared/dial/) を参照してください。
+
+`inet4_bind_address` と `inet6_bind_address` は、単一の IP アドレスと CIDR プレフィックスの両方を受け付けます。
+
+ノードが同じプロバイダー内の別ノードを参照する `detour`（プレーンタグ）をすでに定義している場合、そのプロバイダー内参照は `provider/` プレフィックス付きに書き換えられて保持され、`override_dialer.detour` によって上書きされません。静的または事前登録済みのエンドポイントを対象とするパラメータ付き `detour` 参照（[タグオプション](/configuration/shared/tag-options/)）は、プレフィックスを書き換えずにそのまま保持されます。`masque-client`、`openvpn-client`、`openconnect`、`ikev2-client`、`sstp-client` エンドポイントでは、エンドポイント上に明示的に設定された外部 `detour` も保持されます。

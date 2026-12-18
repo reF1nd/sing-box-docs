@@ -1,0 +1,92 @@
+---
+title: LoadBalance
+---
+
+Quando este grupo é referenciado, todas as saídas candidatas, incluindo membros de provedores,
+são tratadas como referenciadas no gerenciamento de conexões ociosas, independentemente dos
+resultados da verificação de integridade. Isso mantém suas dependências sob demanda disponíveis para seleção.
+
+### Estrutura [#structure]
+
+```json
+{
+  "type": "loadbalance",
+  "tag": "balance",
+  "strategy": "round-robin",
+
+  "outbounds": [
+    "proxy-a",
+    {
+      "tag": "wg",
+      "peer": "peer-b"
+    },
+    {
+      "tag": "ts",
+      "exit_node": "exit-a"
+    }
+  ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
+  "url": "",
+  "interval": "",
+  "idle_timeout": "",
+  "ttl": "10m",
+  "use_all_providers": false
+}
+```
+
+### Campos [#fields]
+
+#### strategy
+
+Estratégias de balanceamento de carga.
+
+* `round-robin`: distribui todas as requisições entre diferentes nós de proxy dentro do grupo.
+* `consistent-hashing`: atribui requisições com o mesmo endereço de destino ao mesmo nó de proxy dentro do grupo.
+* `sticky-sessions`: direciona requisições com o mesmo endereço de origem e endereço de destino ao mesmo nó de proxy dentro do grupo, com expiração de cache definida por `ttl`.
+
+<Callout type="info">
+
+Quando o endereço de destino é um domínio, utiliza correspondência por domínio de nível superior.
+
+</Callout>
+
+#### outbounds
+
+Lista de tags de saída ou objetos de [Opções de tag](/configuration/shared/tag-options/) para testar (por exemplo, `peer` em um Endpoint WireGuard ou `exit_node` em um Endpoint Tailscale). Parâmetros arbitrários não são aceitos em saídas comuns ou grupos de saída, e membros resolvidos duplicados são rejeitados. Pode ser omitido quando `providers` ou `use_all_providers` fornece os membros do grupo.
+
+#### providers
+
+Lista de tags de [Provedor](/configuration/provider/) (strings simples, não objetos de saída parametrizados) para testar.
+
+#### exclude
+
+Expressão regular de exclusão para filtrar nós de `providers`.
+
+#### include
+
+Expressão regular de inclusão para filtrar nós de `providers`.
+
+#### url
+
+A URL para teste. `https://www.gstatic.com/generate_204` será usada se estiver vazio.
+
+#### interval
+
+O intervalo de teste. `3m` será usado se estiver vazio.
+
+#### idle_timeout
+
+O tempo limite de ociosidade. `30m` será usado se estiver vazio.
+
+#### ttl
+
+O tempo de vida usado para a expiração da estratégia `sticky-sessions`. `10m` será usado se estiver vazio.
+
+#### use_all_providers
+
+Se deve usar todos os provedores para teste. `false` será usado se estiver vazio.

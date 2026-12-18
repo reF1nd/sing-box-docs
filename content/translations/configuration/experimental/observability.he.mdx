@@ -1,0 +1,298 @@
+---
+title: נצפות
+---
+
+שירות הנצפות חושף מדדי זמן ריצה ונתוני חיבורים אחרונים
+ללא תחזוקת מסד נתונים מקומי של היסטוריה. הוא מושבת אלא אם
+`experimental.observability.enabled` מוגדר ל-`true`.
+
+סדרות עתיות לטווח ארוך מיועדות להישמר על ידי Prometheus. sing-box שומר
+רק טבעת חיבורים מוגבלת בזיכרון ואינו יוצר, מוסיף או
+מנקה קובץ מסד נתונים מקומי.
+
+### מבנה [#structure]
+
+```json
+{
+  "enabled": true,
+  "recent_connections": 1000,
+  "recent_ttl": "30m",
+  "top_k_size": 100,
+  "expose_sensitive": false
+}
+```
+
+### שדות [#fields]
+
+#### enabled
+
+הפעלת שירות הנצפות.
+
+השירות זמין בגרסאות בנייה רגילות. הוא אינו דורש תג בנייה.
+
+#### recent_connections
+
+המספר המרבי של חיבורים סגורים שנשמרים בזיכרון עבור נקודות הקצה של
+חיבורים אחרונים ו-Top-K. ברירת המחדל היא `1000`; ערכים מעל `100000`
+נדחים. ערך גדול יותר מגדיל את צריכת הזיכרון, את זמן התגובה של
+הנצפות ואת עלות הסריקה של תמונות מצב קיימות של סך התעבורה. שמרו על ערך זה
+באלפים בודדים אלא אם מדידות מצדיקות טבעת גדולה יותר.
+
+הטבעת משותפת עם מעקב התעבורה הקיים, כך שהיא זמינה גם
+לזרם החיבורים של ה-API המקורי של sing-box ולדוחות OOM.
+
+#### recent_ttl
+
+הגיל המרבי המתקבל על ידי שאילתות חיבורים אחרונים ו-Top-K. ברירת המחדל היא `30m`.
+בזמן שהנצפות מופעלת, איסוף הזבל מסיר מההיסטוריה המשותפת רק חיבורים
+סגורים הישנים ממשך זמן זה. מגבלת הקיבולת של `recent_connections`
+עדיין עשויה לפנות חיבורים חדשים יותר מוקדם יותר.
+זהו חלון שאילתה בזיכרון, לא תקופת שמירה בדיסק. כל הערכים
+אובדים כאשר sing-box מופעל מחדש.
+
+#### top_k_size
+
+המספר המרבי של ערכים המוחזרים על ידי שאילתת Top-K. ברירת המחדל היא `100`
+והמקסימום הוא `1000`.
+
+תוצאות Top-K מחושבות מתוך טבעת החיבורים האחרונים שנשמרו. הן
+אינן תחליף למאגר היסטורי מלא של אירועים.
+
+#### expose_sensitive
+
+חשיפת דומיינים, כתובות IP של מקור ויעד, שמות תהליכים, משתמשים,
+כללים תואמים ומטא-נתוני מקור בתגובות JSON, Top-K ואירועים. ברירת
+המחדל היא `false`.
+
+מדדי Prometheus לעולם אינם מכילים ערכים אלה כתוויות. השאירו אפשרות זו
+מושבתת כאשר ה-API נגיש למשתמשים או לרשתות אחרות.
+
+## הפעלת מאזין API [#enabling-an-api-listener]
+
+אותו API ייעודי מוצמד גם ל-Clash Controller וגם לשירות ה-API
+המקורי של sing-box. השתמשו באחד מהם בלבד; אל תגדירו מאזין נצפות שני.
+
+### Clash Controller [#clash-controller]
+
+```json
+{
+  "experimental": {
+    "clash_api": {
+      "external_controller": "127.0.0.1:9090",
+      "secret": "replace-with-a-long-secret"
+    },
+    "observability": {
+      "enabled": true,
+      "recent_connections": 2000,
+      "recent_ttl": "1h",
+      "top_k_size": 100,
+      "expose_sensitive": false
+    }
+  }
+}
+```
+
+ה-API זמין בכתובת שלמטה:
+
+```text
+http://127.0.0.1:9090/observability/v1/
+```
+
+### שירות API מקורי [#native-api-service]
+
+```json
+{
+  "services": [
+    {
+      "type": "api",
+      "listen": "127.0.0.1",
+      "listen_port": 9091,
+      "secret": "replace-with-a-long-secret"
+    }
+  ],
+  "experimental": {
+    "observability": {
+      "enabled": true
+    }
+  }
+}
+```
+
+אותם נתיבים זמינים בכתובת `http://127.0.0.1:9091/observability/v1/`.
+הגדרות ה-TLS של ה-API המקורי מגינות גם על נקודות הקצה של הנצפות כאשר
+TLS מופעל עבור השירות.
+
+שני המאזינים משתמשים ב-`Authorization: Bearer <secret>` כאשר מוגדר סוד.
+הגדירו תמיד סוד לפני הצמדת כל אחד מהמאזינים לכתובת שאינה loopback.
+
+## נקודות קצה [#endpoints]
+
+כל הנתיבים שלמטה יחסיים ל-`/observability/v1` ומשתמשים ב-`GET`.
+
+| נתיב | תוכן | תיאור |
+|------|------|-------|
+| `/` | JSON | גרסת ה-API ורשימת נקודות הקצה |
+| `/capabilities` | JSON | מגבלות, ממדים והתנהגות API נתמכת |
+| `/metrics` | טקסט Prometheus | מדידים (gauges) ומונים (counters) בזמן ריצה |
+| `/status` | JSON | גרסה, זמן פעולה, זיכרון, חיבורים פעילים ומגבלות |
+| `/connections/active` | JSON | חיבורים נוכחיים, החדשים ביותר תחילה |
+| `/connections/recent` | JSON | חיבורים סגורים שנשמרו בזיכרון |
+| `/top` | JSON | הערכים המובילים מתוך החיבורים שנשמרו |
+| `/events` | Server-Sent Events | אירועי פתיחה וסגירה עם הערות keepalive |
+
+שגיאות מכילות אובייקט `error` יציב עם `code`, `message`, וכאשר
+רלוונטי, `parameter` ו-`maximum`. פרמטרי שאילתה לא מוכרים נדחים.
+
+### עימוד חיבורים [#connection-pagination]
+
+שתי נקודות הקצה של חיבורים מחזירות `data`, `total`, `hasMore` וכאשר קיים
+עמוד נוסף, `nextCursor`. חיבורים פעילים מקבלים לכל היותר 500 שורות בכל
+בקשה:
+
+```text
+/connections/active?limit=100
+/connections/active?limit=100&cursor=<nextCursor>
+```
+
+### חיבורים אחרונים [#recent-connections]
+
+```text
+/connections/recent?window=30m&limit=100
+/connections/recent?window=30m&limit=100&cursor=<nextCursor>
+```
+
+`window` אינו יכול לחרוג מ-`recent_ttl`. התוצאה ממוינת מהחדשים ביותר תחילה. `total`
+מוגבל לטבעת שבזיכרון, ולא לכל החיבורים מאז הפעלת התהליך.
+עימוד לפי סמן (cursor) מונע שורות כפולות או מדולגות בזמן שמגיעים חיבורים
+חדשים. עימוד לפי היסט (offset) אינו נתמך.
+
+### Top-K [#top-k]
+
+```text
+/top?dimension=outbound&window=30m&limit=10
+```
+
+הממדים הנתמכים הם `network`, `inbound`, `outbound`, `rule`, `domain`,
+`destination_ip`, `source`, `process` ו-`user`. הממדים `rule`, `domain`,
+`destination_ip`, `source`, `process` ו-`user` דורשים
+`expose_sensitive: true`. כל פריט מכיל ספירות העלאה, הורדה וחיבורים.
+
+### זרם אירועים [#event-stream]
+
+```bash
+curl -N \
+  -H 'Authorization: Bearer replace-with-a-long-secret' \
+  'http://127.0.0.1:9090/observability/v1/events?heartbeat=15s'
+```
+
+האירועים כוללים `id` שעולה בתוך הזרם הנוכחי, משתמשים ב-`event: open` או
+`event: close`, ונושאים שורת `data` בפורמט JSON. ה-ID מבטא את סדר
+המסירה בתוך אותו זרם, אך לא ניתן להפעיל את הזרם מחדש ו-`Last-Event-ID`
+אינו נתמך. במכוון, sing-box אינו שומר זרם זה באופן מתמיד. אספן
+(collector) יכול לכתוב אותו ל-Loki, ClickHouse או מאגר אירועים אחר כאשר
+נדרשת היסטוריית חיבורים מדויקת לטווח ארוך.
+
+## Prometheus [#prometheus]
+
+Prometheus צריך לבצע scrape ל-sing-box; sing-box אינו דוחף דגימות ל-Pushgateway
+או לנקודות קצה של remote-write.
+
+```yaml
+scrape_configs:
+  - job_name: sing-box
+    scrape_interval: 15s
+    metrics_path: /observability/v1/metrics
+    authorization:
+      type: Bearer
+      credentials: replace-with-a-long-secret
+    static_configs:
+      - targets: [127.0.0.1:9090]
+```
+
+המייצא (exporter) חושף מדדים מוגבלים, כולל:
+
+- `singbox_build_info`, `singbox_uptime_seconds`, `singbox_memory_bytes` ו-`singbox_goroutines`;
+- `singbox_connections_active` ו-`singbox_connections_total`;
+- `singbox_traffic_upload_bytes_total` ו-`singbox_traffic_download_bytes_total`;
+- מונים ומדידים `singbox_outbound_*` המתויגים רק לפי שרשרת יוצאים;
+- `singbox_inbound_connections_*` ו-`singbox_network_connections_*`;
+- מדידי השהיית בדיקת URL אחרונה של יוצאים וחותמות זמן;
+- `singbox_recent_connections` ו-`singbox_recent_connections_capacity`;
+- מוני בקשות API, גודל תגובה ומשך `singbox_observability_http_*`, וכן מנויי SSE נוכחיים ואירועים שנשלחו.
+
+השתמשו ב-`rate()` או ב-`increase()` עבור מונים:
+
+```promql
+rate(singbox_traffic_download_bytes_total[5m]) * 8
+topk(10, rate(singbox_outbound_download_bytes_total[5m]))
+```
+
+Prometheus אחראי לשמירה לטווח ארוך ומטפל באיפוס מונים לאחר הפעלה
+מחדש של sing-box. אם Prometheus אינו זמין, דגימות אובדות; הדבר
+מכוון ומונע מתקלות ניטור לחסום את תעבורת ה-proxy.
+
+## לוח מחוונים של Grafana [#grafana-dashboard]
+
+לוח מחוונים מלא זמין כקובץ JSON הניתן לייבוא ישיר:
+
+[הורדת לוח המחוונים של sing-box Observability](/assets/observability/sing-box-grafana-dashboard.json)
+
+הוא דורש Grafana `11.6` ומעלה ואת תוסף מקור הנתונים Infinity `4.0` ומעלה.
+לוח המחוונים משתמש במכוון בשני מקורות נתונים:
+
+- Prometheus מספק סדרות עתיות עמידות, קצבים, גידולים ותקינות scrape;
+- Infinity קורא ל-API הייעודי עבור מצב נוכחי, חיבורים פעילים,
+  חיבורים אחרונים מוגבלים ותוצאות Top-K.
+
+### התקנה והגדרה של Infinity [#install-and-configure-infinity]
+
+התקינו את התוסף בשרת Grafana ולאחר מכן הפעילו מחדש את Grafana:
+
+```bash
+grafana cli plugins install yesoreyeram-infinity-datasource
+```
+
+תחת **Connections > Data sources > Add new data source > Infinity**, הגדירו:
+
+| הגדרה | ערך |
+|-------|-----|
+| Base URL | `http://127.0.0.1:9090/observability/v1` |
+| Authentication | Bearer Token |
+| Bearer token | הערך של `clash_api.secret` או ה-`secret` של ה-API המקורי |
+| Allowed hosts | הסכמה (scheme) והמארח (host) המשמשים ב-Base URL, אם שדה זה מוצג |
+
+שמרו את האסימון בשדה האימות המאובטח של מקור הנתונים; אל תוסיפו אותו
+ל-JSON של לוח המחוונים. בקשות Infinity יוצאות משרת Grafana ולא
+מהדפדפן. לכן `127.0.0.1` עובד רק כאשר Grafana ו-sing-box חולקים את
+אותו מרחב שמות רשת (network namespace). עבור Docker, מארח אחר או מרחב שמות Android אחר,
+השתמשו בכתובת שתהליך Grafana יכול להגיע אליה והגבילו אותה באמצעות חומת אש.
+
+לחצו על **Save & test** לפני ייבוא לוח המחוונים.
+
+### ייבוא [#import]
+
+1. פתחו את **Dashboards > New > Import** ב-Grafana.
+2. העלו את `sing-box-grafana-dashboard.json`.
+3. בחרו את מקור הנתונים של Prometheus המבצע scrape ל-sing-box.
+4. בחרו את מקור הנתונים Infinity שהוגדר למעלה, ולאחר מכן לחצו על **Import**.
+
+לוח המחוונים מוגדר כברירת מחדל לטווח של שש שעות ולרענון כל 30 שניות. הוא כולל
+סקירת זמן ריצה, תעבורה גלובלית, פעילות חיבורים, דירוגי שרשראות יוצאים,
+פירוטים לפי נכנס ורשת, השהיית URLTest, אבחון scrape של Prometheus,
+מצב זמן ריצה, חיבורים פעילים, חיבורים סגורים אחרונים וטבלאות Top-K.
+
+משתני לוח המחוונים שולטים במופע Prometheus שנבחר, במרווח הקצב,
+בחלון שאילתת ה-API, במגבלות השורות ובממד ה-Top-K. `API Window` אינו יכול לחרוג
+מ-`recent_ttl`; `Top Limit` אינו יכול לחרוג מ-`top_k_size`. הממדים `rule`, `domain`,
+`destination_ip`, `source`, `process` ו-`user` מכילים ערכים רק
+כאשר `expose_sensitive` מופעל.
+
+פאנלים של Prometheus עוקבים אחר טווח הזמן של לוח המחוונים ונשארים זמינים לאורך
+תקופת השמירה שהוגדרה ב-Prometheus. טבלאות Infinity הן תמונות מצב חיות של
+הטבעת המוגבלת בזיכרון של sing-box; שינוי טווח הזמן ב-Grafana אינו מאריך את
+ההיסטוריה שלהן, והנתונים נמחקים כאשר sing-box מופעל מחדש.
+
+כאשר `expose_sensitive` מופעל, הטבלאות החיות עשויות להכיל כתובות IP,
+דומיינים, שמות תהליכים, משתמשים וכללים תואמים. הגבילו את הגישה ל-Grafana ול-API
+למשתמשים מהימנים, השאירו את האימות מופעל והעדיפו TLS כאשר התעבורה עוברת בין
+מכשירים או ברשת שאינה מהימנה.

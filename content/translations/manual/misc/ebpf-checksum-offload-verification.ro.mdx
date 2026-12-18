@@ -1,0 +1,23 @@
+---
+title: Verificare sumă de control/offload eBPF
+---
+
+O captură realizată pe partea de trimitere poate afișa o sumă de control
+incompletă înainte ca placa de rețea (NIC) să finalizeze offload-ul hardware.
+Verificați datele primite și o captură la distanță înainte de a atribui
+această problemă componentei eBPF.
+
+Pentru un raport reproductibil, notați interfața, MTU-ul, kernelul, driverul
+și firmware-ul plăcii de rețea, planul de date al intrării și dacă problema
+afectează traficul `local` sau `shared`. Comparați un flux ocolit cu un flux
+interceptat și salvați diagnosticele înainte și după test.
+
+Procedura de testare pe plăci de rețea fizice și opțiunile instrumentului sunt
+întreținute în
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md).
+Este un test pentru dezvoltatori care modifică setările de offload ale plăcii
+de rețea. Doar legăturile virtuale nu pot valida comportamentul firmware-ului
+fizic.
+
+Pentru colectarea generală a rapoartelor, consultați
+[Depanare](/manual/misc/ebpf-troubleshooting/).

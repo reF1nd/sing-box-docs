@@ -1,0 +1,303 @@
+---
+title: Observabilitat
+---
+
+El servei d'observabilitat exposa mètriques en temps d'execució i dades de connexions recents
+sense mantenir una base de dades històrica local. Està deshabilitat llevat que
+`experimental.observability.enabled` s'estableixi a `true`.
+
+Les sèries temporals a llarg termini estan pensades per emmagatzemar-se a Prometheus. sing-box manté
+només un anell de connexions fitat en memòria i no crea, no hi afegeix ni
+depura cap fitxer de base de dades local.
+
+### Estructura [#structure]
+
+```json
+{
+  "enabled": true,
+  "recent_connections": 1000,
+  "recent_ttl": "30m",
+  "top_k_size": 100,
+  "expose_sensitive": false
+}
+```
+
+### Camps [#fields]
+
+#### enabled
+
+Habilita el servei d'observabilitat.
+
+El servei està disponible a les compilacions normals. No requereix cap etiqueta de compilació.
+
+#### recent_connections
+
+Nombre màxim de connexions tancades retingudes en memòria per als punts finals de connexions
+recents i Top-K. El valor per defecte és `1000`; els valors superiors a `100000`
+es rebutgen. Un valor més alt augmenta l'ús de memòria, el temps de resposta de l'observabilitat
+i el cost d'escaneig de les instantànies existents del total de trànsit. Mantingueu aquest valor
+en uns quants milers llevat que les mesures justifiquin un anell més gran.
+
+L'anell es comparteix amb el rastrejador de trànsit existent, de manera que també està disponible
+per al flux de connexions de l'API nativa de sing-box i per als informes OOM.
+
+#### recent_ttl
+
+Antiguitat màxima acceptada per les consultes de connexions recents i Top-K. El valor per defecte és `30m`.
+Mentre l'observabilitat està habilitada, la recol·lecció de brossa només elimina de l'historial compartit
+les connexions tancades més antigues que aquesta durada. El límit de capacitat
+`recent_connections` encara pot expulsar abans connexions més noves.
+Aquesta és una finestra de consulta en memòria, no un període de retenció en disc. Tots els valors es
+perden quan sing-box es reinicia.
+
+#### top_k_size
+
+Nombre màxim de valors retornats per una consulta Top-K. El valor per defecte és `100` i
+el màxim és `1000`.
+
+Els resultats Top-K es calculen a partir de l'anell de connexions recents retingudes. No
+substitueixen un magatzem històric complet d'esdeveniments.
+
+#### expose_sensitive
+
+Exposa dominis, adreces IP d'origen i de destinació, noms de processos, usuaris,
+regles coincidents i metadades d'origen a les respostes JSON, Top-K i d'esdeveniments. El valor
+per defecte és `false`.
+
+Les mètriques de Prometheus no contenen mai aquests valors com a etiquetes. Mantingueu aquesta opció
+deshabilitada quan altres usuaris o xarxes puguin accedir a l'API.
+
+## Habilitació d'un oient d'API [#enabling-an-api-listener]
+
+La mateixa API dedicada es munta tant al Clash Controller com al servei d'API natiu
+de sing-box. Utilitzeu-ne un dels dos; no configureu un segon oient
+d'observabilitat.
+
+### Clash Controller [#clash-controller]
+
+```json
+{
+  "experimental": {
+    "clash_api": {
+      "external_controller": "127.0.0.1:9090",
+      "secret": "replace-with-a-long-secret"
+    },
+    "observability": {
+      "enabled": true,
+      "recent_connections": 2000,
+      "recent_ttl": "1h",
+      "top_k_size": 100,
+      "expose_sensitive": false
+    }
+  }
+}
+```
+
+L'API està disponible a continuació:
+
+```text
+http://127.0.0.1:9090/observability/v1/
+```
+
+### Servei d'API natiu [#native-api-service]
+
+```json
+{
+  "services": [
+    {
+      "type": "api",
+      "listen": "127.0.0.1",
+      "listen_port": 9091,
+      "secret": "replace-with-a-long-secret"
+    }
+  ],
+  "experimental": {
+    "observability": {
+      "enabled": true
+    }
+  }
+}
+```
+
+Els mateixos camins estan disponibles a `http://127.0.0.1:9091/observability/v1/`.
+La configuració TLS de l'API nativa també protegeix els punts finals d'observabilitat quan
+TLS està habilitat per al servei.
+
+Tots dos oients utilitzen `Authorization: Bearer <secret>` quan s'ha definit un secret.
+Configureu sempre un secret abans de vincular qualsevol dels oients a una adreça que no sigui
+de bucle local.
+
+## Punts finals [#endpoints]
+
+Tots els camins següents són relatius a `/observability/v1` i utilitzen `GET`.
+
+| Camí | Contingut | Descripció |
+|------|-----------|------------|
+| `/` | JSON | Versió de l'API i llista de punts finals |
+| `/capabilities` | JSON | Límits, dimensions i comportament compatible de l'API |
+| `/metrics` | Text de Prometheus | Indicadors (gauges) i comptadors (counters) en temps d'execució |
+| `/status` | JSON | Versió, temps d'activitat, memòria, connexions actives i límits |
+| `/connections/active` | JSON | Connexions actuals, les més recents primer |
+| `/connections/recent` | JSON | Connexions tancades retingudes |
+| `/top` | JSON | Valors principals a partir de les connexions retingudes |
+| `/events` | Server-Sent Events | Esdeveniments d'obertura i tancament amb comentaris keepalive |
+
+Els errors contenen un objecte `error` estable amb `code`, `message` i, quan
+correspon, `parameter` i `maximum`. Els paràmetres de consulta desconeguts es rebutgen.
+
+### Paginació de connexions [#connection-pagination]
+
+Tots dos punts finals de connexions retornen `data`, `total`, `hasMore` i, quan hi ha una altra
+pàgina, `nextCursor`. Les connexions actives accepten com a màxim 500 files per
+sol·licitud:
+
+```text
+/connections/active?limit=100
+/connections/active?limit=100&cursor=<nextCursor>
+```
+
+### Connexions recents [#recent-connections]
+
+```text
+/connections/recent?window=30m&limit=100
+/connections/recent?window=30m&limit=100&cursor=<nextCursor>
+```
+
+`window` no pot superar `recent_ttl`. El resultat mostra primer les més recents. `total` es
+limita a l'anell en memòria, no a totes les connexions des de l'inici del procés.
+La paginació per cursor evita files duplicades o omeses mentre arriben noves connexions.
+La paginació per desplaçament (offset) no és compatible.
+
+### Top-K [#top-k]
+
+```text
+/top?dimension=outbound&window=30m&limit=10
+```
+
+Les dimensions compatibles són `network`, `inbound`, `outbound`, `rule`, `domain`,
+`destination_ip`, `source`, `process` i `user`. Les dimensions `rule`, `domain`,
+`destination_ip`, `source`, `process` i `user` requereixen
+`expose_sensitive: true`. Cada element conté els recomptes de pujada, baixada i connexions.
+
+### Flux d'esdeveniments [#event-stream]
+
+```bash
+curl -N \
+  -H 'Authorization: Bearer replace-with-a-long-secret' \
+  'http://127.0.0.1:9090/observability/v1/events?heartbeat=15s'
+```
+
+Els esdeveniments inclouen un `id` que augmenta dins del flux actual, utilitzen
+`event: open` o `event: close` i porten una línia `data` en JSON. L'ID expressa
+l'ordre de lliurament dins d'aquest flux, però el flux no es pot tornar a reproduir i
+`Last-Event-ID` no és compatible. sing-box no persisteix intencionadament
+aquest flux. Un col·lector pot escriure'l a Loki, ClickHouse o un altre magatzem d'esdeveniments
+quan es requereix un historial exacte de connexions a llarg termini.
+
+## Prometheus [#prometheus]
+
+Prometheus ha de recollir les mètriques de sing-box; sing-box no envia mostres a
+Pushgateway ni a punts finals de remote-write.
+
+```yaml
+scrape_configs:
+  - job_name: sing-box
+    scrape_interval: 15s
+    metrics_path: /observability/v1/metrics
+    authorization:
+      type: Bearer
+      credentials: replace-with-a-long-secret
+    static_configs:
+      - targets: [127.0.0.1:9090]
+```
+
+L'exportador exposa mètriques fitades que inclouen:
+
+- `singbox_build_info`, `singbox_uptime_seconds`, `singbox_memory_bytes` i
+  `singbox_goroutines`;
+- `singbox_connections_active` i `singbox_connections_total`;
+- `singbox_traffic_upload_bytes_total` i
+  `singbox_traffic_download_bytes_total`;
+- comptadors i indicadors `singbox_outbound_*` etiquetats només per la cadena de sortides;
+- `singbox_inbound_connections_*` i `singbox_network_connections_*`;
+- els últims indicadors de retard i marca de temps de les proves URL de sortida;
+- `singbox_recent_connections` i `singbox_recent_connections_capacity`;
+- comptadors `singbox_observability_http_*` de sol·licituds de l'API, mida de resposta i durada,
+  a més dels subscriptors SSE actuals i els esdeveniments enviats.
+
+Utilitzeu `rate()` o `increase()` per als comptadors:
+
+```promql
+rate(singbox_traffic_download_bytes_total[5m]) * 8
+topk(10, rate(singbox_outbound_download_bytes_total[5m]))
+```
+
+Prometheus gestiona la retenció a llarg termini i els reinicis dels comptadors després d'un
+reinici de sing-box. Si Prometheus no està disponible, es perden les mostres; això és
+intencionat i evita que els errors de monitoratge bloquegin el trànsit del proxy.
+
+## Tauler de Grafana [#grafana-dashboard]
+
+Hi ha un tauler complet disponible com a fitxer JSON importable directament:
+
+[Baixa el tauler d'observabilitat de sing-box](/assets/observability/sing-box-grafana-dashboard.json)
+
+Requereix Grafana `11.6` o posterior i el connector de font de dades Infinity `4.0`
+o posterior. El tauler utilitza deliberadament dues fonts de dades:
+
+- Prometheus proporciona sèries temporals duradores, taxes, increments i estat de la recollida;
+- Infinity crida l'API dedicada per obtenir l'estat actual, les connexions actives,
+  les connexions recents fitades i els resultats Top-K.
+
+### Instal·lació i configuració d'Infinity [#install-and-configure-infinity]
+
+Instal·leu el connector al servidor de Grafana i després reinicieu Grafana:
+
+```bash
+grafana cli plugins install yesoreyeram-infinity-datasource
+```
+
+A **Connections > Data sources > Add new data source > Infinity**, configureu:
+
+| Paràmetre | Valor |
+|-----------|-------|
+| Base URL | `http://127.0.0.1:9090/observability/v1` |
+| Authentication | Bearer Token |
+| Bearer token | el valor de `clash_api.secret` o el `secret` de l'API nativa |
+| Allowed hosts | l'esquema i l'amfitrió utilitzats per la Base URL, si es mostra aquest camp |
+
+Deseu el testimoni al camp d'autenticació segura de la font de dades; no l'afegiu
+al JSON del tauler. Les sol·licituds d'Infinity s'originen al servidor de Grafana, no pas
+al navegador. Per tant, `127.0.0.1` només funciona quan Grafana i sing-box comparteixen el
+mateix espai de noms de xarxa. Per a Docker, un altre amfitrió o un altre espai de noms d'Android,
+utilitzeu una adreça a la qual el procés de Grafana pugui accedir i restringiu-la amb un tallafoc.
+
+Feu clic a **Save & test** abans d'importar el tauler.
+
+### Importació [#import]
+
+1. Obriu **Dashboards > New > Import** a Grafana.
+2. Pugeu `sing-box-grafana-dashboard.json`.
+3. Seleccioneu la font de dades Prometheus que recull les mètriques de sing-box.
+4. Seleccioneu la font de dades Infinity configurada anteriorment i després feu clic a **Import**.
+
+El tauler utilitza per defecte un interval de sis hores i un refresc de 30 segons. Inclou
+resum del temps d'execució, trànsit global, activitat de connexions, classificacions de cadenes de sortides,
+desglossaments d'entrades i de xarxa, latència d'URLTest, diagnòstic de recollida de Prometheus,
+estat en temps d'execució, connexions actives, connexions tancades recents i taules Top-K.
+
+Les variables del tauler controlen la instància de Prometheus seleccionada, l'interval de taxa,
+la finestra de consulta de l'API, els límits de files i la dimensió Top-K. `API Window` no pot superar
+`recent_ttl`; `Top Limit` no pot superar `top_k_size`. Les dimensions `rule`, `domain`,
+`destination_ip`, `source`, `process` i `user` només contenen valors
+quan `expose_sensitive` està habilitat.
+
+Els panells de Prometheus segueixen l'interval de temps del tauler i romanen disponibles durant el
+període de retenció configurat a Prometheus. Les taules d'Infinity són instantànies en viu de
+l'anell fitat en memòria de sing-box; canviar l'interval de temps de Grafana no amplia
+el seu historial, i les dades s'esborren quan sing-box es reinicia.
+
+Quan `expose_sensitive` està habilitat, les taules en viu poden contenir adreces IP,
+dominis, noms de processos, usuaris i regles coincidents. Limiteu l'accés a Grafana i a l'API a
+usuaris de confiança, mantingueu l'autenticació habilitada i preferiu TLS quan el trànsit travessi un
+dispositiu o una xarxa no fiable.

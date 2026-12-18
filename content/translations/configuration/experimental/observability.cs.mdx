@@ -1,0 +1,307 @@
+---
+title: Pozorovatelnost
+---
+
+Služba pozorovatelnosti zpřístupňuje běhové metriky a data o nedávných připojeních
+bez nutnosti udržovat lokální databázi historie. Je zakázána, dokud není
+`experimental.observability.enabled` nastaveno na `true`.
+
+Dlouhodobé časové řady má ukládat Prometheus. sing-box udržuje pouze omezený
+kruhový buffer připojení v paměti a nevytváří, nedoplňuje ani nepročišťuje
+žádný lokální databázový soubor.
+
+### Struktura [#structure]
+
+```json
+{
+  "enabled": true,
+  "recent_connections": 1000,
+  "recent_ttl": "30m",
+  "top_k_size": 100,
+  "expose_sensitive": false
+}
+```
+
+### Pole [#fields]
+
+#### enabled
+
+Povolí službu pozorovatelnosti.
+
+Služba je dostupná v běžných sestaveních. Nevyžaduje žádný build tag.
+
+#### recent_connections
+
+Maximální počet ukončených připojení uchovávaných v paměti pro koncové body
+nedávných připojení a Top-K. Výchozí hodnota je `1000`; hodnoty nad `100000`
+jsou odmítnuty. Vyšší hodnota zvyšuje spotřebu paměti, dobu odezvy rozhraní
+pozorovatelnosti a náklady na procházení existujících snímků celkového provozu.
+Udržujte tuto hodnotu v řádu nízkých tisíců, pokud měření neprokážou potřebu
+většího kruhového bufferu.
+
+Kruhový buffer je sdílen se stávajícím sledovačem provozu (traffic tracker),
+takže je k dispozici také pro proud připojení nativního API sing-box a hlášení OOM.
+
+#### recent_ttl
+
+Maximální stáří akceptované dotazy na nedávná připojení a Top-K. Výchozí hodnota
+je `30m`. Pokud je pozorovatelnost povolena, úklid paměti (GC) ze sdílené
+historie odstraňuje pouze ukončená připojení starší než tato doba. Limit kapacity
+`recent_connections` může stále vyřadit novější připojení dříve.
+Jedná se o časové okno dotazů v paměti, nikoli o dobu uchovávání na disku.
+Při restartu sing-box dojde ke ztrátě všech hodnot.
+
+#### top_k_size
+
+Maximální počet hodnot vrácených dotazem Top-K. Výchozí hodnota je `100` a
+maximum je `1000`.
+
+Výsledky Top-K se počítají z uchovávaného kruhového bufferu nedávných připojení.
+Nenahrazují úplné úložiště historických událostí.
+
+#### expose_sensitive
+
+Zpřístupní domény, zdrojové a cílové IP adresy, názvy procesů, uživatele,
+shodná pravidla a metadata zdroje v odpovědích JSON, Top-K a událostí.
+Výchozí hodnota je `false`.
+
+Metriky Prometheus tyto hodnoty nikdy neobsahují jako štítky. Pokud je API
+dostupné dalším uživatelům nebo sítím, ponechte tuto volbu vypnutou.
+
+## Povolení posluchače API [#enabling-an-api-listener]
+
+Totéž vyhrazené API je připojeno jak k rozhraní Clash Controller, tak k nativní
+službě API sing-box. Použijte jedno z nich; nekonfigurujte druhého posluchače
+pozorovatelnosti.
+
+### Clash Controller [#clash-controller]
+
+```json
+{
+  "experimental": {
+    "clash_api": {
+      "external_controller": "127.0.0.1:9090",
+      "secret": "replace-with-a-long-secret"
+    },
+    "observability": {
+      "enabled": true,
+      "recent_connections": 2000,
+      "recent_ttl": "1h",
+      "top_k_size": 100,
+      "expose_sensitive": false
+    }
+  }
+}
+```
+
+API je dostupné na adrese:
+
+```text
+http://127.0.0.1:9090/observability/v1/
+```
+
+### Nativní služba API [#native-api-service]
+
+```json
+{
+  "services": [
+    {
+      "type": "api",
+      "listen": "127.0.0.1",
+      "listen_port": 9091,
+      "secret": "replace-with-a-long-secret"
+    }
+  ],
+  "experimental": {
+    "observability": {
+      "enabled": true
+    }
+  }
+}
+```
+
+Stejné cesty jsou dostupné na adrese `http://127.0.0.1:9091/observability/v1/`.
+Pokud je pro nativní službu API povoleno TLS, chrání nastavení TLS také koncové
+body pozorovatelnosti.
+
+Oba posluchače používají při nastaveném tajném klíči hlavičku `Authorization: Bearer <secret>`.
+Před navázáním kteréhokoli posluchače na jinou než loopbackovou adresu vždy
+nastavte tajný klíč.
+
+## Koncové body [#endpoints]
+
+Všechny níže uvedené cesty jsou relativní k `/observability/v1` a používají metodu `GET`.
+
+| Cesta | Obsah | Popis |
+|-------|-------|-------|
+| `/` | JSON | Verze API a seznam koncových bodů |
+| `/capabilities` | JSON | Limity, dimenze a podporované chování API |
+| `/metrics` | text Prometheus | Běhové ukazatele (gauge) a čítače (counter) |
+| `/status` | JSON | Verze, doba běhu, paměť, aktivní připojení a limity |
+| `/connections/active` | JSON | Aktuální připojení, od nejnovějších |
+| `/connections/recent` | JSON | Uchovávaná ukončená připojení |
+| `/top` | JSON | Nejčastější hodnoty z uchovávaných připojení |
+| `/events` | Server-Sent Events | Události otevření a uzavření s keepalive komentáři |
+
+Chyby obsahují stabilní objekt `error` s poli `code`, `message` a v příslušných
+případech také `parameter` a `maximum`. Neznámé parametry dotazu jsou odmítnuty.
+
+### Stránkování připojení [#connection-pagination]
+
+Oba koncové body připojení vracejí `data`, `total`, `hasMore` a pokud existuje
+další stránka, také `nextCursor`. Aktivní připojení povolují nejvýše 500 řádků
+na požadavek:
+
+```text
+/connections/active?limit=100
+/connections/active?limit=100&cursor=<nextCursor>
+```
+
+### Nedávná připojení [#recent-connections]
+
+```text
+/connections/recent?window=30m&limit=100
+/connections/recent?window=30m&limit=100&cursor=<nextCursor>
+```
+
+`window` nesmí překročit `recent_ttl`. Výsledky jsou řazeny od nejnovějších.
+`total` je omezeno na kruhový buffer v paměti, nikoli na všechna připojení od
+spuštění procesu. Stránkování pomocí kurzoru zabraňuje duplicitním nebo
+přeskočeným řádkům při vzniku nových připojení. Stránkování pomocí offsetu není
+podporováno.
+
+### Top-K [#top-k]
+
+```text
+/top?dimension=outbound&window=30m&limit=10
+```
+
+Podporované dimenze jsou `network`, `inbound`, `outbound`, `rule`, `domain`,
+`destination_ip`, `source`, `process` a `user`. Dimenze `rule`, `domain`,
+`destination_ip`, `source`, `process` a `user` vyžadují `expose_sensitive: true`.
+Každá položka obsahuje hodnoty odeslaných dat, přijatých dat a počet připojení.
+
+### Proud událostí [#event-stream]
+
+```bash
+curl -N \
+  -H 'Authorization: Bearer replace-with-a-long-secret' \
+  'http://127.0.0.1:9090/observability/v1/events?heartbeat=15s'
+```
+
+Události obsahují `id`, které v rámci aktuálního proudu roste, používají
+`event: open` nebo `event: close` a nesou řádek `data` ve formátu JSON. ID
+vyjadřuje pořadí doručení v rámci tohoto proudu, ale proud nelze přehrát znovu
+a hlavička `Last-Event-ID` není podporována. Tento proud sing-box záměrně
+neukládá trvale. Pokud je vyžadována přesná dlouhodobá historie připojení, může
+jej sběrač zapisovat do Loki, ClickHouse nebo jiného úložiště událostí.
+
+## Prometheus [#prometheus]
+
+Prometheus by měl sing-box sám dotazovat (scrape); sing-box neodesílá vzorky
+do Pushgateway ani na koncové body remote-write.
+
+```yaml
+scrape_configs:
+  - job_name: sing-box
+    scrape_interval: 15s
+    metrics_path: /observability/v1/metrics
+    authorization:
+      type: Bearer
+      credentials: replace-with-a-long-secret
+    static_configs:
+      - targets: [127.0.0.1:9090]
+```
+
+Exportér zpřístupňuje omezené metriky, mimo jiné:
+
+- `singbox_build_info`, `singbox_uptime_seconds`, `singbox_memory_bytes` a
+  `singbox_goroutines`;
+- `singbox_connections_active` a `singbox_connections_total`;
+- `singbox_traffic_upload_bytes_total` a
+  `singbox_traffic_download_bytes_total`;
+- čítače a ukazatele `singbox_outbound_*` označené štítkem pouze podle řetězce odchozích položek;
+- `singbox_inbound_connections_*` a `singbox_network_connections_*`;
+- ukazatele nejnovější latence testu URL odchozích položek a časového razítka;
+- `singbox_recent_connections` a `singbox_recent_connections_capacity`;
+- čítače požadavků API, velikosti odpovědí a doby trvání `singbox_observability_http_*`,
+  plus aktuální odběratele SSE a odeslané události.
+
+Pro čítače použijte `rate()` nebo `increase()`:
+
+```promql
+rate(singbox_traffic_download_bytes_total[5m]) * 8
+topk(10, rate(singbox_outbound_download_bytes_total[5m]))
+```
+
+Prometheus zajišťuje dlouhodobé uchovávání dat a zpracovává vynulování čítačů po
+restartu sing-box. Pokud je Prometheus nedostupný, vzorky se ztratí; to je
+záměrné a zajišťuje to, že výpadky monitoringu neblokují provoz proxy.
+
+## Panel Grafana [#grafana-dashboard]
+
+Kompletní panel je k dispozici jako přímo importovatelný soubor JSON:
+
+[Stáhnout panel pozorovatelnosti sing-box](/assets/observability/sing-box-grafana-dashboard.json)
+
+Vyžaduje Grafanu `11.6` nebo novější a plugin zdroje dat Infinity `4.0` nebo
+novější. Panel záměrně používá dva zdroje dat:
+
+- Prometheus poskytuje trvalé časové řady, rychlosti, přírůstky a stav dotazování (scrape);
+- Infinity volá vyhrazené API pro aktuální stav, aktivní připojení, omezená
+  nedávná připojení a výsledky Top-K.
+
+### Instalace a konfigurace Infinity [#install-and-configure-infinity]
+
+Nainstalujte plugin na server Grafana a poté Grafanu restartujte:
+
+```bash
+grafana cli plugins install yesoreyeram-infinity-datasource
+```
+
+V nabídce **Connections > Data sources > Add new data source > Infinity** nastavte:
+
+| Nastavení | Hodnota |
+|-----------|---------|
+| Base URL | `http://127.0.0.1:9090/observability/v1` |
+| Authentication | Bearer Token |
+| Bearer token | hodnota `clash_api.secret` nebo `secret` nativního API |
+| Allowed hosts | schéma a hostitel použitý v Base URL, pokud se toto pole zobrazuje |
+
+Token uložte do zabezpečeného pole autentizace zdroje dat; nepřidávejte jej do
+souboru JSON panelu. Požadavky Infinity pocházejí ze serveru Grafana, nikoli z
+prohlížeče. Adresa `127.0.0.1` proto funguje pouze tehdy, když Grafana a
+sing-box sdílejí stejný síťový jmenný prostor. Pro Docker, jiného hostitele nebo
+jiný jmenný prostor Android použijte adresu dosažitelnou procesem Grafana a
+omezte ji bránou firewall.
+
+Před importem panelu klikněte na **Save & test**.
+
+### Import [#import]
+
+1. V Grafaně otevřete **Dashboards > New > Import**.
+2. Nahrajte soubor `sing-box-grafana-dashboard.json`.
+3. Vyberte zdroj dat Prometheus, který dotazuje sing-box.
+4. Vyberte výše nakonfigurovaný zdroj dat Infinity a poté klikněte na **Import**.
+
+Panel se standardně zobrazuje v šestihodinovém rozsahu s obnovováním každých
+30 sekund. Obsahuje přehled běhového prostředí, globální provoz, aktivitu
+připojení, žebříčky řetězců odchozích položek, členění podle příchozích položek
+a sítě, latenci URLTest, diagnostiku dotazování (scrape) Prometheus, stav běhu,
+aktivní připojení, nedávná ukončená připojení a tabulky Top-K.
+
+Proměnné panelu řídí vybranou instanci Prometheus, interval rychlosti, okno
+dotazu API, limity řádků a dimenzi Top-K. `API Window` nesmí překročit
+`recent_ttl`; `Top Limit` nesmí překročit `top_k_size`. Dimenze `rule`,
+`domain`, `destination_ip`, `source`, `process` a `user` obsahují hodnoty pouze
+tehdy, když je povolena volba `expose_sensitive`.
+
+Panely Prometheus se řídí časovým rozsahem panelu a zůstávají dostupné po dobu
+uchovávání nastavenou v Prometheu. Tabulky Infinity představují živé snímky
+omezeného kruhového bufferu v paměti sing-box; změna časového rozsahu v Grafaně
+jejich historii neprodlouží a při restartu sing-box se data vymažou.
+
+Pokud je povolena volba `expose_sensitive`, mohou živé tabulky obsahovat IP
+adresy, domény, názvy procesů, uživatele a shodná pravidla. Omezte přístup ke
+Grafaně a API pouze na důvěryhodné uživatele, udržujte zapnutou autentizaci a
+při přenosu provozu mezi zařízeními nebo přes nedůvěryhodnou síť upřednostněte TLS.

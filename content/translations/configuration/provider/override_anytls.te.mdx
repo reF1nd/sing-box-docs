@@ -1,0 +1,18 @@
+---
+title: AnyTLS ఫీల్డ్‌ల ఓవర్‌రైడ్
+---
+
+### నిర్మాణం [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### ఫీల్డ్‌లు [#fields]
+
+`client_metadata` `disable_reuse` [AnyTLS అవుట్‌బౌండ్](/configuration/outbound/anytls/) చూడండి.
+
+వదిలివేయబడిన ఫీల్డ్‌లు సబ్‌స్క్రిప్షన్ యొక్క విలువలను భద్రపరుస్తాయి. స్పష్టంగా ఖాళీ `client_metadata` ఇస్తే మెటాడేటా క్లియర్ చేయబడుతుంది (డిఫాల్ట్ `sing-box` క్లయింట్ మెటాడేటాను ఓవర్‌రైడ్ చేస్తూ), మరియు `disable_reuse: false` స్పష్టంగా సెషన్ పునర్వినియోగాన్ని మళ్లీ ఎనేబుల్ చేస్తుంది.

@@ -1,0 +1,18 @@
+---
+title: AnyTLS өрістерін қайта анықтау
+---
+
+### Құрылымы [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Өрістер [#fields]
+
+`client_metadata` `disable_reuse` өрістері бойынша [AnyTLS шығысы](/configuration/outbound/anytls/) бөлімін қараңыз.
+
+Көрсетілмеген өрістер жазылымның бастапқы мәндерін сақтайды. Бос `client_metadata` мәнін нақты көрсету метадеректерді тазартады (әдепкі `sing-box` клиент метадеректерін қайта анықтайды), ал `disable_reuse: false` сеансты қайта пайдалануды нақты қайта қосады.

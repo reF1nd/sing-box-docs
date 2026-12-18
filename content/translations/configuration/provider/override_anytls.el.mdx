@@ -1,0 +1,18 @@
+---
+title: Παράκαμψη πεδίων AnyTLS
+---
+
+### Δομή [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Πεδία [#fields]
+
+`client_metadata` `disable_reuse` δείτε [Εξερχόμενο AnyTLS](/configuration/outbound/anytls/).
+
+Τα παραλειπόμενα πεδία διατηρούν τις τιμές της συνδρομής. Ένα ρητά κενό `client_metadata` εκκαθαρίζει τα μεταδεδομένα (παρακάμπτοντας τα προεπιλεγμένα μεταδεδομένα πελάτη `sing-box`), και το `disable_reuse: false` επανενεργοποιεί ρητά την επαναχρησιμοποίηση συνεδρίας.

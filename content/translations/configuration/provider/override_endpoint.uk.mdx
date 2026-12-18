@@ -1,0 +1,25 @@
+---
+title: Перевизначення полів кінцевої точки
+---
+
+### Структура [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Поля [#fields]
+
+#### on_demand
+
+Перевизначає поле `on_demand` у підтримуваних клієнтських кінцевих точках провайдера: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` та `sstp-client`.
+
+| Конфігурація | Фактичне значення |
+| --- | --- |
+| Пропущено або `{}` | Зберігає значення `on_demand` з підписки |
+| `true` | Примусово встановлює `on_demand` у `true` |
+| `false` | Примусово встановлює `on_demand` у `false` |
+
+На серверні кінцеві точки це не впливає.

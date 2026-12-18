@@ -1,0 +1,50 @@
+---
+title: Dial-kenttien ylikirjoitus
+---
+
+### Rakenne [#structure]
+
+<Callout type="info">
+
+Alla oleva katkelma luettelee kaikki tuetut ylikirjoituskentät viitteeksi eikä kuvaa yhtä yhdistettyä määritystä. Esimerkiksi kentän `detour` asettaminen aiheuttaa muiden socket-dial-kenttien ohittamisen (lukuun ottamatta quic-go:n `udp_gso`-kenttää), ja `network_strategy` on ristiriidassa kenttien `bind_interface`, `inet4_bind_address` ja `inet6_bind_address` kanssa. Päätepisteissä `tailscale` ja `netbird` asetus `override_dialer` koskee ylätason ohjaustason valitsinta (control-plane dialer) sisäkkäisten valitsinten sijaan (`derp_dialer`/`relay_dialer` ja `wireguard_dialer`, jossa `wireguard_dialer.udp_gso` määritetään erikseen ja sisäkkäiset `detour`-viittaukset käyvät läpi erillisen tunnisteiden uudelleenkirjoituksen ja riippuvuustarkistuksen).
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // tai {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // Vanhentunut
+
+  "domain_strategy": ""
+}
+```
+
+### Kentät [#fields]
+
+Koskee palveluntarjoajan lähteviä yhteyksiä (outbound) ja tuettuja asiakaspäätepisteitä (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` ja `sstp-client`).
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` katso [Dial-kentät](/configuration/shared/dial/).
+
+Sekä `inet4_bind_address` että `inet6_bind_address` hyväksyvät yksittäisen IP-osoitteen tai CIDR-etuliitteen.
+
+Kun solmussa on jo määritetty `detour`, joka viittaa saman palveluntarjoajan toiseen solmuun (pelkkänä tunnisteena), tämä palveluntarjoajan sisäinen viittaus kirjoitetaan uudelleen `provider/`-etuliitteellä ja säilytetään sen sijaan, että `override_dialer.detour` ylikirjoittaisi sen. Parametrisoidut `detour`-viittaukset ([Tunnisteasetukset](/configuration/shared/tag-options/)), jotka kohdistuvat staattisiin tai ennalta rekisteröityihin päätepisteisiin, säilytetään ilman etuliitteen uudelleenkirjoitusta. `masque-client`-, `openvpn-client`-, `openconnect`-, `ikev2-client`- ja `sstp-client`-päätepisteissä myös päätepisteen eksplisiittinen ulkoinen `detour` säilytetään.

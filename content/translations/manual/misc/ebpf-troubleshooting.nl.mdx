@@ -1,0 +1,282 @@
+---
+title: eBPF-probleemoplossing
+---
+
+Verzamel logboeken en diagnostiek vanaf het opstarten via de reproductie tot
+het gecontroleerd afsluiten. Alleen een opstartlogboek verklaart zelden
+incidenteel pakketverlies of oplopend resourcegebruik.
+
+## Rapportagechecklist [#report-checklist]
+
+Neem het volgende op:
+
+1. Volledige uitvoer van `sing-box version`, commit en build-tags.
+2. De eBPF-configuratie en relevante route-/DNS-regels, zonder inloggegevens.
+3. Apparaat, besturingssysteem en volledige kernelversie. Voeg op Android de
+   build-vingerafdruk en relevante SELinux-weigeringen toe; voeg op OpenWrt
+   `ubus call system board` toe.
+4. Debug-logboeken voor het opstarten, de eerste fout, de reproductie en het
+   afsluiten.
+5. Het getroffen protocol, het lokale/gedeelde bereik, de bron-UID of client,
+   de reproductiestappen en of opnieuw opstarten het resultaat verandert.
+6. Een mogelijkhedenrapport dat overeenkomt met de geconfigureerde
+   gegevensvlakken en een runtimerapport vóór en na de fout.
+
+Gebruik dezelfde rechten en serviceomgeving voor de probe:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+```
+
+Geef beide gegevensvlakvlaggen door voor een gecombineerde configuratie. Voeg
+`--ipv6=false` toe waar nodig. De probe laadt objecten maar koppelt geen
+verkeershooks en controleert niet het volledige inkomende beleid; een geslaagde
+preflight-controle is geen verkeerstest.
+
+Met de [sing-box API-service](/configuration/service/api/) ingeschakeld:
+
+```sh
+sing-box api ebpf --url http://127.0.0.1:9090
+sing-box api ebpf --url http://127.0.0.1:9090 --deep
+```
+
+Gebruik `--secret` of `BOX_API_SECRET` als authenticatie is ingeschakeld.
+Gebruik het adres van de API-service; dat is niet noodzakelijk het adres van
+de Clash API. Diepe inspectie somt desgevraagd eigen kernelresources op en kan
+een resultaat tot vijf seconden hergebruiken. Herhaalde diepe polling is niet
+nodig voor normale statusmonitoring.
+
+## Runtimestatus [#runtime-status]
+
+| Status | Betekenis | Actie |
+| --- | --- | --- |
+| `normal` | Geconfigureerde paden zijn gekoppeld en er staat geen herstel open. | Vergelijk tellers rond een gecontroleerde verkeersstroom. |
+| `waiting_for_interface` | Een geconfigureerd TC-pad heeft geen geschikte interface. | Controleer interfacenamen en het beleid voor de standaardinterface. |
+| `recovering` | Een herstelbare wijziging is mislukt en een nieuwe poging is gepland. | Bewaar de fout en een nieuw rapport na `nextRetryAt`. |
+| `needs_attention` | Veilige afstemming of terugdraaien kan niet doorgaan. | Bewaar bewijs en herstart de inkomende verbinding. |
+
+`recovery.currentIssue` beschrijft een openstaand probleem. `lastError` kan na
+herstel blijven staan en is geen bewijs van een actuele fout. Een lokale
+cgroup-backend die ontbreekt in een actieve inkomende verbinding is geen
+wachttoestand voor een interface.
+
+Bij het opstarten wordt een korte Info-gebeurtenis uitgezonden.
+Debug-gebeurtenissen zoals `tc_runtime` en `cgroup_runtime` bevatten het
+effectieve pad. Wijzigingen in koppelingen leggen vorige en huidige resources
+vast. Waarschuwingen voor een ontbrekende standaardinterface verschijnen bij
+statusovergangen en niet bij elke nieuwe poging.
+
+`selections` beschrijft aangevraagde en effectieve backends. Een geslaagde
+voorafgaande probe alleen betekent niet dat deze wordt gebruikt: controleer
+`verified`, `selected` en de daadwerkelijke koppeling. Een terugvalreden
+verklaart de selectie; het betekent niet noodzakelijk dat de geselecteerde
+terugvaloptie faalt.
+
+### Maps en tellers [#maps-and-counters]
+
+- Een niet-waarneembare map, inclusief socketopslag, is niet ongezond louter
+  omdat de bezetting niet beschikbaar is. Geconfigureerde beleidsmaps mogen
+  terecht vol zijn.
+- Een gedeeltelijke of mislukte inspectie is geen nulbezetting en kan herstel
+  niet bewijzen. Bemonsterde pieken kunnen korte pieken missen.
+- Vergelijk cumulatieve tellers alleen tussen beschikbare metingen met
+  ongewijzigde `instanceID` en bronidentiteit. Ontbrekende metingen zijn geen
+  nul.
+- Verlies van kernel-vrijgavegebeurtenissen, overflow van de
+  userspace-wachtrij en reader-fouten zijn afzonderlijke situaties. Bewaar het
+  rapport in plaats van ze allemaal te groeperen als mapcorruptie.
+- `recovery.cgroupReclaim`, indien aanwezig, rapporteert scanwerk voor
+  vrijgegeven sockets, vrijgemaakte sockets, overgeslagen scans, fouten en de
+  huidige vrijgavedruk. Een ontbrekende groep is geen gemeten nul. De laatste
+  overslagreden is historisch; drukmodus duidt op versneld onderhoud en niet
+  noodzakelijk op pakketverlies.
+- Oplopende UDP-wachtrijverliezen duiden op wachtrijdruk. Wachtrijen zijn
+  begrensd in bytes: 208 KiB per sessie en 32 MiB per eBPF UDP NAT-service,
+  zonder instelmogelijkheid voor gebruikers.
+- `sendBusyDrops` telt antwoorden die zijn weggegooid onder socketdruk;
+  `sendTooLargeDrops` telt te grote antwoorden; `replyRejectedDrops`
+  (core-JSON `reply_rejected_drops`, tekst `reply_rejected`) telt antwoorden
+  die zijn geweigerd door kernel-/peer-routeringscontroles. Deze verschillen
+  van ontvangstverliezen en mislukte sessie-opzet. Controleer MTU, socketdruk
+  en retourroutering als ze blijven oplopen.
+- Wanneer `inbounds[].selections["tc.udp_delivery"].selected` de waarde
+  `private_sk_lookup` heeft, kan de spiegelmap `sb_tc_udplook` leeg blijven
+  terwijl UDP-verkeer actief is (oudere spiegelitems kunnen ook kort blijven
+  staan totdat uitgefaseerde toewijzingen leeglopen). Controleer de
+  UDP-ontvangsttellers van dezelfde instantie en de bezetting van
+  `sb_tc_assign` om actief verkeer te bevestigen.
+
+De API bevat `schemaVersion`; gebruik overeenkomende server- en
+dashboardversies. API-JSON gebruikt namen zoals `counterSamples` en
+`recovery.currentIssue`. JSON van de zelfstandige bibliotheek heeft een andere
+naamgevingsconventie voor velden. Gedetailleerde ontwikkelaarscontracten staan
+in [sing-ebpf-diagnostiek](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/diagnostics.md).
+
+## Opstartfouten [#startup-failures]
+
+Controleer de [Kernelvereisten](/manual/misc/ebpf-kernel-requirements/) en
+bewaar de volledige foutmelding, inclusief verifier-uitvoer.
+
+| Fout | Controle |
+| --- | --- |
+| Laden van object geweigerd | BPF-mogelijkheden, verifier, lockdown en SELinux/LSM-beleid |
+| Koppelen aan cgroup geweigerd of bezet | Geselecteerde subboom, bestaande eigenaar van de hook en servicerechten |
+| TC-koppeling mislukt na geslaagde preflight-controle | Werkelijke interfaceframing, TC-status, eigendom en netlink-fout |
+| Instellen van naamruimte/levering mislukt | Naamruimterechten, netkit/veth, routes en beschrijfbare sysctl's |
+| LPM-beleid geweigerd | Volledige kernelversie en de gedocumenteerde LPM-veiligheidsbeperking |
+
+Verwijder geen beleids- of boekhoudprogramma's van de leverancier om een fout
+over een bezette hook te omzeilen. Een geweigerde optionele release-,
+listener-snelpad- of procestracking-hook mag legitiem een ondersteunde
+terugvaloptie selecteren.
+
+## Interface- en netwerkwijzigingen [#interface-and-network-changes]
+
+Lokale cgroup volgt zijn cgroup-subboom. Lokale socket-toewijzing volgt de
+standaardinterface. Gedeeld volgt geconfigureerde clientinterfaces en probeert
+ontbrekende opnieuw. Een gedeelde interface die de standaard upstream wordt,
+wordt uitgesloten tenzij `shared.allow_default_upstream_interface` is
+ingeschakeld.
+
+Leg interface- en routestatus vóór en na de gebeurtenis vast wanneer de
+hulpmiddelen beschikbaar zijn:
+
+```sh
+ip -details link show
+ip route show table all
+ip -6 route show table all
+tc -details qdisc show
+tc -statistics -details filter show dev wlan0 ingress
+tc -statistics -details filter show dev wlan0 egress
+```
+
+Vervang `wlan0` door de werkelijke interface. TCX-koppelingen worden niet
+volledig beschreven door clsact-filteruitvoer; bewaar ook het
+API-koppelingsrapport. Verwijder geen interne leveringskoppelingen of filters
+terwijl sing-box actief is.
+
+Vergelijk wijzigingen in netwerkgeneratie en ifindex met de eerste
+waarschuwing. De laatste lokale koppeling kan behouden blijven zolang een
+vervangende standaardinterface niet beschikbaar is. Herstel maakt geen
+doorsturen, NAT, DHCP, hotspotprefixen of routes opnieuw aan die door Android
+zijn verwijderd. Configureer die besturingssysteemservices afzonderlijk.
+
+## UDP-fouten en omzeild verkeer [#udp-errors-and-bypassed-traffic]
+
+`lookup TC eBPF UDP assignment: no such file or directory` betekent dat er geen
+geldige toewijzing voor de zoekopdracht is gevonden. Mogelijke oorzaken zijn
+verloop, een mislukte publicatie of een wijziging in de netwerkgeneratie.
+UDP-opzoeking is doorgaans geen consumerende leesbewerking. Vergelijk
+publicatie-, opzoek- en generatietellers rond een gecontroleerde verkeersstroom
+voordat je dit toeschrijft aan een mapfout.
+
+Controleer bij `bind ...: address already in use` de falende socket, de
+bijbehorende naamruimte, het geconfigureerde gegevensvlak en andere actieve
+instanties. Socket-toewijzing gebruikt geïsoleerde TCP/UDP-listeners; leeg de
+conntrack van de host niet en verwijder geen niet-gerelateerde sockets.
+
+Controleer voor verkeer dat wordt omzeild de werkelijke koppeling en test een
+bestemming die niet overeenkomt met UID-/bron-, poort- of
+bestemmingsomzeilingsregels. Houd rekening met de DNS-modus en socketeigendom
+bij het testen van gedelegeerde DNS. Pakketgebaseerde hooks laten IPv4-fragmenten
+en niet-atomaire IPv6-fragmenten opzettelijk door. Het gedrag bij
+invoerfragmenten staat los van fragmentatie van gegenereerde UDP-antwoorden.
+
+Als controlesommen verdacht zijn, hebben ontvangen payload en opnamen op
+afstand voorrang: een opname aan de zendkant kan plaatsvinden vóór het
+voltooien van de hardware-controlesom. Zie
+[Verificatie van eBPF-controlesom/offload](/manual/misc/ebpf-checksum-offload-verification/).
+
+## CPU en geheugen [#cpu-and-memory]
+
+Het debug-eindpunt kan Go-profielen leveren:
+
+```json
+{
+  "experimental": {
+    "debug": {
+      "listen": "127.0.0.1:6060"
+    }
+  }
+}
+```
+
+```sh
+curl -o cpu.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+curl -o heap.pprof 'http://127.0.0.1:6060/debug/pprof/heap?gc=1'
+curl -o goroutine.txt 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=2'
+go tool pprof -top cpu.pprof
+go tool pprof -top heap.pprof
+```
+
+Go-profielen bevatten geen BPF-uitvoering of kernelmapgeheugen. Vermeld
+sessieaantallen, wachtrijgebruik en diagnostiek van eigen maps bij het melden
+van aanhoudende groei.
+
+## Kernelcrashes [#kernel-crashes]
+
+Kopieer `/sys/fs/pstore` na het opnieuw opstarten voordat een volgende crash
+deze overschrijft. Voeg beschikbare `console-ramoops-*`-, `dmesg-ramoops-*`- en
+`pmsg-ramoops-*`-bestanden toe, plus kernellogboeken en de volledige
+kernelversie. Userspace-logboeken die abrupt eindigen kunnen op zichzelf geen
+kernelfout vaststellen.
+
+## Afsluiten [#shutdown]
+
+Gebruik bij voorkeur de normale stopactie van de service of `SIGTERM`.
+`SIGKILL` slaat userspace-opruiming over; koppelingen die door FD worden
+beheerd kunnen verdwijnen, terwijl routes, apparaten of sysctl's kunnen
+blijven bestaan. Ga er niet van uit dat de volgende start elke externe resource
+automatisch kan herstellen.
+
+Bewaar opruimfouten en exacte resource-identiteiten. Verwijder alleen positief
+geïdentificeerde eigen status; niet-gerelateerde filters en
+leveranciersprogramma's moeten behouden blijven. Verzamel bewijs voordat je
+opnieuw opstart wanneer een fout reproduceerbaar is.
+
+### Achtergebleven eBPF-status [#stale-ebpf-state]
+
+Inspecteer en ruim na een abnormale beëindiging door een instantie
+achtergelaten status op met:
+
+```sh
+sing-box tools ebpf reclaim
+```
+
+De opdracht rapporteert de resultaten als JSON. Standaard worden de zichtbare
+cgroup v2-root en de onderliggende niveaus, achtergebleven
+eBPF-redirectroutes en gedeelde `route_localnet`-status gecontroleerd. Actieve
+instantieslots blijven behouden. Als de inkomende verbinding een expliciete
+`local.cgroup_path` gebruikt, geef dan hetzelfde pad door met `--cgroup-path`
+zodat de bijbehorende cgroup-subboom wordt gecontroleerd:
+
+```sh
+sing-box tools ebpf reclaim --cgroup-path /sys/fs/cgroup/sing-box
+```
+
+Voor een klassiek TC-filter dat op een interface is achtergebleven, bekijk je
+eerst een voorbeeld van de exacte kandidaten:
+
+```sh
+sing-box tools ebpf cleanup-tc --interface wlan0
+```
+
+Voeg `--apply` pas toe na controle van het rapport om overeenkomende
+achtergebleven sing-ebpf-filters te verwijderen. De opdracht verwijdert geen
+onbekende filters, een `clsact`-qdisc of TCX-koppelingen. Bezette
+instantieslots worden overgeslagen. Voer deze niet uit op een interface terwijl
+sing-box die interface actief opnieuw configureert.
+
+De meegeleverde core systemd-units (`Wants=network-online.target`) voeren
+`tools ebpf reclaim` uit vanuit `ExecStopPost` nadat het serviceproces wordt
+beëindigd; opruimfouten worden gelogd, maar blokkeren het afsluiten niet. Dit
+geldt voor de core systemd-units (niet voor desktop daemon-units) en voert geen
+`cleanup-tc` uit, omdat dat een expliciet geselecteerde interface en een
+expliciete `--apply` vereist om iets te verwijderen. Als `local.cgroup_path` is
+ingesteld, pas dan de `ExecStopPost`-opdracht van de unit aan zodat hetzelfde
+pad wordt doorgegeven.
+
+Logboeken, profielen en opnamen kunnen adressen, domeinen, pakketnamen en paden
+bevatten. Verwijder inloggegevens vóór het delen, terwijl tijdstempels,
+fouten, resource-ID's en gebeurtenisvolgorde behouden blijven.

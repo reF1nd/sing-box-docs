@@ -1,0 +1,50 @@
+---
+title: டயல் புலங்கள் மேலெழுதுதல்
+---
+
+### கட்டமைப்பு [#structure]
+
+<Callout type="info">
+
+கீழே உள்ள பகுதி, ஒரே ஒருங்கிணைந்த உள்ளமைவாக இல்லாமல், ஆதரிக்கப்படும் அனைத்து மேலெழுதுதல் புலங்களையும் குறிப்புக்காகப் பட்டியலிடுகிறது. எடுத்துக்காட்டாக, `detour` ஐ அமைப்பது மற்ற socket டயல் புலங்கள் புறக்கணிக்கப்படக் காரணமாகும் (quic-go க்கான `udp_gso` தவிர), மேலும் `network_strategy` என்பது `bind_interface`, `inet4_bind_address`, மற்றும் `inet6_bind_address` உடன் முரண்படுகிறது. `tailscale` மற்றும் `netbird` endpoint-களுக்கு, `override_dialer` என்பது உள்ளமைக்கப்பட்ட dialer-களை விட (`derp_dialer`/`relay_dialer` மற்றும் `wireguard_dialer`, இங்கே `wireguard_dialer.udp_gso` சுயாதீனமாகக் கட்டமைக்கப்படுகிறது மற்றும் உள்ளமைக்கப்பட்ட `detour` குறிப்புகள் தனி tag மாற்றி எழுதுதல் மற்றும் சார்பு சரிபார்ப்புக்கு உட்படுகின்றன) மேல்நிலை control-plane dialer-க்குப் பொருந்தும்.
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // அல்லது {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // வழக்கொழிந்தது
+
+  "domain_strategy": ""
+}
+```
+
+### புலங்கள் [#fields]
+
+வழங்குநருக்குள் உள்ள வெளிச்செல்லும் இணைப்புகள் மற்றும் ஆதரிக்கப்படும் கிளையன்ட் எண்ட்பாயின்ட்களுக்கு (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, மற்றும் `sstp-client`) பொருந்தும்.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` விவரங்களுக்கு [டயல் புலங்கள்](/configuration/shared/dial/) என்பதைப் பார்க்கவும்.
+
+`inet4_bind_address` மற்றும் `inet6_bind_address` ஆகிய இரண்டும் ஒரு தனி IP முகவரியையும் CIDR முன்னொட்டையும் ஏற்கும்.
+
+ஒரு முனை ஏற்கனவே அதே வழங்குநரில் உள்ள மற்றொரு முனையைக் குறிக்கும் `detour` ஐ (சாதாரண குறிச்சொல்லாக) வரையறுத்திருந்தால், அந்த வழங்குநருக்குள் இருக்கும் குறிப்பு `provider/` முன்னொட்டுடன் மாற்றி எழுதப்பட்டு, `override_dialer.detour` ஆல் மேலெழுதப்படுவதற்குப் பதிலாகப் பாதுகாக்கப்படும். நிலையான அல்லது முன்பதிவு செய்யப்பட்ட எண்ட்பாயின்ட்களை இலக்காகக் கொண்ட அளவுருவாக்கப்பட்ட `detour` குறிப்புகள் ([குறிச்சொல் விருப்பங்கள்](/configuration/shared/tag-options/)) முன்னொட்டு மாற்றம் இல்லாமல் பாதுகாக்கப்படும். `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, மற்றும் `sstp-client` எண்ட்பாயின்ட்களில், எண்ட்பாயின்டில் வெளிப்படையாகக் குறிப்பிடப்பட்ட வெளிப்புற `detour` உம் பாதுகாக்கப்படும்.

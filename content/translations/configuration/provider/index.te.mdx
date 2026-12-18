@@ -1,0 +1,258 @@
+---
+title: ప్రొవైడర్
+---
+
+<Callout type="info" title="sing-box 1.14.0 లో మార్పులు">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### నిర్మాణం [#structure]
+
+సబ్‌స్క్రిప్షన్ ప్రొవైడర్ల జాబితా.
+
+<Tabs items={["ఇన్‌లైన్", "లోకల్ ఫైల్", "రిమోట్ ఫైల్"]}>
+<Tab value="ఇన్‌లైన్">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="లోకల్ ఫైల్">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="రిమోట్ ఫైల్">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // లేదా {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // నిలిపివేయబడింది
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### ఫీల్డ్‌లు [#fields]
+
+#### type
+
+**తప్పనిసరి**
+
+ప్రొవైడర్ రకం. `inline`, `local`, లేదా `remote`.
+
+#### tag
+
+**తప్పనిసరి**
+
+ప్రొవైడర్ యొక్క ట్యాగ్.
+
+`provider` నుండి వచ్చే `node_name` నోడ్‌కు `provider/node_name` గా ట్యాగ్ ఇవ్వబడుతుంది.
+
+<Callout type="info">
+
+డైనమిక్ ప్రొవైడర్లు (`local` మరియు `remote`) సర్వర్ ఎండ్‌పాయింట్లపై (ఉదాహరణకు IKEv2 సర్వర్ మరియు SSTP సర్వర్) ఇన్‌లైన్ `certificate_provider` కాన్ఫిగరేషన్‌లను తిరస్కరిస్తాయి; బదులుగా ట్యాగ్ ద్వారా షేర్ చేయబడిన టాప్-లెవల్ `certificate_providers` ఎంట్రీని రిఫర్ చేయండి. పారామీటరైజ్డ్ అవుట్‌బౌండ్ రిఫరెన్స్‌లు ([ట్యాగ్ ఎంపికలు](/configuration/shared/tag-options/)) స్టాటిక్, ఇన్‌లైన్, లేదా ముందుగా నమోదు చేసిన ఎండ్‌పాయింట్లను రిఫర్ చేయగలవు, కానీ డైనమిక్ ప్రొవైడర్ నోడ్‌లపై తాత్కాలికంగా ఉత్పన్నం చేయబడవు. Stateful endpoints (`netbird` మరియు `tailscale`) కోసం, అదే tag మరియు `state_directory` (డిఫాల్ట్ డైరెక్టరీతో సహా) ఉంచుతూ ఒక node యొక్క ప్రభావవంతమైన కాన్ఫిగరేషన్‌ను సవరించడాన్ని నేరుగా hot-reload చేయలేము: ఈ అప్‌డేట్ పునఃప్రారంభం అవసరమయ్యే లోపాన్ని చూపుతుంది మరియు sing-box పునఃప్రారంభమయ్యే వరకు నడుస్తున్న instance‌ను సక్రియంగా ఉంచుతుంది.
+
+</Callout>
+
+### సాధారణ ఫీల్డ్‌లు [#common-fields]
+
+#### health_check
+
+హెల్త్ చెక్ కాన్ఫిగరేషన్.
+
+##### health_check.enabled
+
+హెల్త్ చెక్ ఎనేబుల్ చేయబడింది.
+
+##### health_check.url
+
+హెల్త్ చెక్ URL.
+
+##### health_check.interval
+
+హెల్త్ చెక్ విరామం. కనీస విలువ `1m`, డిఫాల్ట్ విలువ `10m`.
+
+##### health_check.timeout
+
+హెల్త్ చెక్ టైమ్‌అవుట్. డిఫాల్ట్ విలువ `3s`.
+
+### ఇన్‌లైన్ ఫీల్డ్‌లు [#inline-fields]
+
+#### outbounds
+
+ఇన్‌లైన్ [అవుట్‌బౌండ్](/configuration/outbound/) నిర్వచనాల జాబితా.
+
+#### endpoints
+
+ఇన్‌లైన్ [ఎండ్‌పాయింట్](/configuration/endpoint/) నిర్వచనాల జాబితా.
+
+### లోకల్ లేదా రిమోట్ ఫీల్డ్‌లు [#local-or-remote-fields]
+
+#### override_anytls
+
+ప్రొవైడర్‌లోని అవుట్‌బౌండ్‌ల AnyTLS ఫీల్డ్‌లను ఓవర్‌రైడ్ చేస్తుంది, వివరాల కోసం [AnyTLS ఫీల్డ్‌ల ఓవర్‌రైడ్](/configuration/provider/override_anytls/) చూడండి.
+
+#### override_dialer
+
+ప్రొవైడర్‌లోని అవుట్‌బౌండ్‌లు మరియు మద్దతు ఉన్న క్లయింట్ ఎండ్‌పాయింట్ల డయల్ ఫీల్డ్‌లను ఓవర్‌రైడ్ చేస్తుంది, వివరాల కోసం [డయల్ ఫీల్డ్‌ల ఓవర్‌రైడ్](/configuration/provider/override_dialer/) చూడండి.
+
+#### override_endpoint
+
+ప్రొవైడర్‌లోని మద్దతు ఉన్న క్లయింట్ ఎండ్‌పాయింట్ల ఎండ్‌పాయింట్ ఫీల్డ్‌లను ఓవర్‌రైడ్ చేస్తుంది, వివరాల కోసం [ఎండ్‌పాయింట్ ఫీల్డ్‌ల ఓవర్‌రైడ్](/configuration/provider/override_endpoint/) చూడండి.
+
+#### override_tls
+
+ప్రొవైడర్‌లోని అవుట్‌బౌండ్‌ల TLS ఫీల్డ్‌లను ఓవర్‌రైడ్ చేస్తుంది (ఎండ్‌పాయింట్లకు వర్తించదు), వివరాల కోసం [TLS ఫీల్డ్‌ల ఓవర్‌రైడ్](/configuration/provider/override_tls/) చూడండి.
+
+### లోకల్ ఫీల్డ్‌లు [#local-fields]
+
+#### path [#local-path]
+
+**తప్పనిసరి**
+
+<Callout type="info">
+
+sing-box 1.10.0 నుండి ఫైల్ సవరించబడితే స్వయంచాలకంగా మళ్లీ లోడ్ అవుతుంది (ఒకే `state_directory`ని పంచుకునే stateful `netbird`/`tailscale` endpoints తప్ప, వీటికి పునఃప్రారంభం అవసరం).
+
+</Callout>
+
+లోకల్ ఫైల్ పాత్.
+
+### రిమోట్ ఫీల్డ్‌లు [#remote-fields]
+
+#### url
+
+**తప్పనిసరి**
+
+ప్రొవైడర్ యొక్క URL.
+
+#### path [#remote-path]
+
+డౌన్‌లోడ్ చేసిన ప్రొవైడర్‌ను నిల్వ చేయడానికి ఉపయోగించే పాత్. క్యాష్ ఫైల్‌లు అటామిక్‌గా వ్రాయబడతాయి (ప్రారంభ అనుమతులు `0600`).
+
+క్యాష్ మెటాడేటా `cache.db` లో నిల్వ చేయబడుతుంది.
+
+`initial_path` తో విభేదిస్తుంది.
+
+#### initial_path
+
+ప్రారంభ ప్రొవైడర్ కంటెంట్‌కు పాత్.
+
+`cache.db` లో ప్రొవైడర్ క్యాషింగ్ ఎనేబుల్ చేయబడి, క్యాష్ చేయబడిన ప్రొవైడర్ అందుబాటులో లేనప్పుడు మాత్రమే ఇది లోడ్ చేయబడుతుంది. ఇది శాశ్వత క్యాష్ పాత్‌గా ఉపయోగించబడదు.
+
+`path` తో విభేదిస్తుంది.
+
+#### exclude
+
+నోడ్‌లను ఫిల్టర్ చేయడానికి మినహాయించే రెగ్యులర్ ఎక్స్‌ప్రెషన్.
+
+#### include
+
+నోడ్‌లను ఫిల్టర్ చేయడానికి చేర్చే రెగ్యులర్ ఎక్స్‌ప్రెషన్.
+
+#### user_agent
+
+ప్రొవైడర్‌ను డౌన్‌లోడ్ చేయడానికి ఉపయోగించే User-Agent.
+
+ఈ ప్రొవైడర్‌పై ఖాళీగా లేని `http_client` తో దీనిని కలిపి ఉపయోగించలేరు. బదులుగా `http_client.headers` ద్వారా `User-Agent` ను కాన్ఫిగర్ చేయండి.
+డిఫాల్ట్ HTTP క్లయింట్‌లో కాన్ఫిగర్ చేసిన `User-Agent` హెడర్ కూడా ఈ ఫీల్డ్‌పై ప్రాధాన్యత కలిగి ఉంటుంది.
+
+#### http_client
+
+<Callout type="info" title="sing-box 1.14.0 నుండి" />
+
+ప్రొవైడర్‌ను డౌన్‌లోడ్ చేయడానికి HTTP క్లయింట్.
+
+వివరాల కోసం [HTTP క్లయింట్ ఫీల్డ్‌లు](/configuration/shared/http-client/) చూడండి.
+
+ఖాళీగా ఉంటే, డిఫాల్ట్ HTTP క్లయింట్ ఉపయోగించబడుతుంది:
+[`route.default_http_client`](/configuration/route/#default_http_client) ద్వారా ఎంచుకున్న క్లయింట్, లేదా డిఫాల్ట్ ట్యాగ్ పేర్కొనబడకపోతే మొదటి టాప్-లెవల్ `http_clients` ఎంట్రీ.
+
+ఈ ఫీల్డ్‌ను `download_detour` తో కలిపి ఉపయోగించలేరు.
+
+<Callout type="error" title="sing-box 1.14.0 లో అవ్యక్త డిఫాల్ట్ నిలిపివేయబడింది">
+
+క్లయింట్ లేదా లెగసీ డౌన్‌లోడ్ detour రెండూ కాన్ఫిగర్ చేయబడకపోతే, డౌన్‌లోడ్‌లు డిఫాల్ట్ అవుట్‌బౌండ్‌ను ఉపయోగించే అవ్యక్త HTTP క్లయింట్‌కు ఫాల్‌బ్యాక్ అవుతాయి.
+ఈ ఫాల్‌బ్యాక్ sing-box 1.14.0 లో నిలిపివేయబడింది మరియు sing-box 1.16.0 లో తీసివేయబడుతుంది. `http_clients` ను నిర్వచించండి లేదా ఈ ఫీల్డ్‌ను స్పష్టంగా కాన్ఫిగర్ చేయండి.
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="sing-box 1.14.0 లో నిలిపివేయబడింది">
+
+`download_detour` sing-box 1.14.0 లో నిలిపివేయబడింది మరియు sing-box 1.16.0 లో తీసివేయబడుతుంది, బదులుగా `http_client` ను ఉపయోగించండి.
+
+</Callout>
+
+ప్రొవైడర్ నుండి డౌన్‌లోడ్ చేయడానికి ఉపయోగించే అవుట్‌బౌండ్ యొక్క ట్యాగ్ (లేదా స్టాటిక్ [ట్యాగ్ ఎంపికలు](/configuration/shared/tag-options/) ఆబ్జెక్ట్).
+
+#### update_interval
+
+అప్‌డేట్ విరామం. కనీస విలువ `1h`, డిఫాల్ట్ విలువ `24h`.

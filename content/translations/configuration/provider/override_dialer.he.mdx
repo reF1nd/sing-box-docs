@@ -1,0 +1,50 @@
+---
+title: דריסת שדות חיוג
+---
+
+### מבנה [#structure]
+
+<Callout type="info">
+
+הקטע שלמטה מפרט את כל שדות הדריסה הנתמכים לצורך עיון בלבד, ולא כתצורה משולבת יחידה. לדוגמה, הגדרה של `detour` גורמת להתעלמות משדות חיוג socket אחרים (למעט `udp_gso` עבור quic-go), ו-`network_strategy` מתנגש עם `bind_interface`, `inet4_bind_address`, ו-`inet6_bind_address`. עבור נקודות קצה של `tailscale` ו-`netbird`,‏ `override_dialer` חל על החייגן (dialer) של מישור הבקרה ברמה העליונה ולא על חייגנים מקוננים (`derp_dialer`/`relay_dialer` ו-`wireguard_dialer`, שבהם `wireguard_dialer.udp_gso` מוגדר באופן עצמאי והפניות `detour` מקוננות עוברות שכתוב תגים ואימות תלויות נפרדים).
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // או {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // הוצא משימוש
+
+  "domain_strategy": ""
+}
+```
+
+### שדות [#fields]
+
+חל על יוצאים ועל נקודות קצה נתמכות של לקוח (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, ו-`sstp-client`) בתוך הספק.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` ראו [שדות חיוג](/configuration/shared/dial/).
+
+`inet4_bind_address` ו-`inet6_bind_address` מקבלים גם כתובת IP יחידה וגם קידומת CIDR.
+
+כאשר צומת כבר מגדיר `detour` שמפנה לצומת אחר באותו ספק (כתג פשוט), הפניה פנים-ספקית זו משוכתבת עם הקידומת `provider/` ונשמרת במקום להידרס על ידי `override_dialer.detour`. הפניות `detour` פרמטריות ([אפשרויות תג](/configuration/shared/tag-options/)) המפנות לנקודות קצה סטטיות או רשומות מראש נשמרות ללא שכתוב קידומת. עבור נקודות קצה מסוג `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, ו-`sstp-client`, גם `detour` חיצוני מפורש בנקודת הקצה נשמר.

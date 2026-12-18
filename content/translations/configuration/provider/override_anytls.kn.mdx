@@ -1,0 +1,18 @@
+---
+title: AnyTLS ಕ್ಷೇತ್ರಗಳ ಓವರ್‌ರೈಡ್
+---
+
+### ರಚನೆ [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### ಕ್ಷೇತ್ರಗಳು [#fields]
+
+`client_metadata` `disable_reuse` [AnyTLS ಔಟ್‌ಬೌಂಡ್](/configuration/outbound/anytls/) ನೋಡಿ.
+
+ಬಿಟ್ಟುಬಿಟ್ಟ ಕ್ಷೇತ್ರಗಳು ಸಬ್‌ಸ್ಕ್ರಿಪ್ಷನ್‌ನ ಮೌಲ್ಯಗಳನ್ನು ಸಂರಕ್ಷಿಸುತ್ತವೆ. ಸ್ಪಷ್ಟವಾದ ಖಾಲಿ `client_metadata` ಮೆಟಾಡೇಟಾವನ್ನು ತೆರವುಗೊಳಿಸುತ್ತದೆ (ಡೀಫಾಲ್ಟ್ `sing-box` ಕ್ಲೈಂಟ್ ಮೆಟಾಡೇಟಾವನ್ನು ಓವರ್‌ರೈಡ್ ಮಾಡುತ್ತದೆ), ಮತ್ತು `disable_reuse: false` ಸೆಷನ್ ಮರುಬಳಕೆಯನ್ನು ಸ್ಪಷ್ಟವಾಗಿ ಪುನಃ ಸಕ್ರಿಯಗೊಳಿಸುತ್ತದೆ.

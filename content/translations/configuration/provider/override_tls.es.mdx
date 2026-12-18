@@ -1,0 +1,81 @@
+---
+title: Sobrescritura de campos TLS
+---
+
+Sobrescribe los campos TLS de salida para los salientes compatibles dentro de un proveedor (no se aplica a los endpoints).
+
+### Estructura [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Campos [#fields]
+
+Consulta [Campos TLS](/configuration/shared/tls/#outbound) para obtener descripciones detalladas de cada campo.
+
+#### enabled
+
+Controla si TLS está habilitado en los salientes del proveedor.
+
+* Omitido: aplica sobrescrituras solo a los salientes que ya tienen una configuración TLS.
+* `true`: habilita TLS y crea una configuración TLS en los salientes que no tienen una.
+* `false`: deshabilita TLS y borra las opciones TLS del saliente.
+
+#### fragment
+
+Sobrescribe el modo de fragmentación TLS.
+
+| Configuración | Comportamiento efectivo |
+| --- | --- |
+| Omitido | Conserva el valor `fragment` original de la suscripción |
+| `""` | Deshabilita explícitamente la fragmentación |
+| `"segment"` | Segmentación TCP |
+| `"disorder"` | Segmentación TCP con segmentos desordenados |
+| `"record"` | Fragmentación de registros TLS |
+| `true` (heredado) | Alias de compatibilidad obsoleto para `"segment"` |
+| `false` (heredado) | Alias de compatibilidad para `""` (deshabilita explícitamente la fragmentación) |
+| `record_fragment: true` (heredado) | Alias de compatibilidad obsoleto para `"record"` |
+
+`fragment_fallback_delay` solo se aplica a `"segment"`. Un `fragment` no vacío no se puede combinar con `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+Establecer `certificate_pin_sha256` borra cualquier `certificate_public_key_sha256` existente en el saliente, a menos que `certificate_public_key_sha256` también se especifique explícitamente, y viceversa. En la configuración TLS final combinada, `certificate_pin_sha256` sigue siendo mutuamente excluyente con `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` y `reality` habilitado; especificar juntas opciones no vacías en conflicto provoca un error de validación.

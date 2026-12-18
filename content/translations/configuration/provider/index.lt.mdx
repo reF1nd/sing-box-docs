@@ -1,0 +1,258 @@
+---
+title: Tiekėjas
+---
+
+<Callout type="info" title="Pakeitimai sing-box 1.14.0 versijoje">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### Struktūra [#structure]
+
+Prenumeratų tiekėjų sąrašas.
+
+<Tabs items={["Įterptinis", "Vietinis failas", "Nuotolinis failas"]}>
+<Tab value="Įterptinis">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Vietinis failas">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Nuotolinis failas">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // arba {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // Nenaudotina
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### Laukai [#fields]
+
+#### type
+
+**Privaloma**
+
+Tiekėjo tipas. `inline`, `local` arba `remote`.
+
+#### tag
+
+**Privaloma**
+
+Tiekėjo žyma.
+
+Mazgas `node_name` iš `provider` bus pažymėtas kaip `provider/node_name`.
+
+<Callout type="info">
+
+Dinaminiai tiekėjai (`local` ir `remote`) atmeta įterptines `certificate_provider` konfigūracijas serverio galiniuose taškuose (pavyzdžiui, IKEv2 Server ir SSTP Server); vietoj to nurodykite bendrą aukščiausio lygio `certificate_providers` įrašą pagal žymą. Parametrizuotos išeinančių ryšių nuorodos ([Žymos parinktys](/configuration/shared/tag-options/)) gali nurodyti statinius, įterptinius arba iš anksto užregistruotus galinius taškus, tačiau negali būti išvestos ad hoc dinaminio tiekėjo mazgams. Būseną išlaikantiems galiniams taškams (`netbird` ir `tailscale`) galiojančios mazgo konfigūracijos keitimas išlaikant tą pačią žymą ir `state_directory` (įskaitant numatytąjį katalogą) negali būti karštai perkrautas vietoje: atnaujinimas grąžina klaidą, reikalaujančią paleisti iš naujo, ir palieka veikiantį egzempliorių aktyvų, kol sing-box bus paleistas iš naujo.
+
+</Callout>
+
+### Bendri laukai [#common-fields]
+
+#### health_check
+
+Sveikatos patikros konfigūracija.
+
+##### health_check.enabled
+
+Ar sveikatos patikra įjungta.
+
+##### health_check.url
+
+Sveikatos patikros URL.
+
+##### health_check.interval
+
+Sveikatos patikros intervalas. Minimali reikšmė yra `1m`, numatytoji reikšmė yra `10m`.
+
+##### health_check.timeout
+
+Sveikatos patikros laukimo laikas. Numatytoji reikšmė yra `3s`.
+
+### Įterptiniai laukai [#inline-fields]
+
+#### outbounds
+
+Įterptinių [išeinančių](/configuration/outbound/) apibrėžimų sąrašas.
+
+#### endpoints
+
+Įterptinių [galinių taškų](/configuration/endpoint/) apibrėžimų sąrašas.
+
+### Vietiniai arba nuotoliniai laukai [#local-or-remote-fields]
+
+#### override_anytls
+
+Perrašo tiekėjo išeinančių ryšių AnyTLS laukus; išsamiau žr. [AnyTLS laukų perrašymas](/configuration/provider/override_anytls/).
+
+#### override_dialer
+
+Perrašo tiekėjo išeinančių ryšių ir palaikomų kliento galinių taškų dial laukus; išsamiau žr. [Dial laukų perrašymas](/configuration/provider/override_dialer/).
+
+#### override_endpoint
+
+Perrašo tiekėjo palaikomų kliento galinių taškų laukus; išsamiau žr. [Galinio taško laukų perrašymas](/configuration/provider/override_endpoint/).
+
+#### override_tls
+
+Perrašo tiekėjo išeinančių ryšių TLS laukus (netaikoma galiniams taškams); išsamiau žr. [TLS laukų perrašymas](/configuration/provider/override_tls/).
+
+### Vietiniai laukai [#local-fields]
+
+#### path [#local-path]
+
+**Privaloma**
+
+<Callout type="info">
+
+Nuo sing-box 1.10.0 failas automatiškai įkeliamas iš naujo jį pakeitus (išskyrus būseną išlaikančius `netbird`/`tailscale` galinius taškus, besidalijančius tuo pačiu `state_directory`, kuriems būtinas paleidimas iš naujo).
+
+</Callout>
+
+Vietinio failo kelias.
+
+### Nuotoliniai laukai [#remote-fields]
+
+#### url
+
+**Privaloma**
+
+Tiekėjo URL.
+
+#### path [#remote-path]
+
+Kelias, naudojamas atsisiųstam tiekėjui saugoti. Podėlio failai įrašomi atomiškai (pradiniai leidimai `0600`).
+
+Podėlio metaduomenys saugomi `cache.db`.
+
+Konfliktuoja su `initial_path`.
+
+#### initial_path
+
+Kelias iki pradinio tiekėjo turinio.
+
+Jis įkeliamas tik tada, kai įjungtas tiekėjų podėlis `cache.db` ir nėra pasiekiamo podėlyje išsaugoto tiekėjo. Jis nenaudojamas kaip nuolatinis podėlio kelias.
+
+Konfliktuoja su `path`.
+
+#### exclude
+
+Reguliarioji išraiška mazgams išskirti.
+
+#### include
+
+Reguliarioji išraiška mazgams įtraukti.
+
+#### user_agent
+
+User-Agent, naudojamas atsisiunčiant tiekėją.
+
+Negali būti derinamas su netuščiu šio tiekėjo `http_client`. Vietoj to konfigūruokite `User-Agent` per `http_client.headers`.
+Numatytajame HTTP kliente sukonfigūruota `User-Agent` antraštė taip pat turi pirmenybę prieš šį lauką.
+
+#### http_client
+
+<Callout type="info" title="Nuo sing-box 1.14.0" />
+
+HTTP klientas tiekėjui atsisiųsti.
+
+Išsamiau žr. [HTTP kliento laukai](/configuration/shared/http-client/).
+
+Jei tuščia, naudojamas numatytasis HTTP klientas: klientas, parinktas pagal
+[`route.default_http_client`](/configuration/route/#default_http_client), arba pirmasis aukščiausio lygio `http_clients` įrašas, jei nenurodyta numatytoji žyma.
+
+Šio lauko negalima derinti su `download_detour`.
+
+<Callout type="error" title="Numanomas numatytasis klientas nenaudotinas nuo sing-box 1.14.0">
+
+Jei nesukonfigūruotas nei klientas, nei senasis atsisiuntimo detour, atsisiuntimai grįžta prie numanomo HTTP kliento, naudojančio numatytąjį išeinantį ryšį.
+Šis atsarginis elgesys nenaudotinas nuo sing-box 1.14.0 ir bus pašalintas sing-box 1.16.0 versijoje. Apibrėžkite `http_clients` arba aiškiai sukonfigūruokite šį lauką.
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="Nenaudotina nuo sing-box 1.14.0">
+
+`download_detour` nenaudotinas nuo sing-box 1.14.0 ir bus pašalintas sing-box 1.16.0 versijoje, vietoj jo naudokite `http_client`.
+
+</Callout>
+
+Išeinančio ryšio, naudojamo atsisiunčiant iš tiekėjo, žyma (arba statinis [žymos parinkčių](/configuration/shared/tag-options/) objektas).
+
+#### update_interval
+
+Atnaujinimo intervalas. Minimali reikšmė yra `1h`, numatytoji reikšmė yra `24h`.

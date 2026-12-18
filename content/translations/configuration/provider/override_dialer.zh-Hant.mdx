@@ -1,0 +1,50 @@
+---
+title: 撥號欄位覆寫
+---
+
+### 結構
+
+<Callout type="info">
+
+下方程式碼片段僅列出所有支援的覆寫欄位供參考，而非單一組合設定。例如，設定 `detour` 會導致其他 socket 撥號欄位被忽略（quic-go 的 `udp_gso` 除外），且 `network_strategy` 與 `bind_interface`、`inet4_bind_address` 及 `inet6_bind_address` 衝突。對於 `tailscale` 與 `netbird` 端點，`override_dialer` 適用於頂層控制平面撥號器，而非巢狀撥號器（`derp_dialer`/`relay_dialer` 與 `wireguard_dialer`，其中 `wireguard_dialer.udp_gso` 獨立設定，且巢狀 `detour` 參照會進行獨立的標籤重寫與相依性驗證）。
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // 或 {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // 已棄用
+
+  "domain_strategy": ""
+}
+```
+
+### 欄位
+
+套用至訂閱提供者內的出站與受支援客戶端端點（`wireguard`、`tailscale`、`netbird`、`masque-client`、`openvpn-client`、`openconnect`、`ikev2-client` 及 `sstp-client`）。
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` 請參閱 [撥號欄位](/configuration/shared/dial/)。
+
+`inet4_bind_address` 與 `inet6_bind_address` 皆接受單一 IP 位址與 CIDR 前綴。
+
+當節點已定義引用同一提供者內另一節點的 `detour`（以純標籤形式）時，該提供者內部引用會被改寫並加上 `provider/` 前綴後保留，而不會被 `override_dialer.detour` 覆寫。指向靜態或預先註冊端點的參數化 `detour` 引用（[標籤選項](/configuration/shared/tag-options/)）會原樣保留而不改寫前綴。對於 `masque-client`、`openvpn-client`、`openconnect`、`ikev2-client` 及 `sstp-client` 端點，端點上明確設定的外部 `detour` 也會保留。

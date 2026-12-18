@@ -1,0 +1,50 @@
+---
+title: Dial Alanları Geçersiz Kılma
+---
+
+### Yapı [#structure]
+
+<Callout type="info">
+
+Aşağıdaki kod parçası, tek bir birleşik yapılandırma yerine başvuru amacıyla desteklenen tüm geçersiz kılma alanlarını listeler. Örneğin `detour` ayarlandığında diğer soket dial alanları yoksayılır (quic-go için `udp_gso` hariç) ve `network_strategy`, `bind_interface`, `inet4_bind_address` ve `inet6_bind_address` ile çakışır. `tailscale` ve `netbird` uç noktaları için `override_dialer`, iç içe geçmiş arama araçları (`derp_dialer`/`relay_dialer` ve `wireguard_dialer`; burada `wireguard_dialer.udp_gso` bağımsız olarak yapılandırılır ve iç içe `detour` başvuruları ayrı etiket yeniden yazma ve bağımlılık doğrulamasından geçer) yerine üst düzey kontrol düzlemi arama aracına uygulanır.
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // veya {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // Kullanımdan kaldırıldı
+
+  "domain_strategy": ""
+}
+```
+
+### Alanlar [#fields]
+
+Sağlayıcı içindeki giden bağlantılara ve desteklenen istemci uç noktalarına (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` ve `sstp-client`) uygulanır.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` için [Dial Alanları](/configuration/shared/dial/) bölümüne bakın.
+
+`inet4_bind_address` ve `inet6_bind_address` hem tek bir IP adresini hem de bir CIDR önekini kabul eder.
+
+Bir düğüm aynı sağlayıcıdaki başka bir düğüme başvuran (düz etiket olarak) bir `detour` zaten tanımlıyorsa, bu sağlayıcı içi başvuru `provider/` önekiyle yeniden yazılır ve `override_dialer.detour` tarafından ezilmek yerine korunur. Statik veya önceden kaydedilmiş uç noktaları hedefleyen parametreli `detour` başvuruları ([Etiket Seçenekleri](/configuration/shared/tag-options/)) önek yeniden yazımı yapılmadan korunur. `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` ve `sstp-client` uç noktaları için uç noktadaki açık haricî `detour` da korunur.

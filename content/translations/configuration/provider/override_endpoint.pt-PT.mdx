@@ -1,0 +1,25 @@
+---
+title: Substituição de campos de ponto final
+---
+
+### Estrutura [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Campos [#fields]
+
+#### on_demand
+
+Substitui o campo `on_demand` nos pontos finais de cliente suportados no fornecedor: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` e `sstp-client`.
+
+| Configuração | Valor efetivo |
+| --- | --- |
+| Omitido ou `{}` | Preserva o valor `on_demand` da subscrição |
+| `true` | Força `on_demand` para `true` |
+| `false` | Força `on_demand` para `false` |
+
+Os pontos finais de servidor não são afetados.

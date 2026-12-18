@@ -1,0 +1,92 @@
+---
+title: LoadBalance
+---
+
+Quan es fa referència a aquest grup, totes les sortides candidates, inclosos els membres del proveïdor,
+es tracten com a referenciades per a la gestió de connexions inactives, independentment dels resultats
+de la comprovació d'estat. Això manté disponibles per a la selecció les seves dependències sota demanda.
+
+### Estructura [#structure]
+
+```json
+{
+  "type": "loadbalance",
+  "tag": "balance",
+  "strategy": "round-robin",
+
+  "outbounds": [
+    "proxy-a",
+    {
+      "tag": "wg",
+      "peer": "peer-b"
+    },
+    {
+      "tag": "ts",
+      "exit_node": "exit-a"
+    }
+  ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
+  "url": "",
+  "interval": "",
+  "idle_timeout": "",
+  "ttl": "10m",
+  "use_all_providers": false
+}
+```
+
+### Camps [#fields]
+
+#### strategy
+
+Estratègies de balanceig de càrrega.
+
+* `round-robin`: distribueix totes les sol·licituds entre els diferents nodes proxy del grup.
+* `consistent-hashing`: assigna les sol·licituds amb la mateixa adreça de destinació al mateix node proxy del grup.
+* `sticky-sessions`: dirigeix les sol·licituds amb la mateixa adreça d'origen i adreça de destinació al mateix node proxy del grup, amb una caducitat de memòria cau de `ttl`.
+
+<Callout type="info">
+
+Quan l'adreça de destinació és un domini, s'utilitza la coincidència de domini de nivell superior.
+
+</Callout>
+
+#### outbounds
+
+Llista d'etiquetes de sortida o objectes [Opcions d'etiqueta](/configuration/shared/tag-options/) per provar (per exemple, `peer` en un punt final WireGuard o `exit_node` en un punt final Tailscale). No s'accepten paràmetres arbitraris en sortides ordinàries ni en grups de sortida, i els membres resolts duplicats es rebutgen. Es pot ometre quan `providers` o `use_all_providers` proporcionen els membres del grup.
+
+#### providers
+
+Llista d'etiquetes de [Proveïdor](/configuration/provider/) (cadenes planes, no pas objectes de sortida parametritzats) per provar.
+
+#### exclude
+
+Expressió regular d'exclusió per filtrar els nodes de `providers`.
+
+#### include
+
+Expressió regular d'inclusió per filtrar els nodes de `providers`.
+
+#### url
+
+URL que cal provar. S'utilitzarà `https://www.gstatic.com/generate_204` si es deixa buit.
+
+#### interval
+
+Interval de prova. S'utilitzarà `3m` si es deixa buit.
+
+#### idle_timeout
+
+Temps d'espera d'inactivitat. S'utilitzarà `30m` si es deixa buit.
+
+#### ttl
+
+Temps de vida utilitzat per al temps d'espera de l'estratègia `sticky-sessions`. S'utilitzarà `10m` si es deixa buit.
+
+#### use_all_providers
+
+Si s'han d'utilitzar tots els proveïdors per fer les proves. S'utilitzarà `false` si es deixa buit.

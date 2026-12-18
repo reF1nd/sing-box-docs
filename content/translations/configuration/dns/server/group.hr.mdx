@@ -1,0 +1,38 @@
+---
+title: Group
+---
+
+### Struktura [#structure]
+
+```json
+{
+  "dns": {
+    "servers": [
+      {
+        "type": "group",
+        "tag": "dns-group",
+
+        "servers": [
+          "dns-a",
+          "dns-b"
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Polja [#fields]
+
+#### servers
+
+**Obavezno**
+
+Popis oznaka DNS poslužitelja koji se uključuju u ovu grupu.
+
+Ograničenja:
+
+- Grupa ne može sadržavati drugu grupu.
+- Grupa ne može sadržavati poslužitelj vrste `fakeip`.
+
+Prilikom upita svi se poslužitelji u grupi ispituju istodobno i vraća se prvi uspješan odgovor.

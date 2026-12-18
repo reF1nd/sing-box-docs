@@ -1,0 +1,18 @@
+---
+title: Suprascriere câmpuri AnyTLS
+---
+
+### Structură [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Câmpuri [#fields]
+
+`client_metadata` `disable_reuse` consultați [Ieșire AnyTLS](/configuration/outbound/anytls/).
+
+Câmpurile omise păstrează valorile abonamentului. Un `client_metadata` gol explicit șterge metadatele (suprascriind metadatele implicite ale clientului `sing-box`), iar `disable_reuse: false` reactivează explicit reutilizarea sesiunilor.

@@ -1,0 +1,50 @@
+---
+title: تجاوز حقول الاتصال
+---
+
+### البنية [#structure]
+
+<Callout type="info">
+
+يسرد المقتطف أدناه جميع حقول التجاوز المدعومة كمرجع، وليس كإعداد واحد مُجمَّع. على سبيل المثال، يؤدي تعيين `detour` إلى تجاهل حقول اتصال المقبس (socket) الأخرى (باستثناء `udp_gso` في quic-go)، كما يتعارض `network_strategy` مع `bind_interface` و`inet4_bind_address` و`inet6_bind_address`. بالنسبة لنقاط النهاية `tailscale` و`netbird`، ينطبق `override_dialer` على طالب مستوى التحكم ذي المستوى الأعلى بدلًا من الطالبات المتداخلة (`derp_dialer`/`relay_dialer` و`wireguard_dialer`، حيث يتم إعداد `wireguard_dialer.udp_gso` بشكل مستقل وتخضع مراجع `detour` المتداخلة لإعادة كتابة العلامات والتحقق من التبعيات بشكل منفصل).
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // أو {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // مُهمَل
+
+  "domain_strategy": ""
+}
+```
+
+### الحقول [#fields]
+
+يُطبَّق على الصادرات ونقاط نهاية العميل المدعومة (`wireguard`، و`tailscale`، و`netbird`، و`masque-client`، و`openvpn-client`، و`openconnect`، و`ikev2-client`، و`sstp-client`) داخل المزود.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` راجع [حقول الاتصال](/configuration/shared/dial/).
+
+يقبل كل من `inet4_bind_address` و`inet6_bind_address` عنوان IP مفردًا وبادئة CIDR.
+
+عندما تعرِّف إحدى العقد بالفعل حقل `detour` يشير إلى عقدة أخرى داخل المزود نفسه (كوسم نصي عادي)، تتم إعادة كتابة هذا المرجع الداخلي بإضافة البادئة `provider/` والاحتفاظ به بدلًا من استبداله بقيمة `override_dialer.detour`. وتُحفَظ مراجع `detour` ذات المعاملات ([خيارات الوسم](/configuration/shared/tag-options/)) التي تستهدف نقاط نهاية ثابتة أو مسجَّلة مسبقًا دون إعادة كتابة البادئة. بالنسبة إلى نقاط نهاية `masque-client` و`openvpn-client` و`openconnect` و`ikev2-client` و`sstp-client`، يُحتفَظ أيضًا بأي `detour` خارجي مُحدَّد صراحةً على نقطة النهاية.

@@ -1,0 +1,81 @@
+---
+title: TLS புலங்கள் மேலெழுதுதல்
+---
+
+ஒரு வழங்குநருக்குள் உள்ள ஆதரிக்கப்படும் வெளிச்செல்லும் இணைப்புகளுக்கான வெளிச்செல்லும் TLS புலங்களை மேலெழுதும் (எண்ட்பாயின்ட்களுக்குப் பொருந்தாது).
+
+### கட்டமைப்பு [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### புலங்கள் [#fields]
+
+ஒவ்வொரு புலத்தின் விரிவான விளக்கங்களுக்கும் [TLS புலங்கள்](/configuration/shared/tls/#outbound) என்பதைப் பார்க்கவும்.
+
+#### enabled
+
+வழங்குநர் வெளிச்செல்லும் இணைப்புகளில் TLS இயக்கப்பட்டுள்ளதா என்பதைக் கட்டுப்படுத்துகிறது.
+
+* தவிர்க்கப்பட்டது: ஏற்கனவே TLS உள்ளமைவு உள்ள வெளிச்செல்லும் இணைப்புகளுக்கு மட்டுமே மேலெழுதுதல்களைப் பயன்படுத்தும்.
+* `true`: TLS ஐ இயக்கி, TLS உள்ளமைவு இல்லாத வெளிச்செல்லும் இணைப்புகளில் TLS உள்ளமைவை உருவாக்கும்.
+* `false`: TLS ஐ முடக்கி, வெளிச்செல்லும் இணைப்பின் TLS விருப்பங்களை அழிக்கும்.
+
+#### fragment
+
+TLS துண்டாக்கல் (fragmentation) பயன்முறையை மேலெழுதும்.
+
+| உள்ளமைவு | நடைமுறைச் செயல்பாடு |
+| --- | --- |
+| தவிர்க்கப்பட்டது | சந்தாவின் அசல் `fragment` மதிப்பைப் பாதுகாக்கும் |
+| `""` | துண்டாக்கலை வெளிப்படையாக முடக்கும் |
+| `"segment"` | TCP பிரித்தல் (segmentation) |
+| `"disorder"` | வரிசைமாறிய பிரிவுகளுடன் TCP பிரித்தல் |
+| `"record"` | TLS பதிவுத் துண்டாக்கல் |
+| `true` (பழையது) | `"segment"` க்கான வழக்கொழிந்த இணக்கத்தன்மை மாற்றுப்பெயர் |
+| `false` (பழையது) | `""` க்கான இணக்கத்தன்மை மாற்றுப்பெயர் (துண்டாக்கலை வெளிப்படையாக முடக்கும்) |
+| `record_fragment: true` (பழையது) | `"record"` க்கான வழக்கொழிந்த இணக்கத்தன்மை மாற்றுப்பெயர் |
+
+`fragment_fallback_delay` ஆனது `"segment"` க்கு மட்டுமே பொருந்தும். காலியற்ற `fragment` ஐ `record_fragment: true` உடன் இணைக்க முடியாது.
+
+#### certificate_server_name / certificate_pin_sha256
+
+`certificate_public_key_sha256` உம் வெளிப்படையாகக் குறிப்பிடப்படாவிட்டால், `certificate_pin_sha256` ஐ அமைப்பது வெளிச்செல்லும் இணைப்பில் ஏற்கனவே உள்ள எந்தவொரு `certificate_public_key_sha256` ஐயும் அழித்துவிடும்; இதன் மறுபுறமும் அவ்வாறே. இறுதியாக இணைக்கப்பட்ட TLS உள்ளமைவில், `certificate_pin_sha256` என்பது `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path`, மற்றும் இயக்கப்பட்ட `reality` ஆகியவற்றுடன் ஒன்றுக்கொன்று விலக்குகிறது; முரண்படும் காலியற்ற விருப்பங்களை ஒன்றாகக் குறிப்பிடுவது சரிபார்ப்பில் தோல்வியடையும்.

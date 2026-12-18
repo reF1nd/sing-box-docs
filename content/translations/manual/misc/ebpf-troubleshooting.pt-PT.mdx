@@ -1,0 +1,254 @@
+---
+title: Resolução de problemas do eBPF
+---
+
+Recolha registos e diagnósticos desde o arranque até à reprodução e ao encerramento
+normal. Apenas um registo de arranque raramente explica perdas intermitentes ou crescimento
+de recursos.
+
+## Lista de verificação para relatórios [#report-checklist]
+
+Inclua:
+
+1. Saída completa de `sing-box version`, commit e build tags.
+2. A configuração eBPF e as regras de encaminhamento/DNS relevantes, com credenciais removidas.
+3. Dispositivo, SO e versão completa do kernel. Em Android, inclua o build fingerprint
+   e negações SELinux relevantes; em OpenWrt, inclua `ubus call system board`.
+4. Registos de depuração (debug) que abranjam o arranque, o primeiro erro, a reprodução e o encerramento.
+5. O protocolo afetado, âmbito local/shared, UID ou cliente de origem, passos de reprodução
+   e se reiniciar altera o resultado.
+6. Um relatório de capacidades correspondente aos planos de dados configurados e um relatório de execução
+   antes e depois da falha.
+
+Utilize os mesmos privilégios e ambiente de serviço para a sonda:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+```
+
+Passe ambas as flags de plano de dados para uma configuração combinada. Adicione `--ipv6=false` quando
+apropriado. A sonda carrega objetos, mas não associa hooks de tráfego nem verifica
+a política completa da entrada; uma verificação prévia bem-sucedida não constitui um teste de tráfego.
+
+Com o [serviço de API do sing-box](/configuration/service/api/) ativado:
+
+```sh
+sing-box api ebpf --url http://127.0.0.1:9090
+sing-box api ebpf --url http://127.0.0.1:9090 --deep
+```
+
+Utilize `--secret` ou `BOX_API_SECRET` se a autenticação estiver ativada. Utilize o endereço do
+serviço de API, que não é necessariamente o endereço da Clash API.
+A inspeção aprofundada enumera a pedido os recursos do kernel pertencentes à instância e pode reutilizar um
+resultado durante até cinco segundos. Consultas aprofundadas repetidas são desnecessárias para a
+monitorização normal de estado.
+
+## Estado de execução [#runtime-status]
+
+| Estado | Significado | Ação |
+| --- | --- | --- |
+| `normal` | Os caminhos configurados estão associados e não existe recuperação pendente. | Compare os contadores em torno de um fluxo controlado. |
+| `waiting_for_interface` | Um caminho TC configurado não tem nenhuma interface elegível. | Verifique os nomes das interfaces e a política de interface predefinida. |
+| `recovering` | Uma alteração recuperável falhou e está agendada nova tentativa. | Guarde o erro e outro relatório após `nextRetryAt`. |
+| `needs_attention` | Não é possível continuar de forma segura a reconciliação ou a reversão. | Guarde as evidências e reinicie a entrada. |
+
+`recovery.currentIssue` descreve um problema em aberto. `lastError` pode permanecer
+após a recuperação e não prova uma falha atual. Um backend cgroup local
+em falta numa entrada em execução não é uma condição de espera por interface.
+
+O arranque emite um breve evento Info. Eventos de depuração como `tc_runtime` e
+`cgroup_runtime` incluem o caminho efetivo. As alterações de associação registam os recursos
+anteriores e atuais. Os avisos de interface predefinida em falta ocorrem nas transições de
+estado, e não em cada tentativa.
+
+`selections` descreve os backends solicitados e efetivos. Uma sonda preliminar bem-sucedida,
+por si só, não indica utilização: verifique `verified`, `selected` e a associação
+efetiva. Um motivo de fallback explica a seleção; não significa necessariamente que
+o fallback selecionado está a falhar.
+
+### Mapas e contadores [#maps-and-counters]
+
+- Um mapa não observável, incluindo socket storage, não está em mau estado apenas porque
+  a ocupação está indisponível. Mapas de política configurados podem legitimamente estar cheios.
+- Uma inspeção parcial ou falhada não equivale a ocupação zero nem pode provar recuperação.
+  Picos amostrados podem não captar oscilações breves.
+- Compare contadores cumulativos apenas entre amostras disponíveis com
+  `instanceID` e identidade de origem inalterados. Amostras em falta não equivalem a zero.
+- A perda de eventos de libertação no kernel, o transbordo da fila em espaço de utilizador e a falha do leitor são
+  condições distintas. Preserve o relatório em vez de as agrupar todas como
+  corrupção de mapas.
+- `recovery.cgroupReclaim`, quando presente, reporta o trabalho de varrimento de sockets libertados,
+  sockets recuperados, varrimentos ignorados, falhas e pressão de recuperação atual.
+  Um grupo em falta não é um zero medido. O último motivo de omissão é histórico;
+  o modo de pressão indica manutenção acelerada, e não necessariamente perda de pacotes.
+- O aumento de descartes na fila UDP indica pressão na fila. As filas têm limite de bytes:
+  208 KiB por sessão e 32 MiB por serviço UDP NAT eBPF, sem ajuste pelo utilizador.
+- `sendBusyDrops` conta respostas descartadas sob pressão de socket;
+  `sendTooLargeDrops` conta respostas demasiado grandes; `replyRejectedDrops` (JSON principal
+  `reply_rejected_drops`, texto `reply_rejected`) conta respostas rejeitadas pelas
+  verificações de encaminhamento do kernel/par. Estes diferem das perdas de receção e das falhas de criação de
+  sessão. Verifique o MTU, a pressão de socket e o encaminhamento do caminho de retorno se continuarem a
+  aumentar.
+- Quando `inbounds[].selections["tc.udp_delivery"].selected` é `private_sk_lookup`,
+  o mapa espelho `sb_tc_udplook` pode permanecer vazio enquanto o tráfego UDP está ativo
+  (entradas antigas no espelho também podem permanecer brevemente até que as atribuições desativadas sejam drenadas).
+  Verifique os contadores de receção UDP da mesma instância e a ocupação de `sb_tc_assign` para
+  confirmar tráfego ativo.
+
+A API inclui `schemaVersion`; utilize versões correspondentes de servidor/painel.
+O JSON da API utiliza nomes como `counterSamples` e `recovery.currentIssue`.
+O JSON da biblioteca autónoma utiliza uma convenção de nomenclatura de campos diferente.
+Os contratos detalhados para programadores encontram-se em
+[diagnósticos do sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/diagnostics.md).
+
+## Falhas de arranque [#startup-failures]
+
+Consulte [Requisitos de kernel](/manual/misc/ebpf-kernel-requirements/) e guarde o
+erro completo, incluindo a saída do verificador.
+
+| Falha | Verificar |
+| --- | --- |
+| Carregamento de objeto negado | Capacidades BPF, verificador, lockdown e política SELinux/LSM |
+| Associação cgroup negada ou ocupada | Subárvore selecionada, proprietário atual do hook e permissões do serviço |
+| Associação TC falha após verificação prévia bem-sucedida | Enquadramento real da interface, estado TC, propriedade e erro netlink |
+| Falha na configuração de namespace/entrega | Permissões de namespace, netkit/veth, rotas e sysctls com permissão de escrita |
+| Política LPM recusada | Versão completa do kernel e a restrição de segurança LPM documentada |
+
+Não remova programas de política/contabilização do fabricante para contornar um erro de hook ocupado.
+Um hook opcional de libertação, caminho rápido de listener ou monitorização de processos negado pode
+legitimamente selecionar um fallback suportado.
+
+## Alterações de interface e rede [#interface-and-network-changes]
+
+O cgroup local segue a sua subárvore cgroup. A atribuição de socket local segue a
+interface predefinida. O caminho partilhado segue as interfaces de cliente configuradas, voltando a tentar
+as que estiverem em falta. Uma interface partilhada que se torne a interface a montante predefinida é excluída, a menos que
+`shared.allow_default_upstream_interface` esteja ativado.
+
+Capture o estado da interface e das rotas antes e depois do evento quando as ferramentas estiverem
+disponíveis:
+
+```sh
+ip -details link show
+ip route show table all
+ip -6 route show table all
+tc -details qdisc show
+tc -statistics -details filter show dev wlan0 ingress
+tc -statistics -details filter show dev wlan0 egress
+```
+
+Substitua `wlan0` pela interface real. As associações TCX não são totalmente descritas
+pela saída de filtros clsact; guarde também o relatório de associação da API.
+Não remova ligações de entrega internas nem filtros enquanto o sing-box estiver em execução.
+
+Compare as alterações de geração de rede e ifindex com o primeiro aviso. A última
+associação local pode permanecer enquanto uma interface predefinida de substituição estiver indisponível.
+A recuperação não recria encaminhamento, NAT, DHCP, prefixos de hotspot nem rotas
+removidas pelo Android. Configure esses serviços do sistema operativo em separado.
+
+## Erros UDP e tráfego ignorado [#udp-errors-and-bypassed-traffic]
+
+`lookup TC eBPF UDP assignment: no such file or directory` significa que não foi encontrada
+nenhuma atribuição válida para a consulta. As causas possíveis incluem expiração, falha de
+publicação ou alteração da geração de rede. A consulta UDP não é normalmente uma leitura
+destrutiva (que consome o registo). Compare os contadores de publicação, consulta e geração em torno de um fluxo
+controlado antes de atribuir o problema a uma falha do mapa.
+
+Para `bind ...: address already in use`, verifique o socket que falhou, o seu namespace,
+o plano de dados configurado e outras instâncias em execução. A atribuição de socket utiliza
+listeners TCP/UDP isolados; não limpe o conntrack do host nem elimine sockets não
+relacionados.
+
+Para tráfego ignorado (bypass), verifique a associação efetiva e teste um destino
+que não corresponda às regras de bypass por UID/origem, porta ou destino. Considere o modo
+DNS e a propriedade do socket ao testar DNS delegado. Os hooks baseados em pacotes deixam passar
+fragmentos IPv4 e fragmentos IPv6 não atómicos por conceção. O comportamento com fragmentos de entrada
+é distinto da fragmentação de respostas UDP geradas.
+
+Se houver suspeita quanto às somas de controlo, o payload recebido e as capturas remotas têm precedência:
+uma captura de envio pode preceder a conclusão da soma de controlo por hardware.
+Consulte [Verificação de soma de controlo/offload](/manual/misc/ebpf-checksum-offload-verification/).
+
+## CPU e memória [#cpu-and-memory]
+
+O ponto final de depuração pode fornecer perfis Go:
+
+```json
+{
+  "experimental": {
+    "debug": {
+      "listen": "127.0.0.1:6060"
+    }
+  }
+}
+```
+
+```sh
+curl -o cpu.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+curl -o heap.pprof 'http://127.0.0.1:6060/debug/pprof/heap?gc=1'
+curl -o goroutine.txt 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=2'
+go tool pprof -top cpu.pprof
+go tool pprof -top heap.pprof
+```
+
+Os perfis Go não incluem execução BPF nem memória de mapas do kernel. Inclua contagens de
+sessões, utilização de filas e diagnósticos dos mapas da instância ao reportar crescimento sustentado.
+
+## Falhas do kernel [#kernel-crashes]
+
+Após reiniciar, copie `/sys/fs/pstore` antes que outra falha o substitua. Inclua os
+ficheiros `console-ramoops-*`, `dmesg-ramoops-*` e `pmsg-ramoops-*` disponíveis, bem como
+registos do kernel e a versão completa do kernel. Os registos em espaço de utilizador que terminam abruptamente não conseguem,
+por si sós, identificar uma falha do kernel.
+
+## Encerramento [#shutdown]
+
+Dê preferência à paragem normal do serviço ou a `SIGTERM`. `SIGKILL` ignora a limpeza em espaço de utilizador;
+as ligações associadas a descritores de ficheiro (FD) podem desaparecer, enquanto rotas, dispositivos ou sysctls podem permanecer.
+Não presuma que o próximo arranque consegue recuperar automaticamente todos os recursos externos.
+
+Preserve os erros de limpeza e as identidades exatas dos recursos. Remova apenas estado
+pertencente à instância identificado com certeza; filtros não relacionados e programas do fabricante têm de permanecer.
+Recolha evidências antes de reiniciar quando uma falha for reprodutível.
+
+### Estado eBPF residual [#stale-ebpf-state]
+
+Após uma saída anómala, inspecione e recupere o estado deixado por uma instância com:
+
+```sh
+sing-box tools ebpf reclaim
+```
+
+O comando reporta os resultados em JSON. Por predefinição verifica a raiz cgroup v2 visível
+e os seus descendentes, rotas de redirecionamento eBPF residuais e estado `route_localnet`
+partilhado. Os slots de instância ativos são preservados. Se a entrada utilizar um
+`local.cgroup_path` explícito, passe o mesmo caminho com `--cgroup-path` para que a
+subárvore cgroup correspondente seja verificada:
+
+```sh
+sing-box tools ebpf reclaim --cgroup-path /sys/fs/cgroup/sing-box
+```
+
+Para um filtro TC clássico deixado numa interface, pré-visualize primeiro os candidatos exatos:
+
+```sh
+sing-box tools ebpf cleanup-tc --interface wlan0
+```
+
+Adicione `--apply` apenas depois de verificar o relatório para remover filtros sing-ebpf
+residuais correspondentes. O comando não remove filtros desconhecidos, uma qdisc `clsact` nem ligações
+TCX. Ignora slots de instância ocupados. Não o execute numa interface enquanto o
+sing-box estiver a reconfigurar ativamente essa interface.
+
+As unidades systemd principais fornecidas com o pacote (`Wants=network-online.target`) executam
+`tools ebpf reclaim` a partir de `ExecStopPost` após a saída do processo do serviço;
+os erros de limpeza são registados, mas não bloqueiam o encerramento. Isto aplica-se às unidades
+systemd principais (não às unidades de daemon de ambiente de trabalho) e não executa `cleanup-tc`, que
+requer uma interface explicitamente selecionada e um `--apply` explícito para eliminar qualquer
+elemento. Se `local.cgroup_path` estiver definido, ajuste o comando `ExecStopPost` da unidade
+para passar esse mesmo caminho.
+
+Registos, perfis e capturas podem conter endereços, domínios, nomes de pacotes e
+caminhos. Remova credenciais antes de partilhar, preservando registos temporais, erros,
+IDs de recursos e ordem dos eventos.

@@ -1,0 +1,25 @@
+---
+title: এন্ডপয়েন্ট ফিল্ড ওভাররাইড
+---
+
+### কাঠামো [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### ফিল্ড [#fields]
+
+#### on_demand
+
+প্রোভাইডারে থাকা সমর্থিত ক্লায়েন্ট এন্ডপয়েন্টগুলোর `on_demand` ফিল্ড ওভাররাইড করে: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, এবং `sstp-client`।
+
+| কনফিগারেশন | কার্যকর মান |
+| --- | --- |
+| বাদ দেওয়া হয়েছে বা `{}` | সাবস্ক্রিপশনের `on_demand` মান সংরক্ষণ করে |
+| `true` | `on_demand` বাধ্যতামূলকভাবে `true` করে |
+| `false` | `on_demand` বাধ্যতামূলকভাবে `false` করে |
+
+সার্ভার এন্ডপয়েন্টগুলো এতে প্রভাবিত হয় না।

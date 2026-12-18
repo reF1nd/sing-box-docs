@@ -1,0 +1,18 @@
+---
+title: Åsidosättning av AnyTLS-fält
+---
+
+### Struktur [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Fält [#fields]
+
+`client_metadata` `disable_reuse` se [AnyTLS utgående](/configuration/outbound/anytls/).
+
+Utelämnade fält bevarar prenumerationens värden. Ett explicit tomt `client_metadata` rensar metadata (och åsidosätter standardvärdet `sing-box` för klientmetadata), och `disable_reuse: false` återaktiverar sessionsåteranvändning explicit.

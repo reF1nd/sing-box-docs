@@ -1,0 +1,38 @@
+---
+title: Group
+---
+
+### Štruktúra [#structure]
+
+```json
+{
+  "dns": {
+    "servers": [
+      {
+        "type": "group",
+        "tag": "dns-group",
+
+        "servers": [
+          "dns-a",
+          "dns-b"
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Polia [#fields]
+
+#### servers
+
+**Povinné**
+
+Zoznam tagov serverov DNS zahrnutých v tejto skupine.
+
+Obmedzenia:
+
+- Skupina nemôže obsahovať inú skupinu.
+- Skupina nemôže obsahovať server typu `fakeip`.
+
+Pri dopyte sa všetky servery v skupine dopytujú súbežne a vráti sa prvá úspešná odpoveď.

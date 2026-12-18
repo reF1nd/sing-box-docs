@@ -1,0 +1,93 @@
+---
+title: LoadBalance
+---
+
+Wenn diese Gruppe referenziert wird, werden alle möglichen Ausgehend-Einträge,
+einschließlich der Anbietermitglieder, bei der Verwaltung inaktiver Verbindungen
+unabhängig von den Ergebnissen der Zustandsprüfung als referenziert betrachtet.
+Dadurch bleiben ihre On-Demand-Abhängigkeiten für die Auswahl verfügbar.
+
+### Struktur [#structure]
+
+```json
+{
+  "type": "loadbalance",
+  "tag": "balance",
+  "strategy": "round-robin",
+
+  "outbounds": [
+    "proxy-a",
+    {
+      "tag": "wg",
+      "peer": "peer-b"
+    },
+    {
+      "tag": "ts",
+      "exit_node": "exit-a"
+    }
+  ],
+  "providers": [
+    "provider-a",
+    "provider-b"
+  ],
+  "exclude": "",
+  "include": "",
+  "url": "",
+  "interval": "",
+  "idle_timeout": "",
+  "ttl": "10m",
+  "use_all_providers": false
+}
+```
+
+### Felder [#fields]
+
+#### strategy
+
+Load-Balancing-Strategien.
+
+* `round-robin`: Verteilt alle Anfragen auf verschiedene Proxy-Knoten innerhalb der Gruppe.
+* `consistent-hashing`: Weist Anfragen mit derselben Zieladresse demselben Proxy-Knoten innerhalb der Gruppe zu.
+* `sticky-sessions`: Leitet Anfragen mit derselben Quell- und Zieladresse an denselben Proxy-Knoten innerhalb der Gruppe weiter, mit einer Cache-Ablaufzeit von `ttl`.
+
+<Callout type="info">
+
+Wenn die Zieladresse eine Domain ist, wird ein Top-Level-Domain-Abgleich verwendet.
+
+</Callout>
+
+#### outbounds
+
+Liste von Ausgehend-Tags oder Objekten der [Tag-Optionen](/configuration/shared/tag-options/), die getestet werden sollen (z. B. `peer` bei einem WireGuard-Endpunkt oder `exit_node` bei einem Tailscale-Endpunkt). Beliebige Parameter werden bei regulären Ausgehend-Einträgen oder Ausgehend-Gruppen nicht akzeptiert, und doppelt aufgelöste Mitglieder werden abgelehnt. Kann weggelassen werden, wenn `providers` oder `use_all_providers` die Gruppenmitglieder bereitstellen.
+
+#### providers
+
+Liste von Tags für [Anbieter](/configuration/provider/) (einfache Zeichenketten, keine parametrisierten Ausgehend-Objekte), die getestet werden sollen.
+
+#### exclude
+
+Regulärer Ausdruck zum Ausschließen von `providers`-Knoten beim Filtern.
+
+#### include
+
+Regulärer Ausdruck zum Einschließen von `providers`-Knoten beim Filtern.
+
+#### url
+
+Die zu testende URL. Wenn leer, wird `https://www.gstatic.com/generate_204` verwendet.
+
+#### interval
+
+Das Testintervall. Wenn leer, wird `3m` verwendet.
+
+#### idle_timeout
+
+Die Leerlaufzeitüberschreitung. Wenn leer, wird `30m` verwendet.
+
+#### ttl
+
+Die Gültigkeitsdauer (Time to Live) für das Timeout der Strategie `sticky-sessions`. Wenn leer, wird `10m` verwendet.
+
+#### use_all_providers
+
+Ob alle Anbieter zum Testen verwendet werden sollen. Wenn leer, wird `false` verwendet.

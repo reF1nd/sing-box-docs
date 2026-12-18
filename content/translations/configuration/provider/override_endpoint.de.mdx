@@ -1,0 +1,25 @@
+---
+title: Überschreibung von Endpunkt-Feldern
+---
+
+### Struktur [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Felder [#fields]
+
+#### on_demand
+
+Überschreibt das Feld `on_demand` bei unterstützten Client-Endpunkten im Anbieter: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` und `sstp-client`.
+
+| Konfiguration | Effektiver Wert |
+| --- | --- |
+| Weggelassen oder `{}` | Behält den `on_demand`-Wert des Abonnements bei |
+| `true` | Erzwingt `on_demand` auf `true` |
+| `false` | Erzwingt `on_demand` auf `false` |
+
+Server-Endpunkte sind nicht betroffen.

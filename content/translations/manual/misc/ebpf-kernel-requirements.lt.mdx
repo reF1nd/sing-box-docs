@@ -1,0 +1,161 @@
+---
+title: eBPF branduolio reikalavimai
+---
+
+[eBPF įeinančiam ryšiui](/configuration/inbound/ebpf/) reikalinga Linux arba
+root Android sistema ir kompiliavimas su `with_ebpf`. Vien branduolio versija
+neįrodo palaikymo: svarbūs gamintojo perkėlimai (backports), branduolio
+konfigūracija, leidimai ir saugos politika.
+
+## Duomenų plokštumos [#data-planes]
+
+| Reikalavimas | Vietinė `cgroup` | Bendrinama `packet_rewrite` | `socket_assign`, bet kuri sritis |
+| --- | --- | --- | --- |
+| BPF sistemos iškvietimas ir būtinos programos / map | Privaloma | Privaloma | Privaloma |
+| cgroup v2 ir `CONFIG_CGROUP_BPF` | Privaloma | Nereikalinga | Pasirenkamas savęs apėjimas / procesų sekimas |
+| TC klasifikatorius ir prijungimo palaikymas | Nereikalinga | Privaloma | Privaloma |
+| Išorinė sąsaja | Sąsaja neprijungiama | Ethernet | Ethernet arba palaikomos raw-IP, PPP ir tunelio sąsajos |
+| `CONFIG_NET_NS` ir vardų sričių leidimai | Nereikalinga | Nereikalinga | Privaloma |
+| Netkit arba veth pristatymas | Nereikalinga | Nereikalinga | Privaloma |
+| Socket priskyrimo pagalbinės funkcijos | Nereikalinga | Nereikalinga | Privaloma |
+
+Vietinio ir bendrinamo kelio pasirinkimai yra nepriklausomi. Šaltinio MAC
+atitikimas visada reikalauja Ethernet kadravimo. Grįžtamasis ryšys (loopback)
+ir neatpažintas kadravimas nėra palaikomos TC įvestys.
+
+cgroup UDP recvmsg kabliai (hooks) į pagrindinį branduolį pateko Linux 5.2
+versijoje; išbandytas 4.19.325 stabilus branduolys turi perkėlimus. Socket
+priskyrimui reikia `bpf_sk_assign`, įtraukto pagrindinėje 5.7 versijoje. Tai
+yra pagrindinės šakos (upstream) funkcijų ribos, o ne bendri minimalios
+versijos pažadai.
+
+Netkit yra pasirenkamas, prieinamas pagrindinėje šakoje nuo 6.7 su
+`CONFIG_NETKIT`. Atmetus netkit sąranką, grįžtama prie veth. TCX yra
+pasirenkamas esant bet kokiam TC prioritetui ir grįžta prie clsact. Nė vienas
+iš jų nepadidina atsarginio varianto suderinamumo reikalavimo. Pasirinkta
+netkit sąsaja savaime neįrodo našumo pagerėjimo.
+
+Kai bendrinamas `socket_assign` naudoja veth, sing-box nepažymėtam Ethernet
+srautui gali naudoti `bpf_redirect_peer`. Ši pagalbinė funkcija prieinama
+pagrindinėje Linux šakoje nuo 5.10. Jei branduoliui trūksta palaikymo,
+nepavyksta įkelti objekto arba nepavyksta raw packet socket pristatymo
+bandymas, sing-box automatiškai grįžta prie `bpf_redirect`; VLAN žymėti
+kadrai toliau naudoja įprastą kelią.
+
+## Standartinis Linux ir OpenWrt [#standard-linux-and-openwrt]
+
+Paleiskite sing-box kaip root. Tik galimybėmis (capabilities) pagrįstos
+sąrankos turi leisti kurti BPF, administruoti tinklą ir atlikti visas
+pasirinktas prijungimo operacijas. Vardų sričių kūrimui ir įėjimui į jas
+reikia `CAP_SYS_ADMIN` net ir naujesniuose branduoliuose; jo taip pat gali
+prireikti paleidimo programų tikrinimui ir TCX rikiavimui. Senesniuose
+branduoliuose gali prireikti leidimo padidinti memlock ribą. LSM arba lockdown
+politika vis tiek gali atmesti operacijas.
+
+Įjunkite `CONFIG_BPF`, `CONFIG_BPF_SYSCALL` ir pasirinkto kelio priemones.
+TC atveju išsaugokite `CONFIG_NET_CLS_BPF`, `CONFIG_NET_SCH_INGRESS` ir
+`CONFIG_NET_CLS_ACT` atsarginiam clsact variantui. Socket priskyrimui taip pat
+reikia `CONFIG_NET_NS` ir tinkamos `CONFIG_NETKIT` arba `CONFIG_VETH` sąsajos.
+Prašant IPv6 perėmimo, įjunkite IPv6 priemones. `CONFIG_BPF_JIT` primygtinai
+rekomenduojama.
+
+Vietiniam cgroup perėmimui prijunkite (mount) cgroup2. bpffs reikalingas pin
+pagrindu veikiančiai integracijai, o ne kiekvienam diegimui. Būtini maršrutų
+ir sąsajų sysctl turi būti įrašomi.
+
+OpenWrt sistemoje įdiekite modulius, sukurtus tiksliai veikiančiam tiksliniam
+branduoliui ir architektūrai. Dažni paketų pavadinimai yra `kmod-bpf`,
+`kmod-sched-core` ir `kmod-veth`, tačiau pavadinimai ir teikiami
+klasifikatoriai skiriasi priklausomai nuo leidimo. Patikrinkite tikrąsias
+branduolio priemones, užuot diegę nesusijusį pagrindinio kompiuterio paketą.
+
+Įprastiems kompiliavimams ir veikimui nereikia Android NDK, clang, cgo,
+libbpf, `bpftool`, `tc` ar `ip`. Trikčių šalinimo vadove nurodytos sistemos
+tikrinimo komandos yra pasirenkami diagnostikos įrankiai.
+
+## Root Android [#root-android]
+
+Testuokite naudodami tikrąją paslaugos root aplinką ir SELinux domeną. Root
+interaktyviame apvalkale neįrodo, kad valdoma paslauga gali įkelti BPF,
+prijungti kablius (hooks) ar keisti tinklo nustatymus.
+
+Vietiniam cgroup reikia prieigos prie pasirinkto cgroup v2 pomedžio. Gamintojo
+netd programos gali užimti kablius; vykdymo aplinka išsaugo apskaitos ir
+politikos programas bei atsisako nesaugaus pakeitimo. Atmestas pasirenkamas
+išleidimo/procesų kablys gali naudoti savo atsarginį variantą nepaversdamas
+pagrindinio kelio nepalaikomu.
+
+Socket priskyrimui papildomai reikia vardų srities kūrimo / pakartotinio
+įėjimo, netkit arba veth, TC, skaidrių socket, maršrutų ir sysctl leidimų.
+Vardų sritis naudojama TCP ir UDP. Klaida tyliai nepasirenka pagrindinio
+kompiuterio klausytojų. Vienam vietiniam cgroup nereikia nei TC, nei šios
+pristatymo vardų srities.
+
+Užfiksuokite įrenginio modelį, build fingerprint, visą branduolio versiją,
+SELinux draudimus ir faktinį vykdymo laiko kelią. Wi-Fi / mobiliojo ryšio /
+prieigos taško perėjimams ir gamintojo raw-IP sąsajoms reikalingas testavimas
+įrenginyje.
+
+## LPM trie saugumas [#lpm-trie-safety]
+
+Linux nuo 6.6.0 iki 6.6.46 turi LPM trie rakto išdėstymo defektą, kuris
+atnaujinimų metu gali sukelti gedimą paveiktuose UBSAN/fortify kompiliavimuose.
+Pataisa įtraukta į 6.6.47 ir gali būti perkelta į ankstesnes versijas.
+
+Prieš rašant politiką, sing-ebpf šiame versijų intervale reikalauja teigiamų
+pataisyto `bpf_lpm_trie_key_u8` BTF išdėstymo įrodymų. Be jų paleidimas arba
+politikos atnaujinimas atmetamas prieš nesaugų įrašymą. Nesaugaus apėjimo
+nėra.
+
+Patikra taikoma tada, kai politika reikalauja LPM įrašų, įskaitant
+UID/šaltinio atranką, privačių/paskirties prefiksų politiką, priverstinius
+prefiksus arba sukonfigūruotus eBPF apėjimo taisyklių rinkinius, kurie vėliau
+gali skelbti CIDR. Vien tušti žemėlapiai nereikalauja įrašų. FakeIP intervalas
+gali būti praleistas iš priverstinės politikos, kai jis perteklinis; įjungus
+žemesnio prioriteto apėjimą arba ICMP atsakiklį, jis gali tapti būtinas.
+Įprasti maršrutizavimo taisyklių rinkiniai nėra eBPF apėjimo taisyklių
+rinkiniai.
+
+Atskira status komanda nenagrinėja įeinančio ryšio konfigūracijos ir negali
+patvirtinti jos LPM politikos. Tikrasis paleidimas patikrina sukonfigūruotą
+politiką.
+
+## Patikrinimas ir diegimas [#probe-and-deploy]
+
+Paleiskite numatyto kelio bandymą su tomis pačiomis teisėmis kaip ir paslauga:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+sing-box tools ebpf status --local-data-plane socket_assign --shared-data-plane socket_assign --interface br-lan --json
+```
+
+Aiški duomenų plokštumos vėliavėlė išjungia nenurodytą sritį. Be abiejų
+vėliavėlių `--mode local|shared|all` parenka numatytuosius mechanizmus;
+numatytasis režimas yra `all`. Kai tikslinga, pridėkite `--ipv6=false`.
+
+`--cgroup-path` tikrina pasirinktą cgroup; jo numatytoji bandymo reikšmė yra
+dabartinio proceso cgroup, o numatytoji įeinančio ryšio perėmimo sritis yra
+matoma šaknis. `--local-interface` tikrina vietinę TC sąsają;
+`--process-tracking` ir `--fakeip-icmp` įtraukia šias pasirenkamas patikras.
+
+Komanda įkelia ir uždaro objektus, bet neprijungia programų, nekuria
+pristatymo sąsajų, nekonfigūruoja maršrutų ir nekeičia sysctl. Privalomi
+`FAIL` arba `UNKNOWN` rezultatai sukelia nenulinį išėjimo kodą. Sėkmingam
+išankstiniam patikrinimui vis tiek reikalingas tikras paleidimas, TCP/UDP
+srauto testas ir tvarkingas išjungimas.
+
+Bendrinamam veikimui atskirai sukonfigūruokite OS persiuntimą, užkardą, NAT ir
+klientų adresavimą. Sąsajos, tampančios numatytąja priešsrovine sąsaja,
+išskiriamos, nebent įjungta `shared.allow_default_upstream_interface`. Kelios
+vykdymo aplinkos gali dalytis sąsaja, laikantis nuosavybės ir kablių
+apribojimų; sing-box vis tiek leidžia tik vieną vietinį eBPF įeinantį ryšį
+vienam procesui.
+
+Paketais pagrįsti kabliai praleidžia išorinius IPv4 fragmentus ir neatominius
+IPv6 fragmentus; atominiai IPv6 fragmentai apdorojami. `udp_fragment`
+susijęs su generuojamais atsakymais, o ne su įvesties fragmentų perėmimu.
+
+Įgyvendinimo informaciją ir dabartinę suderinamumo testų matricą žr.
+[sing-ebpf platformos reikalavimuose](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/platforms.md).
+Apie klaidų rinkimą žr. [trikčių šalinimo vadovą](/manual/misc/ebpf-troubleshooting/).

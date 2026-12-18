@@ -1,0 +1,258 @@
+---
+title: Furnizor
+---
+
+<Callout type="info" title="Modificări în sing-box 1.14.0">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### Structură [#structure]
+
+Listă de furnizori de abonamente.
+
+<Tabs items={["Inline", "Fișier local", "Fișier la distanță"]}>
+<Tab value="Inline">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Fișier local">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Fișier la distanță">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // sau {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // Învechit
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### Câmpuri [#fields]
+
+#### type
+
+**Obligatoriu**
+
+Tipul furnizorului. `inline`, `local` sau `remote`.
+
+#### tag
+
+**Obligatoriu**
+
+Eticheta furnizorului.
+
+Nodul `node_name` din `provider` va primi eticheta `provider/node_name`.
+
+<Callout type="info">
+
+Furnizorii dinamici (`local` și `remote`) resping configurațiile `certificate_provider` inline pe punctele finale de tip server (cum ar fi serverul IKEv2 și serverul SSTP); în schimb, faceți referire prin etichetă la o intrare partajată din secțiunea de nivel superior `certificate_providers`. Referințele de ieșire parametrizate ([Opțiuni etichetă](/configuration/shared/tag-options/)) pot referi puncte finale statice, inline sau preînregistrate, dar nu pot fi derivate ad-hoc pentru nodurile din furnizorii dinamici. Pentru endpoint-urile cu stare (`netbird` și `tailscale`), modificarea configurației efective a unui nod păstrând același tag și `state_directory` (inclusiv directorul implicit) nu poate fi reîncărcată la cald pe loc: actualizarea returnează o eroare care necesită repornire și menține instanța activă până când sing-box repornește.
+
+</Callout>
+
+### Câmpuri comune [#common-fields]
+
+#### health_check
+
+Configurarea verificării stării de sănătate.
+
+##### health_check.enabled
+
+Activează verificarea stării de sănătate.
+
+##### health_check.url
+
+URL-ul pentru verificarea stării de sănătate.
+
+##### health_check.interval
+
+Intervalul verificării stării de sănătate. Valoarea minimă este `1m`, iar valoarea implicită este `10m`.
+
+##### health_check.timeout
+
+Timpul de expirare pentru verificarea stării de sănătate. Valoarea implicită este `3s`.
+
+### Câmpuri inline [#inline-fields]
+
+#### outbounds
+
+Listă de definiții [Ieșire](/configuration/outbound/) inline.
+
+#### endpoints
+
+Listă de definiții [Punct final](/configuration/endpoint/) inline.
+
+### Câmpuri locale sau la distanță [#local-or-remote-fields]
+
+#### override_anytls
+
+Suprascrie câmpurile AnyTLS ale ieșirilor din furnizor; consultați [Suprascriere câmpuri AnyTLS](/configuration/provider/override_anytls/) pentru detalii.
+
+#### override_dialer
+
+Suprascrie câmpurile de conectare ale ieșirilor și ale punctelor finale client acceptate din furnizor; consultați [Suprascriere câmpuri de conectare](/configuration/provider/override_dialer/) pentru detalii.
+
+#### override_endpoint
+
+Suprascrie câmpurile punctului final pentru punctele finale client acceptate din furnizor; consultați [Suprascriere câmpuri punct final](/configuration/provider/override_endpoint/) pentru detalii.
+
+#### override_tls
+
+Suprascrie câmpurile TLS ale ieșirilor din furnizor (nu se aplică punctelor finale); consultați [Suprascriere câmpuri TLS](/configuration/provider/override_tls/) pentru detalii.
+
+### Câmpuri locale [#local-fields]
+
+#### path [#local-path]
+
+**Obligatoriu**
+
+<Callout type="info">
+
+Va fi reîncărcat automat dacă fișierul este modificat începând cu sing-box 1.10.0 (cu excepția endpoint-urilor cu stare `netbird`/`tailscale` care partajează același `state_directory`, acestea necesitând o repornire).
+
+</Callout>
+
+Calea fișierului local.
+
+### Câmpuri la distanță [#remote-fields]
+
+#### url
+
+**Obligatoriu**
+
+URL-ul către furnizor.
+
+#### path [#remote-path]
+
+Calea utilizată pentru stocarea furnizorului descărcat. Fișierele cache sunt scrise atomic (permisiuni inițiale `0600`).
+
+Metadatele cache-ului sunt stocate în `cache.db`.
+
+Este în conflict cu `initial_path`.
+
+#### initial_path
+
+Calea către conținutul inițial al furnizorului.
+
+Este încărcată doar atunci când memorarea în cache a furnizorului în `cache.db` este activată și nu există niciun furnizor memorat în cache disponibil. Nu este utilizată drept cale persistentă pentru cache.
+
+Este în conflict cu `path`.
+
+#### exclude
+
+Expresie regulată de excludere pentru filtrarea nodurilor.
+
+#### include
+
+Expresie regulată de includere pentru filtrarea nodurilor.
+
+#### user_agent
+
+User-Agent utilizat pentru descărcarea furnizorului.
+
+Nu poate fi combinat cu un `http_client` nevid pe acest furnizor. Configurați `User-Agent` prin `http_client.headers` în schimb.
+Un antet `User-Agent` configurat pe clientul HTTP implicit are, de asemenea, prioritate față de acest câmp.
+
+#### http_client
+
+<Callout type="info" title="Începând cu sing-box 1.14.0" />
+
+Clientul HTTP pentru descărcarea furnizorului.
+
+Consultați [Câmpuri client HTTP](/configuration/shared/http-client/) pentru detalii.
+
+Dacă este gol, se utilizează clientul HTTP implicit: clientul selectat prin
+[`route.default_http_client`](/configuration/route/#default_http_client) sau prima intrare de nivel superior din `http_clients` dacă nu este specificată nicio etichetă implicită.
+
+Acest câmp nu poate fi combinat cu `download_detour`.
+
+<Callout type="error" title="Valoare implicită învechită în sing-box 1.14.0">
+
+Dacă nu este configurat nici un client, nici vechea redirecționare pentru descărcare, descărcările revin la clientul HTTP implicit folosind ieșirea implicită.
+Acest comportament de rezervă este învechit în sing-box 1.14.0 și va fi eliminat în sing-box 1.16.0. Definiți `http_clients` sau configurați explicit acest câmp.
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="Învechit în sing-box 1.14.0">
+
+`download_detour` este învechit în sing-box 1.14.0 și va fi eliminat în sing-box 1.16.0; folosiți `http_client` în schimb.
+
+</Callout>
+
+Eticheta (sau obiectul static [Opțiuni etichetă](/configuration/shared/tag-options/)) a ieșirii utilizate pentru descărcarea de la furnizor.
+
+#### update_interval
+
+Intervalul de actualizare. Valoarea minimă este `1h`, iar valoarea implicită este `24h`.

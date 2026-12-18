@@ -1,0 +1,162 @@
+---
+title: Zahtjevi jezgre za eBPF
+---
+
+[eBPF dolazna veza](/configuration/inbound/ebpf/) zahtijeva Linux ili root
+Android te izgradnju s oznakom `with_ebpf`. Sama verzija jezgre ne jamči
+podršku: važni su backportovi proizvođača, konfiguracija jezgre, dozvole i
+sigurnosna pravila.
+
+## Podatkovne ravnine [#data-planes]
+
+| Zahtjev | Lokalni `cgroup` | Dijeljeni `packet_rewrite` | `socket_assign`, bilo koji opseg |
+| --- | --- | --- | --- |
+| BPF syscall i potrebni programi/mape | Obavezno | Obavezno | Obavezno |
+| cgroup v2 i `CONFIG_CGROUP_BPF` | Obavezno | Nije potrebno | Neobavezno samozaobilaženje/praćenje procesa |
+| TC klasifikator i podrška za pričvršćivanje | Nije potrebno | Obavezno | Obavezno |
+| Vanjska veza | Nema pričvršćivanja na sučelje | Ethernet | Ethernet ili podržane raw-IP, PPP i tunelske veze |
+| `CONFIG_NET_NS` i dozvole prostora imena | Nije potrebno | Nije potrebno | Obavezno |
+| Isporuka putem netkita ili vetha | Nije potrebno | Nije potrebno | Obavezno |
+| Pomoćne funkcije za dodjeljivanje utičnica | Nije potrebno | Nije potrebno | Obavezno |
+
+Lokalni i dijeljeni odabir su neovisni. Podudaranje izvorne MAC adrese uvijek
+zahtijeva Ethernet uokvirivanje. Loopback i neprepoznato uokvirivanje nisu
+podržani TC ulazi.
+
+Hookovi cgroup UDP recvmsg ušli su u glavnu granu Linuxa u verziji 5.2;
+testirana stabilna jezgra 4.19.325 sadrži backportove. Dodjeljivanje utičnice
+zahtijeva `bpf_sk_assign`, uveden u glavnoj grani u verziji 5.7. To su granice
+mogućnosti uzvodne jezgre, a ne opća jamstva minimalne verzije.
+
+Netkit nije obavezan, dostupan je uzvodno od verzije 6.7 uz `CONFIG_NETKIT`.
+Odbijeno postavljanje netkita prebacuje se na veth. TCX nije obavezan ni pri
+jednom TC prioritetu te se prebacuje na clsact. Nijedno ne povećava zahtjeve
+kompatibilnosti zamjenske putanje. Odabrana veza netkit sama po sebi ne
+dokazuje poboljšanje performansi.
+
+Kada dijeljeni `socket_assign` koristi veth, sing-box može koristiti
+`bpf_redirect_peer` za Ethernet promet bez VLAN oznake. Ta je pomoćna funkcija
+dostupna u uzvodnom Linuxu od verzije 5.10. Ako jezgra nema podršku, učitavanje
+objekta ne uspije ili ispitivanje isporuke putem sirove paketne utičnice ne
+uspije, sing-box se automatski prebacuje na `bpf_redirect`; okviri s VLAN
+oznakom nastavljaju koristiti uobičajenu putanju.
+
+## Standardni Linux i OpenWrt [#standard-linux-and-openwrt]
+
+Pokrećite sing-box kao root. Postavke koje koriste samo mogućnosti
+(capabilities) moraju dopuštati stvaranje BPF-a, mrežnu administraciju i sve
+odabrane operacije pričvršćivanja. Stvaranje prostora imena i ulazak u njega
+zahtijevaju `CAP_SYS_ADMIN` čak i na novijim jezgrama; provjera programa pri
+pokretanju i redoslijed TCX-a također ga mogu zahtijevati. Starije jezgre mogu
+zahtijevati dopuštenje za podizanje ograničenja memlock. Pravila LSM-a ili
+lockdowna i dalje mogu odbiti operacije.
+
+Omogućite `CONFIG_BPF`, `CONFIG_BPF_SYSCALL` i mogućnosti odabrane putanje.
+Za TC zadržite `CONFIG_NET_CLS_BPF`, `CONFIG_NET_SCH_INGRESS` i
+`CONFIG_NET_CLS_ACT` za zamjensku putanju clsact. Dodjeljivanje utičnice također
+zahtijeva `CONFIG_NET_NS` te upotrebljivu vezu `CONFIG_NETKIT` ili
+`CONFIG_VETH`. Omogućite IPv6 mogućnosti kada tražite presretanje IPv6 prometa.
+`CONFIG_BPF_JIT` snažno se preporučuje.
+
+Montirajte cgroup2 za lokalno presretanje putem cgroupa. bpffs je potreban za
+integraciju temeljenu na prikvačivanju (pin), a ne za svaku implementaciju.
+Potrebne sistemske postavke (sysctl) za rute i sučelja moraju biti dostupne za
+pisanje.
+
+Na OpenWrtu instalirajte module izgrađene točno za ciljanu jezgru i
+arhitekturu koja se izvodi. Uobičajeni nazivi paketa uključuju `kmod-bpf`,
+`kmod-sched-core` i `kmod-veth`, no nazivi i ponuđeni klasifikatori razlikuju
+se ovisno o izdanju. Provjerite stvarne mogućnosti jezgre umjesto instaliranja
+nepovezanog paketa glavnog sustava.
+
+Uobičajene izgradnje i rad ne trebaju Android NDK, clang, cgo, libbpf,
+`bpftool`, `tc` ni `ip`. Naredbe za pregled sustava u vodiču za rješavanje
+problema neobavezni su dijagnostički alati.
+
+## Root Android [#root-android]
+
+Testirajte u stvarnom root okruženju i SELinux domeni usluge. Root u
+interaktivnoj ljusci ne dokazuje da upravljana usluga može učitavati BPF,
+pričvršćivati hookove ili mijenjati mrežne postavke.
+
+Lokalni cgroup zahtijeva pristup odabranom podstablu cgroup v2. Programi netd
+proizvođača mogu zauzimati hookove; okruženje izvođenja čuva programe za
+praćenje potrošnje i pravila te odbija nesigurnu zamjenu. Odbijen neobavezni
+hook za oslobađanje/proces može koristiti svoju zamjensku putanju bez da glavna
+putanja postane nepodržana.
+
+Dodjeljivanje utičnice dodatno zahtijeva stvaranje/ponovni ulazak u prostor
+imena, netkit ili veth, TC, transparentne utičnice, rute i dozvole za sysctl.
+Prostor imena koristi se za TCP i UDP. Neuspjeh ne odabire tiho slušatelje
+glavnog sustava. Sam lokalni cgroup ne zahtijeva ni TC ni ovaj prostor imena za
+isporuku.
+
+Zabilježite model uređaja, otisak izgradnje (build fingerprint), potpunu
+verziju jezgre, odbijanja SELinuxa i stvarnu putanju izvođenja. Prijelazi
+Wi-Fi/mobilna mreža/pristupna točka i raw-IP veze proizvođača zahtijevaju
+testiranje na uređaju.
+
+## Sigurnost LPM trie strukture [#lpm-trie-safety]
+
+Linux od verzije 6.6.0 do 6.6.46 sadrži grešku u rasporedu ključa LPM trie
+strukture koja može uzrokovati kvar pri ažuriranjima na pogođenim
+UBSAN/fortify izgradnjama. Popravak je uključen u verziji 6.6.47 i može biti
+prenesen putem backporta.
+
+Prije upisivanja pravila, sing-ebpf na tom rasponu verzija zahtijeva pouzdane
+dokaze o ispravljenom rasporedu BTF strukture `bpf_lpm_trie_key_u8`. Bez toga se
+pokretanje ili ažuriranje pravila odbija prije nesigurnog upisa. Ne postoji
+nesigurno nadjačavanje.
+
+Provjera se primjenjuje kada pravila zahtijevaju upise u LPM, uključujući
+odabir po UID-u/izvoru, pravila za privatne/odredišne prefikse, prisilne
+prefikse ili konfigurirane skupove pravila za zaobilaženje eBPF-a koji kasnije
+mogu objavljivati CIDR-ove. Same prazne mape ne zahtijevaju upise. Raspon
+FakeIP može se izostaviti iz prisilnih pravila kada je suvišan; omogućavanje
+zaobilaženja nižeg prioriteta ili ICMP odgovarača može ga učiniti nužnim.
+Obični skupovi pravila usmjeravanja nisu skupovi pravila za zaobilaženje eBPF-a.
+
+Samostalna naredba status ne analizira konfiguraciju dolazne veze i ne može
+potvrditi njezina LPM pravila. Stvarno pokretanje provjerava konfigurirana
+pravila.
+
+## Ispitivanje i implementacija [#probe-and-deploy]
+
+Pokrenite provjeru za namjeravanu putanju s istim ovlastima kao i usluga:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+sing-box tools ebpf status --local-data-plane socket_assign --shared-data-plane socket_assign --interface br-lan --json
+```
+
+Izričita zastavica podatkovne ravnine onemogućuje nenavedeni opseg. Bez obje
+zastavice `--mode local|shared|all` odabire zadane mehanizme; zadani je način
+`all`. Po potrebi dodajte `--ipv6=false`.
+
+`--cgroup-path` ispituje odabrani cgroup; njegova je zadana vrijednost pri
+provjeri cgroup trenutačnog procesa, dok je zadani opseg presretanja dolazne
+veze vidljivi korijen. `--local-interface` ispituje lokalno TC sučelje.
+`--process-tracking` i `--fakeip-icmp` uključuju te neobavezne provjere.
+
+Naredba učitava i zatvara objekte, ali ne pričvršćuje programe, ne stvara veze
+za isporuku, ne konfigurira rute niti mijenja sysctl. Obavezni rezultati `FAIL`
+ili `UNKNOWN` uzrokuju izlaz s kodom različitim od nule. Uspješna predprovjera
+i dalje zahtijeva stvarno pokretanje, testiranje TCP/UDP prometa i uredno
+gašenje.
+
+Za dijeljeni rad zasebno konfigurirajte prosljeđivanje operacijskog sustava,
+vatrozid, NAT i adresiranje klijenata. Sučelja koja postaju zadano uzvodno
+sučelje isključena su osim ako nije omogućeno
+`shared.allow_default_upstream_interface`. Više instanci može dijeliti
+sučelje uz ograničenja vlasništva i hookova; sing-box i dalje dopušta samo
+jednu lokalnu dolaznu vezu eBPF po procesu.
+
+Hookovi temeljeni na paketima propuštaju vanjske IPv4 fragmente i neatomske
+IPv6 fragmente; atomski IPv6 fragmenti se obrađuju. `udp_fragment` odnosi se
+na generirane odgovore, a ne na presretanje ulaznih fragmenata.
+
+Za pojedinosti o implementaciji i trenutačnu matricu testova kompatibilnosti
+pogledajte [zahtjeve platforme sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/platforms.md).
+Za prikupljanje podataka o kvarovima pogledajte
+[Rješavanje problema](/manual/misc/ebpf-troubleshooting/).

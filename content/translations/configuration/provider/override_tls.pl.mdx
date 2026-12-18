@@ -1,0 +1,81 @@
+---
+title: Nadpisanie pól TLS
+---
+
+Nadpisuje pola TLS połączeń wychodzących dla obsługiwanych połączeń wychodzących u dostawcy (nie dotyczy punktów końcowych).
+
+### Struktura [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Pola [#fields]
+
+Szczegółowe opisy poszczególnych pól znajdują się w sekcji [Pola TLS](/configuration/shared/tls/#outbound).
+
+#### enabled
+
+Określa, czy TLS jest włączony dla połączeń wychodzących dostawcy.
+
+* Pominięte: stosuje nadpisania tylko do połączeń wychodzących, które mają już konfigurację TLS.
+* `true`: włącza TLS i tworzy konfigurację TLS dla połączeń wychodzących, które jej nie mają.
+* `false`: wyłącza TLS i usuwa opcje TLS z połączenia wychodzącego.
+
+#### fragment
+
+Nadpisuje tryb fragmentacji TLS.
+
+| Konfiguracja | Rzeczywiste działanie |
+| --- | --- |
+| Pominięte | Zachowuje oryginalną wartość `fragment` z subskrypcji |
+| `""` | Jawnie wyłącza fragmentację |
+| `"segment"` | Segmentacja TCP |
+| `"disorder"` | Segmentacja TCP z segmentami poza kolejnością |
+| `"record"` | Fragmentacja rekordów TLS |
+| `true` (starszy zapis) | Przestarzały alias zgodności dla `"segment"` |
+| `false` (starszy zapis) | Alias zgodności dla `""` (jawnie wyłącza fragmentację) |
+| `record_fragment: true` (starszy zapis) | Przestarzały alias zgodności dla `"record"` |
+
+`fragment_fallback_delay` dotyczy wyłącznie trybu `"segment"`. Niepustego pola `fragment` nie można łączyć z `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+Ustawienie `certificate_pin_sha256` usuwa istniejące pole `certificate_public_key_sha256` w połączeniu wychodzącym, chyba że `certificate_public_key_sha256` jest również jawnie określone, i odwrotnie. W końcowej połączonej konfiguracji TLS pole `certificate_pin_sha256` nadal wzajemnie wyklucza się z `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` oraz włączonym `reality`; jednoczesne podanie kolidujących, niepustych opcji kończy się błędem walidacji.

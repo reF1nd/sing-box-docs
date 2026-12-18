@@ -1,0 +1,327 @@
+---
+title: Observabilitate
+---
+
+Serviciul de observabilitate expune metrici de rulare și date despre conexiunile
+recente fără a întreține o bază de date locală cu istoric. Este dezactivat cu
+excepția cazului în care `experimental.observability.enabled` este setat la
+`true`.
+
+Seriile temporale pe termen lung sunt destinate stocării în Prometheus. sing-box
+păstrează doar un inel mărginit de conexiuni în memorie și nu creează, nu
+adaugă la și nu curăță vreun fișier de bază de date local.
+
+### Structură [#structure]
+
+```json
+{
+  "enabled": true,
+  "recent_connections": 1000,
+  "recent_ttl": "30m",
+  "top_k_size": 100,
+  "expose_sensitive": false
+}
+```
+
+### Câmpuri [#fields]
+
+#### enabled
+
+Activează serviciul de observabilitate.
+
+Serviciul este disponibil în versiunile normale compilate. Nu necesită o
+etichetă de compilare (build tag).
+
+#### recent_connections
+
+Numărul maxim de conexiuni închise păstrate în memorie pentru punctele finale
+de conexiuni recente și Top-K. Valoarea implicită este `1000`; valorile mai
+mari de `100000` sunt respinse. O valoare mai mare crește consumul de memorie,
+timpul de răspuns al API-ului de observabilitate și costul de scanare al
+instantaneelor existente pentru totalurile de trafic. Păstrați această valoare
+la câteva mii, cu excepția cazului în care măsurătorile justifică un inel mai
+mare.
+
+Inelul este partajat cu mecanismul existent de urmărire a traficului, astfel
+încât este disponibil și pentru fluxul de conexiuni al API-ului nativ sing-box
+și pentru rapoartele OOM.
+
+#### recent_ttl
+
+Vechimea maximă acceptată de interogările pentru conexiuni recente și Top-K.
+Valoarea implicită este `30m`. Cât timp observabilitatea este activată,
+colectarea gunoiului (GC) elimină din istoricul partajat doar conexiunile
+închise mai vechi decât această durată. Limita de capacitate
+`recent_connections` poate totuși evacua mai devreme conexiunile mai noi.
+Aceasta este o fereastră de interogare în memorie, nu o perioadă de păstrare pe
+disc. Toate valorile se pierd la repornirea sing-box.
+
+#### top_k_size
+
+Numărul maxim de valori returnate de o interogare Top-K. Valoarea implicită
+este `100`, iar maximul este `1000`.
+
+Rezultatele Top-K sunt calculate din inelul de conexiuni recente păstrat în
+memorie. Ele nu înlocuiesc o stocare completă a evenimentelor istorice.
+
+#### expose_sensitive
+
+Expune domeniile, adresele IP sursă și destinație, numele proceselor,
+utilizatorii, regulile potrivite și metadatele sursei în răspunsurile JSON,
+Top-K și de evenimente. Valoarea implicită este `false`.
+
+Metricile Prometheus nu conțin niciodată aceste valori ca etichete. Păstrați
+această opțiune dezactivată atunci când API-ul este accesibil de către alți
+utilizatori sau din alte rețele.
+
+## Activarea unui ascultător API [#enabling-an-api-listener]
+
+Același API dedicat este montat atât pe Clash Controller, cât și pe serviciul
+API nativ sing-box. Utilizați-l pe oricare dintre ele; nu configurați un al
+doilea ascultător de observabilitate.
+
+### Clash Controller [#clash-controller]
+
+```json
+{
+  "experimental": {
+    "clash_api": {
+      "external_controller": "127.0.0.1:9090",
+      "secret": "replace-with-a-long-secret"
+    },
+    "observability": {
+      "enabled": true,
+      "recent_connections": 2000,
+      "recent_ttl": "1h",
+      "top_k_size": 100,
+      "expose_sensitive": false
+    }
+  }
+}
+```
+
+API-ul este disponibil la adresa de mai jos:
+
+```text
+http://127.0.0.1:9090/observability/v1/
+```
+
+### Serviciul API nativ [#native-api-service]
+
+```json
+{
+  "services": [
+    {
+      "type": "api",
+      "listen": "127.0.0.1",
+      "listen_port": 9091,
+      "secret": "replace-with-a-long-secret"
+    }
+  ],
+  "experimental": {
+    "observability": {
+      "enabled": true
+    }
+  }
+}
+```
+
+Aceleași căi sunt disponibile la `http://127.0.0.1:9091/observability/v1/`.
+Setările TLS ale API-ului nativ protejează și punctele finale de observabilitate
+atunci când TLS este activat pentru serviciu.
+
+Ambii ascultători utilizează `Authorization: Bearer <secret>` atunci când este
+setat un secret. Configurați întotdeauna un secret înainte de a lega oricare
+dintre ascultători la o adresă care nu este de loopback.
+
+## Puncte finale [#endpoints]
+
+Toate căile de mai jos sunt relative la `/observability/v1` și folosesc `GET`.
+
+| Cale | Conținut | Descriere |
+|------|----------|-----------|
+| `/` | JSON | Versiunea API-ului și lista punctelor finale |
+| `/capabilities` | JSON | Limite, dimensiuni și comportament API acceptat |
+| `/metrics` | Text Prometheus | Indicatori și contoare de rulare |
+| `/status` | JSON | Versiune, timp de funcționare, memorie, conexiuni active și limite |
+| `/connections/active` | JSON | Conexiunile curente, începând cu cele mai noi |
+| `/connections/recent` | JSON | Conexiunile închise păstrate în memorie |
+| `/top` | JSON | Valorile principale din conexiunile păstrate |
+| `/events` | Server-Sent Events | Evenimente de deschidere și închidere cu comentarii keepalive |
+
+Erorile conțin un obiect stabil `error` cu `code`, `message` și, atunci când
+este aplicabil, `parameter` și `maximum`. Parametrii de interogare necunoscuți
+sunt respinși.
+
+### Paginarea conexiunilor [#connection-pagination]
+
+Ambele puncte finale pentru conexiuni returnează `data`, `total`, `hasMore` și,
+atunci când există o altă pagină, `nextCursor`. Conexiunile active acceptă cel
+mult 500 de rânduri per cerere:
+
+```text
+/connections/active?limit=100
+/connections/active?limit=100&cursor=<nextCursor>
+```
+
+### Conexiuni recente [#recent-connections]
+
+```text
+/connections/recent?window=30m&limit=100
+/connections/recent?window=30m&limit=100&cursor=<nextCursor>
+```
+
+`window` nu poate depăși `recent_ttl`. Rezultatul începe cu cele mai noi
+conexiuni. `total` este limitat la inelul din memorie, nu la toate conexiunile
+de la pornirea procesului. Paginarea cu cursor evită rândurile duplicate sau
+omise pe măsură ce sosesc conexiuni noi. Paginarea cu offset nu este acceptată.
+
+### Top-K [#top-k]
+
+```text
+/top?dimension=outbound&window=30m&limit=10
+```
+
+Dimensiunile acceptate sunt `network`, `inbound`, `outbound`, `rule`, `domain`,
+`destination_ip`, `source`, `process` și `user`. Dimensiunile `rule`, `domain`,
+`destination_ip`, `source`, `process` și `user` necesită
+`expose_sensitive: true`. Fiecare element conține contoarele de încărcare,
+descărcare și conexiuni.
+
+### Flux de evenimente [#event-stream]
+
+```bash
+curl -N \
+  -H 'Authorization: Bearer replace-with-a-long-secret' \
+  'http://127.0.0.1:9090/observability/v1/events?heartbeat=15s'
+```
+
+Evenimentele includ un `id` care crește în cadrul fluxului curent, folosesc
+`event: open` sau `event: close` și conțin o linie JSON `data`. ID-ul exprimă
+ordinea de livrare în cadrul acelui flux, însă fluxul nu poate fi redat din nou
+și `Last-Event-ID` nu este acceptat. Acest flux nu este în mod intenționat
+persistat de sing-box. Un colector îl poate scrie în Loki, ClickHouse sau într-o
+altă stocare de evenimente atunci când este necesar un istoric exact pe termen
+lung al conexiunilor.
+
+## Prometheus [#prometheus]
+
+Prometheus trebuie să colecteze (scrape) datele de la sing-box; sing-box nu
+trimite eșantioane către Pushgateway sau către puncte finale remote-write.
+
+```yaml
+scrape_configs:
+  - job_name: sing-box
+    scrape_interval: 15s
+    metrics_path: /observability/v1/metrics
+    authorization:
+      type: Bearer
+      credentials: replace-with-a-long-secret
+    static_configs:
+      - targets: [127.0.0.1:9090]
+```
+
+Exportatorul expune metrici mărginite, inclusiv:
+
+- `singbox_build_info`, `singbox_uptime_seconds`, `singbox_memory_bytes` și
+  `singbox_goroutines`;
+- `singbox_connections_active` și `singbox_connections_total`;
+- `singbox_traffic_upload_bytes_total` și
+  `singbox_traffic_download_bytes_total`;
+- contoare și indicatori `singbox_outbound_*` etichetați doar după lanțul de
+  ieșire;
+- `singbox_inbound_connections_*` și `singbox_network_connections_*`;
+- indicatorii cu cea mai recentă întârziere și marcaj temporal ale testului URL
+  pentru ieșiri;
+- `singbox_recent_connections` și `singbox_recent_connections_capacity`;
+- contoarele `singbox_observability_http_*` pentru cererile, dimensiunea
+  răspunsurilor și durata API-ului, plus abonații SSE curenți și evenimentele
+  trimise.
+
+Utilizați `rate()` sau `increase()` pentru contoare:
+
+```promql
+rate(singbox_traffic_download_bytes_total[5m]) * 8
+topk(10, rate(singbox_outbound_download_bytes_total[5m]))
+```
+
+Prometheus gestionează retenția pe termen lung și tratează resetările
+contoarelor după o repornire a sing-box. Dacă Prometheus este indisponibil,
+eșantioanele se pierd; acest lucru este intenționat și împiedică defecțiunile
+de monitorizare să blocheze traficul proxy.
+
+## Panou de control Grafana [#grafana-dashboard]
+
+Un panou de control complet este disponibil ca fișier JSON direct importabil:
+
+[Descărcați panoul de control Observabilitate sing-box](/assets/observability/sing-box-grafana-dashboard.json)
+
+Acesta necesită Grafana `11.6` sau o versiune ulterioară și pluginul de sursă
+de date Infinity `4.0` sau o versiune ulterioară. Panoul de control folosește
+în mod deliberat două surse de date:
+
+- Prometheus furnizează seriile temporale durabile, ratele, creșterile și starea
+  colectării;
+- Infinity apelează API-ul dedicat pentru starea curentă, conexiunile active,
+  conexiunile recente mărginite și rezultatele Top-K.
+
+### Instalarea și configurarea Infinity [#install-and-configure-infinity]
+
+Instalați pluginul pe serverul Grafana, apoi reporniți Grafana:
+
+```bash
+grafana cli plugins install yesoreyeram-infinity-datasource
+```
+
+În **Connections > Data sources > Add new data source > Infinity**, configurați:
+
+| Setare | Valoare |
+|--------|---------|
+| Base URL | `http://127.0.0.1:9090/observability/v1` |
+| Authentication | Bearer Token |
+| Bearer token | valoarea lui `clash_api.secret` sau `secret` din API-ul nativ |
+| Allowed hosts | schema și gazda utilizate de Base URL, dacă acest câmp este afișat |
+
+Stocați tokenul în câmpul securizat de autentificare al sursei de date; nu îl
+adăugați în fișierul JSON al panoului de control. Cererile Infinity provin de
+pe serverul Grafana, nu din browser. Prin urmare, `127.0.0.1` funcționează
+doar atunci când Grafana și sing-box partajează același spațiu de nume de rețea
+(network namespace). Pentru Docker, o altă gazdă sau un alt spațiu de nume
+Android, utilizați o adresă pe care procesul Grafana o poate accesa și
+restricționați-o cu un firewall.
+
+Faceți clic pe **Save & test** înainte de a importa panoul de control.
+
+### Import [#import]
+
+1. Deschideți **Dashboards > New > Import** în Grafana.
+2. Încărcați `sing-box-grafana-dashboard.json`.
+3. Selectați sursa de date Prometheus care colectează datele de la sing-box.
+4. Selectați sursa de date Infinity configurată mai sus, apoi faceți clic pe
+   **Import**.
+
+Panoul de control folosește implicit un interval de șase ore și o reîmprospătare
+la 30 de secunde. Include prezentarea generală a rulării, traficul global,
+activitatea conexiunilor, clasamentele lanțurilor de ieșire, defalcările pe
+intrări și rețele, latența URLTest, diagnosticul de colectare Prometheus,
+starea rulării, conexiunile active, conexiunile închise recent și tabelele
+Top-K.
+
+Variabilele panoului de control controlează instanța Prometheus selectată,
+intervalul ratei, fereastra de interogare API, limitele de rânduri și
+dimensiunea Top-K. `API Window` nu trebuie să depășească `recent_ttl`;
+`Top Limit` nu trebuie să depășească `top_k_size`. Dimensiunile `rule`,
+`domain`, `destination_ip`, `source`, `process` și `user` conțin valori doar
+atunci când `expose_sensitive` este activat.
+
+Panourile Prometheus urmează intervalul de timp al panoului de control și rămân
+disponibile pe durata perioadei de retenție configurate în Prometheus. Tabelele
+Infinity sunt instantanee live ale inelului mărginit din memorie al sing-box;
+schimbarea intervalului de timp în Grafana nu le extinde istoricul, iar datele
+sunt șterse la repornirea sing-box.
+
+Atunci când `expose_sensitive` este activat, tabelele live pot conține adrese
+IP, domenii, nume de procese, utilizatori și reguli potrivite. Limitați accesul
+la Grafana și la API la utilizatorii de încredere, păstrați autentificarea
+activată și preferați TLS atunci când traficul traversează un dispozitiv sau o
+rețea nesigură.

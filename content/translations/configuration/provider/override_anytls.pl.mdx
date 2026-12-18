@@ -1,0 +1,18 @@
+---
+title: Nadpisanie pól AnyTLS
+---
+
+### Struktura [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Pola [#fields]
+
+`client_metadata` `disable_reuse` zobacz [Wychodzące AnyTLS](/configuration/outbound/anytls/).
+
+Pominięte pola zachowują wartości z subskrypcji. Jawnie puste pole `client_metadata` czyści metadane (nadpisując domyślne metadane klienta `sing-box`), a `disable_reuse: false` jawnie ponownie włącza ponowne używanie sesji.

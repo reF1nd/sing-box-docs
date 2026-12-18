@@ -1,0 +1,81 @@
+---
+title: Sobreescriptura de camps TLS
+---
+
+Sobreescriu els camps TLS de sortida per a les sortides compatibles dins d'un proveïdor (no s'aplica als punts finals).
+
+### Estructura [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Camps [#fields]
+
+Consulteu [Camps TLS](/configuration/shared/tls/#outbound) per a descripcions detallades de cada camp.
+
+#### enabled
+
+Controla si TLS està habilitat a les sortides del proveïdor.
+
+* Omès: aplica les sobreescriptures només a les sortides que ja tenen una configuració TLS.
+* `true`: habilita TLS i crea una configuració TLS a les sortides que no en tenen.
+* `false`: deshabilita TLS i esborra les opcions TLS de la sortida.
+
+#### fragment
+
+Sobreescriu el mode de fragmentació TLS.
+
+| Configuració | Comportament efectiu |
+| --- | --- |
+| Omès | Conserva el valor `fragment` original de la subscripció |
+| `""` | Deshabilita explícitament la fragmentació |
+| `"segment"` | Segmentació TCP |
+| `"disorder"` | Segmentació TCP amb segments desordenats |
+| `"record"` | Fragmentació de registres TLS |
+| `true` (heretat) | Àlies de compatibilitat obsolet per a `"segment"` |
+| `false` (heretat) | Àlies de compatibilitat per a `""` (deshabilita explícitament la fragmentació) |
+| `record_fragment: true` (heretat) | Àlies de compatibilitat obsolet per a `"record"` |
+
+`fragment_fallback_delay` només s'aplica a `"segment"`. Un valor no buit de `fragment` no es pot combinar amb `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+Establir `certificate_pin_sha256` esborra qualsevol `certificate_public_key_sha256` existent a la sortida llevat que `certificate_public_key_sha256` també s'especifiqui explícitament, i viceversa. A la configuració TLS final fusionada, `certificate_pin_sha256` continua sent mútuament excloent amb `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` i `reality` habilitat; especificar conjuntament opcions no buides en conflicte fa fallar la validació.

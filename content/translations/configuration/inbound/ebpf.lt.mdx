@@ -1,0 +1,412 @@
+---
+title: eBPF
+---
+
+<Callout type="info" title="Nuo sing-box 1.15.0">
+
+Eksperimentinė funkcija. Pasiekiama Linux ir Android sistemose su `with_ebpf` build žyma.
+
+</Callout>
+
+eBPF įeinantis ryšys skaidriai perima pasirinktą vietinį arba pasroviui (downstream)
+einantį TCP/UDP srautą. Jis nenaudoja [Listen laukų](/configuration/shared/listen/).
+
+### Struktūra [#structure]
+
+```json
+{
+  "type": "ebpf",
+  "tag": "ebpf-in",
+  "network": ["tcp", "udp"],
+  "udp_timeout": "5m",
+  "udp_fragment": false,
+  "tc_priority": 1,
+  "fakeip_icmp": "off",
+  "local": {
+    "enabled": true,
+    "data_plane": "cgroup",
+    "cgroup_path": "",
+    "netns_filter": false,
+    "dns_mode": "respect_policy",
+    "ipv6": true,
+    "bypass_mark": [],
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_uid": [],
+    "include_uid_range": [],
+    "exclude_uid": [],
+    "exclude_uid_range": [],
+    "include_android_user": [],
+    "include_package": [],
+    "exclude_package": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  },
+  "shared": {
+    "enabled": true,
+    "allow_default_upstream_interface": false,
+    "data_plane": "packet_rewrite",
+    "dns_mode": "respect_policy",
+    "interface": ["br-lan"],
+    "ipv6": true,
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_source_cidr": [],
+    "exclude_source_cidr": [],
+    "include_mac_address": [],
+    "exclude_mac_address": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  }
+}
+```
+
+Struktūra iliustruoja abi sritis. Pakeiskite `br-lan` į klientams skirtą sąsają.
+Norėdami išjungti sritį, praleiskite jos parinktis ir nustatykite tik
+`enabled: false`; išjungtų kelių parinktys atmetamos.
+
+### Duomenų plokštumos [#data-planes]
+
+| Sritis | Reikšmė | Elgesys |
+| --- | --- | --- |
+| Vietinė | `cgroup` (numatytoji) | Perima socket operacijas cgroup v2 pomedyje. |
+| Vietinė | `socket_assign` | Perima paketus dabartinėje numatytojoje sąsajoje nekeičiant IP adresų ar prievadų. |
+| Bendrinama | `packet_rewrite` (numatytoji) | Perrašo kliento paketus Ethernet kadrų pasrovinėse sąsajose ir atkuria atsakymus. |
+| Bendrinama | `socket_assign` | Perima kliento paketus nekeičiant IP adresų ar prievadų; taip pat palaiko pasirinktas raw-IP ir tunelio sąsajas. |
+
+Bet kuri sritis gali veikti viena. Palaikomi visi vietinės ir bendrinamos sričių
+deriniai su nepriklausomomis IPv6 ir apėjimo politikomis. `cgroup` ir
+`packet_rewrite` teikia pirmenybę suderinamumui; `socket_assign` reikalauja
+papildomų branduolio priemonių ir išlieka eksperimentinė. Trūkstant būtinų
+galimybių paleidimas nepavyksta, o ne tyliai pakeičiama sukonfigūruota duomenų
+plokštuma.
+
+Prieš diegdami žr. [branduolio reikalavimus](/manual/misc/ebpf-kernel-requirements/).
+
+### Statinis išankstinis atitikimas [#static-pre-match]
+
+Paleidimo metu įeinantis srautas nuskaito [maršrutizavimo taisykles](/configuration/route/rule/) iš eilės. Tinkamas taisykles išdėstykite prieš `sniff`, `resolve` arba įprastą `route` veiksmą. Pavyzdžiui, ši konfigūracija leidžia TCP 22 prievadui praeiti per branduolį ir tyliai atmeta pasirinktą UDP 443 prievado srautą per TC. Norėdami išbandyti TC atmetimą lokaliai, pakeiskite `local.data_plane` aukščiau esančiame pavyzdyje į `socket_assign`. Naudojant numatytąjį `cgroup`, tą patį atmetimą naudotojo erdvėje apdoroja maršrutizatorius.
+
+```json
+{
+  "route": {
+    "rules": [
+      { "inbound": "ebpf-in", "network": "tcp", "port": 22, "action": "bypass" },
+      { "inbound": "ebpf-in", "network": "udp", "port": 443, "action": "reject", "method": "drop" },
+      { "inbound": "ebpf-in", "action": "sniff" },
+      { "inbound": "ebpf-in", "protocol": "dns", "action": "hijack-dns" }
+    ]
+  }
+}
+```
+
+- Naudokite `bypass` nenurodydami išeinančio srauto ar paskirties perrašymo. Taisyklė gali tikrinti paskirties prievadus arba jų intervalus, paskirties CIDR (įskaitant `ip_is_private`) arba taisyklių rinkinį, sudarytą vien iš paprastų paskirties CIDR. Mišrūs taisyklių rinkiniai neprideda jokių prefiksų. Atnaujinimai pakeičia arba atšaukia ankstesnius prefiksus. Įeinančio srauto parinktis `bypass_rule_set` vis tiek ištraukia IP įrašus iš mišrių rinkinių.
+- Bendrinamas srautas taip pat palaiko šaltinio CIDR ir šaltinio MAC adresus. MAC atitikimui reikalingas `packet_rewrite` arba esamas Ethernet MAC filtras. Naudojant `respect_policy`, šios šaltinio išimtys taikomos ir DNS.
+- TC palaiko `reject` su aiškiai nurodytu `"method": "drop"` paskirties prievadams ir jų intervalams. Vietinė `cgroup` duomenų plokštuma atmetimą palieka maršrutizatoriui. Išankstinis atitikimas negeneruoja TCP atstatymų ar ICMP klaidų.
+- Be `inbound` ir `network`, vienoje taisyklėje naudokite tik vieną sąlygų grupę. Prefiksų ir MAC taisyklės turi apimti visus įjungtus protokolus. Loginės taisyklės, inversija, procesų ar domenų tikrinimai ir kitos nepalaikomos sąlygos sustabdo šio įeinančio srauto kompiliavimą. Taisyklės, kurios pakeistų ankstesnių sprendimų tvarką, lieka naudotojo erdvėje. Kai prievado taisyklė viršija likusią žemėlapio talpą, visa prievado taisyklė lieka naudotojo erdvėje. `bypass` be išeinančio srauto ten praleidžiamas.
+
+Įeinančio srauto parinkimas, priverstinis perėmimas (įskaitant FakeIP) ir 53 prievado politika vis tiek galioja. Perėmimą valdo `dns_mode`. Naudokite `hijack-dns`, kad užklausos būtų siunčiamos DNS moduliui. UDP atpažinimas gali pakartotinai panaudoti pirmąją eilėje esančią datagramą ir kiekvienam atsakymui išsaugo pradinę paskirtį.
+
+Šiame šakojime laikinas maršruto taisyklių įjungimas ar išjungimas ir taisyklių rinkinių atnaujinimas taip pat iš naujo sukompiliuoja ir atnaujina statinę išankstinio atitikimo politiką vykdymo metu. Jei pakartotinis kompiliavimas nepavyksta, lieka galioti paskutinė patvirtinta politika; jei nepavyksta pritaikyti atnaujintos politikos, grįžtama prie ankstesnės politikos.
+
+### Laukai [#fields]
+
+#### network
+
+Įjungti protokolai: `tcp`, `udp` arba abu. Pagal numatytuosius nustatymus įjungti abu.
+
+#### udp_timeout
+
+UDP neveiklumo laukimo laikas. Pagal numatytuosius nustatymus naudojama `5m`.
+
+Priimamos trukmės eilutės ir senieji skaičiai sekundėmis. Minimali reikšmė yra
+`5s`; branduolio laukimo laikas suapvalinamas į viršų iki sveikų sekundžių.
+
+#### udp_fragment
+
+Leisti fragmentuoti per didelius UDP atsakymus. Pagal numatytuosius nustatymus išjungta.
+
+Tai taikoma sugeneruotiems atsakymams. Tai neįjungia jau fragmentuotų paketų
+perėmimo TC kabliuose (hooks).
+
+#### tc_priority
+
+TC prioritetas, nuo `1` iki `65535`. Pagal numatytuosius nustatymus naudojama `1`.
+
+Kai įmanoma, esant bet kokiam prioritetui pirmenybė teikiama TCX; kitu atveju
+naudojamas clsact. Prioritetą keiskite tik derindami su kitomis TC programomis.
+
+#### fakeip_icmp
+
+| Reikšmė | Elgesys |
+| --- | --- |
+| `off` | Neatsakyti į FakeIP ICMP Echo Request užklausas. Numatytoji reikšmė. |
+| `reply` | Vietiškai atsakyti į saugias, nefragmentuotas Echo Request užklausas, skirtas sukonfigūruotiems FakeIP prefiksams. |
+
+Reikalauja sukonfigūruoto FakeIP intervalo ir vietinio `socket_assign` arba
+įjungto bendrinamo kelio. Vietinis `cgroup` negali atsakyti į ICMP. Naudojant
+vietinį cgroup kartu su bendrinamu keliu, atsako tik bendrinamas kelias.
+Atsakymas matuoja šį pagrindinį kompiuterį, o ne susietą paskirties adresą.
+
+#### local
+
+Vietinio perėmimo parinktys.
+
+#### local.enabled
+
+Perimti šiame kompiuteryje sugeneruotą srautą.
+
+Jei nė viena sritis neturi aiškiai nustatytos `enabled`, vietinė sritis
+įjungiama, o bendrinama išjungiama. Kai tik bet kuri nustatoma aiškiai, veikia
+tik aiškiai įjungtos sritys. Turi būti įjungta bent viena sritis.
+
+Tik vienas sing-box egzemplioriaus įeinantis ryšys gali įjungti vietinį
+perėmimą. Papildomi eBPF įeinantys ryšiai turi būti tik bendrinami.
+
+#### local.data_plane
+
+`cgroup` arba `socket_assign`. Pagal numatytuosius nustatymus naudojama `cgroup`.
+
+cgroup kelias seka cgroup v2 pomedį; lizdų priskyrimas (socket assignment) seka
+dabartinę numatytąją tinklo sąsają.
+
+#### local.cgroup_path
+
+Absoliutus cgroup v2 pomedžio kelias perėmimui. Reikalauja `local.data_plane: cgroup`.
+
+Kai tuščia, naudojama matoma cgroup v2 šaknis ir jos palikuonys.
+
+#### local.netns_filter
+
+Apriboti vietinį perėmimą iki socket, esančių toje pačioje tinklo vardų srityje
+kaip ir įprasti įeinančio ryšio klausytojai. Pagal numatytuosius nustatymus
+išjungta. Palaikoma su `cgroup` ir `socket_assign`; privati TC pristatymo
+vardų sritis palyginimui nenaudojama.
+
+Įjungus šią parinktį reikalinga `bpf_get_netns_cookie` funkcija pasirinktam
+kabliui (`cgroup` socket-address arba TC klasifikatoriui) ir `SO_NETNS_COOKIE`
+palaikymas (Linux 5.7 arba branduolys su atitinkamu perkėlimu). Jei kurios nors
+galimybės nėra, paleidimas nepavyksta, o ne taikomas perėmimas be vardų srities
+filtro.
+
+#### local.dns_mode
+
+Elgesys paskirties prievadui 53:
+
+| Reikšmė | Elgesys |
+| --- | --- |
+| `hijack` | Perimti prieš UID/paketų pasirinkimą. |
+| `respect_policy` | Taikyti UID/paketų pasirinkimą, tada perimti. Numatytoji reikšmė. |
+| `off` | Apeiti. |
+
+Paveikiami tik įjungti TCP/UDP protokolai. DoH ar DoT neatpažįstami. Pasirinktas
+DNS perimamas prieš paskirties adreso apėjimą. Paslaugų/saugumo apėjimai ir
+priverstinio perėmimo prefiksai išlaiko savo pirmenybę.
+
+Pavyzdžiui, `hijack` su `include_package` perima visą tinkamą 53 prievado
+srautą, o paketų sąrašas toliau atrenka įprastą srautą. UID politika atitinka
+socket savininką; sisteminiam vardų sprendikliui perduotas DNS gali priklausyti
+sprendiklio UID.
+
+#### local.ipv6
+
+Perimti vietinį IPv6 srautą. Pagal numatytuosius nustatymus įjungta.
+
+#### local.bypass_private_address
+
+Apeiti privačius ir specialios paskirties adresus. Pagal numatytuosius
+nustatymus įjungta.
+
+#### local.bypass_exclude
+
+Paskirties CIDR prefiksai, kuriuos reikia priverstinai perimti prieš UID,
+prievado ir paskirties adreso apėjimo politiką. Palaikomi keli IPv4 ir IPv6
+prefiksai.
+
+Saugumo, paslaugų srauto ir savęs apėjimo patikros vis tiek galioja. Vietinio
+ir bendrinamo kelio prefiksų rinkiniai yra nepriklausomi. Pavyzdžiui,
+`100.64.0.0/10` gali išlaikyti tailnet srautą maršrutizavimo procese, užuot
+apėjusį į operacinę sistemą.
+
+#### local.bypass_rule_set
+
+Taisyklių rinkiniai, kurių paskirties IP CIDR apeina vietinį perėmimą. Ne IP
+taisyklės ignoruojamos. Atnaujinimai taikomi vietiniam keliui nepriklausomai
+nuo bendrinamos politikos.
+
+#### local.include_uid
+
+Perimami UID. Nustačius bet kokį įtraukiamą UID, intervalą, Android naudotoją
+ar paketą, neatitinkantys UID apeinami.
+
+#### local.include_uid_range
+
+Perimami UID intervalai, nurodomi įskaitytinai `start:end` forma.
+
+#### local.exclude_uid
+
+Apeinami UID. Atrankos etape išskyrimai turi pirmenybę prieš įtraukimus.
+
+#### local.exclude_uid_range
+
+Apeinami UID intervalai, nurodomi įskaitytinai `start:end` forma.
+
+#### local.include_android_user
+
+Perimami Android naudotojų ID. Tik Android.
+
+#### local.include_package
+
+Android paketai, kurių UID perimami. Tik Android.
+
+#### local.exclude_package
+
+Android paketai, kurių UID apeina perėmimą. Tik Android.
+
+Paketų, bendrinančių tą patį UID, atskirti negalima. Kitiems UID perduotas
+darbas derinamas pagal tą UID.
+
+#### local.bypass_port
+
+Apeinami paskirties prievadai. Priverstinio perėmimo prefiksai ir DNS perėmimas
+turi pirmenybę; konfliktuojantis 53 prievado apėjimas sukelia įspėjimą.
+
+#### local.bypass_port_range
+
+Apeinami paskirties prievadų intervalai, nurodomi įskaitytinai `start:end` forma.
+
+#### local.bypass_mark
+
+Apeiti vietinius srautus, kurių paketo žymė atitinka `(packet_mark & rule.mask) == rule.mark`.
+Nurodykite objektų sąrašą su 32 bitų `mark` ir nenulinėmis `mask` reikšmėmis
+(`mark` negali nustatyti bitų už `mask` ribų; priimamos šešioliktainės
+eilutės; pasikartojančios taisyklės pašalinamos, ne daugiau kaip 16 unikalių
+taisyklių). Ši politika vykdoma prieš įprastą vietinio perėmimo politiką ir
+taikoma tiek `cgroup` (`SO_MARK`), tiek `socket_assign` (TC skb mark). Ji
+netaikoma bendrinamam ar persiunčiamam srautui. Naudokite kaukę, kad
+išvengtumėte susidūrimo su nesusijusiais maršrutizavimo ar užkardos žymių
+bitais; žymių paskirstymas lieka operatoriaus atsakomybė. cgroup keliui
+reikalingas `bpf_getsockopt` palaikymas socket-address programoms (Linux 5.8
+arba branduolys su atitinkamu perkėlimu); jei jo nėra, paleidimas nepavyksta
+tik tada, kai ši parinktis sukonfigūruota. TC nuskaito esamą skb žymę ir
+neprideda papildomo pagalbinės funkcijos reikalavimo.
+
+#### shared
+
+Pasrovinio perėmimo parinktys.
+
+#### shared.enabled
+
+Perimti srautą, ateinantį iš sukonfigūruotų klientų sąsajų.
+
+Tai neįjungia operacinės sistemos persiuntimo (forwarding), NAT, DHCP, IPv6
+maršrutizatoriaus pranešimų ar prieigos taško (hotspot) paslaugų.
+
+#### shared.allow_default_upstream_interface
+
+Leisti sukonfigūruotai bendrinamai sąsajai išlikti tinkamai, kai ji taip pat
+yra dabartinė numatytoji priešsrovinė (upstream) sąsaja. Pagal numatytuosius
+nustatymus išjungta.
+
+Įjunkite šią parinktį vienos sąsajos šliuzui, kuriame klientai ir priešsrovinis
+maršrutizatorius dalijasi tinklu. Klientai naudoja šį kompiuterį kaip šliuzą ir
+DNS serverį. Sąsają vis tiek turite įtraukti į `shared.interface`; ši parinktis
+jos automatiškai nepasirenka. Vietinį srautą toliau valdo `local`.
+
+Persiuntimo ir užkardos taisykles konfigūruokite atskirai. Apeinamam IPv4
+srautui paprastai reikia SNAT/masquerade, kad atsakymai grįžtų per šį
+kompiuterį. Prieigos taškas turi leisti klientams bendrauti tarpusavyje.
+
+Prieigos taškas (hotspot), naudojantis `wlan0` su korinio ryšio priešsroviniu
+ryšiu, yra įprastas pasrovinis kelias, kaip ir atskira `wlan2`/`wlan3` prieigos
+taško sąsaja. Nė vienam iš jų šios parinkties nereikia vien dėl pavadinimo.
+
+#### shared.data_plane
+
+`packet_rewrite` arba `socket_assign`. Pagal numatytuosius nustatymus naudojama
+`packet_rewrite`.
+
+Paketų perrašymui reikalingas Ethernet kadravimas. Lizdų priskyrimas taip pat
+priima palaikomas raw-IP, PPP ir tunelio sąsajas bei reikalauja vardų sričių
+leidimų. Vietinio ir bendrinamo kelio pasirinkimai yra nepriklausomi.
+
+#### shared.dns_mode
+
+Naudoja tas pačias reikšmes kaip `local.dns_mode`. `respect_policy` pritaiko
+šaltinio CIDR/MAC atranką prieš perimdamas 53 prievadą.
+
+#### shared.interface
+
+**Privaloma, kai įjungtas bendrinamas perėmimas**
+
+Klientams skirtų sąsajų pavadinimai. Priimami keli pavadinimai; grįžtamojo
+ryšio (loopback) sąsaja atmetama.
+
+Trūkstamos sąsajos bandomos vėl. Sukonfigūruota sąsaja išskiriama tol, kol ji
+yra numatytoji priešsrovinė sąsaja, nebent įjungta
+`shared.allow_default_upstream_interface`.
+
+#### shared.ipv6
+
+Perimti bendrinamą IPv6 srautą. Pagal numatytuosius nustatymus įjungta.
+
+Klientų adresavimas, persiuntimas ir priešsroviniai IPv6 maršrutai turi būti
+sukonfigūruoti atskirai.
+
+#### shared.bypass_private_address
+
+Apeiti privačius ir specialios paskirties adresus. Pagal numatytuosius
+nustatymus įjungta.
+
+#### shared.bypass_exclude
+
+Kaip `local.bypass_exclude`, bet bendrinamam srautui. Nepriklauso nuo vietinio
+rinkinio.
+
+#### shared.bypass_rule_set
+
+Taisyklių rinkiniai, kurių paskirties IP CIDR apeina bendrinamą perėmimą. Ne IP
+taisyklės ignoruojamos. Atnaujinimai nepriklauso nuo vietinės politikos.
+
+#### shared.include_source_cidr
+
+Perimami klientų šaltinio CIDR. Jei sukonfigūruotas CIDR arba MAC įtraukimo
+sąrašas, atitikimas bet kuriame sąraše pasirenka klientą; neatitinkantys
+klientai apeinami.
+
+#### shared.exclude_source_cidr
+
+Apeinami klientų šaltinio CIDR. Atrankos etape atitinkantis CIDR arba MAC
+išskyrimas turi pirmenybę.
+
+#### shared.include_mac_address
+
+Perimami 48 bitų klientų šaltinio MAC adresai. Reikalingas Ethernet kadravimas.
+
+MAC ir CIDR įtraukimo sąrašai yra alternatyvos, o ne kartu privalomas
+reikalavimas.
+
+#### shared.exclude_mac_address
+
+Apeinami 48 bitų klientų šaltinio MAC adresai. Reikalingas Ethernet kadravimas.
+Atrankos etape išskyrimai turi pirmenybę prieš įtraukimus.
+
+#### shared.bypass_port
+
+Apeinami paskirties prievadai. Priverstinio perėmimo ir DNS pirmenybė yra tokia
+pati kaip vietiniam srautui.
+
+#### shared.bypass_port_range
+
+Apeinami paskirties prievadų intervalai, nurodomi įskaitytinai `start:end` forma.
+
+### Diagnostika [#diagnostics]
+
+Neprijungiamiems galimybių ir objektų įkėlimo patikrinimams naudokite
+`sing-box tools ebpf status`, o veikiančiam egzemplioriui – `sing-box api ebpf`.
+Pastarajam reikalinga [sing-box API paslauga](/configuration/service/api/).
+
+Komandas, veikimo būsenas ir ataskaitų rinkimą žr.
+[trikčių šalinimo vadove](/manual/misc/ebpf-troubleshooting/).

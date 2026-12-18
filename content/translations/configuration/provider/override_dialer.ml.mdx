@@ -1,0 +1,50 @@
+---
+title: ഡയൽ ഫീൽഡുകളുടെ ഓവർറൈഡ്
+---
+
+### ഘടന [#structure]
+
+<Callout type="info">
+
+താഴെയുള്ള സ്നിപ്പറ്റ് ഒരൊറ്റ സംയോജിത കോൺഫിഗറേഷനല്ല, മറിച്ച് റഫറൻസിനായി പിന്തുണയ്ക്കുന്ന എല്ലാ ഓവർറൈഡ് ഫീൽഡുകളും പട്ടികപ്പെടുത്തുകയാണ് ചെയ്യുന്നത്. ഉദാഹരണത്തിന്, `detour` സജ്ജമാക്കുന്നത് മറ്റ് സോക്കറ്റ് ഡയൽ ഫീൽഡുകളെ അവഗണിക്കാൻ കാരണമാകുന്നു (quic-go-യ്ക്കുള്ള `udp_gso` ഒഴികെ), കൂടാതെ `network_strategy` എന്നത് `bind_interface`, `inet4_bind_address`, `inet6_bind_address` എന്നിവയുമായി പൊരുത്തപ്പെടുന്നില്ല. `tailscale`, `netbird` എൻഡ്‌പോയിന്റുകൾക്കായി, `override_dialer` എന്നത് നെസ്റ്റഡ് ഡയലറുകൾക്ക് (`derp_dialer`/`relay_dialer`, കൂടാതെ `wireguard_dialer` എന്നിവയ്ക്ക്) പകരം ടോപ്പ്-ലെവൽ കൺട്രോൾ-പ്ലെയിൻ ഡയലറിനാണ് ബാധകമാകുന്നത്; ഇവിടെ `wireguard_dialer.udp_gso` സ്വതന്ത്രമായി കോൺഫിഗർ ചെയ്യപ്പെടുകയും നെസ്റ്റഡ് `detour` റഫറൻസുകൾക്ക് പ്രത്യേക ടാഗ് റീറൈറ്റിംഗും ഡിപൻഡൻസി പരിശോധനയും നടക്കുകയും ചെയ്യുന്നു.
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // അല്ലെങ്കിൽ {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // ഒഴിവാക്കി
+
+  "domain_strategy": ""
+}
+```
+
+### ഫീൽഡുകൾ [#fields]
+
+പ്രൊവൈഡറിനുള്ളിലെ ഔട്ട്‌ബൗണ്ടുകൾക്കും പിന്തുണയ്ക്കുന്ന ക്ലയന്റ് എൻഡ്‌പോയിന്റുകൾക്കും (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, `sstp-client`) ബാധകമാണ്.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` എന്നിവയ്ക്ക് [ഡയൽ ഫീൽഡുകൾ](/configuration/shared/dial/) കാണുക.
+
+`inet4_bind_address`, `inet6_bind_address` എന്നിവ ഒരൊറ്റ IP വിലാസവും CIDR പ്രിഫിക്സും സ്വീകരിക്കുന്നു.
+
+ഒരു നോഡ് ഇതിനകം തന്നെ അതേ പ്രൊവൈഡറിലെ മറ്റൊരു നോഡിനെ (സാധാരണ ടാഗായി) റഫർ ചെയ്യുന്ന `detour` നിർവചിച്ചിട്ടുണ്ടെങ്കിൽ, ആ ആന്തരിക പ്രൊവൈഡർ റഫറൻസ് `provider/` പ്രിഫിക്സ് ചേർത്ത് പുനഃക്രമീകരിക്കുകയും `override_dialer.detour` ഉപയോഗിച്ച് ഓവർറൈറ്റ് ചെയ്യാതെ സംരക്ഷിക്കുകയും ചെയ്യുന്നു. സ്റ്റാറ്റിക് അല്ലെങ്കിൽ മുൻകൂട്ടി രജിസ്റ്റർ ചെയ്ത എൻഡ്‌പോയിന്റുകളെ ലക്ഷ്യമിടുന്ന പാരാമീറ്ററൈസ് ചെയ്ത `detour` റഫറൻസുകൾ ([ടാഗ് ഓപ്ഷനുകൾ](/configuration/shared/tag-options/)) പ്രിഫിക്സ് മാറ്റാതെ തന്നെ സംരക്ഷിക്കപ്പെടുന്നു. `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, `sstp-client` എൻഡ്‌പോയിന്റുകളിൽ വ്യക്തമായി നൽകിയിട്ടുള്ള ബാഹ്യ `detour`-ഉം സംരക്ഷിക്കപ്പെടുന്നു.

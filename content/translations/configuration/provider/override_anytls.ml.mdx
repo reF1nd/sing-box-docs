@@ -1,0 +1,18 @@
+---
+title: AnyTLS ഫീൽഡുകളുടെ ഓവർറൈഡ്
+---
+
+### ഘടന [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### ഫീൽഡുകൾ [#fields]
+
+`client_metadata` `disable_reuse` എന്നിവയ്ക്ക് [AnyTLS ഔട്ട്‌ബൗണ്ട്](/configuration/outbound/anytls/) കാണുക.
+
+ഒഴിവാക്കിയ ഫീൽഡുകൾ സബ്‌സ്‌ക്രിപ്‌ഷനിലെ മൂല്യങ്ങൾ നിലനിർത്തുന്നു. വ്യക്തമായി ശൂന്യമായി നൽകുന്ന `client_metadata` മെറ്റാഡാറ്റ മായ്ക്കുന്നു (സ്ഥിരസ്ഥിതി `sing-box` ക്ലയന്റ് മെറ്റാഡാറ്റയെ മറികടന്ന്), കൂടാതെ `disable_reuse: false` സെഷൻ പുനരുപയോഗം വ്യക്തമായി വീണ്ടും പ്രവർത്തനക്ഷമമാക്കുന്നു.

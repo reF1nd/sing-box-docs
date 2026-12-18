@@ -1,0 +1,81 @@
+---
+title: דריסת שדות TLS
+---
+
+דורס שדות TLS של יוצאים עבור יוצאים נתמכים בתוך ספק (אינו חל על נקודות קצה).
+
+### מבנה [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### שדות [#fields]
+
+ראו [שדות TLS](/configuration/shared/tls/#outbound) לתיאורים מפורטים של כל שדה.
+
+#### enabled
+
+קובע אם TLS מופעל ביוצאי הספק.
+
+* מושמט: מחיל דריסות רק על יוצאים שכבר כוללים תצורת TLS.
+* `true`: מפעיל TLS ויוצר תצורת TLS עבור יוצאים שאין להם אחת.
+* `false`: משבית TLS ומנקה את אפשרויות ה-TLS של היוצא.
+
+#### fragment
+
+דורס את מצב פיצול ה-TLS.
+
+| תצורה | התנהגות בפועל |
+| --- | --- |
+| מושמט | שומר על ערך ה-`fragment` המקורי של המנוי |
+| `""` | משבית פיצול במפורש |
+| `"segment"` | פילוח TCP |
+| `"disorder"` | פילוח TCP עם מקטעים שלא לפי הסדר |
+| `"record"` | פיצול רשומות TLS |
+| `true` (מדור קודם) | כינוי תאימות שהוצא משימוש עבור `"segment"` |
+| `false` (מדור קודם) | כינוי תאימות עבור `""` (משבית פיצול במפורש) |
+| `record_fragment: true` (מדור קודם) | כינוי תאימות שהוצא משימוש עבור `"record"` |
+
+`fragment_fallback_delay` חל רק על `"segment"`. לא ניתן לשלב `fragment` לא ריק עם `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+הגדרה של `certificate_pin_sha256` מנקה כל `certificate_public_key_sha256` קיים ביוצא אלא אם גם `certificate_public_key_sha256` צוין במפורש, ולהיפך. בתצורת ה-TLS הממוזגת הסופית, `certificate_pin_sha256` נשאר סותר הדדית עם `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path`, ועם `reality` מופעל; ציון אפשרויות לא ריקות סותרות יחד ייכשל באימות.

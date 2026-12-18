@@ -1,0 +1,18 @@
+---
+title: การแทนที่ฟิลด์ AnyTLS
+---
+
+### โครงสร้าง [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### ฟิลด์ [#fields]
+
+`client_metadata` `disable_reuse` ดูได้ที่ [ขาออก AnyTLS](/configuration/outbound/anytls/)
+
+ฟิลด์ที่ละเว้นจะคงค่าเดิมจากรายการสมัครรับข้อมูล การกำหนดค่า `client_metadata` เป็นสตริงว่างอย่างชัดเจนจะล้างข้อมูลเมตา (แทนที่ข้อมูลเมตาไคลเอนต์เริ่มต้น `sing-box`) และ `disable_reuse: false` จะเปิดใช้งานการนำเซสชันกลับมาใช้ใหม่อย่างชัดเจน

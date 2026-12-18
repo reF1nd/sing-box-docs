@@ -1,0 +1,25 @@
+---
+title: Penimpaan Field Endpoint
+---
+
+### Struktur [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Field [#fields]
+
+#### on_demand
+
+Menimpa field `on_demand` pada endpoint klien yang didukung di dalam penyedia: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, dan `sstp-client`.
+
+| Konfigurasi | Nilai efektif |
+| --- | --- |
+| Dihilangkan atau `{}` | Mempertahankan nilai `on_demand` dari langganan |
+| `true` | Memaksa `on_demand` menjadi `true` |
+| `false` | Memaksa `on_demand` menjadi `false` |
+
+Endpoint server tidak terpengaruh.

@@ -1,0 +1,20 @@
+---
+title: Verificació de suma de comprovació/descàrrega d'eBPF
+---
+
+Una captura al costat d'enviament pot mostrar una suma de comprovació incompleta abans que la targeta de xarxa (NIC) acabi
+la descàrrega de maquinari. Comproveu la càrrega útil rebuda i una captura remota abans
+d'atribuir-ho a eBPF.
+
+Per a un informe reproduïble, registreu la interfície, l'MTU, el nucli, el controlador i el
+microprogramari (firmware) de la NIC, el pla de dades d'entrada i si el problema afecta el trànsit local o
+compartit. Compareu un flux omès amb un flux interceptat i deseu els diagnòstics
+abans i després de la prova.
+
+El procediment de prova amb NIC física i les opcions de l'eina es mantenen a
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md).
+És una prova per a desenvolupadors que canvia la configuració de descàrrega de la NIC. Els enllaços virtuals per si sols
+no poden validar el comportament del microprogramari físic.
+
+Per a la recollida general d'informes, consulteu
+[Resolució de problemes](/manual/misc/ebpf-troubleshooting/).

@@ -1,0 +1,372 @@
+---
+title: eBPF
+---
+
+<Callout type="info" title="自 sing-box 1.15.0 起">
+
+實驗性功能。在帶有 `with_ebpf` 編譯標籤的 Linux 和 Android 建置中可用。
+
+</Callout>
+
+eBPF 入站會透明攔截選定的本機或下游 TCP/UDP 流量。
+它不使用 [監聽欄位](/configuration/shared/listen/)。
+
+### 結構
+
+```json
+{
+  "type": "ebpf",
+  "tag": "ebpf-in",
+  "network": ["tcp", "udp"],
+  "udp_timeout": "5m",
+  "udp_fragment": false,
+  "tc_priority": 1,
+  "fakeip_icmp": "off",
+  "local": {
+    "enabled": true,
+    "data_plane": "cgroup",
+    "cgroup_path": "",
+    "netns_filter": false,
+    "dns_mode": "respect_policy",
+    "ipv6": true,
+    "bypass_mark": [],
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_uid": [],
+    "include_uid_range": [],
+    "exclude_uid": [],
+    "exclude_uid_range": [],
+    "include_android_user": [],
+    "include_package": [],
+    "exclude_package": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  },
+  "shared": {
+    "enabled": true,
+    "allow_default_upstream_interface": false,
+    "data_plane": "packet_rewrite",
+    "dns_mode": "respect_policy",
+    "interface": ["br-lan"],
+    "ipv6": true,
+    "bypass_private_address": true,
+    "bypass_exclude": [],
+    "bypass_rule_set": [],
+    "include_source_cidr": [],
+    "exclude_source_cidr": [],
+    "include_mac_address": [],
+    "exclude_mac_address": [],
+    "bypass_port": [],
+    "bypass_port_range": []
+  }
+}
+```
+
+以上結構同時展示了兩個範圍。請將 `br-lan` 替換為面向客戶端的介面。
+若要停用某個範圍，請省略其選項並僅設定 `enabled: false`；
+為已停用路徑設定的選項會被拒絕。
+
+### 數據面
+
+| 範圍 | 值 | 行為 |
+| --- | --- | --- |
+| 本機 | `cgroup`（預設） | 在 cgroup v2 子樹中攔截 socket 操作。 |
+| 本機 | `socket_assign` | 在目前預設介面上攔截封包，不改變 IP 地址或端口。 |
+| 下游 | `packet_rewrite`（預設） | 在以太網幀下游介面上改寫客戶端封包並還原回應。 |
+| 下游 | `socket_assign` | 攔截客戶端封包而不改變 IP 地址或端口；亦支援選定的 raw-IP 及隧道鏈路。 |
+
+兩個範圍均可單獨運行，亦支援所有 local/shared 組合，且各自的 IPv6 和繞過策略
+相互獨立。`cgroup` 和 `packet_rewrite` 優先考慮相容性；`socket_assign` 需要
+額外的內核設施，仍屬實驗性路徑。缺少必需能力會導致啟動失敗，而不會靜默更改
+所配置的數據面。
+
+部署前請參閱 [內核要求](/manual/misc/ebpf-kernel-requirements/)。
+
+### 靜態預匹配（Static pre-match） [#static-pre-match]
+
+啟動時，入站（inbound）會按順序讀取[路由規則](/configuration/route/rule/)。請將符合條件的規則置於 `sniff`、`resolve` 或一般 `route` 動作之前。例如，此設定會讓 TCP 連接埠 22 經由內核通過，並在 TC 上靜默丟棄選定的 UDP 連接埠 443 流量。要在本地測試 TC 丟棄，請將上方範例中的 `local.data_plane` 改為 `socket_assign`。使用預設的 `cgroup` 時，路由器會在用戶空間處理相同的丟棄操作。
+
+```json
+{
+  "route": {
+    "rules": [
+      { "inbound": "ebpf-in", "network": "tcp", "port": 22, "action": "bypass" },
+      { "inbound": "ebpf-in", "network": "udp", "port": 443, "action": "reject", "method": "drop" },
+      { "inbound": "ebpf-in", "action": "sniff" },
+      { "inbound": "ebpf-in", "protocol": "dns", "action": "hijack-dns" }
+    ]
+  }
+}
+```
+
+- 使用不含出站（outbound）或目標覆蓋的 `bypass`。規則可以匹配目標連接埠或範圍、目標 CIDR（包括 `ip_is_private`），或完全由純目標 CIDR 組成的規則集。混合規則集不會提供任何前綴。更新會取代或撤回先前的前綴。入站選項 `bypass_rule_set` 仍會從混合規則集中提取 IP 條目。
+- 共用流量亦支援來源 CIDR 及來源 MAC 位址。MAC 匹配需要 `packet_rewrite` 或現有的 Ethernet MAC 過濾器。配合 `respect_policy` 使用時，這些來源排除規則亦適用於 DNS。
+- TC 支援為目標連接埠及範圍使用明確指定 `"method": "drop"` 的 `reject`。本機 `cgroup` 數據平面將拒絕操作交由路由器處理。預匹配（pre-match）不會產生 TCP 重設或 ICMP 錯誤。
+- 除 `inbound` 及 `network` 外，每條規則只可使用單一條件組。前綴及 MAC 規則必須涵蓋所有已啟用的協定。邏輯規則、反向匹配、進程或網域檢查及其他不支援的條件會停止編譯此入站（inbound）。會改變較早決策順序的規則會留在用戶空間。當連接埠規則超出剩餘的 map 容量時，整條連接埠規則會留在用戶空間。不含出站的 `bypass` 會在該處被跳過。
+
+入站選擇、強制攔截（包括 FakeIP）及連接埠 53 策略仍然適用。`dns_mode` 控制攔截行為。使用 `hijack-dns` 將查詢傳送至 DNS 模組。UDP 協定探測（sniffing）可重用佇列中的第一個數據報（datagram），並為每個回覆保留原始目標。
+
+在此分支版本中，臨時啟用或停用路由規則以及更新規則集時，亦會在執行階段重新編譯並更新靜態預先配對策略。若重新編譯失敗，最後一次確認的策略會維持生效；若套用更新後的策略失敗，則會回復至先前的策略。
+
+### 欄位
+
+#### network
+
+已啟用的協議：`tcp`、`udp` 或兩者。預設同時啟用。
+
+#### udp_timeout
+
+UDP 閒置逾時。預設使用 `5m`。
+
+支援時長字串以及以秒為單位的舊式數字。最小值為 `5s`；內核逾時會向上取整為整秒。
+
+#### udp_fragment
+
+允許過大的 UDP 回應封包分片。預設停用。
+
+此選項僅適用於生成的回應封包，不會啟用對 TC hook 上已分片封包的攔截。
+
+#### tc_priority
+
+TC 優先級，範圍為 `1` 至 `65535`。預設使用 `1`。
+
+在任何優先級下，若 TCX 可用均會優先使用；否則使用 clsact。
+僅在需要與其他 TC 程式協調時才修改此優先級。
+
+#### fakeip_icmp
+
+| 值 | 行為 |
+| --- | --- |
+| `off` | 不回應 FakeIP ICMP Echo Request。預設值。 |
+| `reply` | 在本機回應發往已配置 FakeIP 前綴的安全、未分片 Echo Request。 |
+
+需要已配置的 FakeIP 範圍，以及本機 `socket_assign` 或已啟用的 shared 路徑。
+本機 `cgroup` 無法回應 ICMP；若同時使用本機 cgroup 與 shared 路徑，則僅由
+shared 路徑回應。回應測量的是本機，而非映射的目標。
+
+#### local
+
+本機攔截選項。
+
+#### local.enabled
+
+攔截在此主機上產生的流量。
+
+若兩個範圍均未顯式設定 `enabled`，則啟用 local 並停用 shared。
+一旦任一範圍顯式指定，便只會運行顯式啟用的範圍。
+至少必須啟用一個範圍。
+
+每個 sing-box 實例僅允許一個入站啟用本機攔截。額外的 eBPF 入站必須僅啟用 shared。
+
+#### local.data_plane
+
+`cgroup` 或 `socket_assign`。預設使用 `cgroup`。
+
+cgroup 路徑跟隨 cgroup v2 子樹；socket assignment 跟隨目前的預設網絡介面。
+
+#### local.cgroup_path
+
+要攔截的絕對 cgroup v2 子樹路徑。需要 `local.data_plane: cgroup`。
+
+留空時，將使用可見的 cgroup v2 根層級及其子層級。
+
+#### local.netns_filter
+
+將本機攔截限制在與該入站常規監聽器位於同一網絡命名空間的 socket。預設停用。
+`cgroup` 與 `socket_assign` 均支援此選項；比較時不會使用私有的 TC delivery
+命名空間。
+
+啟用此選項需要所選 hook（`cgroup` socket-address 或 TC classifier）支援
+`bpf_get_netns_cookie`，並支援 `SO_NETNS_COOKIE`（Linux 5.7 或包含相應向後移植
+的內核）。若任一能力不可用，啟動將會失敗，而不會在沒有命名空間過濾的情況下
+套用攔截。
+
+#### local.dns_mode
+
+針對目的端口 53 的行為：
+
+| 值 | 行為 |
+| --- | --- |
+| `hijack` | 在 UID／套件篩選前攔截。 |
+| `respect_policy` | 套用 UID／套件篩選後攔截。預設值。 |
+| `off` | 繞過。 |
+
+僅影響已啟用的 TCP/UDP 協議，不會偵測 DoH 或 DoT。
+選定的 DNS 會在目的地址繞過之前攔截。服務／安全繞過及強制攔截前綴仍保留其優先級。
+
+例如，`hijack` 配合 `include_package` 會攔截所有符合條件的端口 53 流量，
+而套件列表仍用於篩選普通流量。UID 策略匹配 socket 擁有者；
+委託給系統解析器的 DNS 可能屬於該解析器的 UID。
+
+#### local.ipv6
+
+攔截本機 IPv6 流量。預設啟用。
+
+#### local.bypass_private_address
+
+繞過私有及特殊用途目的地址。預設啟用。
+
+#### local.bypass_exclude
+
+在 UID、端口及目的地址繞過策略之前強制攔截的目的 CIDR 前綴。
+支援多個 IPv4 及 IPv6 前綴。
+
+安全、服務流量及自身繞過檢查仍然適用。本機與 shared 的前綴集合相互獨立。
+例如，`100.64.0.0/10` 可將 tailnet 流量留在路由管線中，而非繞過並交由作業系統處理。
+
+#### local.bypass_rule_set
+
+其目的 IP CIDR 會繞過本機攔截的規則集。非 IP 規則會被忽略。
+更新會獨立於 shared 策略套用至本機路徑。
+
+#### local.include_uid
+
+要攔截的 UID。只要配置了任何 include UID、範圍、Android 用戶或套件篩選，
+未匹配的 UID 均會繞過。
+
+#### local.include_uid_range
+
+要攔截的 UID 範圍，格式為包含起止端的 `start:end`。
+
+#### local.exclude_uid
+
+要繞過的 UID。在篩選階段，exclude 優先於 include。
+
+#### local.exclude_uid_range
+
+要繞過的 UID 範圍，格式為包含起止端的 `start:end`。
+
+#### local.include_android_user
+
+要攔截的 Android 用戶 ID。僅限 Android。
+
+#### local.include_package
+
+要攔截其 UID 的 Android 套件。僅限 Android。
+
+#### local.exclude_package
+
+要繞過其 UID 攔截的 Android 套件。僅限 Android。
+
+共用 UID 的套件無法區分。委託給另一個 UID 的工作會按該 UID 匹配。
+
+#### local.bypass_port
+
+要繞過的目的端口。強制攔截前綴和 DNS 攔截具有優先權；
+衝突的端口 53 繞過規則會產生警告。
+
+#### local.bypass_port_range
+
+要繞過的目的端口範圍，格式為包含起止端的 `start:end`。
+
+#### local.bypass_mark
+
+繞過封包標記符合 `(packet_mark & rule.mask) == rule.mark` 的本機流量。請指定
+包含 32 位元 `mark` 與非零 `mask` 值的物件列表（`mark` 不能設定 `mask` 以外的位元；
+支援十六進位字串；重複規則會去重，最多保留 16 條唯一規則）。此策略會在常規本機
+攔截策略之前執行，同時適用於 `cgroup`（`SO_MARK`）及 `socket_assign`（TC skb
+mark），不適用於 shared／轉發流量。請使用遮罩以避免與無關的路由或防火牆標記位元
+衝突；標記分配仍由操作者負責。cgroup 路徑要求 socket-address 程式支援
+`bpf_getsockopt`（Linux 5.8 或包含相應向後移植的內核）；僅在配置了此選項且該能力
+不可用時啟動才會失敗。TC 會讀取現有的 skb mark，不會增加 helper 要求。
+
+#### shared
+
+下游攔截選項。
+
+#### shared.enabled
+
+攔截從已配置客戶端介面抵達的流量。
+
+此選項不會啟用作業系統轉發、NAT、DHCP、IPv6 路由器通告或熱點服務。
+
+#### shared.allow_default_upstream_interface
+
+允許已配置的 shared 介面在同時作為目前預設上游介面時保持可攔截狀態。預設停用。
+
+對於客戶端與上游路由器共用同一網絡的單介面閘道，請啟用此選項。客戶端將此主機用作
+其閘道和 DNS 伺服器。你仍須在 `shared.interface` 中列出該介面；此選項不會自動
+選取它。本機流量仍由 `local` 管理。
+
+轉發與防火牆規則需另行配置。繞過的 IPv4 流量通常需要 SNAT/masquerade，
+使回應能經由本機返回。存取點必須允許客戶端之間互相通訊。
+
+以流動網絡為上游的 `wlan0` 熱點屬於普通下游路徑，獨立的 `wlan2`/`wlan3` 熱點介面
+亦然。兩者均無需僅因介面名稱而啟用此選項。
+
+#### shared.data_plane
+
+`packet_rewrite` 或 `socket_assign`。預設使用 `packet_rewrite`。
+
+packet rewrite 需要以太網幀。socket assignment 亦接受受支援的 raw-IP、PPP 及
+隧道鏈路，並需要命名空間權限。本機與 shared 的選擇相互獨立。
+
+#### shared.dns_mode
+
+使用與 `local.dns_mode` 相同的值。`respect_policy` 會在攔截端口 53 之前套用來源
+CIDR/MAC 篩選。
+
+#### shared.interface
+
+**啟用 shared 攔截時必填**
+
+面向客戶端的介面名稱。支援多個名稱；不接受 loopback。
+
+缺失的介面會重試。當已配置的介面作為預設上游時會被排除，
+除非啟用 `shared.allow_default_upstream_interface`。
+
+#### shared.ipv6
+
+攔截 shared IPv6 流量。預設啟用。
+
+客戶端定址、轉發及上游 IPv6 路由必須另行配置。
+
+#### shared.bypass_private_address
+
+繞過私有及特殊用途目的地址。預設啟用。
+
+#### shared.bypass_exclude
+
+與 `local.bypass_exclude` 相同，適用於 shared 流量。獨立於本機集合。
+
+#### shared.bypass_rule_set
+
+其目的 IP CIDR 會繞過 shared 攔截的規則集。非 IP 規則會被忽略。
+更新獨立於本機策略。
+
+#### shared.include_source_cidr
+
+要攔截的客戶端來源 CIDR。若配置了 CIDR 或 MAC include 列表，
+命中任一列表即可選取該客戶端；未匹配的客戶端會繞過。
+
+#### shared.exclude_source_cidr
+
+要繞過的客戶端來源 CIDR。在篩選階段，匹配的 CIDR 或 MAC exclude 會優先繞過。
+
+#### shared.include_mac_address
+
+要攔截的 48 位元客戶端來源 MAC 地址。需要以太網幀。
+
+MAC 與 CIDR include 列表互為替代關係，而非必須同時滿足。
+
+#### shared.exclude_mac_address
+
+要繞過的 48 位元客戶端來源 MAC 地址。需要以太網幀。
+在篩選階段，exclude 優先於 include。
+
+#### shared.bypass_port
+
+要繞過的目的端口。強制攔截與 DNS 優先級與本機流量相同。
+
+#### shared.bypass_port_range
+
+要繞過的目的端口範圍，格式為包含起止端的 `start:end`。
+
+### 診斷
+
+使用 `sing-box tools ebpf status` 進行不掛載的能力與物件載入檢查，
+並使用 `sing-box api ebpf` 查詢運行中的實例。後者需要啟用
+[sing-box API 服務](/configuration/service/api/)。
+
+有關命令、運行狀態及報告收集，請參閱 [疑難排解](/manual/misc/ebpf-troubleshooting/)。

@@ -1,0 +1,18 @@
+---
+title: Tilsidesættelse af AnyTLS-felter
+---
+
+### Struktur [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### Felter [#fields]
+
+`client_metadata` `disable_reuse` se [AnyTLS-udgående](/configuration/outbound/anytls/).
+
+Udeladte felter bevarer abonnementets værdier. En eksplicit tom `client_metadata` rydder metadataene (og tilsidesætter standardklientmetadataene `sing-box`), og `disable_reuse: false` genaktiverer eksplicit sessionsgenbrug.

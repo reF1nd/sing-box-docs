@@ -1,0 +1,38 @@
+---
+title: Group
+---
+
+### Struktur [#structure]
+
+```json
+{
+  "dns": {
+    "servers": [
+      {
+        "type": "group",
+        "tag": "dns-group",
+
+        "servers": [
+          "dns-a",
+          "dns-b"
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Medan [#fields]
+
+#### servers
+
+**Diperlukan**
+
+Senarai tag pelayan DNS untuk disertakan dalam kumpulan ini.
+
+Sekatan:
+
+- Satu kumpulan tidak boleh mengandungi kumpulan lain.
+- Satu kumpulan tidak boleh mengandungi pelayan `fakeip`.
+
+Apabila pertanyaan dibuat, semua pelayan dalam kumpulan akan disoal secara serentak, dan respons pertama yang berjaya akan dikembalikan.

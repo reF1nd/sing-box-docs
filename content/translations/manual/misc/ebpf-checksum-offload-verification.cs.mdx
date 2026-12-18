@@ -1,0 +1,21 @@
+---
+title: Ověření kontrolního součtu/offloadu eBPF
+---
+
+Záznam provozu na odesílací straně může zobrazovat neúplný kontrolní součet
+ještě předtím, než síťová karta (NIC) dokončí hardwarový offload. Než tento
+problém připíšete eBPF, zkontrolujte přijatý payload a záznam provozu na
+vzdálené straně.
+
+Pro reprodukovatelné hlášení zaznamenejte rozhraní, MTU, jádro, ovladač a
+firmware síťové karty, datovou rovinu příchozího a to, zda problém ovlivňuje
+lokální nebo sdílený provoz. Porovnejte obcházený tok se zachytávaným tokem a
+uložte diagnostiku před testem i po něm.
+
+Postup testování na fyzické síťové kartě a volby nástroje jsou udržovány v
+repozitáři [sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md).
+Jedná se o vývojářský test, který mění nastavení offloadu síťové karty. Samotná
+virtuální spojení nemohou ověřit chování fyzického firmwaru.
+
+Obecné pokyny ke sběru hlášení najdete v sekci
+[Řešení problémů](/manual/misc/ebpf-troubleshooting/).

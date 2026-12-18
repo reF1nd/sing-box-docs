@@ -1,0 +1,239 @@
+---
+title: オブザーバビリティ
+---
+
+オブザーバビリティサービスは、ローカルの履歴データベースを維持することなく、ランタイムメトリクスと最近の接続データを公開します。`experimental.observability.enabled` を `true` に設定しない限り無効です。
+
+長期的な時系列データは Prometheus に保存することを想定しています。sing-box は上限付きのメモリ内接続リングのみを保持し、ローカルデータベースファイルの作成、追記、削除は行いません。
+
+### 構造
+
+```json
+{
+  "enabled": true,
+  "recent_connections": 1000,
+  "recent_ttl": "30m",
+  "top_k_size": 100,
+  "expose_sensitive": false
+}
+```
+
+### フィールド
+
+#### enabled
+
+オブザーバビリティサービスを有効にします。
+
+このサービスは通常ビルドで利用可能であり、ビルドタグは必要ありません。
+
+#### recent_connections
+
+最近の接続および Top-K エンドポイント向けにメモリ内に保持するクローズ済み接続の最大数です。デフォルトは `1000` で、`100000` を超える値は拒否されます。値を大きくすると、メモリ使用量、オブザーバビリティの応答時間、および既存のトラフィック合計スナップショットのスキャンコストが増加します。実測によってより大きなリングが必要と判断されない限り、この値は数千程度に抑えてください。
+
+このリングは既存のトラフィックトラッカーと共有されているため、ネイティブ sing-box API の接続ストリームおよび OOM レポートでも利用できます。
+
+#### recent_ttl
+
+最近の接続および Top-K クエリで受け付けられる最大の経過時間です。デフォルトは `30m` です。オブザーバビリティが有効な間、ガベージコレクションは共有履歴からこの期間より古いクローズ済み接続のみを削除します。ただし、`recent_connections` の容量上限によって、より新しい接続が先に破棄される場合があります。これはディスクの保持期間ではなくメモリ上のクエリウィンドウであり、sing-box の再起動時にすべての値は失われます。
+
+#### top_k_size
+
+Top-K クエリで返される値の最大数です。デフォルトは `100`、最大値は `1000` です。
+
+Top-K の結果は保持されている最近の接続リングから算出されます。完全な履歴イベントストアの代替ではありません。
+
+#### expose_sensitive
+
+JSON、Top-K、およびイベントのレスポンスで、ドメイン、送信元/宛先 IP アドレス、プロセス名、ユーザー、一致したルール、および送信元メタデータを公開します。デフォルトは `false` です。
+
+Prometheus メトリクスには、これらの値がラベルとして含まれることはありません。API が他のユーザーやネットワークから到達可能な場合は、このオプションを無効のままにしてください。
+
+## API リスナーの有効化
+
+同じ専用 API が Clash Controller とネイティブ sing-box API サービスの両方にマウントされます。どちらか一方を使用してください。2つ目のオブザーバビリティリスナーを設定しないでください。
+
+### Clash Controller
+
+```json
+{
+  "experimental": {
+    "clash_api": {
+      "external_controller": "127.0.0.1:9090",
+      "secret": "replace-with-a-long-secret"
+    },
+    "observability": {
+      "enabled": true,
+      "recent_connections": 2000,
+      "recent_ttl": "1h",
+      "top_k_size": 100,
+      "expose_sensitive": false
+    }
+  }
+}
+```
+
+API は以下で利用できます：
+
+```text
+http://127.0.0.1:9090/observability/v1/
+```
+
+### ネイティブ API サービス
+
+```json
+{
+  "services": [
+    {
+      "type": "api",
+      "listen": "127.0.0.1",
+      "listen_port": 9091,
+      "secret": "replace-with-a-long-secret"
+    }
+  ],
+  "experimental": {
+    "observability": {
+      "enabled": true
+    }
+  }
+}
+```
+
+同じパスは `http://127.0.0.1:9091/observability/v1/` でも利用できます。サービスで TLS が有効な場合、ネイティブ API の TLS 設定はオブザーバビリティエンドポイントも保護します。
+
+シークレットが設定されている場合、どちらのリスナーも `Authorization: Bearer <secret>` を使用します。非ループバックアドレスにバインドする前に、必ずシークレットを設定してください。
+
+## エンドポイント
+
+以下のパスはすべて `/observability/v1` からの相対パスであり、`GET` を使用します。
+
+| パス | 内容 | 説明 |
+|------|------|------|
+| `/` | JSON | API バージョンとエンドポイント一覧 |
+| `/capabilities` | JSON | 上限、ディメンション、およびサポートされる API の動作 |
+| `/metrics` | Prometheus テキスト | ランタイムゲージおよびカウンター |
+| `/status` | JSON | バージョン、稼働時間、メモリ、アクティブ接続数、および上限 |
+| `/connections/active` | JSON | 現在の接続（新しい順） |
+| `/connections/recent` | JSON | 保持されているクローズ済み接続 |
+| `/top` | JSON | 保持されている接続から算出した上位値 |
+| `/events` | Server-Sent Events | キープアライブコメント付きのオープンおよびクローズイベント |
+
+エラーには、`code`、`message`、および該当する場合は `parameter` と `maximum` を含む安定した `error` オブジェクトが含まれます。未知のクエリパラメーターは拒否されます。
+
+### 接続のページネーション
+
+どちらの接続エンドポイントも `data`、`total`、`hasMore` を返し、次のページが存在する場合は `nextCursor` も返します。アクティブ接続は1リクエストあたり最大 500 件まで受け付けます：
+
+```text
+/connections/active?limit=100
+/connections/active?limit=100&cursor=<nextCursor>
+```
+
+### 最近の接続
+
+```text
+/connections/recent?window=30m&limit=100
+/connections/recent?window=30m&limit=100&cursor=<nextCursor>
+```
+
+`window` は `recent_ttl` を超えることはできません。結果は新しい順に並びます。`total` はプロセス起動以降のすべての接続ではなく、メモリ内リングに保持されている数に限られます。カーソルページネーションにより、新しい接続が到着する際の重複やスキップを防ぎます。オフセットページネーションはサポートされていません。
+
+### Top-K
+
+```text
+/top?dimension=outbound&window=30m&limit=10
+```
+
+サポートされるディメンションは `network`、`inbound`、`outbound`、`rule`、`domain`、`destination_ip`、`source`、`process`、および `user` です。`rule`、`domain`、`destination_ip`、`source`、`process`、および `user` ディメンションには `expose_sensitive: true` が必要です。各項目にはアップロード、ダウンロード、および接続数が含まれます。
+
+### イベントストリーム
+
+```bash
+curl -N \
+  -H 'Authorization: Bearer replace-with-a-long-secret' \
+  'http://127.0.0.1:9090/observability/v1/events?heartbeat=15s'
+```
+
+イベントには現在のストリーム内で増加する `id` が含まれ、`event: open` または `event: close` を使用し、JSON の `data` 行を運びます。ID はそのストリーム内の配信順序を表しますが、ストリームは再生できず、`Last-Event-ID` はサポートされていません。sing-box は意図的にこのストリームを永続化しません。正確な長期接続履歴が必要な場合は、コレクターから Loki、ClickHouse、または他のイベントストアへ書き込むことができます。
+
+## Prometheus
+
+Prometheus から sing-box をスクレイプしてください。sing-box は Pushgateway や remote-write エンドポイントへサンプルをプッシュしません。
+
+```yaml
+scrape_configs:
+  - job_name: sing-box
+    scrape_interval: 15s
+    metrics_path: /observability/v1/metrics
+    authorization:
+      type: Bearer
+      credentials: replace-with-a-long-secret
+    static_configs:
+      - targets: [127.0.0.1:9090]
+```
+
+エクスポーターは以下を含む上限付きメトリクスを公開します：
+
+- `singbox_build_info`、`singbox_uptime_seconds`、`singbox_memory_bytes`、`singbox_goroutines`
+- `singbox_connections_active`、`singbox_connections_total`
+- `singbox_traffic_upload_bytes_total`、`singbox_traffic_download_bytes_total`
+- アウトバウンドチェーンのみでラベル付けされた `singbox_outbound_*` カウンターおよびゲージ
+- `singbox_inbound_connections_*` および `singbox_network_connections_*`
+- 最新のアウトバウンド URL テスト遅延およびタイムスタンプのゲージ
+- `singbox_recent_connections` および `singbox_recent_connections_capacity`
+- `singbox_observability_http_*` API リクエスト数、レスポンスサイズ、所要時間のカウンター、ならびに現在の SSE サブスクライバー数および送信済みイベント数
+
+カウンターには `rate()` または `increase()` を使用してください：
+
+```promql
+rate(singbox_traffic_download_bytes_total[5m]) * 8
+topk(10, rate(singbox_outbound_download_bytes_total[5m]))
+```
+
+長期保持および sing-box 再起動後のカウンターリセットの処理は Prometheus が担います。Prometheus が利用できない場合、サンプルは欠落します。これは意図的な設計であり、監視の障害によってプロキシトラフィックがブロックされるのを防ぎます。
+
+## Grafana ダッシュボード
+
+直接インポートできる JSON ファイルとして完全なダッシュボードが提供されています：
+
+[sing-box オブザーバビリティダッシュボードをダウンロード](/assets/observability/sing-box-grafana-dashboard.json)
+
+Grafana `11.6` 以降、および Infinity データソースプラグイン `4.0` 以降が必要です。このダッシュボードは意図的に2つのデータソースを使用します：
+
+- Prometheus は長期的な時系列データ、レート、増加量、およびスクレイプの健全性を提供します。
+- Infinity は専用 API を呼び出し、現在のステータス、アクティブ接続、上限付きの最近の接続、および Top-K の結果を提供します。
+
+### Infinity のインストールと設定
+
+Grafana サーバーにプラグインをインストールし、Grafana を再起動します：
+
+```bash
+grafana cli plugins install yesoreyeram-infinity-datasource
+```
+
+**Connections > Data sources > Add new data source > Infinity** で以下を設定します：
+
+| 設定 | 値 |
+|------|-----|
+| Base URL | `http://127.0.0.1:9090/observability/v1` |
+| Authentication | Bearer Token |
+| Bearer token | `clash_api.secret` またはネイティブ API の `secret` の値 |
+| Allowed hosts | このフィールドが表示される場合は、Base URL で使用するスキームとホスト |
+
+トークンはデータソースのセキュアな認証フィールドに保存し、ダッシュボード JSON には追加しないでください。Infinity リクエストはブラウザーではなく Grafana サーバーから送信されます。そのため、`127.0.0.1` が機能するのは Grafana と sing-box が同じネットワーク名前空間を共有している場合のみです。Docker、別ホスト、または別の Android 名前空間を使用する場合は、Grafana プロセスから到達可能なアドレスを指定し、ファイアウォールでアクセスを制限してください。
+
+ダッシュボードをインポートする前に **Save & test** をクリックしてください。
+
+### インポート
+
+1. Grafana で **Dashboards > New > Import** を開きます。
+2. `sing-box-grafana-dashboard.json` をアップロードします。
+3. sing-box をスクレイプする Prometheus データソースを選択します。
+4. 上記で設定した Infinity データソースを選択し、**Import** をクリックします。
+
+ダッシュボードのデフォルトは6時間の範囲と30秒ごとの更新です。ランタイム概要、全体のトラフィック、接続アクティビティ、アウトバウンドチェーンのランキング、インバウンドおよびネットワークの内訳、URLTest レイテンシ、Prometheus スクレイプ診断、ランタイムステータス、アクティブ接続、最近のクローズ済み接続、および Top-K テーブルが含まれます。
+
+ダッシュボード変数で、選択する Prometheus インスタンス、レート間隔、API クエリウィンドウ、行数の上限、および Top-K ディメンションを制御できます。`API Window` は `recent_ttl` を超えてはならず、`Top Limit` は `top_k_size` を超えてはなりません。`rule`、`domain`、`destination_ip`、`source`、`process`、および `user` ディメンションは、`expose_sensitive` が有効な場合にのみ値を含みます。
+
+Prometheus パネルはダッシュボードの時間範囲に従い、Prometheus に設定された保持期間の間利用できます。Infinity テーブルは sing-box の上限付きメモリ内リングのライブスナップショットです。Grafana の時間範囲を変更しても履歴は延長されず、sing-box の再起動時にデータはクリアされます。
+
+`expose_sensitive` が有効な場合、ライブテーブルには IP アドレス、ドメイン、プロセス名、ユーザー、および一致したルールが含まれる可能性があります。Grafana と API へのアクセスは信頼できるユーザーに制限し、認証を有効にしたままにし、トラフィックがデバイス間や信頼できないネットワークを通過する場合は TLS の使用を推奨します。

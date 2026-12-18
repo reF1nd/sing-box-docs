@@ -1,0 +1,275 @@
+---
+title: Pemecahan masalah eBPF
+---
+
+Kumpulkan log dan diagnostik mulai dari startup hingga reproduksi dan
+penonaktifan normal. Log startup saja jarang dapat menjelaskan kehilangan paket
+sesaat atau pertumbuhan sumber daya.
+
+## Daftar periksa laporan [#report-checklist]
+
+Sertakan:
+
+1. Output lengkap `sing-box version`, commit, dan build tag.
+2. Konfigurasi eBPF dan aturan route/DNS terkait, dengan kredensial dihapus.
+3. Perangkat, OS, dan rilis kernel lengkap. Di Android, sertakan build
+   fingerprint dan penolakan SELinux terkait; di OpenWrt, sertakan
+   `ubus call system board`.
+4. Log debug yang mencakup startup, error pertama, reproduksi, dan penonaktifan.
+5. Protokol yang terpengaruh, cakupan lokal/shared, UID sumber atau klien,
+   langkah reproduksi, dan apakah memulai ulang mengubah hasilnya.
+6. Laporan kemampuan yang sesuai dengan data plane yang dikonfigurasi dan
+   laporan runtime sebelum serta sesudah kegagalan.
+
+Gunakan hak akses dan lingkungan layanan yang sama untuk pengujian:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+```
+
+Berikan kedua flag data plane untuk konfigurasi gabungan. Tambahkan
+`--ipv6=false` jika sesuai. Pengujian ini memuat objek tetapi tidak memasang
+hook lalu lintas atau memeriksa kebijakan inbound lengkap; keberhasilan
+pemeriksaan awal bukanlah uji lalu lintas.
+
+Dengan [layanan API sing-box](/configuration/service/api/) diaktifkan:
+
+```sh
+sing-box api ebpf --url http://127.0.0.1:9090
+sing-box api ebpf --url http://127.0.0.1:9090 --deep
+```
+
+Gunakan `--secret` atau `BOX_API_SECRET` jika autentikasi diaktifkan. Gunakan
+alamat layanan API, yang belum tentu sama dengan alamat Clash API. Inspeksi
+mendalam menghitung sumber daya kernel milik instans sesuai permintaan dan dapat
+menggunakan ulang hasil hingga lima detik. Polling mendalam yang berulang tidak
+diperlukan untuk pemantauan status normal.
+
+## Status runtime [#runtime-status]
+
+| Status | Arti | Tindakan |
+| --- | --- | --- |
+| `normal` | Jalur yang dikonfigurasi sudah terpasang dan tidak ada pemulihan yang tertunda. | Bandingkan penghitung di sekitar aliran terkontrol. |
+| `waiting_for_interface` | Jalur TC yang dikonfigurasi tidak memiliki antarmuka yang memenuhi syarat. | Periksa nama antarmuka dan kebijakan antarmuka default. |
+| `recovering` | Perubahan yang dapat dipulihkan gagal dan percobaan ulang dijadwalkan. | Simpan error dan laporan lain setelah `nextRetryAt`. |
+| `needs_attention` | Rekonsiliasi atau rollback yang aman tidak dapat dilanjutkan. | Simpan bukti dan mulai ulang inbound. |
+
+`recovery.currentIssue` menjelaskan masalah yang sedang berlangsung. `lastError`
+mungkin tetap ada setelah pemulihan dan bukan bukti kegagalan saat ini. Backend
+cgroup lokal yang tidak ada dari inbound yang sedang berjalan bukanlah kondisi
+menunggu antarmuka.
+
+Startup memancarkan event Info singkat. Event debug seperti `tc_runtime` dan
+`cgroup_runtime` menyertakan jalur efektif. Perubahan attachment mencatat
+sumber daya sebelumnya dan saat ini. Peringatan antarmuka default hilang muncul
+pada transisi status, bukan pada setiap percobaan ulang.
+
+`selections` menjelaskan backend yang diminta dan yang efektif. Keberhasilan
+pengujian awal saja tidak menunjukkan penggunaan: periksa `verified`, `selected`,
+dan attachment aktual. Alasan fallback menjelaskan pemilihan; hal ini tidak
+berarti fallback yang dipilih sedang gagal.
+
+### Map dan penghitung [#maps-and-counters]
+
+- Map yang tidak dapat diamati, termasuk penyimpanan soket, tidak otomatis
+  bermasalah hanya karena okupansinya tidak tersedia. Map kebijakan yang
+  dikonfigurasi dapat saja penuh secara wajar.
+- Inspeksi yang tidak lengkap atau gagal bukanlah okupansi nol dan tidak dapat
+  membuktikan pemulihan. Puncak tersampel dapat melewatkan lonjakan singkat.
+- Bandingkan penghitung kumulatif hanya di antara sampel yang tersedia dengan
+  `instanceID` dan identitas sumber yang tidak berubah. Sampel yang hilang
+  bukan berarti nol.
+- Kehilangan event rilis kernel, luapan antrean userspace, dan kegagalan reader
+  adalah kondisi yang berbeda. Pertahankan laporan alih-alih mengelompokkan
+  semuanya sebagai kerusakan map.
+- `recovery.cgroupReclaim`, jika ada, melaporkan pekerjaan pemindaian soket yang
+  dirilis, soket yang diambil kembali, pemindaian yang dilewati, kegagalan, dan
+  tekanan reklamasi saat ini. Grup yang hilang bukanlah nol terukur. Alasan
+  lewati terakhir bersifat historis; mode tekanan menunjukkan pemeliharaan yang
+  dipercepat, belum tentu kehilangan paket.
+- Peningkatan drop antrean UDP menunjukkan tekanan antrean. Antrean dibatasi
+  berdasarkan byte: 208 KiB per sesi dan 32 MiB per layanan UDP NAT eBPF, tanpa
+  penyetelan pengguna.
+- `sendBusyDrops` menghitung balasan yang dibuang akibat tekanan soket;
+  `sendTooLargeDrops` menghitung balasan berukuran terlalu besar;
+  `replyRejectedDrops` (JSON inti `reply_rejected_drops`, teks
+  `reply_rejected`) menghitung balasan yang ditolak oleh pemeriksaan perutean
+  kernel/peer. Ini berbeda dari drop penerimaan dan kegagalan penyiapan sesi.
+  Periksa MTU, tekanan soket, dan perutean jalur balik jika angkanya terus
+  meningkat.
+- Ketika `inbounds[].selections["tc.udp_delivery"].selected` adalah
+  `private_sk_lookup`, map cermin `sb_tc_udplook` dapat tetap kosong saat lalu
+  lintas UDP aktif (entri cermin lama juga dapat bertahan sebentar hingga
+  penugasan yang dihentikan selesai dikuras). Periksa penghitung penerimaan UDP
+  instans yang sama dan okupansi `sb_tc_assign` untuk memastikan lalu lintas
+  aktif.
+
+API menyertakan `schemaVersion`; gunakan versi server/dasbor yang cocok. JSON
+API menggunakan nama seperti `counterSamples` dan `recovery.currentIssue`. JSON
+pustaka mandiri memiliki konvensi penamaan field yang berbeda. Kontrak
+pengembang terperinci ada di
+[diagnostik sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/diagnostics.md).
+
+## Kegagalan startup [#startup-failures]
+
+Periksa [Persyaratan kernel](/manual/misc/ebpf-kernel-requirements/) dan simpan
+error lengkap, termasuk output verifier.
+
+| Kegagalan | Periksa |
+| --- | --- |
+| Pemuatan objek ditolak | Kemampuan BPF, verifier, lockdown, dan kebijakan SELinux/LSM |
+| Attachment cgroup ditolak atau sudah terisi | Subtree yang dipilih, pemilik hook yang ada, dan izin layanan |
+| Attachment TC gagal setelah pemeriksaan awal berhasil | Pembingkaian antarmuka aktual, status TC, kepemilikan, dan error netlink |
+| Penyiapan namespace/pengiriman gagal | Izin namespace, netkit/veth, rute, dan sysctl yang dapat ditulis |
+| Kebijakan LPM ditolak | Rilis kernel lengkap dan batasan keamanan LPM yang didokumentasikan |
+
+Jangan menghapus program kebijakan/akuntansi vendor untuk melewati error hook
+yang sudah terisi. Hook rilis opsional, jalur cepat listener, atau hook
+pelacakan proses yang ditolak secara sah dapat memilih fallback yang didukung.
+
+## Perubahan antarmuka dan jaringan [#interface-and-network-changes]
+
+cgroup lokal mengikuti subtree cgroup-nya. Penugasan soket lokal mengikuti
+antarmuka default. Shared mengikuti antarmuka klien yang dikonfigurasi dan
+mencoba ulang antarmuka yang tidak ada. Antarmuka shared yang menjadi upstream
+default akan dikecualikan kecuali `shared.allow_default_upstream_interface`
+diaktifkan.
+
+Ambil status antarmuka dan rute sebelum serta sesudah kejadian jika alatnya
+tersedia:
+
+```sh
+ip -details link show
+ip route show table all
+ip -6 route show table all
+tc -details qdisc show
+tc -statistics -details filter show dev wlan0 ingress
+tc -statistics -details filter show dev wlan0 egress
+```
+
+Ganti `wlan0` dengan antarmuka aktual. Attachment TCX tidak dijelaskan secara
+lengkap oleh output filter clsact; simpan juga laporan attachment API. Jangan
+menghapus tautan atau filter pengiriman internal saat sing-box sedang berjalan.
+
+Bandingkan generasi jaringan dan perubahan ifindex dengan peringatan pertama.
+Attachment lokal terakhir dapat tetap ada selama antarmuka default pengganti
+tidak tersedia. Pemulihan tidak membuat ulang penerusan, NAT, DHCP, prefiks
+hotspot, atau rute yang dihapus oleh Android. Konfigurasikan layanan sistem
+operasi tersebut secara terpisah.
+
+## Error UDP dan lalu lintas yang dilewati [#udp-errors-and-bypassed-traffic]
+
+`lookup TC eBPF UDP assignment: no such file or directory` berarti tidak ada
+penugasan yang valid yang ditemukan untuk pencarian tersebut. Kemungkinan
+penyebabnya mencakup kedaluwarsa, kegagalan publikasi, atau perubahan generasi
+jaringan. Pencarian UDP biasanya bukan pembacaan yang mengonsumsi entri.
+Bandingkan penghitung publikasi, pencarian, dan generasi di sekitar aliran
+terkontrol sebelum mengaitkannya dengan kegagalan map.
+
+Untuk `bind ...: address already in use`, periksa soket yang gagal,
+namespace-nya, data plane yang dikonfigurasi, dan instans lain yang berjalan.
+Penugasan soket menggunakan listener TCP/UDP terisolasi; jangan menguras
+conntrack host atau menghapus soket yang tidak terkait.
+
+Untuk lalu lintas yang dilewati, verifikasi attachment aktual dan uji tujuan
+yang tidak cocok dengan aturan bypass UID/sumber, port, atau tujuan.
+Pertimbangkan mode DNS dan kepemilikan soket saat menguji DNS yang didelegasikan.
+Hook berbasis paket melewatkan fragmen IPv4 dan fragmen IPv6 non-atomik secara
+disengaja. Perilaku fragmen input berbeda dari fragmentasi balasan UDP yang
+dihasilkan.
+
+Jika checksum dicurigai bermasalah, muatan yang diterima dan tangkapan jarak
+jauh diprioritaskan: tangkapan di sisi pengirim dapat terjadi sebelum
+penyelesaian checksum perangkat keras. Lihat
+[Verifikasi checksum/offload](/manual/misc/ebpf-checksum-offload-verification/).
+
+## CPU dan memori [#cpu-and-memory]
+
+Endpoint debug dapat menyediakan profil Go:
+
+```json
+{
+  "experimental": {
+    "debug": {
+      "listen": "127.0.0.1:6060"
+    }
+  }
+}
+```
+
+```sh
+curl -o cpu.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+curl -o heap.pprof 'http://127.0.0.1:6060/debug/pprof/heap?gc=1'
+curl -o goroutine.txt 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=2'
+go tool pprof -top cpu.pprof
+go tool pprof -top heap.pprof
+```
+
+Profil Go tidak menyertakan eksekusi BPF atau memori map kernel. Sertakan
+jumlah sesi, penggunaan antrean, dan diagnostik map milik instans saat
+melaporkan pertumbuhan yang berkelanjutan.
+
+## Crash kernel [#kernel-crashes]
+
+Setelah boot ulang, salin `/sys/fs/pstore` sebelum crash lain menimpanya.
+Sertakan berkas `console-ramoops-*`, `dmesg-ramoops-*`, dan `pmsg-ramoops-*`
+yang tersedia, ditambah log kernel dan rilis kernel lengkap. Log userspace yang
+berhenti tiba-tiba saja tidak dapat mengidentifikasi kesalahan kernel.
+
+## Penonaktifan [#shutdown]
+
+Utamakan penghentian layanan normal atau `SIGTERM`. `SIGKILL` melewati
+pembersihan userspace; tautan yang dimiliki FD mungkin menghilang, sementara
+rute, perangkat, atau sysctl dapat tetap ada. Jangan berasumsi start berikutnya
+dapat memulihkan semua sumber daya eksternal secara otomatis.
+
+Simpan error pembersihan dan identitas sumber daya yang tepat. Hapus hanya
+status kepemilikan yang teridentifikasi secara pasti; filter yang tidak terkait
+dan program vendor harus tetap ada. Kumpulkan bukti sebelum memulai ulang saat
+kegagalan dapat direproduksi.
+
+### Status eBPF usang [#stale-ebpf-state]
+
+Setelah keluar secara tidak bersih, periksa dan ambil kembali status yang
+ditinggalkan oleh suatu instans dengan:
+
+```sh
+sing-box tools ebpf reclaim
+```
+
+Perintah ini melaporkan hasilnya sebagai JSON. Secara default, perintah ini
+memeriksa root cgroup v2 yang terlihat beserta turunannya, rute pengalihan eBPF
+usang, dan status `route_localnet` shared. Slot instans yang aktif tetap
+dipertahankan. Jika inbound menggunakan `local.cgroup_path` eksplisit, berikan
+jalur yang sama dengan `--cgroup-path` agar subtree cgroup yang sesuai
+diperiksa:
+
+```sh
+sing-box tools ebpf reclaim --cgroup-path /sys/fs/cgroup/sing-box
+```
+
+Untuk filter TC klasik yang tersisa pada suatu antarmuka, pratinjau terlebih
+dahulu kandidat yang tepat:
+
+```sh
+sing-box tools ebpf cleanup-tc --interface wlan0
+```
+
+Tambahkan `--apply` hanya setelah memeriksa laporan untuk menghapus filter
+sing-ebpf usang yang cocok. Perintah ini tidak menghapus filter yang tidak
+dikenal, qdisc `clsact`, atau tautan TCX. Perintah ini melewati slot instans
+yang sibuk. Jangan menjalankannya terhadap antarmuka saat sing-box sedang aktif
+mengonfigurasi ulang antarmuka tersebut.
+
+Unit systemd paket inti (`Wants=network-online.target`) menjalankan
+`tools ebpf reclaim` dari `ExecStopPost` setelah proses layanan keluar; error
+pembersihan dicatat tetapi tidak memblokir penonaktifan. Ini berlaku untuk unit
+systemd inti (bukan unit daemon desktop) dan tidak menjalankan `cleanup-tc`, yang
+memerlukan antarmuka yang dipilih secara eksplisit dan `--apply` eksplisit
+untuk menghapus apa pun. Jika `local.cgroup_path` diatur, sesuaikan perintah
+`ExecStopPost` unit agar meneruskan jalur yang sama.
+
+Log, profil, dan tangkapan dapat berisi alamat, domain, nama paket, dan jalur.
+Hapus kredensial sebelum berbagi, sambil mempertahankan stempel waktu, error,
+ID sumber daya, dan urutan event.

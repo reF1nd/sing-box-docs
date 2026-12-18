@@ -1,0 +1,25 @@
+---
+title: 엔드포인트 필드 재정의
+---
+
+### 구조
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### 필드
+
+#### on_demand
+
+프로바이더 내 지원되는 클라이언트 엔드포인트(`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, `sstp-client`)의 `on_demand` 필드를 재정의합니다.
+
+| 구성 | 실제 적용 값 |
+| --- | --- |
+| 생략 또는 `{}` | 구독의 `on_demand` 값을 유지 |
+| `true` | `on_demand`를 `true`로 강제 설정 |
+| `false` | `on_demand`를 `false`로 강제 설정 |
+
+서버 엔드포인트에는 영향을 주지 않습니다.

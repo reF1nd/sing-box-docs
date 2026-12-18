@@ -1,0 +1,258 @@
+---
+title: ਪ੍ਰਦਾਤਾ
+---
+
+<Callout type="info" title="sing-box 1.14.0 ਵਿੱਚ ਬਦਲਾਅ">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### ਬਣਤਰ [#structure]
+
+ਸਬਸਕ੍ਰਿਪਸ਼ਨ ਪ੍ਰਦਾਤਾਵਾਂ ਦੀ ਸੂਚੀ।
+
+<Tabs items={["ਇਨਲਾਈਨ", "ਲੋਕਲ ਫ਼ਾਈਲ", "ਰਿਮੋਟ ਫ਼ਾਈਲ"]}>
+<Tab value="ਇਨਲਾਈਨ">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="ਲੋਕਲ ਫ਼ਾਈਲ">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="ਰਿਮੋਟ ਫ਼ਾਈਲ">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // ਜਾਂ {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // ਬਰਤਰਫ਼
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### ਫ਼ੀਲਡ [#fields]
+
+#### type
+
+**ਲੋੜੀਂਦਾ**
+
+ਪ੍ਰਦਾਤਾ ਦੀ ਕਿਸਮ। `inline`, `local`, ਜਾਂ `remote`।
+
+#### tag
+
+**ਲੋੜੀਂਦਾ**
+
+ਪ੍ਰਦਾਤਾ ਦਾ ਟੈਗ।
+
+`provider` ਤੋਂ ਆਉਣ ਵਾਲੇ ਨੋਡ `node_name` ਨੂੰ `provider/node_name` ਵਜੋਂ ਟੈਗ ਕੀਤਾ ਜਾਵੇਗਾ।
+
+<Callout type="info">
+
+ਡਾਇਨਾਮਿਕ ਪ੍ਰਦਾਤਾ (`local` ਅਤੇ `remote`) ਸਰਵਰ ਐਂਡਪੁਆਇੰਟਾਂ (ਜਿਵੇਂ ਕਿ IKEv2 Server ਅਤੇ SSTP Server) 'ਤੇ ਇਨਲਾਈਨ `certificate_provider` ਸੰਰਚਨਾਵਾਂ ਨੂੰ ਰੱਦ ਕਰਦੇ ਹਨ; ਇਸ ਦੀ ਬਜਾਏ ਟੈਗ ਰਾਹੀਂ ਇੱਕ ਸਾਂਝੀ ਸਿਖਰ-ਪੱਧਰ ਦੀ `certificate_providers` ਐਂਟਰੀ ਦਾ ਹਵਾਲਾ ਦਿਓ। ਪੈਰਾਮੀਟਰਾਈਜ਼ਡ ਆਊਟਬਾਊਂਡ ਹਵਾਲੇ ([ਟੈਗ ਵਿਕਲਪ](/configuration/shared/tag-options/)) ਸਟੈਟਿਕ, ਇਨਲਾਈਨ, ਜਾਂ ਪਹਿਲਾਂ ਤੋਂ ਰਜਿਸਟਰ ਕੀਤੇ ਐਂਡਪੁਆਇੰਟਾਂ ਦਾ ਹਵਾਲਾ ਦੇ ਸਕਦੇ ਹਨ, ਪਰ ਡਾਇਨਾਮਿਕ ਪ੍ਰਦਾਤਾ ਨੋਡਾਂ ਤੋਂ ਅਸਥਾਈ ਤੌਰ 'ਤੇ (ad-hoc) ਤਿਆਰ ਨਹੀਂ ਕੀਤੇ ਜਾ ਸਕਦੇ। Stateful endpoints (`netbird` ਅਤੇ `tailscale`) ਲਈ, ਇੱਕੋ tag ਅਤੇ `state_directory` (ਡਿਫੌਲਟ ਡਾਇਰੈਕਟਰੀ ਸਮੇਤ) ਨੂੰ ਬਰਕਰਾਰ ਰੱਖਦੇ ਹੋਏ ਕਿਸੇ node ਦੀ ਪ੍ਰਭਾਵੀ configuration ਨੂੰ ਬਦਲਣ 'ਤੇ ਇਸ ਨੂੰ ਮੌਕੇ 'ਤੇ hot-reload ਨਹੀਂ ਕੀਤਾ ਜਾ ਸਕਦਾ: ਅੱਪਡੇਟ ਇੱਕ restart-required ਗਲਤੀ ਵਾਪਸ ਕਰਦਾ ਹੈ ਅਤੇ sing-box ਦੇ ਮੁੜ-ਸ਼ੁਰੂ ਹੋਣ ਤੱਕ ਚੱਲ ਰਹੇ instance ਨੂੰ ਸਰਗਰਮ ਰੱਖਦਾ ਹੈ।
+
+</Callout>
+
+### ਆਮ ਫ਼ੀਲਡ [#common-fields]
+
+#### health_check
+
+ਹੈਲਥ ਚੈੱਕ ਸੰਰਚਨਾ।
+
+##### health_check.enabled
+
+ਹੈਲਥ ਚੈੱਕ ਸਮਰੱਥ ਹੈ।
+
+##### health_check.url
+
+ਹੈਲਥ ਚੈੱਕ URL।
+
+##### health_check.interval
+
+ਹੈਲਥ ਚੈੱਕ ਅੰਤਰਾਲ। ਘੱਟੋ-ਘੱਟ ਮੁੱਲ `1m` ਹੈ, ਡਿਫ਼ੌਲਟ ਮੁੱਲ `10m` ਹੈ।
+
+##### health_check.timeout
+
+ਹੈਲਥ ਚੈੱਕ ਟਾਈਮਆਊਟ। ਡਿਫ਼ੌਲਟ ਮੁੱਲ `3s` ਹੈ।
+
+### ਇਨਲਾਈਨ ਫ਼ੀਲਡ [#inline-fields]
+
+#### outbounds
+
+ਇਨਲਾਈਨ [ਆਊਟਬਾਊਂਡ](/configuration/outbound/) ਪਰਿਭਾਸ਼ਾਵਾਂ ਦੀ ਸੂਚੀ।
+
+#### endpoints
+
+ਇਨਲਾਈਨ [ਐਂਡਪੁਆਇੰਟ](/configuration/endpoint/) ਪਰਿਭਾਸ਼ਾਵਾਂ ਦੀ ਸੂਚੀ।
+
+### ਲੋਕਲ ਜਾਂ ਰਿਮੋਟ ਫ਼ੀਲਡ [#local-or-remote-fields]
+
+#### override_anytls
+
+ਪ੍ਰਦਾਤਾ ਵਿੱਚ ਆਊਟਬਾਊਂਡਾਂ ਦੇ AnyTLS ਫ਼ੀਲਡ ਓਵਰਰਾਈਡ ਕਰੋ, ਵੇਰਵਿਆਂ ਲਈ [AnyTLS ਫ਼ੀਲਡ ਓਵਰਰਾਈਡ](/configuration/provider/override_anytls/) ਵੇਖੋ।
+
+#### override_dialer
+
+ਪ੍ਰਦਾਤਾ ਵਿੱਚ ਆਊਟਬਾਊਂਡਾਂ ਅਤੇ ਸਮਰਥਿਤ ਕਲਾਇੰਟ ਐਂਡਪੁਆਇੰਟਾਂ ਦੇ ਡਾਇਲ ਫ਼ੀਲਡ ਓਵਰਰਾਈਡ ਕਰੋ, ਵੇਰਵਿਆਂ ਲਈ [ਡਾਇਲ ਫ਼ੀਲਡ ਓਵਰਰਾਈਡ](/configuration/provider/override_dialer/) ਵੇਖੋ।
+
+#### override_endpoint
+
+ਪ੍ਰਦਾਤਾ ਵਿੱਚ ਸਮਰਥਿਤ ਕਲਾਇੰਟ ਐਂਡਪੁਆਇੰਟਾਂ ਦੇ ਐਂਡਪੁਆਇੰਟ ਫ਼ੀਲਡ ਓਵਰਰਾਈਡ ਕਰੋ, ਵੇਰਵਿਆਂ ਲਈ [ਐਂਡਪੁਆਇੰਟ ਫ਼ੀਲਡ ਓਵਰਰਾਈਡ](/configuration/provider/override_endpoint/) ਵੇਖੋ।
+
+#### override_tls
+
+ਪ੍ਰਦਾਤਾ ਵਿੱਚ ਆਊਟਬਾਊਂਡਾਂ ਦੇ TLS ਫ਼ੀਲਡ ਓਵਰਰਾਈਡ ਕਰੋ (ਐਂਡਪੁਆਇੰਟਾਂ 'ਤੇ ਲਾਗੂ ਨਹੀਂ ਹੁੰਦਾ), ਵੇਰਵਿਆਂ ਲਈ [TLS ਫ਼ੀਲਡ ਓਵਰਰਾਈਡ](/configuration/provider/override_tls/) ਵੇਖੋ।
+
+### ਲੋਕਲ ਫ਼ੀਲਡ [#local-fields]
+
+#### path [#local-path]
+
+**ਲੋੜੀਂਦਾ**
+
+<Callout type="info">
+
+sing-box 1.10.0 ਤੋਂ ਬਾਅਦ ਫਾਈਲ ਵਿੱਚ ਸੋਧ ਹੋਣ 'ਤੇ ਆਪਣੇ-ਆਪ ਮੁੜ-ਲੋਡ ਹੋ ਜਾਵੇਗਾ (ਇੱਕੋ `state_directory` ਸਾਂਝੀ ਕਰਨ ਵਾਲੇ stateful `netbird`/`tailscale` endpoints ਨੂੰ ਛੱਡ ਕੇ, ਜਿਨ੍ਹਾਂ ਲਈ ਮੁੜ-ਸ਼ੁਰੂ ਕਰਨਾ ਜ਼ਰੂਰੀ ਹੈ)।
+
+</Callout>
+
+ਲੋਕਲ ਫ਼ਾਈਲ ਪਾਥ।
+
+### ਰਿਮੋਟ ਫ਼ੀਲਡ [#remote-fields]
+
+#### url
+
+**ਲੋੜੀਂਦਾ**
+
+ਪ੍ਰਦਾਤਾ ਦਾ URL।
+
+#### path [#remote-path]
+
+ਡਾਊਨਲੋਡ ਕੀਤੇ ਪ੍ਰਦਾਤਾ ਨੂੰ ਸਟੋਰ ਕਰਨ ਲਈ ਵਰਤਿਆ ਜਾਣ ਵਾਲਾ ਪਾਥ। ਕੈਸ਼ ਫ਼ਾਈਲਾਂ ਐਟੋਮਿਕ ਤਰੀਕੇ ਨਾਲ ਲਿਖੀਆਂ ਜਾਂਦੀਆਂ ਹਨ (ਸ਼ੁਰੂਆਤੀ ਇਜਾਜ਼ਤਾਂ `0600`)।
+
+ਕੈਸ਼ ਮੈਟਾਡੇਟਾ `cache.db` ਵਿੱਚ ਸਟੋਰ ਕੀਤਾ ਜਾਂਦਾ ਹੈ।
+
+`initial_path` ਨਾਲ ਟਕਰਾਅ ਕਰਦਾ ਹੈ।
+
+#### initial_path
+
+ਸ਼ੁਰੂਆਤੀ ਪ੍ਰਦਾਤਾ ਸਮੱਗਰੀ ਦਾ ਪਾਥ।
+
+ਇਹ ਸਿਰਫ਼ ਉਦੋਂ ਲੋਡ ਹੁੰਦਾ ਹੈ ਜਦੋਂ `cache.db` ਵਿੱਚ ਪ੍ਰਦਾਤਾ ਕੈਸ਼ਿੰਗ ਸਮਰੱਥ ਹੋਵੇ ਅਤੇ ਕੋਈ ਕੈਸ਼ ਕੀਤਾ ਪ੍ਰਦਾਤਾ ਉਪਲਬਧ ਨਾ ਹੋਵੇ। ਇਸ ਨੂੰ ਸਥਾਈ ਕੈਸ਼ ਪਾਥ ਵਜੋਂ ਨਹੀਂ ਵਰਤਿਆ ਜਾਂਦਾ।
+
+`path` ਨਾਲ ਟਕਰਾਅ ਕਰਦਾ ਹੈ।
+
+#### exclude
+
+ਨੋਡਾਂ ਨੂੰ ਫ਼ਿਲਟਰ ਕਰਨ ਲਈ ਐਕਸਕਲੂਡ ਰੈਗੂਲਰ ਐਕਸਪ੍ਰੈਸ਼ਨ।
+
+#### include
+
+ਨੋਡਾਂ ਨੂੰ ਫ਼ਿਲਟਰ ਕਰਨ ਲਈ ਇਨਕਲੂਡ ਰੈਗੂਲਰ ਐਕਸਪ੍ਰੈਸ਼ਨ।
+
+#### user_agent
+
+ਪ੍ਰਦਾਤਾ ਨੂੰ ਡਾਊਨਲੋਡ ਕਰਨ ਲਈ ਵਰਤਿਆ ਜਾਣ ਵਾਲਾ ਯੂਜ਼ਰ ਏਜੰਟ।
+
+ਇਸ ਨੂੰ ਇਸ ਪ੍ਰਦਾਤਾ 'ਤੇ ਗੈਰ-ਖ਼ਾਲੀ `http_client` ਨਾਲ ਨਹੀਂ ਜੋੜਿਆ ਜਾ ਸਕਦਾ। ਇਸ ਦੀ ਬਜਾਏ `http_client.headers` ਰਾਹੀਂ `User-Agent` ਸੰਰਚਿਤ ਕਰੋ।
+ਡਿਫ਼ੌਲਟ HTTP ਕਲਾਇੰਟ 'ਤੇ ਸੰਰਚਿਤ `User-Agent` ਹੈਡਰ ਵੀ ਇਸ ਫ਼ੀਲਡ ਉੱਤੇ ਤਰਜੀਹ ਰੱਖਦਾ ਹੈ।
+
+#### http_client
+
+<Callout type="info" title="sing-box 1.14.0 ਤੋਂ" />
+
+ਪ੍ਰਦਾਤਾ ਡਾਊਨਲੋਡ ਕਰਨ ਲਈ HTTP ਕਲਾਇੰਟ।
+
+ਵੇਰਵਿਆਂ ਲਈ [HTTP ਕਲਾਇੰਟ ਫ਼ੀਲਡ](/configuration/shared/http-client/) ਵੇਖੋ।
+
+ਜੇਕਰ ਖ਼ਾਲੀ ਹੋਵੇ, ਤਾਂ ਡਿਫ਼ੌਲਟ HTTP ਕਲਾਇੰਟ ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ:
+[`route.default_http_client`](/configuration/route/#default_http_client) ਦੁਆਰਾ ਚੁਣਿਆ ਗਿਆ ਕਲਾਇੰਟ, ਜਾਂ ਜੇਕਰ ਕੋਈ ਡਿਫ਼ੌਲਟ ਟੈਗ ਨਿਰਧਾਰਿਤ ਨਾ ਕੀਤਾ ਗਿਆ ਹੋਵੇ ਤਾਂ ਪਹਿਲੀ ਸਿਖਰ-ਪੱਧਰ ਦੀ `http_clients` ਐਂਟਰੀ।
+
+ਇਸ ਫ਼ੀਲਡ ਨੂੰ `download_detour` ਨਾਲ ਨਹੀਂ ਜੋੜਿਆ ਜਾ ਸਕਦਾ।
+
+<Callout type="error" title="ਅੰਤਰਨਿਹਿਤ ਡਿਫ਼ੌਲਟ sing-box 1.14.0 ਵਿੱਚ ਬਰਤਰਫ਼">
+
+ਜੇਕਰ ਨਾ ਤਾਂ ਕੋਈ ਕਲਾਇੰਟ ਅਤੇ ਨਾ ਹੀ ਪੁਰਾਣਾ ਡਾਊਨਲੋਡ ਡੀਟੂਰ ਸੰਰਚਿਤ ਕੀਤਾ ਗਿਆ ਹੋਵੇ, ਤਾਂ ਡਾਊਨਲੋਡ ਡਿਫ਼ੌਲਟ ਆਊਟਬਾਊਂਡ ਦੀ ਵਰਤੋਂ ਕਰਦੇ ਹੋਏ ਅੰਤਰਨਿਹਿਤ HTTP ਕਲਾਇੰਟ 'ਤੇ ਵਾਪਸ ਆ ਜਾਂਦੇ ਹਨ।
+ਇਹ ਫ਼ਾਲਬੈਕ sing-box 1.14.0 ਵਿੱਚ ਬਰਤਰਫ਼ ਕਰ ਦਿੱਤਾ ਗਿਆ ਹੈ ਅਤੇ sing-box 1.16.0 ਵਿੱਚ ਹਟਾ ਦਿੱਤਾ ਜਾਵੇਗਾ। `http_clients` ਨੂੰ ਪਰਿਭਾਸ਼ਿਤ ਕਰੋ ਜਾਂ ਇਸ ਫ਼ੀਲਡ ਨੂੰ ਸਪੱਸ਼ਟ ਤੌਰ 'ਤੇ ਸੰਰਚਿਤ ਕਰੋ।
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="sing-box 1.14.0 ਵਿੱਚ ਬਰਤਰਫ਼">
+
+`download_detour` ਨੂੰ sing-box 1.14.0 ਵਿੱਚ ਬਰਤਰਫ਼ ਕਰ ਦਿੱਤਾ ਗਿਆ ਹੈ ਅਤੇ sing-box 1.16.0 ਵਿੱਚ ਹਟਾ ਦਿੱਤਾ ਜਾਵੇਗਾ, ਇਸ ਦੀ ਬਜਾਏ `http_client` ਦੀ ਵਰਤੋਂ ਕਰੋ।
+
+</Callout>
+
+ਪ੍ਰਦਾਤਾ ਤੋਂ ਡਾਊਨਲੋਡ ਕਰਨ ਲਈ ਵਰਤੇ ਜਾਣ ਵਾਲੇ ਆਊਟਬਾਊਂਡ ਦਾ ਟੈਗ (ਜਾਂ ਸਟੈਟਿਕ [ਟੈਗ ਵਿਕਲਪ](/configuration/shared/tag-options/) ਆਬਜੈਕਟ)।
+
+#### update_interval
+
+ਅੱਪਡੇਟ ਅੰਤਰਾਲ। ਘੱਟੋ-ਘੱਟ ਮੁੱਲ `1h` ਹੈ, ਡਿਫ਼ੌਲਟ ਮੁੱਲ `24h` ਹੈ।

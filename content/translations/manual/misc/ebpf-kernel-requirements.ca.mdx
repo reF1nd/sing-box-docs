@@ -1,0 +1,144 @@
+---
+title: Requisits del nucli per a eBPF
+---
+
+L'[entrada eBPF](/configuration/inbound/ebpf/) requereix Linux o Android amb root
+i una compilació amb `with_ebpf`. La versió del nucli per si sola no garanteix la compatibilitat:
+els backports del fabricant, la configuració del nucli, els permisos i la política de seguretat hi influeixen.
+
+## Plans de dades [#data-planes]
+
+| Requisit | `cgroup` local | `packet_rewrite` compartit | `socket_assign`, qualsevol àmbit |
+| --- | --- | --- | --- |
+| Crida del sistema BPF i programes/mapes necessaris | Obligatori | Obligatori | Obligatori |
+| cgroup v2 i `CONFIG_CGROUP_BPF` | Obligatori | No necessari | Opcional per a omissió pròpia/seguiment de processos |
+| Classificador TC i compatibilitat de connexió | No necessari | Obligatori | Obligatori |
+| Enllaç extern | Sense connexió a interfície | Ethernet | Ethernet o enllaços raw-IP, PPP i de túnel compatibles |
+| `CONFIG_NET_NS` i permisos d'espai de noms | No necessari | No necessari | Obligatori |
+| Lliurament netkit o veth | No necessari | No necessari | Obligatori |
+| Funcions auxiliars d'assignació de sòcols | No necessari | No necessari | Obligatori |
+
+Les eleccions local i compartida són independents. La coincidència per MAC d'origen sempre requereix
+entramat Ethernet. El bucle local i els entramats no reconeguts no són entrades TC compatibles.
+
+Els ganxos recvmsg UDP de cgroup es van incorporar a la branca principal a Linux 5.2; el nucli
+estable provat 4.19.325 conté backports. L'assignació de sòcols necessita `bpf_sk_assign`,
+introduït a la branca principal 5.7. Aquestes són fronteres de funcionalitats del nucli original, no pas promeses
+generals de versió mínima.
+
+Netkit és opcional i està disponible al nucli original des de la 6.7 amb `CONFIG_NETKIT`. Una configuració
+netkit rebutjada recorre a veth. TCX és opcional a qualsevol prioritat TC i recorre a
+clsact. Cap dels dos augmenta el requisit de compatibilitat de l'alternativa.
+Un enllaç netkit seleccionat no demostra per si sol una millora de rendiment.
+
+Quan `socket_assign` compartit utilitza veth, sing-box pot utilitzar `bpf_redirect_peer`
+per al trànsit Ethernet sense etiqueta. La funció auxiliar està disponible al nucli Linux original
+des de la 5.10. Si el nucli no hi té compatibilitat, la càrrega de l'objecte falla o la sonda de lliurament
+per sòcol de paquets en brut falla, sing-box recorre automàticament a `bpf_redirect`;
+les trames amb etiqueta VLAN continuen utilitzant el camí ordinari.
+
+## Linux estàndard i OpenWrt [#standard-linux-and-openwrt]
+
+Executeu sing-box com a root. Les configuracions basades només en capacitats (capabilities) han de permetre la creació BPF,
+l'administració de xarxa i totes les operacions de connexió seleccionades. La creació i l'entrada a espais de noms
+necessiten `CAP_SYS_ADMIN` fins i tot en nuclis més nous; la inspecció de programes a l'inici
+i l'ordenació de TCX també ho poden necessitar. Els nuclis més antics poden requerir permís per
+augmentar el límit de memlock. La política LSM o lockdown encara pot denegar operacions.
+
+Habiliteu `CONFIG_BPF`, `CONFIG_BPF_SYSCALL` i les capacitats del camí seleccionat.
+Per a TC, conserveu `CONFIG_NET_CLS_BPF`, `CONFIG_NET_SCH_INGRESS` i
+`CONFIG_NET_CLS_ACT` per a l'alternativa clsact. L'assignació de sòcols també necessita
+`CONFIG_NET_NS` i un enllaç `CONFIG_NETKIT` o `CONFIG_VETH` utilitzable.
+Habiliteu les capacitats IPv6 quan sol·liciteu intercepció IPv6.
+Es recomana fermament `CONFIG_BPF_JIT`.
+
+Munteu cgroup2 per a la intercepció cgroup local. bpffs és necessari per a la integració basada en ancoratges (pin),
+no pas per a tots els desplegaments. Els sysctl necessaris de ruta i d'interfície
+han de ser escrivibles.
+
+A OpenWrt, instal·leu mòduls compilats exactament per al nucli i l'arquitectura de destinació en execució.
+Els noms de paquets habituals inclouen `kmod-bpf`, `kmod-sched-core` i
+`kmod-veth`, però els noms i els classificadors proporcionats varien segons la versió. Verifiqueu les
+capacitats reals del nucli en lloc d'instal·lar un paquet d'amfitrió no relacionat.
+
+Les compilacions i l'operació normals no necessiten Android NDK, clang, cgo, libbpf,
+`bpftool`, `tc` ni `ip`. Les ordres d'inspecció del sistema de la guia de resolució de problemes
+són eines de diagnòstic opcionals.
+
+## Android amb root [#root-android]
+
+Proveu-ho amb l'entorn root i el domini SELinux reals del servei. Tenir root en un
+intèrpret d'ordres interactiu no demostra que un servei gestionat pugui carregar BPF, adjuntar
+ganxos o modificar la xarxa.
+
+El cgroup local necessita accés al subarbre cgroup v2 seleccionat. Els programes netd del fabricant
+poden ocupar els ganxos; el temps d'execució preserva els programes de comptabilitat i política i
+rebutja substitucions insegures. Un ganxo opcional d'alliberament o de procés denegat pot utilitzar la seva
+alternativa sense deixar incompatible el camí principal.
+
+L'assignació de sòcols requereix addicionalment permisos de creació/reentrada d'espais de noms, netkit o veth,
+TC, sòcols transparents, rutes i sysctl. L'espai de noms s'utilitza
+per a TCP i UDP. Una fallada no selecciona silenciosament els oients de l'amfitrió.
+El cgroup local per si sol no necessita ni TC ni aquest espai de noms de lliurament.
+
+Registreu el model del dispositiu, el build fingerprint, la versió completa del nucli, les denegacions SELinux
+i el camí efectiu en temps d'execució. Les transicions Wi-Fi/mòbil/punt d'accés (hotspot) i els enllaços raw-IP
+del fabricant requereixen proves en dispositius reals.
+
+## Seguretat del trie LPM [#lpm-trie-safety]
+
+Linux 6.6.0 fins a 6.6.46 conté un defecte de disposició de claus del trie LPM que pot provocar una fallada
+en compilacions UBSAN/fortify afectades durant les actualitzacions. La correcció s'inclou a la 6.6.47
+i pot haver estat aplicada mitjançant backport.
+
+Abans d'escriure polítiques, sing-ebpf requereix proves positives de la disposició BTF corregida
+`bpf_lpm_trie_key_u8` en aquell interval de versions. Sense això, l'inici o una
+actualització de política es rebutja abans de l'escriptura insegura. No hi ha cap opció per forçar-ho de manera insegura.
+
+La comprovació s'aplica quan la política requereix escriptures LPM, inclosa la selecció d'UID/origen,
+la política de prefixos privats/de destinació, els prefixos forçats o els conjunts de regles d'omissió eBPF
+configurats que poden publicar CIDR més endavant. Els mapes buits per si sols no
+requereixen escriptures. Un interval FakeIP es pot ometre de la política forçada quan és
+redundant; habilitar l'omissió de prioritat inferior o un respondedor ICMP pot fer-lo
+necessari. Els conjunts de regles d'encaminament ordinaris no són conjunts de regles d'omissió eBPF.
+
+L'ordre `status` independent no analitza la configuració de l'entrada i
+no pot certificar la seva política LPM. L'inici real valida la política configurada.
+
+## Sondeig i desplegament [#probe-and-deploy]
+
+Executeu una sonda per al camí previst amb els mateixos permisos que el servei:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+sing-box tools ebpf status --local-data-plane socket_assign --shared-data-plane socket_assign --interface br-lan --json
+```
+
+Una opció explícita de pla de dades deshabilita l'àmbit no especificat. Sense cap de les dues
+opcions, `--mode local|shared|all` selecciona els mecanismes per defecte; el mode per defecte
+és `all`. Afegiu `--ipv6=false` quan calgui.
+
+`--cgroup-path` inspecciona un cgroup seleccionat; el valor per defecte de la sonda és el cgroup
+del procés actual, mentre que l'àmbit d'intercepció per defecte de l'entrada és l'arrel
+visible. `--local-interface` inspecciona una interfície TC local. `--process-tracking`
+i `--fakeip-icmp` inclouen aquestes comprovacions opcionals.
+
+L'ordre carrega i tanca els objectes, però no adjunta programes, no crea
+enllaços de lliurament, no configura rutes ni canvia sysctl. Els resultats obligatoris `FAIL` o
+`UNKNOWN` provoquen un codi de sortida diferent de zero. Una comprovació prèvia correcta encara necessita un inici
+real, una prova de trànsit TCP/UDP i una aturada ordenada.
+
+Per a l'operació compartida, configureu el reenviament del SO, el tallafoc, el NAT i l'adreçament
+dels clients per separat. Les interfícies que es converteixen en l'enllaç ascendent per defecte s'exclouen
+llevat que `shared.allow_default_upstream_interface` estigui habilitat. Múltiples temps d'execució poden compartir una
+interfície, subjecte a les restriccions de propietat i de ganxos; sing-box continua permetent
+només una entrada eBPF local per procés.
+
+Els ganxos basats en paquets deixen passar els fragments IPv4 externs i els fragments IPv6 no atòmics;
+els fragments IPv6 atòmics sí que es processen. `udp_fragment` fa referència a les respostes generades,
+no pas a la intercepció de fragments d'entrada.
+
+Per a detalls d'implementació i la matriu actual de proves de compatibilitat, consulteu
+[Requisits de plataforma de sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/platforms.md).
+Per a la recollida de fallades, consulteu [Resolució de problemes](/manual/misc/ebpf-troubleshooting/).

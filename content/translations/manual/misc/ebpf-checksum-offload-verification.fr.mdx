@@ -1,0 +1,22 @@
+---
+title: Vérification checksum/offload eBPF
+---
+
+Une capture côté émission peut afficher une somme de contrôle (checksum)
+incomplète avant que la carte réseau ne termine le déchargement matériel
+(offload). Vérifiez la charge utile reçue et une capture distante avant
+d’attribuer ce phénomène à eBPF.
+
+Pour un rapport reproductible, enregistrez l’interface, le MTU, le noyau, le
+pilote et le micrologiciel de la carte réseau, le plan de données entrant et si
+le problème affecte le trafic local ou partagé. Comparez un flux contourné avec
+un flux intercepté et sauvegardez les diagnostics avant et après le test.
+
+La procédure de test sur carte réseau physique et les options des outils sont
+maintenues dans [sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md).
+Il s’agit d’un test destiné aux développeurs qui modifie les paramètres de
+déchargement de la carte réseau. Les liens virtuels seuls ne permettent pas de
+valider le comportement du micrologiciel physique.
+
+Pour la collecte générale de rapports, voir
+[Dépannage eBPF](/manual/misc/ebpf-troubleshooting/).

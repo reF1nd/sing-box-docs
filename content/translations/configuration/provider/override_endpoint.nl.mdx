@@ -1,0 +1,25 @@
+---
+title: Eindpuntvelden overschrijven
+---
+
+### Structuur [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### Velden [#fields]
+
+#### on_demand
+
+Overschrijft het veld `on_demand` op ondersteunde client-eindpunten in de aanbieder: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` en `sstp-client`.
+
+| Configuratie | Effectieve waarde |
+| --- | --- |
+| Weggelaten of `{}` | Behoudt de `on_demand`-waarde van het abonnement |
+| `true` | Forceert `on_demand` naar `true` |
+| `false` | Forceert `on_demand` naar `false` |
+
+Server-eindpunten worden niet beïnvloed.

@@ -1,0 +1,81 @@
+---
+title: TLS 欄位覆寫
+---
+
+覆寫訂閱提供者中受支援出站的 TLS 欄位（不套用至端點）。
+
+### 結構
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### 欄位
+
+各欄位的詳細說明請參閱 [TLS 欄位](/configuration/shared/tls/#出站)。
+
+#### enabled
+
+控制是否在訂閱提供者出站上啟用 TLS。
+
+* 省略：僅對原本已具有 TLS 設定的出站套用覆寫。
+* `true`：啟用 TLS，並為原本沒有 TLS 設定的出站建立 TLS 設定。
+* `false`：停用 TLS 並清除該出站的 TLS 選項。
+
+#### fragment
+
+覆寫 TLS 分片模式。
+
+| 設定 | 實際生效行為 |
+| --- | --- |
+| 省略 | 保留訂閱原本的 `fragment` 值 |
+| `""` | 明確停用分片 |
+| `"segment"` | TCP 分段 |
+| `"disorder"` | 亂序 TCP 分段 |
+| `"record"` | TLS 記錄分片 |
+| `true`（舊版） | 已棄用的相容性別名，等同於 `"segment"` |
+| `false`（舊版） | 相容性別名，等同於 `""`（明確停用分片） |
+| `record_fragment: true`（舊版） | 已棄用的相容性別名，等同於 `"record"` |
+
+`fragment_fallback_delay` 僅套用至 `"segment"`。非空的 `fragment` 不能與 `record_fragment: true` 同時使用。
+
+#### certificate_server_name / certificate_pin_sha256
+
+設定 `certificate_pin_sha256` 會清除出站上任何既有的 `certificate_public_key_sha256`，除非同時明確指定了 `certificate_public_key_sha256`，反之亦然。在最終合併的 TLS 設定中，`certificate_pin_sha256` 仍與 `certificate_sha256`、`certificate_public_key_sha256`、`certificate`、`certificate_path` 及已啟用的 `reality` 互斥；同時指定互相衝突的非空選項會導致驗證失敗。

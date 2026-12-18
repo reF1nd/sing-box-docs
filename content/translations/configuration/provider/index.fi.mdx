@@ -1,0 +1,258 @@
+---
+title: Palveluntarjoaja
+---
+
+<Callout type="info" title="Muutokset sing-box 1.14.0:ssa">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### Rakenne [#structure]
+
+Luettelo tilauspalveluntarjoajista.
+
+<Tabs items={["Sisäinen", "Paikallinen tiedosto", "Etätiedosto"]}>
+<Tab value="Sisäinen">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Paikallinen tiedosto">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Etätiedosto">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // tai {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // Vanhentunut
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### Kentät [#fields]
+
+#### type
+
+**Pakollinen**
+
+Palveluntarjoajan tyyppi: `inline`, `local` tai `remote`.
+
+#### tag
+
+**Pakollinen**
+
+Palveluntarjoajan tunniste.
+
+Palveluntarjoajan `provider` solmu `node_name` saa tunnisteen `provider/node_name`.
+
+<Callout type="info">
+
+Dynaamiset palveluntarjoajat (`local` ja `remote`) hylkäävät upotetut `certificate_provider`-määritykset palvelinpäätepisteissä (kuten IKEv2- ja SSTP-palvelimissa); viittaa sen sijaan tunnisteella jaettuun ylätason `certificate_providers`-merkintään. Parametrisoidut lähtevien yhteyksien viittaukset ([Tunnisteasetukset](/configuration/shared/tag-options/)) voivat viitata staattisiin, sisäisiin tai ennalta rekisteröityihin päätepisteisiin, mutta niitä ei voi johtaa lennosta dynaamisten palveluntarjoajien solmuista. Tilallisille päätepisteille (`netbird` ja `tailscale`) solmun tosiasiallisen kokoonpanon muokkaaminen säilyttäen sama tunniste (tag) ja `state_directory` (mukaan lukien oletushakemisto) ei ole mahdollista pikalatauksella lennossa: päivitys palauttaa uudelleenkäynnistystä vaativan virheen ja pitää käynnissä olevan instanssin aktiivisena, kunnes sing-box käynnistetään uudelleen.
+
+</Callout>
+
+### Yleiset kentät [#common-fields]
+
+#### health_check
+
+Kuntotarkistuksen määritykset.
+
+##### health_check.enabled
+
+Onko kuntotarkistus käytössä.
+
+##### health_check.url
+
+Kuntotarkistuksen URL-osoite.
+
+##### health_check.interval
+
+Kuntotarkistuksen aikaväli. Vähimmäisarvo on `1m` ja oletusarvo on `10m`.
+
+##### health_check.timeout
+
+Kuntotarkistuksen aikakatkaisu. Oletusarvo on `3s`.
+
+### Sisäiset kentät [#inline-fields]
+
+#### outbounds
+
+Luettelo sisäisistä [Lähtevä](/configuration/outbound/)-määrityksistä.
+
+#### endpoints
+
+Luettelo sisäisistä [Päätepiste](/configuration/endpoint/)-määrityksistä.
+
+### Paikalliset tai etäkentät [#local-or-remote-fields]
+
+#### override_anytls
+
+Ylikirjoittaa palveluntarjoajan lähtevien yhteyksien AnyTLS-kentät. Katso lisätietoja kohdasta [AnyTLS-kenttien ylikirjoitus](/configuration/provider/override_anytls/).
+
+#### override_dialer
+
+Ylikirjoittaa palveluntarjoajan lähtevien yhteyksien ja tuettujen asiakaspäätepisteiden Dial-kentät. Katso lisätietoja kohdasta [Dial-kenttien ylikirjoitus](/configuration/provider/override_dialer/).
+
+#### override_endpoint
+
+Ylikirjoittaa palveluntarjoajan tuettujen asiakaspäätepisteiden päätepistekentät. Katso lisätietoja kohdasta [Päätepistekenttien ylikirjoitus](/configuration/provider/override_endpoint/).
+
+#### override_tls
+
+Ylikirjoittaa palveluntarjoajan lähtevien yhteyksien TLS-kentät (ei sovelleta päätepisteisiin). Katso lisätietoja kohdasta [TLS-kenttien ylikirjoitus](/configuration/provider/override_tls/).
+
+### Paikalliset kentät [#local-fields]
+
+#### path [#local-path]
+
+**Pakollinen**
+
+<Callout type="info">
+
+Ladataan automaattisesti uudelleen, jos tiedostoa muokataan, alkaen versiosta sing-box 1.10.0 (lukuun ottamatta tilallisia `netbird`/`tailscale`-päätepisteitä, jotka jakavat saman `state_directory`-hakemiston ja vaativat uudelleenkäynnistyksen).
+
+</Callout>
+
+Paikallinen tiedostopolku.
+
+### Etäkentät [#remote-fields]
+
+#### url
+
+**Pakollinen**
+
+Palveluntarjoajan URL-osoite.
+
+#### path [#remote-path]
+
+Polku, johon ladattu palveluntarjoaja tallennetaan. Välimuistitiedostot kirjoitetaan atomisesti (alkuperäiset oikeudet `0600`).
+
+Välimuistin metatiedot tallennetaan tiedostoon `cache.db`.
+
+Ristiriidassa kentän `initial_path` kanssa.
+
+#### initial_path
+
+Polku palveluntarjoajan alkuperäiseen sisältöön.
+
+Se ladataan vain, kun palveluntarjoajien välimuistitus tiedostoon `cache.db` on käytössä eikä välimuistissa olevaa palveluntarjoajaa ole saatavilla. Sitä ei käytetä pysyvänä välimuistipolkuna.
+
+Ristiriidassa kentän `path` kanssa.
+
+#### exclude
+
+Poissulkeva säännöllinen lauseke solmujen suodattamiseen.
+
+#### include
+
+Sisällyttävä säännöllinen lauseke solmujen suodattamiseen.
+
+#### user_agent
+
+Palveluntarjoajan lataamiseen käytettävä User-Agent.
+
+Ei voi yhdistää tyhjästä poikkeavaan `http_client`-kenttään tässä palveluntarjoajassa. Määritä `User-Agent` sen sijaan kentän `http_client.headers` kautta.
+Myös oletus-HTTP-asiakkaassa määritetty `User-Agent`-otsake ohittaa tämän kentän.
+
+#### http_client
+
+<Callout type="info" title="sing-box 1.14.0:sta alkaen" />
+
+HTTP-asiakas palveluntarjoajan lataamiseen.
+
+Katso lisätietoja kohdasta [HTTP-asiakkaan kentät](/configuration/shared/http-client/).
+
+Jos kenttä on tyhjä, käytetään oletus-HTTP-asiakasta: kentän
+[`route.default_http_client`](/configuration/route/#default_http_client) valitsemaa asiakasta tai ylätason `http_clients`-luettelon ensimmäistä merkintää, jos oletustunnistetta ei ole määritetty.
+
+Tätä kenttää ei voi yhdistää kenttään `download_detour`.
+
+<Callout type="error" title="Implisiittinen oletus vanhentunut sing-box 1.14.0:ssa">
+
+Jos asiakasta tai vanhaa lataus-detouria ei ole määritetty, latauksissa palataan implisiittiseen HTTP-asiakkaaseen, joka käyttää oletus-outboundia.
+Tämä varamekanismi on vanhentunut sing-box 1.14.0:ssa ja poistetaan sing-box 1.16.0:ssa. Määritä `http_clients` tai määritä tämä kenttä eksplisiittisesti.
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="Vanhentunut sing-box 1.14.0:ssa">
+
+`download_detour` on vanhentunut sing-box 1.14.0:ssa ja se poistetaan sing-box 1.16.0:ssa; käytä sen sijaan kenttää `http_client`.
+
+</Callout>
+
+Palveluntarjoajan lataamiseen käytettävän outboundin tunniste (tai staattinen [Tunnisteasetukset](/configuration/shared/tag-options/)-objekti).
+
+#### update_interval
+
+Päivitysväli. Vähimmäisarvo on `1h` ja oletusarvo on `24h`.

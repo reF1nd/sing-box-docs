@@ -1,0 +1,81 @@
+---
+title: Suprascriere câmpuri TLS
+---
+
+Suprascrie câmpurile TLS de ieșire pentru ieșirile acceptate dintr-un furnizor (nu se aplică punctelor finale).
+
+### Structură [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Câmpuri [#fields]
+
+Consultați [Câmpuri TLS](/configuration/shared/tls/#outbound) pentru descrieri detaliate ale fiecărui câmp.
+
+#### enabled
+
+Controlează dacă TLS este activat pe ieșirile furnizorului.
+
+* Omis: aplică suprascrieri doar ieșirilor care au deja o configurație TLS.
+* `true`: activează TLS și creează o configurație TLS pe ieșirile care nu au una.
+* `false`: dezactivează TLS și șterge opțiunile TLS ale ieșirii.
+
+#### fragment
+
+Suprascrie modul de fragmentare TLS.
+
+| Configurație | Comportament efectiv |
+| --- | --- |
+| Omis | Păstrează valoarea `fragment` originală a abonamentului |
+| `""` | Dezactivează explicit fragmentarea |
+| `"segment"` | Segmentare TCP |
+| `"disorder"` | Segmentare TCP cu segmente în afara ordinii |
+| `"record"` | Fragmentare înregistrări TLS |
+| `true` (vechi) | Alias de compatibilitate învechit pentru `"segment"` |
+| `false` (vechi) | Alias de compatibilitate pentru `""` (dezactivează explicit fragmentarea) |
+| `record_fragment: true` (vechi) | Alias de compatibilitate învechit pentru `"record"` |
+
+`fragment_fallback_delay` se aplică doar pentru `"segment"`. Un `fragment` nevid nu poate fi combinat cu `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+Setarea `certificate_pin_sha256` șterge orice `certificate_public_key_sha256` existent de pe ieșire, cu excepția cazului în care `certificate_public_key_sha256` este și el specificat explicit, și invers. În configurația TLS finală îmbinată, `certificate_pin_sha256` rămâne reciproc exclusiv cu `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path` și `reality` activat; specificarea împreună a unor opțiuni nevide aflate în conflict duce la eșecul validării.

@@ -1,0 +1,258 @@
+---
+title: Pembekal
+---
+
+<Callout type="info" title="Perubahan dalam sing-box 1.14.0">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### Struktur [#structure]
+
+Senarai pembekal langganan.
+
+<Tabs items={["Sebaris", "Fail Tempatan", "Fail Jauh"]}>
+<Tab value="Sebaris">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Fail Tempatan">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="Fail Jauh">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // atau {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // Lapuk
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### Medan [#fields]
+
+#### type
+
+**Diperlukan**
+
+Jenis pembekal. `inline`, `local`, atau `remote`.
+
+#### tag
+
+**Diperlukan**
+
+Tag pembekal.
+
+Nod `node_name` daripada `provider` akan ditag sebagai `provider/node_name`.
+
+<Callout type="info">
+
+Pembekal dinamik (`local` dan `remote`) menolak konfigurasi `certificate_provider` sebaris pada titik akhir pelayan (seperti Pelayan IKEv2 dan Pelayan SSTP); rujuk entri `certificate_providers` peringkat atas yang dikongsi melalui tag sebaliknya. Rujukan keluar berparameter ([Pilihan Tag](/configuration/shared/tag-options/)) boleh merujuk titik akhir statik, sebaris, atau yang telah dipradaftar, tetapi tidak boleh diterbitkan secara ad-hoc terhadap nod pembekal dinamik. Untuk titik hujung berkeadaan (`netbird` dan `tailscale`), mengubah suai konfigurasi berkesan nod sambil mengekalkan tag dan `state_directory` yang sama (termasuk direktori lalai) tidak boleh dimuat semula secara langsung di tempatnya: kemas kini mengembalikan ralat memerlukan mula semula dan mengekalkan tika yang sedang berjalan aktif sehingga sing-box dimulakan semula.
+
+</Callout>
+
+### Medan Umum [#common-fields]
+
+#### health_check
+
+Konfigurasi pemeriksaan kesihatan.
+
+##### health_check.enabled
+
+Pemeriksaan kesihatan didayakan.
+
+##### health_check.url
+
+URL pemeriksaan kesihatan.
+
+##### health_check.interval
+
+Selang masa pemeriksaan kesihatan. Nilai minimum ialah `1m`, nilai lalai ialah `10m`.
+
+##### health_check.timeout
+
+Tamat masa pemeriksaan kesihatan. Nilai lalai ialah `3s`.
+
+### Medan Sebaris [#inline-fields]
+
+#### outbounds
+
+Senarai takrifan [Keluar](/configuration/outbound/) sebaris.
+
+#### endpoints
+
+Senarai takrifan [Titik Akhir](/configuration/endpoint/) sebaris.
+
+### Medan Tempatan atau Jauh [#local-or-remote-fields]
+
+#### override_anytls
+
+Menggantikan medan AnyTLS bagi keluar dalam pembekal, lihat [Penggantian Medan AnyTLS](/configuration/provider/override_anytls/) untuk butiran.
+
+#### override_dialer
+
+Menggantikan medan dail bagi keluar dan titik akhir klien yang disokong dalam pembekal, lihat [Penggantian Medan Dail](/configuration/provider/override_dialer/) untuk butiran.
+
+#### override_endpoint
+
+Menggantikan medan titik akhir bagi titik akhir klien yang disokong dalam pembekal, lihat [Penggantian Medan Titik Akhir](/configuration/provider/override_endpoint/) untuk butiran.
+
+#### override_tls
+
+Menggantikan medan TLS bagi keluar dalam pembekal (tidak digunakan pada titik akhir), lihat [Penggantian Medan TLS](/configuration/provider/override_tls/) untuk butiran.
+
+### Medan Tempatan [#local-fields]
+
+#### path [#local-path]
+
+**Diperlukan**
+
+<Callout type="info">
+
+Akan dimuat semula secara automatik jika fail diubah suai sejak sing-box 1.10.0 (kecuali titik hujung berkeadaan `netbird`/`tailscale` yang berkongsi `state_directory` yang sama, yang memerlukan mula semula).
+
+</Callout>
+
+Laluan fail tempatan.
+
+### Medan Jauh [#remote-fields]
+
+#### url
+
+**Diperlukan**
+
+URL ke pembekal.
+
+#### path [#remote-path]
+
+Laluan yang digunakan untuk menyimpan pembekal yang dimuat turun. Fail cache ditulis secara atomik (kebenaran awal `0600`).
+
+Metadata cache disimpan dalam `cache.db`.
+
+Bercanggah dengan `initial_path`.
+
+#### initial_path
+
+Laluan ke kandungan pembekal awal.
+
+Ia dimuatkan hanya apabila penyimpanan cache pembekal dalam `cache.db` didayakan dan tiada pembekal dalam cache yang tersedia. Ia tidak digunakan sebagai laluan cache kekal.
+
+Bercanggah dengan `path`.
+
+#### exclude
+
+Ungkapan biasa pengecualian untuk menapis nod.
+
+#### include
+
+Ungkapan biasa penyertaan untuk menapis nod.
+
+#### user_agent
+
+User-Agent yang digunakan untuk memuat turun pembekal.
+
+Tidak boleh digabungkan dengan `http_client` yang tidak kosong pada pembekal ini. Konfigurasikan `User-Agent` melalui `http_client.headers` sebaliknya.
+Pengepala `User-Agent` yang dikonfigurasikan pada klien HTTP lalai juga mengambil keutamaan berbanding medan ini.
+
+#### http_client
+
+<Callout type="info" title="Sejak sing-box 1.14.0" />
+
+Klien HTTP untuk memuat turun pembekal.
+
+Lihat [Medan Klien HTTP](/configuration/shared/http-client/) untuk butiran.
+
+Jika kosong, klien HTTP lalai akan digunakan: klien yang dipilih oleh
+[`route.default_http_client`](/configuration/route/#default_http_client), atau entri `http_clients` peringkat atas yang pertama jika tiada tag lalai ditentukan.
+
+Medan ini tidak boleh digabungkan dengan `download_detour`.
+
+<Callout type="error" title="Lalai tersirat lapuk dalam sing-box 1.14.0">
+
+Jika tiada klien mahupun detour muat turun warisan yang dikonfigurasikan, muat turun akan menggunakan sandaran klien HTTP tersirat melalui keluar lalai.
+Sandaran ini lapuk dalam sing-box 1.14.0 dan akan dibuang dalam sing-box 1.16.0. Takrifkan `http_clients` atau konfigurasikan medan ini secara eksplisit.
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="Lapuk dalam sing-box 1.14.0">
+
+`download_detour` lapuk dalam sing-box 1.14.0 dan akan dibuang dalam sing-box 1.16.0, gunakan `http_client` sebaliknya.
+
+</Callout>
+
+Tag (atau objek [Pilihan Tag](/configuration/shared/tag-options/) statik) bagi keluar yang digunakan untuk memuat turun daripada pembekal.
+
+#### update_interval
+
+Selang masa kemas kini. Nilai minimum ialah `1h`, nilai lalai ialah `24h`.

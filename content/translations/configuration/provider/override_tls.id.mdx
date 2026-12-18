@@ -1,0 +1,81 @@
+---
+title: Penimpaan Field TLS
+---
+
+Menimpa field TLS outbound untuk outbound yang didukung di dalam penyedia (tidak diterapkan ke endpoint).
+
+### Struktur [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Field [#fields]
+
+Lihat [Field TLS](/configuration/shared/tls/#outbound) untuk penjelasan rinci setiap field.
+
+#### enabled
+
+Mengontrol apakah TLS diaktifkan pada outbound penyedia.
+
+* Dihilangkan: Hanya menerapkan penimpaan ke outbound yang sudah memiliki konfigurasi TLS.
+* `true`: Mengaktifkan TLS dan membuat konfigurasi TLS pada outbound yang belum memilikinya.
+* `false`: Menonaktifkan TLS dan menghapus opsi TLS pada outbound.
+
+#### fragment
+
+Menimpa mode fragmentasi TLS.
+
+| Konfigurasi | Perilaku efektif |
+| --- | --- |
+| Dihilangkan | Mempertahankan nilai `fragment` asli dari langganan |
+| `""` | Menonaktifkan fragmentasi secara eksplisit |
+| `"segment"` | Segmentasi TCP |
+| `"disorder"` | Segmentasi TCP dengan segmen tidak berurutan |
+| `"record"` | Fragmentasi catatan TLS |
+| `true` (lama) | Alias kompatibilitas yang tidak lagi digunakan untuk `"segment"` |
+| `false` (lama) | Alias kompatibilitas untuk `""` (menonaktifkan fragmentasi secara eksplisit) |
+| `record_fragment: true` (lama) | Alias kompatibilitas yang tidak lagi digunakan untuk `"record"` |
+
+`fragment_fallback_delay` hanya berlaku untuk `"segment"`. Nilai `fragment` yang tidak kosong tidak dapat digabungkan dengan `record_fragment: true`.
+
+#### certificate_server_name / certificate_pin_sha256
+
+Mengatur `certificate_pin_sha256` akan menghapus `certificate_public_key_sha256` yang sudah ada pada outbound kecuali `certificate_public_key_sha256` juga ditentukan secara eksplisit, dan begitu pula sebaliknya. Dalam konfigurasi TLS akhir yang digabungkan, `certificate_pin_sha256` tetap saling eksklusif dengan `certificate_sha256`, `certificate_public_key_sha256`, `certificate`, `certificate_path`, dan `reality` yang diaktifkan; menentukan opsi tidak kosong yang saling bertentangan secara bersamaan akan menggagalkan validasi.

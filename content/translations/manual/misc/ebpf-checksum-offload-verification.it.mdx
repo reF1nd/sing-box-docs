@@ -1,0 +1,20 @@
+---
+title: Verifica checksum/offload eBPF
+---
+
+Una cattura lato mittente può mostrare un checksum incompleto prima che la NIC completi
+l'offload hardware. Verificare il payload ricevuto e una cattura remota prima di
+attribuire il problema a eBPF.
+
+Per un report riproducibile, registrare l'interfaccia, l'MTU, il kernel, il driver e il
+firmware della NIC, il piano dati in entrata e se il problema interessa il traffico locale o
+condiviso. Confrontare un flusso bypassato con un flusso intercettato e salvare la diagnostica
+prima e dopo il test.
+
+La procedura di test su NIC fisica e le opzioni dello strumento sono mantenute in
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/checksum-offload.md).
+Si tratta di un test per sviluppatori che modifica le impostazioni di offload della NIC. I soli collegamenti
+virtuali non possono validare il comportamento del firmware fisico.
+
+Per la raccolta generale dei report, vedere
+[Risoluzione dei problemi](/manual/misc/ebpf-troubleshooting/).

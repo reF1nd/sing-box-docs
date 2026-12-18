@@ -1,0 +1,258 @@
+---
+title: 訂閱提供者
+---
+
+<Callout type="info" title="sing-box 1.14.0 中的變更">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### 結構
+
+訂閱提供者列表。
+
+<Tabs items={["內嵌", "本機檔案", "遠端檔案"]}>
+<Tab value="內嵌">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="本機檔案">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="遠端檔案">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // 或 {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // 已棄用
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### 欄位
+
+#### type
+
+**必填**
+
+訂閱提供者的類型。`inline`、`local` 或 `remote`。
+
+#### tag
+
+**必填**
+
+訂閱提供者的標籤。
+
+來自 `provider` 的節點 `node_name` 將被標記為 `provider/node_name`。
+
+<Callout type="info">
+
+動態訂閱提供者（`local` 與 `remote`）不接受在伺服器端點（例如 IKEv2 伺服器與 SSTP 伺服器）上使用內嵌 `certificate_provider` 設定；請改為透過標籤引用頂層共用的 `certificate_providers` 項目。參數化出站引用（[標籤選項](/configuration/shared/tag-options/)）可引用靜態、內嵌或預先註冊的端點，但不能針對動態訂閱提供者節點臨時衍生。對於具狀態的端點（`netbird` 與 `tailscale`），在保留相同標籤與 `state_directory`（包含預設目錄）的情況下修改節點的有效設定時，無法就地熱重新載入：該更新會傳回需要重新啟動的錯誤，並維持執行中的執行個體繼續運作，直到 sing-box 重新啟動為止。
+
+</Callout>
+
+### 通用欄位
+
+#### health_check
+
+健康檢查設定。
+
+##### health_check.enabled
+
+是否啟用健康檢查。
+
+##### health_check.url
+
+健康檢查的 URL。
+
+##### health_check.interval
+
+健康檢查的間隔。最小值為 `1m`，預設值為 `10m`。
+
+##### health_check.timeout
+
+健康檢查的逾時時間。預設值為 `3s`。
+
+### 內嵌欄位
+
+#### outbounds
+
+內嵌 [出站](/configuration/outbound/) 定義列表。
+
+#### endpoints
+
+內嵌 [端點](/configuration/endpoint/) 定義列表。
+
+### 本機或遠端欄位
+
+#### override_anytls
+
+覆寫訂閱提供者中出站的 AnyTLS 欄位，詳情請參閱 [AnyTLS 欄位覆寫](/configuration/provider/override_anytls/)。
+
+#### override_dialer
+
+覆寫訂閱提供者中出站與受支援客戶端端點的撥號欄位，詳情請參閱 [撥號欄位覆寫](/configuration/provider/override_dialer/)。
+
+#### override_endpoint
+
+覆寫訂閱提供者中受支援客戶端端點的端點欄位，詳情請參閱 [端點欄位覆寫](/configuration/provider/override_endpoint/)。
+
+#### override_tls
+
+覆寫訂閱提供者中出站的 TLS 欄位（不套用至端點），詳情請參閱 [TLS 欄位覆寫](/configuration/provider/override_tls/)。
+
+### 本機欄位
+
+#### path [#local-path]
+
+**必填**
+
+<Callout type="info">
+
+自 sing-box 1.10.0 起，如果檔案被修改將會自動重新載入（共用相同 `state_directory` 的具狀態 `netbird`/`tailscale` 端點除外，這些端點需要重新啟動）。
+
+</Callout>
+
+本機檔案路徑。
+
+### 遠端欄位
+
+#### url
+
+**必填**
+
+訂閱提供者的 URL。
+
+#### path [#remote-path]
+
+用於儲存已下載訂閱提供者的路徑。快取檔案採用原子寫入（初始權限 `0600`）。
+
+快取中繼資料儲存於 `cache.db`。
+
+與 `initial_path` 衝突。
+
+#### initial_path
+
+初始訂閱提供者內容的路徑。
+
+僅在啟用 `cache.db` 訂閱提供者快取且沒有可用快取時載入。該路徑不會用作永久快取路徑。
+
+與 `path` 衝突。
+
+#### exclude
+
+用於篩選節點的排除正規表示式。
+
+#### include
+
+用於篩選節點的包含正規表示式。
+
+#### user_agent
+
+用於下載訂閱提供者的 User-Agent。
+
+不能與此訂閱提供者上的非空 `http_client` 同時使用。請改為透過 `http_client.headers` 設定 `User-Agent`。
+預設 HTTP 客戶端上設定的 `User-Agent` 標頭也會優先於此欄位。
+
+#### http_client
+
+<Callout type="info" title="自 sing-box 1.14.0 起" />
+
+用於下載訂閱提供者的 HTTP 客戶端。
+
+詳情請參閱 [HTTP 客戶端欄位](/configuration/shared/http-client/)。
+
+若留空，則使用預設 HTTP 客戶端：即由
+[`route.default_http_client`](/configuration/route/#default_http_client) 指定的客戶端，或在未指定預設標籤時使用頂層 `http_clients` 的第一個項目。
+
+此欄位不能與 `download_detour` 同時使用。
+
+<Callout type="error" title="隱式預設值已在 sing-box 1.14.0 中棄用">
+
+如果既未設定客戶端，也未設定舊版下載 detour，下載將會回退至使用預設出站的隱式 HTTP 客戶端。
+此回退機制已在 sing-box 1.14.0 中棄用，並將於 sing-box 1.16.0 移除。請定義 `http_clients` 或明確設定此欄位。
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="已在 sing-box 1.14.0 中棄用">
+
+`download_detour` 已在 sing-box 1.14.0 中棄用，並將於 sing-box 1.16.0 移除，請改用 `http_client`。
+
+</Callout>
+
+用於從訂閱提供者下載的出站標籤（或靜態 [標籤選項](/configuration/shared/tag-options/) 物件）。
+
+#### update_interval
+
+更新間隔。最小值為 `1h`，預設值為 `24h`。

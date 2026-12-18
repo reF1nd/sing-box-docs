@@ -1,0 +1,81 @@
+---
+title: TLS-mezők felülírása
+---
+
+Felülírja a kimenő TLS-mezőket a szolgáltatóban lévő támogatott kimenők esetében (végpontokra nem vonatkozik).
+
+### Struktúra [#structure]
+
+```json
+{
+  "enabled": true,
+  "disable_sni": false,
+  "server_name": "example.com",
+  "certificate_server_name": "example.com",
+  "insecure": false,
+  "alpn": [],
+  "min_version": "",
+  "max_version": "",
+  "cipher_suites": [],
+  "curve_preferences": [],
+  "certificate": [],
+  "certificate_path": "",
+  "certificate_public_key_sha256": [],
+  "certificate_pin_sha256": "",
+  "client_certificate": [],
+  "client_certificate_path": "",
+  "client_key": [],
+  "client_key_path": "",
+  "fragment": "disorder",
+  "fragment_fallback_delay": "",
+  "kernel_tx": false,
+  "kernel_rx": false,
+  "ech": {
+    "enabled": false,
+    "config": [],
+    "config_path": ""
+  },
+  "utls": {
+    "enabled": false,
+    "fingerprint": ""
+  },
+  "reality": {
+    "enabled": false,
+    "public_key": "",
+    "short_id": ""
+  }
+}
+```
+
+### Mezők [#fields]
+
+Az egyes mezők részletes leírását lásd: [TLS-mezők](/configuration/shared/tls/#outbound).
+
+#### enabled
+
+Szabályozza, hogy a TLS engedélyezve van-e a szolgáltató kimenőin.
+
+* Elhagyva: Csak azokra a kimenőkre alkalmazza a felülírásokat, amelyek már rendelkeznek TLS-konfigurációval.
+* `true`: Engedélyezi a TLS-t, és TLS-konfigurációt hoz létre azokon a kimenőkön, amelyek még nem rendelkeznek vele.
+* `false`: Letiltja a TLS-t, és törli a kimenő TLS-beállításait.
+
+#### fragment
+
+Felülírja a TLS-fragmentálás módját.
+
+| Konfiguráció | Tényleges viselkedés |
+| --- | --- |
+| Elhagyva | Megőrzi az előfizetés eredeti `fragment` értékét |
+| `""` | Explicit módon letiltja a fragmentálást |
+| `"segment"` | TCP-szegmentálás |
+| `"disorder"` | TCP-szegmentálás sorrenden kívüli szegmensekkel |
+| `"record"` | TLS-rekord fragmentálás |
+| `true` (örökölt) | Elavult kompatibilitási álnév a `"segment"` értékre |
+| `false` (örökölt) | Kompatibilitási álnév az `""` értékre (explicit módon letiltja a fragmentálást) |
+| `record_fragment: true` (örökölt) | Elavult kompatibilitási álnév a `"record"` értékre |
+
+A `fragment_fallback_delay` csak a `"segment"` értékre vonatkozik. A nem üres `fragment` nem kombinálható a `record_fragment: true` beállítással.
+
+#### certificate_server_name / certificate_pin_sha256
+
+A `certificate_pin_sha256` beállítása törli a kimenő meglévő `certificate_public_key_sha256` értékét, kivéve, ha a `certificate_public_key_sha256` mező szintén explicit módon meg van adva, és fordítva. A végső egyesített TLS-konfigurációban a `certificate_pin_sha256` továbbra is kölcsönösen kizárja a `certificate_sha256`, `certificate_public_key_sha256`, `certificate` és `certificate_path` mezőket, valamint az engedélyezett `reality` beállítást; az egymással ütköző nem üres opciók együttes megadása érvényesítési hibához vezet.

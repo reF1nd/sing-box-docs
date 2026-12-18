@@ -1,0 +1,312 @@
+---
+title: Havainnoitavuus
+---
+
+Havainnoitavuuspalvelu tarjoaa suorituksenaikaisia metriikoita ja tietoja
+viimeaikaisista yhteyksistä ilman paikallista historiatietokantaa. Se on poissa
+käytöstä, ellei asetusta `experimental.observability.enabled` ole asetettu arvoon `true`.
+
+Pitkäaikaiset aikasarjat on tarkoitus tallentaa Prometheukseen. sing-box pitää
+muistissa vain rajoitetun yhteysrenkaan eikä luo paikallista tietokantatiedostoa,
+lisää siihen tietoja tai siivoa sitä.
+
+### Rakenne [#structure]
+
+```json
+{
+  "enabled": true,
+  "recent_connections": 1000,
+  "recent_ttl": "30m",
+  "top_k_size": 100,
+  "expose_sensitive": false
+}
+```
+
+### Kentät [#fields]
+
+#### enabled
+
+Ota havainnoitavuuspalvelu käyttöön.
+
+Palvelu sisältyy tavallisiin koontiversioihin. Se ei vaadi käännöstunnistetta (build tag).
+
+#### recent_connections
+
+Muistissa säilytettävien suljettujen yhteyksien enimmäismäärä viimeisimpien
+yhteyksien ja Top-K-päätepisteitä varten. Oletusarvo on `1000`; arvoa `100000`
+suuremmat arvot hylätään. Suurempi arvo kasvattaa muistinkulutusta,
+havainnoitavuuden vasteaikaa sekä olemassa olevien liikennetilastokokoelmien
+skannauskustannuksia. Pidä arvo muutamassa tuhannessa, elleivät mittaukset
+perustele suurempaa rengasta.
+
+Rengas jaetaan olemassa olevan liikenneseurannan kanssa, joten se on edelleen
+käytettävissä myös natiivin sing-box API:n yhteysvirrassa ja OOM-raporteissa.
+
+#### recent_ttl
+
+Viimeisimpien yhteyksien ja Top-K-kyselyiden hyväksymä enimmäisikä. Oletusarvo on
+`30m`. Kun havainnoitavuus on käytössä, roskienkeruu poistaa jaetusta historiasta
+vain tätä kestoa vanhemmat suljetut yhteydet. `recent_connections`-kapasiteettiraja
+voi silti poistaa uudempia yhteyksiä aiemmin. Tämä on muistissa oleva kyselyikkuna,
+ei levyn säilytysaika. Kaikki arvot katoavat, kun sing-box käynnistetään uudelleen.
+
+#### top_k_size
+
+Top-K-kyselyn palauttamien arvojen enimmäismäärä. Oletusarvo on `100` ja
+enimmäisarvo on `1000`.
+
+Top-K-tulokset lasketaan säilytetystä viimeisimpien yhteyksien renkaasta. Ne eivät
+korvaa täydellistä historiallista tapahtumavarastoa.
+
+#### expose_sensitive
+
+Paljasta verkkotunnukset, lähde- ja kohde-IP-osoitteet, prosessien nimet,
+käyttäjät, osuneet säännöt ja lähdemetatiedot JSON-, Top-K- ja
+tapahtumavastauksissa. Oletusarvo on `false`.
+
+Prometheus-metriikat eivät koskaan sisällä näitä arvoja tunnisteina (label). Pidä
+tämä asetus pois käytöstä, kun API on muiden käyttäjien tai verkkojen tavoitettavissa.
+
+## API-kuuntelijan käyttöönotto [#enabling-an-api-listener]
+
+Sama erillinen API liitetään sekä Clash Controlleriin että natiiviin sing-box
+API -palveluun. Käytä toista niistä; älä määritä toista havainnoitavuuskuuntelijaa.
+
+### Clash Controller [#clash-controller]
+
+```json
+{
+  "experimental": {
+    "clash_api": {
+      "external_controller": "127.0.0.1:9090",
+      "secret": "replace-with-a-long-secret"
+    },
+    "observability": {
+      "enabled": true,
+      "recent_connections": 2000,
+      "recent_ttl": "1h",
+      "top_k_size": 100,
+      "expose_sensitive": false
+    }
+  }
+}
+```
+
+API on käytettävissä osoitteessa:
+
+```text
+http://127.0.0.1:9090/observability/v1/
+```
+
+### Natiivi API-palvelu [#native-api-service]
+
+```json
+{
+  "services": [
+    {
+      "type": "api",
+      "listen": "127.0.0.1",
+      "listen_port": 9091,
+      "secret": "replace-with-a-long-secret"
+    }
+  ],
+  "experimental": {
+    "observability": {
+      "enabled": true
+    }
+  }
+}
+```
+
+Samat polut ovat käytettävissä osoitteessa `http://127.0.0.1:9091/observability/v1/`.
+Kun palvelussa on TLS käytössä, natiivin API:n TLS-asetukset suojaavat myös
+havainnoitavuuspäätepisteet.
+
+Molemmat kuuntelijat käyttävät otsaketta `Authorization: Bearer <secret>`, kun
+salaisuus on asetettu. Määritä aina salaisuus ennen kuin sidot kumman tahansa
+kuuntelijan muuhun kuin loopback-osoitteeseen.
+
+## Päätepisteet [#endpoints]
+
+Kaikki alla olevat polut ovat suhteellisia polkuun `/observability/v1` nähden ja
+käyttävät metodia `GET`.
+
+| Polku | Sisältö | Kuvaus |
+|------|---------|--------|
+| `/` | JSON | API-versio ja päätepisteluettelo |
+| `/capabilities` | JSON | Rajoitukset, ulottuvuudet ja tuettu API-käyttäytyminen |
+| `/metrics` | Prometheus-teksti | Suorituksenaikaiset mittarit ja laskurit |
+| `/status` | JSON | Versio, käyntiaika, muisti, aktiiviset yhteydet ja rajoitukset |
+| `/connections/active` | JSON | Nykyiset yhteydet uusimmasta alkaen |
+| `/connections/recent` | JSON | Säilytetyt suljetut yhteydet |
+| `/top` | JSON | Huippuarvot säilytetyistä yhteyksistä |
+| `/events` | Server-Sent Events | Avaamis- ja sulkemistapahtumat keepalive-kommenteilla |
+
+Virhevastaukset sisältävät vakaan `error`-objektin, jossa on kentät `code`,
+`message` sekä soveltuvin osin `parameter` ja `maximum`. Tuntemattomat
+kyselyparametrit hylätään.
+
+### Yhteyksien sivutus [#connection-pagination]
+
+Molemmat yhteyspäätepisteet palauttavat kentät `data`, `total`, `hasMore` sekä
+uuden sivun ollessa olemassa kentän `nextCursor`. Aktiiviset yhteydet hyväksyvät
+enintään 500 riviä pyyntöä kohden:
+
+```text
+/connections/active?limit=100
+/connections/active?limit=100&cursor=<nextCursor>
+```
+
+### Viimeisimmät yhteydet [#recent-connections]
+
+```text
+/connections/recent?window=30m&limit=100
+/connections/recent?window=30m&limit=100&cursor=<nextCursor>
+```
+
+`window` ei voi ylittää arvoa `recent_ttl`. Tulos on järjestyksessä uusimmasta
+vanhimpaan. `total` rajoittuu muistissa olevaan renkaaseen, eikä se sisällä
+kaikkia prosessin käynnistyksestä lähtien avattuja yhteyksiä. Kursorisivutus estää
+päällekkäiset tai ohitetut rivit uusien yhteyksien saapuessa. Offset-sivutusta ei
+tueta.
+
+### Top-K [#top-k]
+
+```text
+/top?dimension=outbound&window=30m&limit=10
+```
+
+Tuetut ulottuvuudet ovat `network`, `inbound`, `outbound`, `rule`, `domain`,
+`destination_ip`, `source`, `process` ja `user`. Ulottuvuudet `rule`, `domain`,
+`destination_ip`, `source`, `process` ja `user` vaativat asetuksen
+`expose_sensitive: true`. Jokainen kohde sisältää lähetys-, lataus- ja
+yhteysmäärät.
+
+### Tapahtumavirta [#event-stream]
+
+```bash
+curl -N \
+  -H 'Authorization: Bearer replace-with-a-long-secret' \
+  'http://127.0.0.1:9090/observability/v1/events?heartbeat=15s'
+```
+
+Tapahtumat sisältävät nykyisen virran sisällä kasvavan tunnisteen `id`, käyttävät
+muotoa `event: open` tai `event: close` ja sisältävät JSON-muotoisen `data`-rivin.
+Tunniste ilmaisee toimitusjärjestyksen kyseisen virran sisällä, mutta virtaa ei voi
+toistaa uudelleen eikä otsaketta `Last-Event-ID` tueta. sing-box ei tarkoituksella
+tallenna tätä virtaa pysyvästi. Kerääjä voi kirjoittaa sen Lokiin, ClickHouseen
+tai muuhun tapahtumavarastoon, kun tarvitaan tarkkaa pitkäaikaista yhteyshistoriaa.
+
+## Prometheus [#prometheus]
+
+Prometheuksen tulee kerätä (scrape) tiedot sing-boxista; sing-box ei lähetä
+näytteitä Pushgatewayhin tai remote-write-päätepisteisiin.
+
+```yaml
+scrape_configs:
+  - job_name: sing-box
+    scrape_interval: 15s
+    metrics_path: /observability/v1/metrics
+    authorization:
+      type: Bearer
+      credentials: replace-with-a-long-secret
+    static_configs:
+      - targets: [127.0.0.1:9090]
+```
+
+Viejä paljastaa rajoitetut metriikat, mukaan lukien:
+
+- `singbox_build_info`, `singbox_uptime_seconds`, `singbox_memory_bytes` ja
+  `singbox_goroutines`;
+- `singbox_connections_active` ja `singbox_connections_total`;
+- `singbox_traffic_upload_bytes_total` ja
+  `singbox_traffic_download_bytes_total`;
+- `singbox_outbound_*`-laskurit ja -mittarit, joiden tunnisteena on vain
+  outbound-ketju;
+- `singbox_inbound_connections_*` ja `singbox_network_connections_*`;
+- viimeisimmät outboundin URL-testin viive- ja aikaleimamittarit;
+- `singbox_recent_connections` ja `singbox_recent_connections_capacity`;
+- `singbox_observability_http_*`-API-pyyntö-, vastauskoko- ja kestolaskurit sekä
+  nykyiset SSE-tilaajat ja lähetetyt tapahtumat.
+
+Käytä laskureille funktioita `rate()` tai `increase()`:
+
+```promql
+rate(singbox_traffic_download_bytes_total[5m]) * 8
+topk(10, rate(singbox_outbound_download_bytes_total[5m]))
+```
+
+Prometheus vastaa pitkäaikaisesta säilytyksestä ja käsittelee laskureiden
+nollaukset sing-boxin uudelleenkäynnistyksen jälkeen. Jos Prometheus ei ole
+saatavilla, näytteitä jää väliin; tämä on tarkoituksellista ja estää valvonnan
+häiriöitä tukkimasta välityspalvelinliikennettä.
+
+## Grafana-hallintapaneeli [#grafana-dashboard]
+
+Täydellinen hallintapaneeli on saatavilla suoraan tuotavana JSON-tiedostona:
+
+[Lataa sing-box-havainnoitavuuden Grafana-hallintapaneeli](/assets/observability/sing-box-grafana-dashboard.json)
+
+Se vaatii Grafanan version `11.6` tai uudemman sekä Infinity-tietolähdeliitännäisen
+version `4.0` tai uudemman. Hallintapaneeli käyttää tarkoituksella kahta tietolähdettä:
+
+- Prometheus tarjoaa pysyvät aikasarjat, nopeudet, kasvumäärät ja keräyksen kunnon;
+- Infinity kutsuu erillistä API:a nykyistä tilaa, aktiivisia yhteyksiä,
+  rajoitettuja viimeaikaisia yhteyksiä ja Top-K-tuloksia varten.
+
+### Infinityn asennus ja määritys [#install-and-configure-infinity]
+
+Asenna liitännäinen Grafana-palvelimelle ja käynnistä Grafana uudelleen:
+
+```bash
+grafana cli plugins install yesoreyeram-infinity-datasource
+```
+
+Määritä polussa **Connections > Data sources > Add new data source > Infinity**:
+
+| Asetus | Arvo |
+|--------|------|
+| Base URL | `http://127.0.0.1:9090/observability/v1` |
+| Authentication | Bearer Token |
+| Bearer token | kentän `clash_api.secret` tai natiivin API:n `secret`-arvo |
+| Allowed hosts | Base URL:n käyttämä skeema ja isäntänimi, jos tämä kenttä näytetään |
+
+Tallenna tunnus tietolähteen suojattuun todennuskenttään; älä lisää sitä
+hallintapaneelin JSON-tiedostoon. Infinity-pyynnöt lähtevät Grafana-palvelimelta,
+eivät selaimesta. Siksi `127.0.0.1` toimii vain, kun Grafana ja sing-box jakavat
+saman verkon nimiavaruuden. Dockeria, toista isäntää tai eri Android-nimiavaruutta
+varten käytä osoitetta, jonka Grafana-prosessi tavoittaa, ja rajoita pääsy
+palomuurilla.
+
+Napsauta **Save & test** ennen hallintapaneelin tuontia.
+
+### Tuonti [#import]
+
+1. Avaa Grafanassa **Dashboards > New > Import**.
+2. Lähetä tiedosto `sing-box-grafana-dashboard.json`.
+3. Valitse Prometheus-tietolähde, joka kerää tiedot sing-boxista.
+4. Valitse edellä määritetty Infinity-tietolähde ja napsauta sitten **Import**.
+
+Hallintapaneelin oletusaikaväli on kuusi tuntia ja päivitysväli 30 sekuntia. Se
+sisältää suorituksenaikaisen yleiskatsauksen, kokonaisliikenteen, yhteyksien
+aktiivisuuden, outbound-ketjujen sijoitukset, saapuvan liikenteen ja verkkojen
+erittelyt, URLTest-viiveen, Prometheus-keräyksen diagnostiikan,
+suorituksenaikaisen tilan, aktiiviset yhteydet, viimeisimmät suljetut yhteydet ja
+Top-K-taulukot.
+
+Hallintapaneelin muuttujilla ohjataan valittua Prometheus-instanssia,
+nopeuslaskennan aikaväliä, API-kyselyikkunaa, rivirajoituksia ja Top-K-ulottuvuutta.
+`API Window` ei saa ylittää arvoa `recent_ttl`, ja `Top Limit` ei saa ylittää arvoa
+`top_k_size`. Ulottuvuudet `rule`, `domain`, `destination_ip`, `source`, `process`
+ja `user` sisältävät arvoja vain, kun `expose_sensitive` on käytössä.
+
+Prometheus-paneelit seuraavat hallintapaneelin aikaväliä ja pysyvät saatavilla
+Prometheukseen määritetyn säilytysajan. Infinity-taulukot ovat reaaliaikaisia
+tilannevedoksia sing-boxin rajoitetusta muistissa olevasta renkaasta; Grafanan
+aikavälin muuttaminen ei pidennä niiden historiaa, ja tiedot tyhjennetään, kun
+sing-box käynnistetään uudelleen.
+
+Kun `expose_sensitive` on käytössä, reaaliaikaiset taulukot voivat sisältää
+IP-osoitteita, verkkotunnuksia, prosessien nimiä, käyttäjiä ja osuneita sääntöjä.
+Rajoita Grafanan ja API:n pääsy luotettuihin käyttäjiin, pidä todennus käytössä
+ja suosi TLS:ää, kun liikenne kulkee laitteen tai epäluotettavan verkon yli.

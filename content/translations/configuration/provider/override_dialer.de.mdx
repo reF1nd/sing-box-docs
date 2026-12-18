@@ -1,0 +1,50 @@
+---
+title: Überschreibung von Dial-Feldern
+---
+
+### Struktur [#structure]
+
+<Callout type="info">
+
+Der folgende Auszug listet alle unterstützten Überschreibungsfelder als Referenz auf und stellt keine einzelne kombinierte Konfiguration dar. Beispielsweise führt das Setzen von `detour` dazu, dass andere Socket-Dial-Felder ignoriert werden (mit Ausnahme von `udp_gso` für quic-go), und `network_strategy` steht in Konflikt mit `bind_interface`, `inet4_bind_address` und `inet6_bind_address`. Bei `tailscale`- und `netbird`-Endpunkten gilt `override_dialer` für den übergeordneten Control-Plane-Dialer und nicht für verschachtelte Dialer (`derp_dialer`/`relay_dialer` und `wireguard_dialer`, bei denen `wireguard_dialer.udp_gso` unabhängig konfiguriert wird und verschachtelte `detour`-Referenzen einer separaten Tag-Umschreibung und Abhängigkeitsvalidierung unterliegen).
+
+</Callout>
+
+```json
+{
+  "detour": "",
+  "bind_interface": "",
+  "inet4_bind_address": "",
+  "inet6_bind_address": "",
+  "routing_mark": 0,
+  "reuse_addr": false,
+  "connect_timeout": "",
+  "tcp_fast_open": false,
+  "tcp_multi_path": false,
+  "udp_gso": true,
+  "udp_fragment": false,
+  "domain_resolver": "", // oder {}
+  "network_strategy": "",
+  "network_type": [],
+  "fallback_network_type": [],
+  "fallback_delay": "",
+  "tcp_keep_alive": "",
+  "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "disable_tcp_keep_alive": false,
+
+  // Veraltet
+
+  "domain_strategy": ""
+}
+```
+
+### Felder [#fields]
+
+Gilt für Ausgehend-Einträge und unterstützte Client-Endpunkte (`wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` und `sstp-client`) innerhalb des Anbieters.
+
+`detour` `bind_interface` `inet4_bind_address` `inet6_bind_address` `routing_mark` `reuse_addr` `connect_timeout` `tcp_fast_open` `tcp_multi_path` `udp_gso` `udp_fragment` `domain_resolver` `network_strategy` `network_type` `fallback_network_type` `fallback_delay` `tcp_keep_alive` `tcp_keep_alive_interval` `tcp_keep_alive_count` `disable_tcp_keep_alive` `domain_strategy` siehe [Dial-Felder](/configuration/shared/dial/).
+
+`inet4_bind_address` und `inet6_bind_address` akzeptieren sowohl eine einzelne IP-Adresse als auch ein CIDR-Präfix.
+
+Wenn ein Knoten bereits ein `detour` definiert, das auf einen anderen Knoten im selben Anbieter verweist (als einfaches Tag), wird diese anbieterinterne Referenz mit dem Präfix `provider/` umgeschrieben und beibehalten, anstatt von `override_dialer.detour` überschrieben zu werden. Parametrisierte `detour`-Referenzen ([Tag-Optionen](/configuration/shared/tag-options/)), die auf statische oder vorregistrierte Endpunkte zielen, werden ohne Präfix-Umschreibung beibehalten. Bei den Endpunkten `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client` und `sstp-client` wird ein explizites externes `detour` am Endpunkt ebenfalls beibehalten.

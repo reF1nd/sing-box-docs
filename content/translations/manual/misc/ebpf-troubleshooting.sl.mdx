@@ -1,0 +1,274 @@
+---
+title: Odpravljanje težav z eBPF
+---
+
+Zberite dnevnike in diagnostiko od zagona prek ponovitve težave do urejene
+zaustavitve. Sam dnevnik zagona redko pojasni občasne izgube paketov ali rast
+porabe virov.
+
+## Kontrolni seznam poročila [#report-checklist]
+
+Vključite:
+
+1. Celoten izpis `sing-box version`, commit in oznake gradnje.
+2. Konfiguracijo eBPF ter ustrezna pravila usmerjanja/DNS brez poverilnic.
+3. Napravo, OS in celotno različico jedra. V sistemu Android vključite prstni
+   odtis gradnje in ustrezne zavrnitve SELinux; v sistemu OpenWrt vključite
+   `ubus call system board`.
+4. Dnevnike razhroščevanja, ki zajemajo zagon, prvo napako, ponovitev težave
+   in zaustavitev.
+5. Prizadeti protokol, lokalni/skupni obseg, izvorni UID ali odjemalca, korake
+   za ponovitev ter informacijo, ali ponovni zagon spremeni rezultat.
+6. Poročilo o zmogljivostih, ki ustreza nastavljenim podatkovnim ravninam, ter
+   poročilo o stanju delovanja pred napako in po njej.
+
+Za preverjanje uporabite enake pravice in okolje storitve:
+
+```sh
+sing-box tools ebpf status --local-data-plane cgroup --network tcp,udp --json
+sing-box tools ebpf status --shared-data-plane packet_rewrite --interface br-lan --json
+```
+
+Pri kombinirani konfiguraciji podajte obe zastavici podatkovne ravnine. Po
+potrebi dodajte `--ipv6=false`. Preverjanje naloži objekte, vendar ne pripne
+prometnih kavljev in ne preveri celotne dohodne politike; uspešen predhodni
+pregled ni preskus prometa.
+
+Ko je omogočena [Storitev API sing-box](/configuration/service/api/):
+
+```sh
+sing-box api ebpf --url http://127.0.0.1:9090
+sing-box api ebpf --url http://127.0.0.1:9090 --deep
+```
+
+Če je preverjanje pristnosti omogočeno, uporabite `--secret` ali
+`BOX_API_SECRET`. Uporabite naslov storitve API, ki ni nujno enak naslovu
+Clash API. Poglobljeni pregled na zahtevo našteje lastne vire jedra in lahko
+rezultat znova uporabi do pet sekund. Ponavljajoče se poglobljeno
+poizvedovanje za običajno spremljanje stanja ni potrebno.
+
+## Stanje delovanja [#runtime-status]
+
+| Stanje | Pomen | Ukrep |
+| --- | --- | --- |
+| `normal` | Nastavljene poti so pripete in nobeno obnavljanje ni v teku. | Primerjajte števce okoli nadzorovanega toka. |
+| `waiting_for_interface` | Nastavljena pot TC nima upravičenega vmesnika. | Preverite imena vmesnikov in politiko privzetega vmesnika. |
+| `recovering` | Obnovljiva sprememba ni uspela in ponovni poskus je načrtovan. | Shranite napako in novo poročilo po `nextRetryAt`. |
+| `needs_attention` | Varno usklajevanje ali razveljavitev ne more nadaljevati. | Shranite dokaze in znova zaženite dohodno. |
+
+`recovery.currentIssue` opisuje odprto težavo. `lastError` lahko ostane tudi
+po obnovitvi in ni dokaz trenutne napake. Manjkajoče lokalno zaledje cgroup v
+delujočem dohodnem ni stanje čakanja na vmesnik.
+
+Zagon izpiše kratek dogodek Info. Dogodki za razhroščevanje, kot sta
+`tc_runtime` in `cgroup_runtime`, vključujejo dejansko pot. Spremembe
+pripenjanja zabeležijo prejšnje in trenutne vire. Opozorila o manjkajočem
+privzetem vmesniku se pojavijo ob prehodih stanja in ne ob vsakem ponovnem
+poskusu.
+
+`selections` opisuje zahtevana in dejanska zaledja. Sam uspešen predhodni
+pregled še ne pomeni uporabe: preverite `verified`, `selected` in dejansko
+pripetje. Razlog rezervne poti pojasnjuje izbiro; ne pomeni nujno, da izbrana
+rezervna pot odpoveduje.
+
+### Preslikave in števci [#maps-and-counters]
+
+- Neopazljiva preslikava, vključno s shrambo vtičnikov, ni okvarjena zgolj
+  zato, ker zasedenost ni na voljo. Nastavljene preslikave politik so lahko
+  upravičeno polne.
+- Delni ali neuspeli pregled ne pomeni ničelne zasedenosti in ne more dokazati
+  obnovitve. Vzorčeni vrhovi lahko zgrešijo kratke konice.
+- Kumulativne števce primerjajte samo med razpoložljivimi vzorci z
+  nespremenjenim `instanceID` in identiteto vira. Manjkajoči vzorci niso enaki
+  nič.
+- Izguba dogodkov sprostitve v jedru, preliv čakalne vrste v uporabniškem
+  prostoru in napaka bralnika so ločena stanja. Ohranite poročilo, namesto da
+  bi jih vse združili kot okvaro preslikave.
+- `recovery.cgroupReclaim`, kadar je prisoten, poroča o obsegu pregledovanja
+  sproščenih vtičnikov, povrnjenih vtičnikih, preskočenih pregledih, napakah
+  in trenutnem pritisku sproščanja. Manjkajoča skupina ni izmerjena ničla.
+  Zadnji razlog preskoka je zgodovinski; način pritiska označuje pospešeno
+  vzdrževanje in ne nujno izgube paketov.
+- Naraščajoča zavrženja čakalne vrste UDP kažejo na pritisk čakalne vrste.
+  Čakalne vrste so omejene z bajti: 208 KiB na sejo in 32 MiB na storitev
+  eBPF UDP NAT, brez uporabniškega prilagajanja.
+- `sendBusyDrops` šteje odgovore, zavržene zaradi pritiska na vtičnike;
+  `sendTooLargeDrops` šteje prevelike odgovore; `replyRejectedDrops` (JSON
+  jedra `reply_rejected_drops`, besedilo `reply_rejected`) šteje odgovore, ki
+  so jih zavrnila preverjanja usmerjanja jedra/soležnika. Ti se razlikujejo od
+  zavrženj pri sprejemu in napak pri vzpostavljanju sej. Če še naprej
+  naraščajo, preverite MTU, pritisk na vtičnike in usmerjanje povratne poti.
+- Kadar je `inbounds[].selections["tc.udp_delivery"].selected` nastavljen na
+  `private_sk_lookup`, lahko zrcalna preslikava `sb_tc_udplook` ostane prazna,
+  medtem ko je promet UDP aktiven (starejši zrcalni vnosi lahko tudi kratko
+  ostanejo, dokler se opuščene dodelitve ne izpraznijo). Za potrditev aktivnega
+  prometa preverite števce prejema UDP istega primerka in zasedenost
+  `sb_tc_assign`.
+
+API vključuje `schemaVersion`; uporabite ujemajoči se različici strežnika in
+nadzorne plošče. JSON API uporablja imena, kot sta `counterSamples` in
+`recovery.currentIssue`. JSON samostojne knjižnice uporablja drugačen dogovor
+za poimenovanje polj. Podrobne pogodbe za razvijalce so v
+[diagnostiki sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/docs/diagnostics.md).
+
+## Napake pri zagonu [#startup-failures]
+
+Preverite [Zahteve jedra](/manual/misc/ebpf-kernel-requirements/) in shranite
+celotno napako, vključno z izpisom preverjevalnika.
+
+| Napaka | Preverite |
+| --- | --- |
+| Nalaganje objekta zavrnjeno | Zmogljivosti BPF, preverjevalnik, lockdown in politiko SELinux/LSM |
+| Pripenjanje cgroup zavrnjeno ali zasedeno | Izbrano poddrevo, obstoječega lastnika kavlja in dovoljenja storitve |
+| Pripenjanje TC ne uspe po uspešnem predhodnem pregledu | Dejansko okvirjanje vmesnika, stanje TC, lastništvo in napako netlink |
+| Nastavitev imenskega prostora/dostave ne uspe | Dovoljenja imenskega prostora, netkit/veth, poti in zapisljive nastavitve sysctl |
+| Politika LPM zavrnjena | Celotno različico jedra in dokumentirano varnostno omejitev LPM |
+
+Ne odstranjujte programov politike/obračunavanja proizvajalca, da bi zaobšli
+napako zasedenega kavlja. Zavrnjen izbirni kavelj za sprostitev, hitra pot
+poslušalnika ali kavelj za sledenje procesov lahko upravičeno izbere podprto
+rezervno pot.
+
+## Spremembe vmesnikov in omrežja [#interface-and-network-changes]
+
+Lokalni cgroup sledi svojemu poddrevesu cgroup. Lokalno dodeljevanje vtičnikov
+sledi privzetemu vmesniku. Skupni obseg sledi nastavljenim odjemalskim
+vmesnikom in znova poskuša manjkajoče. Skupni vmesnik, ki postane privzeti
+nadrejeni vmesnik, je izključen, razen če je omogočeno
+`shared.allow_default_upstream_interface`.
+
+Kadar so orodja na voljo, zajemite stanje vmesnikov in poti pred dogodkom in
+po njem:
+
+```sh
+ip -details link show
+ip route show table all
+ip -6 route show table all
+tc -details qdisc show
+tc -statistics -details filter show dev wlan0 ingress
+tc -statistics -details filter show dev wlan0 egress
+```
+
+Zamenjajte `wlan0` z dejanskim vmesnikom. Pripetja TCX niso v celoti opisana
+z izpisom filtra clsact; shranite tudi poročilo o pripetjih API. Med delovanjem
+sing-box ne odstranjujte notranjih dostavnih povezav ali filtrov.
+
+Primerjajte generacijo omrežja in spremembe ifindex s prvim opozorilom. Zadnje
+lokalno pripetje lahko ostane, dokler nadomestni privzeti vmesnik ni na voljo.
+Obnovitev ne poustvari posredovanja, NAT, DHCP, predpon dostopne točke ali
+poti, ki jih je odstranil Android. Te storitve operacijskega sistema nastavite
+ločeno.
+
+## Napake UDP in obvozni promet [#udp-errors-and-bypassed-traffic]
+
+`lookup TC eBPF UDP assignment: no such file or directory` pomeni, da za
+iskanje ni bila najdena nobena veljavna dodelitev. Možni vzroki vključujejo
+potek veljavnosti, napako pri objavi ali spremembo generacije omrežja. Iskanje
+UDP običajno ni porabniško branje. Preden to pripišete napaki preslikave,
+primerjajte števce objav, iskanj in generacij okoli nadzorovanega toka.
+
+Pri napaki `bind ...: address already in use` preverite spodleteli vtičnik,
+njegov imenski prostor, nastavljeno podatkovno ravnino in druge zagnane
+primerke. Dodeljevanje vtičnikov uporablja izolirane poslušalnike TCP/UDP; ne
+izpraznjujte gostiteljevega conntrack in ne brišite nepovezanih vtičnikov.
+
+Pri prometu, ki obide prestrezanje, preverite dejansko pripetje in preizkusite
+cilj, ki ne ustreza pravilom obvoza UID/vira, vrat ali cilja. Pri preizkušanju
+posredovanega DNS upoštevajte način DNS in lastništvo vtičnika. Paketni kavlji
+načrtno prepuščajo fragmente IPv4 in neatomske fragmente IPv6. Vedenje vhodnih
+fragmentov se razlikuje od fragmentacije ustvarjenih odgovorov UDP.
+
+Če sumite na težave s kontrolnimi vsotami, imata sprejeta vsebina in oddaljeni
+zajem prednost: zajem na strani pošiljatelja lahko nastane pred zaključkom
+strojnega izračuna kontrolne vsote. Glejte
+[Preverjanje kontrolne vsote/razbremenitve](/manual/misc/ebpf-checksum-offload-verification/).
+
+## CPU in pomnilnik [#cpu-and-memory]
+
+Končna točka za razhroščevanje lahko zagotavlja profile Go:
+
+```json
+{
+  "experimental": {
+    "debug": {
+      "listen": "127.0.0.1:6060"
+    }
+  }
+}
+```
+
+```sh
+curl -o cpu.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+curl -o heap.pprof 'http://127.0.0.1:6060/debug/pprof/heap?gc=1'
+curl -o goroutine.txt 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=2'
+go tool pprof -top cpu.pprof
+go tool pprof -top heap.pprof
+```
+
+Profili Go ne vključujejo izvajanja BPF ali pomnilnika preslikav jedra. Pri
+poročanju o dolgotrajni rasti vključite število sej, uporabo čakalnih vrst in
+diagnostiko lastnih preslikav.
+
+## Zrušitve jedra [#kernel-crashes]
+
+Po ponovnem zagonu kopirajte `/sys/fs/pstore`, preden ga naslednja zrušitev
+prepiše. Vključite razpoložljive datoteke `console-ramoops-*`,
+`dmesg-ramoops-*` in `pmsg-ramoops-*` ter dnevnike jedra in celotno različico
+jedra. Nenadoma prekinjeni dnevniki uporabniškega prostora sami po sebi ne
+morejo določiti napake jedra.
+
+## Zaustavitev [#shutdown]
+
+Dajte prednost običajni zaustavitvi storitve ali signalu `SIGTERM`. `SIGKILL`
+preskoči čiščenje v uporabniškem prostoru; povezave v lasti deskriptorjev
+datotek lahko izginejo, medtem ko lahko poti, naprave ali nastavitve sysctl
+ostanejo. Ne domnevajte, da lahko naslednji zagon samodejno obnovi vsak
+zunanji vir.
+
+Ohranite napake čiščenja in natančne identitete virov. Odstranite samo
+zanesljivo prepoznano lastno stanje; nepovezani filtri in programi
+proizvajalca morajo ostati. Kadar je napako mogoče ponoviti, zajemite dokaze
+pred ponovnim zagonom.
+
+### Zastarelo stanje eBPF [#stale-ebpf-state]
+
+Po nečistem izhodu preverite in povrnite stanje, ki ga je pustil primerek, z:
+
+```sh
+sing-box tools ebpf reclaim
+```
+
+Ukaz poroča o rezultatih v obliki JSON. Privzeto preveri vidni koren cgroup v2
+in njegove potomce, zastarele preusmeritvene poti eBPF in skupno stanje
+`route_localnet`. Reže aktivnih primerkov se ohranijo. Če dohodno uporablja
+izrecno polje `local.cgroup_path`, podajte isto pot z zastavico
+`--cgroup-path`, da se preveri ustrezno poddrevo cgroup:
+
+```sh
+sing-box tools ebpf reclaim --cgroup-path /sys/fs/cgroup/sing-box
+```
+
+Za klasični filter TC, ki je ostal na vmesniku, si najprej predoglejte natančne
+kandidate:
+
+```sh
+sing-box tools ebpf cleanup-tc --interface wlan0
+```
+
+Dodajte `--apply` šele po pregledu poročila, da odstranite ujemajoče se
+zastarele filtre sing-ebpf. Ukaz ne odstrani neznanih filtrov, čakalne
+discipline `clsact` ali povezav TCX. Preskoči zasedene reže primerkov. Ne
+izvajajte ga na vmesniku, medtem ko sing-box ta vmesnik aktivno znova
+nastavlja.
+
+Osnovne zapakirane enote systemd (`Wants=network-online.target`) po izhodu
+procesa storitve prek `ExecStopPost` zaženejo `tools ebpf reclaim`; napake
+čiščenja se zabeležijo, vendar ne blokirajo zaustavitve. To velja za osnovne
+enote systemd (ne za enote namiznega demona) in ne zažene `cleanup-tc`, ki za
+brisanje česar koli zahteva izrecno izbran vmesnik in izrecni `--apply`. Če je
+nastavljeno `local.cgroup_path`, prilagodite ukaz `ExecStopPost` v enoti, da
+poda isto pot.
+
+Dnevniki, profili in zajemi lahko vsebujejo naslove, domene, imena paketov in
+poti. Pred deljenjem odstranite poverilnice, pri čemer ohranite časovne žige,
+napake, ID-je virov in vrstni red dogodkov.

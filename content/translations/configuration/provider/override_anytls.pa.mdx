@@ -1,0 +1,18 @@
+---
+title: AnyTLS ਫ਼ੀਲਡ ਓਵਰਰਾਈਡ
+---
+
+### ਬਣਤਰ [#structure]
+
+```json
+{
+  "client_metadata": "",
+  "disable_reuse": false
+}
+```
+
+### ਫ਼ੀਲਡ [#fields]
+
+`client_metadata` `disable_reuse` ਲਈ [AnyTLS ਆਊਟਬਾਊਂਡ](/configuration/outbound/anytls/) ਵੇਖੋ।
+
+ਛੱਡੇ ਗਏ ਫ਼ੀਲਡ ਸਬਸਕ੍ਰਿਪਸ਼ਨ ਦੇ ਮੁੱਲਾਂ ਨੂੰ ਬਰਕਰਾਰ ਰੱਖਦੇ ਹਨ। ਇੱਕ ਸਪੱਸ਼ਟ ਖ਼ਾਲੀ `client_metadata` ਮੈਟਾਡੇਟਾ ਨੂੰ ਸਾਫ਼ ਕਰ ਦਿੰਦਾ ਹੈ (ਡਿਫ਼ੌਲਟ `sing-box` ਕਲਾਇੰਟ ਮੈਟਾਡੇਟਾ ਨੂੰ ਓਵਰਰਾਈਡ ਕਰਦੇ ਹੋਏ), ਅਤੇ `disable_reuse: false` ਸਪੱਸ਼ਟ ਤੌਰ 'ਤੇ ਸੈਸ਼ਨ ਦੀ ਮੁੜ-ਵਰਤੋਂ ਨੂੰ ਦੁਬਾਰਾ ਸਮਰੱਥ ਕਰਦਾ ਹੈ।

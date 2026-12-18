@@ -1,0 +1,258 @@
+---
+title: ספק
+---
+
+<Callout type="info" title="שינויים ב-sing-box 1.14.0">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### מבנה [#structure]
+
+רשימת ספקי מנויים.
+
+<Tabs items={["מוטבע", "קובץ מקומי", "קובץ מרוחק"]}>
+<Tab value="מוטבע">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="קובץ מקומי">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="קובץ מרוחק">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // או {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // הוצא משימוש
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### שדות [#fields]
+
+#### type
+
+**נדרש**
+
+סוג הספק. `inline`, `local`, או `remote`.
+
+#### tag
+
+**נדרש**
+
+תג הספק.
+
+הצומת `node_name` מתוך `provider` יתויג בתור `provider/node_name`.
+
+<Callout type="info">
+
+ספקים דינמיים (`local` ו-`remote`) דוחים תצורות `certificate_provider` מוטבעות בנקודות קצה של שרת (כגון שרת IKEv2 ושרת SSTP); במקום זאת יש להפנות לרשומת `certificate_providers` משותפת ברמה העליונה לפי תג. הפניות פרמטריות ליוצאים ([אפשרויות תג](/configuration/shared/tag-options/)) יכולות להפנות לנקודות קצה סטטיות, מוטבעות או רשומות מראש, אך לא ניתן לגזור אותן באופן אד-הוק מול צמתי ספק דינמיים. עבור נקודות קצה בעלות מצב (`netbird` ו-`tailscale`), שינוי התצורה האפקטיבית של צומת תוך שמירה על אותו tag ואותו `state_directory` (כולל תיקיית ברירת המחדל) אינו ניתן לטעינה חמה במקום: העדכון מחזיר שגיאה הדורשת הפעלה מחדש ושומר על המופע הפעיל עד ש-sing-box יופעל מחדש.
+
+</Callout>
+
+### שדות משותפים [#common-fields]
+
+#### health_check
+
+תצורת בדיקת תקינות.
+
+##### health_check.enabled
+
+הפעלת בדיקת תקינות.
+
+##### health_check.url
+
+כתובת URL לבדיקת תקינות.
+
+##### health_check.interval
+
+מרווח בדיקת תקינות. הערך המינימלי הוא `1m`, וערך ברירת המחדל הוא `10m`.
+
+##### health_check.timeout
+
+זמן קצוב לבדיקת תקינות. ערך ברירת המחדל הוא `3s`.
+
+### שדות מוטבעים [#inline-fields]
+
+#### outbounds
+
+רשימת הגדרות [יוצא](/configuration/outbound/) מוטבעות.
+
+#### endpoints
+
+רשימת הגדרות [נקודת קצה](/configuration/endpoint/) מוטבעות.
+
+### שדות מקומיים או מרוחקים [#local-or-remote-fields]
+
+#### override_anytls
+
+דריסת שדות AnyTLS של יוצאים בספק, ראו [דריסת שדות AnyTLS](/configuration/provider/override_anytls/) לפרטים.
+
+#### override_dialer
+
+דריסת שדות חיוג של יוצאים ונקודות קצה נתמכות של לקוח בספק, ראו [דריסת שדות חיוג](/configuration/provider/override_dialer/) לפרטים.
+
+#### override_endpoint
+
+דריסת שדות נקודת קצה של נקודות קצה נתמכות של לקוח בספק, ראו [דריסת שדות נקודת קצה](/configuration/provider/override_endpoint/) לפרטים.
+
+#### override_tls
+
+דריסת שדות TLS של יוצאים בספק (אינה חלה על נקודות קצה), ראו [דריסת שדות TLS](/configuration/provider/override_tls/) לפרטים.
+
+### שדות מקומיים [#local-fields]
+
+#### path [#local-path]
+
+**נדרש**
+
+<Callout type="info">
+
+ייטען מחדש באופן אוטומטי אם הקובץ שונה החל מגרסת sing-box 1.10.0 (למעט נקודות קצה בעלות מצב `netbird`/`tailscale` החולקות את אותו `state_directory`, הדורשות הפעלה מחדש).
+
+</Callout>
+
+נתיב לקובץ מקומי.
+
+### שדות מרוחקים [#remote-fields]
+
+#### url
+
+**נדרש**
+
+כתובת URL לספק.
+
+#### path [#remote-path]
+
+הנתיב המשמש לאחסון הספק שהורד. קובצי המטמון נכתבים באופן אטומי (הרשאות ראשוניות `0600`).
+
+מטא-נתוני המטמון נשמרים בקובץ `cache.db`.
+
+מתנגש עם `initial_path`.
+
+#### initial_path
+
+נתיב לתוכן הספק הראשוני.
+
+נטען רק כאשר שמירת מטמון של ספקים ב-`cache.db` מופעלת ואין ספק זמין במטמון. הוא אינו משמש כנתיב מטמון מתמיד.
+
+מתנגש עם `path`.
+
+#### exclude
+
+ביטוי רגולרי להחרגה לצורך סינון צמתים.
+
+#### include
+
+ביטוי רגולרי להכללה לצורך סינון צמתים.
+
+#### user_agent
+
+User-Agent המשמש להורדת הספק.
+
+לא ניתן לשלב עם `http_client` לא ריק בספק זה. במקום זאת, הגדירו `User-Agent` דרך `http_client.headers`.
+כותרת `User-Agent` שהוגדרה בלקוח ה-HTTP המוגדר כברירת מחדל גוברת גם היא על שדה זה.
+
+#### http_client
+
+<Callout type="info" title="החל מ-sing-box 1.14.0" />
+
+לקוח HTTP להורדת הספק.
+
+ראו [שדות לקוח HTTP](/configuration/shared/http-client/) לפרטים.
+
+אם השדה ריק, נעשה שימוש בלקוח ה-HTTP המוגדר כברירת מחדל: הלקוח שנבחר על ידי
+[`route.default_http_client`](/configuration/route/#default_http_client), או הרשומה הראשונה ב-`http_clients` ברמה העליונה אם לא צוין תג ברירת מחדל.
+
+לא ניתן לשלב שדה זה עם `download_detour`.
+
+<Callout type="error" title="ברירת המחדל המרומזת הוצאה משימוש ב-sing-box 1.14.0">
+
+אם לא הוגדרו לקוח ואף לא ה-detour מדור קודם להורדה, ההורדות חוזרות ללקוח HTTP מרומז המשתמש ביוצא ברירת המחדל.
+חלופה זו הוצאה משימוש ב-sing-box 1.14.0 ותוסר ב-sing-box 1.16.0. הגדירו `http_clients` או הגדירו שדה זה במפורש.
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="הוצא משימוש ב-sing-box 1.14.0">
+
+`download_detour` הוצא משימוש ב-sing-box 1.14.0 ויוסר ב-sing-box 1.16.0; השתמשו ב-`http_client` במקום זאת.
+
+</Callout>
+
+תג (או אובייקט [אפשרויות תג](/configuration/shared/tag-options/) סטטי) של היוצא המשמש להורדה מהספק.
+
+#### update_interval
+
+מרווח עדכון. הערך המינימלי הוא `1h`, וערך ברירת המחדל הוא `24h`.

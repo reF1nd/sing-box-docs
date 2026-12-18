@@ -1,0 +1,258 @@
+---
+title: المزود
+---
+
+<Callout type="info" title="التغييرات في sing-box 1.14.0">
+
+- ➕ [http_client](#http_client)
+- ⏳ [download_detour](#download_detour)
+
+</Callout>
+
+### البنية [#structure]
+
+قائمة مزودي الاشتراكات.
+
+<Tabs items={["مضمّن", "ملف محلي", "ملف بعيد"]}>
+<Tab value="مضمّن">
+
+```json
+{
+  "providers": [
+    {
+      "type": "inline",
+      "tag": "provider",
+      "outbounds": [],
+      "endpoints": [],
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      }
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="ملف محلي">
+
+```json
+{
+  "providers": [
+    {
+      "type": "local",
+      "tag": "provider",
+      "path": "provider.txt",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {}
+    }
+  ]
+}
+```
+
+</Tab>
+<Tab value="ملف بعيد">
+
+```json
+{
+  "providers": [
+    {
+      "type": "remote",
+      "tag": "provider",
+      "health_check": {
+        "enabled": false,
+        "url": "",
+        "interval": "",
+        "timeout": ""
+      },
+      "url": "",
+      "path": "",
+      "exclude": "",
+      "include": "",
+      "user_agent": "",
+      "http_client": "", // أو {}
+      "update_interval": "",
+      "override_dialer": {},
+      "override_endpoint": {},
+      "override_tls": {},
+      "override_anytls": {},
+
+      // مُهمَل
+
+      "download_detour": ""
+    }
+  ]
+}
+```
+
+</Tab>
+</Tabs>
+
+### الحقول [#fields]
+
+#### type
+
+**مطلوب**
+
+نوع المزود: `inline`، أو `local`، أو `remote`.
+
+#### tag
+
+**مطلوب**
+
+وسم المزود.
+
+سيتم وسم العقدة `node_name` من `provider` بالصيغة `provider/node_name`.
+
+<Callout type="info">
+
+ترفض المزودات الديناميكية (`local` و`remote`) إعدادات `certificate_provider` المضمّنة على نقاط نهاية الخادم (مثل خادم IKEv2 وخادم SSTP)؛ ارجع بدلًا من ذلك إلى مدخل `certificate_providers` مشترك في المستوى الأعلى عبر الوسم. يمكن لمراجع الصادر ذات المعاملات ([خيارات الوسم](/configuration/shared/tag-options/)) الإشارة إلى نقاط نهاية ثابتة أو مضمّنة أو مسجَّلة مسبقًا، لكن لا يمكن اشتقاقها بشكل فوري لعقد المزود الديناميكي. بالنسبة لنقاط النهاية ذات الحالة (`netbird` و`tailscale`)، لا يمكن إعادة تحميل تعديل التكوين الفعلي لعقدة معينة مع الإبقاء على نفس الوسم و`state_directory` (بما في ذلك الدليل الافتراضي) ساخنًا في مكانه: يعيد التحديث خطأ يتطلب إعادة التشغيل ويُبقي المثيل قيد التشغيل نشطًا حتى تتم إعادة تشغيل sing-box.
+
+</Callout>
+
+### الحقول الشائعة [#common-fields]
+
+#### health_check
+
+إعداد فحص السلامة.
+
+##### health_check.enabled
+
+تفعيل فحص السلامة.
+
+##### health_check.url
+
+عنوان URL لفحص السلامة.
+
+##### health_check.interval
+
+الفاصل الزمني لفحص السلامة. الحد الأدنى للقيمة هو `1m`، والقيمة الافتراضية هي `10m`.
+
+##### health_check.timeout
+
+مهلة فحص السلامة. القيمة الافتراضية هي `3s`.
+
+### الحقول المضمّنة [#inline-fields]
+
+#### outbounds
+
+قائمة تعريفات [الصادر](/configuration/outbound/) المضمّنة.
+
+#### endpoints
+
+قائمة تعريفات [نقطة النهاية](/configuration/endpoint/) المضمّنة.
+
+### الحقول المحلية أو البعيدة [#local-or-remote-fields]
+
+#### override_anytls
+
+تجاوز حقول AnyTLS للصادرات في المزود، راجع [تجاوز حقول AnyTLS](/configuration/provider/override_anytls/) لمزيد من التفاصيل.
+
+#### override_dialer
+
+تجاوز حقول الاتصال للصادرات ونقاط نهاية العميل المدعومة في المزود، راجع [تجاوز حقول الاتصال](/configuration/provider/override_dialer/) لمزيد من التفاصيل.
+
+#### override_endpoint
+
+تجاوز حقول نقطة النهاية لنقاط نهاية العميل المدعومة في المزود، راجع [تجاوز حقول نقطة النهاية](/configuration/provider/override_endpoint/) لمزيد من التفاصيل.
+
+#### override_tls
+
+تجاوز حقول TLS للصادرات في المزود (لا يُطبَّق على نقاط النهاية)، راجع [تجاوز حقول TLS](/configuration/provider/override_tls/) لمزيد من التفاصيل.
+
+### الحقول المحلية [#local-fields]
+
+#### path [#local-path]
+
+**مطلوب**
+
+<Callout type="info">
+
+ستتم إعادة تحميله تلقائيًا عند تعديل الملف منذ sing-box 1.10.0 (باستثناء نقاط نهاية `netbird`/`tailscale` ذات الحالة التي تشترك في نفس `state_directory`، والتي تتطلب إعادة التشغيل).
+
+</Callout>
+
+مسار الملف المحلي.
+
+### الحقول البعيدة [#remote-fields]
+
+#### url
+
+**مطلوب**
+
+عنوان URL الخاص بالمزود.
+
+#### path [#remote-path]
+
+المسار المستخدم لتخزين المزود الذي تم تنزيله. تُكتَب ملفات التخزين المؤقت ذريًا (بأذونات ابتدائية `0600`).
+
+تُخزَّن البيانات الوصفية للتخزين المؤقت في `cache.db`.
+
+يتعارض مع `initial_path`.
+
+#### initial_path
+
+مسار المحتوى الأولي للمزود.
+
+يُحمَّل فقط عند تفعيل التخزين المؤقت للمزود في `cache.db` وعدم توفر مزود مخزّن مؤقتًا. ولا يُستخدم كمسار للتخزين المؤقت الدائم.
+
+يتعارض مع `path`.
+
+#### exclude
+
+تعبير نمطي (regular expression) للاستبعاد من أجل تصفية العقد.
+
+#### include
+
+تعبير نمطي (regular expression) للتضمين من أجل تصفية العقد.
+
+#### user_agent
+
+وكيل المستخدم (User-Agent) المستخدم لتنزيل المزود.
+
+لا يمكن دمجه مع حقل `http_client` غير فارغ في هذا المزود. اضبط `User-Agent` عبر `http_client.headers` بدلًا من ذلك.
+كما أن ترويسة `User-Agent` المُعدَّة في عميل HTTP الافتراضي تكون لها الأولوية على هذا الحقل.
+
+#### http_client
+
+<Callout type="info" title="منذ sing-box 1.14.0" />
+
+عميل HTTP المستخدم لتنزيل المزود.
+
+راجع [حقول عميل HTTP](/configuration/shared/http-client/) لمزيد من التفاصيل.
+
+إذا كان فارغًا، فسيُستخدم عميل HTTP الافتراضي: العميل المحدَّد بواسطة
+[`route.default_http_client`](/configuration/route/#default_http_client)، أو أول مدخل في `http_clients` في المستوى الأعلى إذا لم يُحدَّد وسم افتراضي.
+
+لا يمكن دمج هذا الحقل مع `download_detour`.
+
+<Callout type="error" title="الإعداد الافتراضي الضمني مُهمَل في sing-box 1.14.0">
+
+إذا لم يُعدَّ عميل ولا تحويلة التنزيل القديمة (`download_detour`)، فإن التنزيلات تعود إلى عميل HTTP الضمني باستخدام الصادر الافتراضي.
+هذا السلوك الاحتياطي مُهمَل في sing-box 1.14.0 وسيُزال في sing-box 1.16.0. عرِّف `http_clients` أو اضبط هذا الحقل صراحةً.
+
+</Callout>
+
+#### download_detour
+
+<Callout type="error" title="مُهمَل في sing-box 1.14.0">
+
+`download_detour` مُهمَل في sing-box 1.14.0 وسيُزال في sing-box 1.16.0، استخدم `http_client` بدلًا منه.
+
+</Callout>
+
+وسم الصادر (أو كائن [خيارات الوسم](/configuration/shared/tag-options/) ثابت) المستخدم للتنزيل من المزود.
+
+#### update_interval
+
+الفاصل الزمني للتحديث. الحد الأدنى للقيمة هو `1h`، والقيمة الافتراضية هي `24h`.

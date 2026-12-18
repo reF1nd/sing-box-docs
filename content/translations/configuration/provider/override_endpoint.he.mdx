@@ -1,0 +1,25 @@
+---
+title: דריסת שדות נקודת קצה
+---
+
+### מבנה [#structure]
+
+```json
+{
+  "on_demand": false
+}
+```
+
+### שדות [#fields]
+
+#### on_demand
+
+דורס את השדה `on_demand` בנקודות קצה נתמכות של לקוח בספק: `wireguard`, `tailscale`, `netbird`, `masque-client`, `openvpn-client`, `openconnect`, `ikev2-client`, ו-`sstp-client`.
+
+| תצורה | ערך בפועל |
+| --- | --- |
+| מושמט או `{}` | שומר על ערך ה-`on_demand` של המנוי |
+| `true` | כופה `on_demand` לערך `true` |
+| `false` | כופה `on_demand` לערך `false` |
+
+נקודות קצה של שרת אינן מושפעות.
