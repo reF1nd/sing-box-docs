@@ -2,7 +2,7 @@ name: Deploy
 
 on:
   push:
-    branches: [main]
+    branches: [reF1nd-main]
   workflow_dispatch:
 
 permissions:
@@ -22,14 +22,21 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
+      - name: Check sing-box schema
+        run: |
+          test -s sing-box/docs/schema.json
+          git submodule status
+          git -C sing-box rev-parse HEAD
       - run: bun install --frozen-lockfile
       - run: bun run types:check
       - run: bun run build
+      - run: bun run check:site
       - uses: actions/upload-pages-artifact@v5
         with:
           path: out
 
   deploy:
+    if: github.ref == 'refs/heads/reF1nd-main'
     needs: build
     runs-on: ubuntu-latest
     permissions:

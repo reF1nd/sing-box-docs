@@ -1,5 +1,6 @@
 ---
 title: Change Log
+description: Upstream SagerNet/sing-box release history. For reF1nd fork builds and release notes, see github.com/reF1nd/sing-box-releases.
 ---
 
 #### 1.15.0-beta.6

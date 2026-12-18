@@ -1,5 +1,5 @@
 [submodule "sing-box"]
 	path = sing-box
-	url = https://github.com/SagerNet/sing-box.git
-	branch = testing
+	url = https://github.com/reF1nd/sing-box.git
+	branch = reF1nd-testing-next
 	shallow = true

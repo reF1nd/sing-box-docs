@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "sing-box.sagernet.org",
+      "name": "sing-box-docs",
       "dependencies": {
         "@base-ui/react": "^1.9.0",
         "@fuma-translate/react": "^1.0.2",
