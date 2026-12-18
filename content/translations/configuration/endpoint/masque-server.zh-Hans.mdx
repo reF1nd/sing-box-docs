@@ -16,6 +16,7 @@ title: MASQUE 服务器
   ... // 监听字段
 
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "",
@@ -28,7 +29,10 @@ title: MASQUE 服务器
   "path": "",
   "address": [],
   "advertise_routes": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // 或 {}
   "name": "",
   "mtu": 1280,
 
@@ -59,6 +63,22 @@ title: MASQUE 服务器
 
 `3` 需要 TLS。
 
+#### h3_congestion_control
+
+HTTP/3 连接的本端发送拥塞控制算法。仅在 HTTP/3 生效。
+
+支持 `new_reno`、`cubic`、`bbr`、`none`。
+
+省略时保留现有行为：客户端使用 NewReno，服务端使用 BBR。BBR 使用 Standard profile，不提供 profile 或带宽参数。配置仅影响本端发送，两端可以使用不同算法。
+
+配置本字段时，`version` 必须包含 `3`。省略 `version` 时默认包含 `3`。不包含 QUIC 支持的构建拒绝此配置。
+
+本字段不改变版本回退策略。客户端是否允许回退仍由 `disable_version_fallback` 控制；回退到 HTTP/1 或 HTTP/2 后，本字段不生效。
+
+`none` 仅免除承载 IP 的 QUIC DATAGRAM 包的外层拥塞窗口和 pacing。控制流、握手和可靠 Capsule 仍受正常拥塞控制；DATAGRAM 不可用时仍允许 Capsule 回退。豁免包保留 ACK、丢包追踪、路径 MTU 和资源限制，并使用 Not-ECT。
+
+使用 `none` 前应确认被代理流量具有适当的拥塞控制或部署环境具备相应的流量管理；仅知道内层是 UDP 或 KCP 并不足以判断。此选项不保证更低延迟。双向豁免需要两端分别配置。
+
 #### users
 
 HTTP 用户，通过 `Authorization` 标头验证。
@@ -69,6 +89,62 @@ HTTP 用户，通过 `Authorization` 标头验证。
 
 为该用户预留的 [address](#address) 范围内 IP 前缀列表。
 
+`users[].address` 采用统一的 `VPNServerUser` CIDR 前缀结构（支持单个 CIDR 字符串或 CIDR 前缀数组）。固定单机地址使用 `/32`（IPv4）或 `/128`（IPv6），用户专属地址池可使用更大的对齐网络前缀（例如 `/28`）。省略 `address` 或设为 `[]` 时沿用共享动态地址池分配。
+
+- 配置了 `users[].address` 的用户必须提供非空 `username`；相同 `username` 的条目不得定义相互冲突的 `address` 列表。
+- 每个前缀都必须是有效且已按掩码对齐（主机位清零）的网络前缀，完全位于顶层已配置的同族 `address` 地址池内，且至少包含一个可分配地址（排除服务器自身地址、网络地址以及 IPv4 广播地址）。
+- 不同用户的预留地址池之间不得相互重叠。
+- 预留的用户前缀会从共享动态分配器中排除，其他会话即使在所有者离线时也无法通过 `advertise_routes` 接管或以这些地址为源地址发送流量。
+- 若某用户在对应地址族配置了专属地址池，该用户的会话仅从其专属池中分配地址；如果所有已配置地址族均无法分配可用地址（例如 `/32` 或 `/128` 固定地址已被活跃会话占用），新会话会被拒绝（`503 Service Unavailable`）。双栈场景下，仅在一个地址族配置预留前缀时，另一地址族继续使用共享动态分配。
+- 当客户端发送显式 RFC 9484 `ADDRESS_REQUEST` 请求特定主机 IP（`/32` 或 `/128`）时，只要该 IP 在对应地址池内可分配、符合该用户的池范围（已配置专属池时须位于专属池内，否则不得属于其他用户的预留池）且未被其他会话占用，服务端就会为当前会话切换至该 IP；否则按 RFC 9484 拒绝请求并保留现有分配。对于无专属预留的动态或匿名会话，客户端请求的 IP 在会话关闭后释放回动态池，不会永久保留。
+- 活跃分配的地址归属于当前会话（owner 归属保护），仅在该会话切换地址或断开时释放。
+
+字段片段示例（完整可运行配置还需补充监听字段与 TLS 配置）：
+
+```json
+{
+  "type": "masque-server",
+  "address": [
+    "10.80.1.1/24",
+    "fd00::1/64"
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "password": "<密码>",
+      "address": [
+        "10.80.1.8/32",
+        "fd00::8/128"
+      ]
+    },
+    {
+      "username": "bob",
+      "password": "<密码>",
+      "address": [
+        "10.80.1.16/28"
+      ]
+    },
+    {
+      "username": "other",
+      "password": "<密码>"
+    }
+  ]
+}
+```
+
+<Callout type="warn" title="从旧版裸 IP 配置迁移">
+
+`users[].address` 不再接受裸 IP 写法，请将主机固定地址迁移为 `/32` 或 `/128` CIDR 前缀：
+
+| 旧值 | 新值（CIDR） |
+|---|---|
+| `"10.80.1.8"` | `"10.80.1.8/32"` |
+| `"fd00::8"` | `"fd00::8/128"` |
+| `["10.80.1.8", "fd00::8"]` | `["10.80.1.8/32", "fd00::8/128"]` |
+| 多地址用户池 | 使用有效且对齐的 CIDR 前缀（例如 `"10.80.1.16/28"`） |
+
+</Callout>
+
 #### users.allowed_routes
 
 允许该用户向服务器声明的 IP 前缀列表。
@@ -76,6 +152,8 @@ HTTP 用户，通过 `Authorization` 标头验证。
 声明的路由会被限制在这些前缀范围内，并排除隧道网络。
 
 默认不接受任何声明的路由。
+
+配置 `users[].allowed_routes` 需要提供非空 `username`，且相同 `username` 的多条记录不得定义相互冲突的非空 `allowed_routes` 列表；每个前缀都必须是按掩码对齐的网络前缀，不能完全位于服务器 `address` 地址池内部，且不同用户之间不得重叠。允许配置包含隧道网络的更大超网前缀，实际授权时会自动扣除隧道网络；会话最终生效的路由为客户端宣告路由与该用户实际授权集合的交集。
 
 #### tls
 
@@ -105,6 +183,20 @@ IP 代理资源的 URI 模板路径，可以包含 `target` 和 `ipproto` 变量
 
 默认声明全部地址。
 
+#### tcp_congestion_control
+
+选择此端点内部 Go TCP 栈发送方向的拥塞控制算法。
+
+可选值：`reno`、`cubic`、`bbr`。省略时保留默认值 CUBIC；不支持空值或 `none`。
+
+仅影响由此端点内部 Go TCP 栈终结或发起的 TCP 连接，不影响系统内核 TCP、纯 L3 转发的 TCP、UDP 或内层 QUIC。两端可以选择不同的算法；例如，服务端向客户端发送 TCP 下载数据时，需要配置服务端的此字段。
+
+`system` 为 `false` 或 `true` 时均可配置，但只对经过内部 Go TCP 栈的连接生效。启用系统接口不会使此设置影响内核 TCP。
+
+适用于 HTTP/1、HTTP/2 和 HTTP/3，版本回退后仍然有效；不要求构建包含 QUIC 支持。此字段独立于控制外层 HTTP/3 拥塞控制的 `h3_congestion_control`，可与其 `none` 值组合使用。
+
+切换算法不保证提高吞吐量，应结合实际链路测试。
+
 #### system
 
 使用系统接口。
@@ -112,6 +204,32 @@ IP 代理资源的 URI 模板路径，可以包含 `target` 和 `ipproto` 变量
 需要特权且不能与已有系统接口冲突。
 
 如果禁用，sing-box 将使用内部网络栈。
+
+#### gso
+
+<Callout type="info">
+
+仅支持 Linux。
+
+</Callout>
+
+尝试为系统接口启用通用分段卸载。
+
+当 `system` 为 `true` 时，默认启用。设为 `false` 可禁用。
+
+当 `system` 为 `false` 时，此选项不生效。
+
+#### inner_domain_resolver
+
+指定将此端点用作出站时，解析目标域名所使用的 DNS 解析器。适用于 TCP 和 UDP。
+
+当此端点被选中用于 L3 转发时，也使用此解析器解析尚未解析的目标域名。
+
+此选项使用与 [domain_resolver](/configuration/shared/dial/#domain_resolver) 相同的格式。
+
+未设置时，使用现有 DNS 路由规则及默认 DNS。目标为 IP 地址时不进行域名解析。
+
+此解析器也用于解析 CONNECT-IP 请求路径中 `target` 指定的域名；解析结果仍受 `advertise_routes` 限制。
 
 #### name
 
@@ -140,3 +258,12 @@ IP 代理资源的 URI 模板路径，可以包含 `target` 和 `ipproto` 变量
 ### UDP NAT 字段
 
 参阅 [UDP NAT 字段](/configuration/shared/udp-nat/)。
+
+## 路由匹配（`preferred_by`）
+
+当被路由规则的 [`preferred_by`](/configuration/route/rule/#preferred_by) 引用时：
+
+- 仅在服务器端启动后生效。
+- 匹配当前在线客户端已分配的 IP 地址以及活动客户端通告的有效路由（遵循 TCP、UDP、ICMP 协议限制；未知或未指定网络类型仅匹配通配协议路由）。
+- 不会匹配服务器自身隧道地址或离线用户的预留 `users[].address` 前缀；客户端会话关闭后立即移除对应匹配。
+- 不匹配域名。

@@ -64,6 +64,7 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `with_clash_api`                   | ✅    | 构建 Clash API 支持，参阅 [Clash API](/configuration/experimental/clash-api/)。 |
 | `with_v2ray_api`                   | ❌    | 构建 V2Ray API 支持，参阅 [V2Ray API](/configuration/experimental/v2ray-api/)。 |
 | `with_gvisor`                      | ❌    | 构建 gVisor 支持，已弃用的 `gvisor` / `mixed` [Tun 栈](/configuration/inbound/tun/#stack) 需要。 |
+| `with_ebpf`                        | ❌    | 在 Linux 或 Android 上构建纯 Go 运行时的实验性 eBPF 入站，参阅 [eBPF 入站](/configuration/inbound/ebpf/)。 |
 | `with_embedded_tor`（需要 CGO）        | ❌    | 构建嵌入式 Tor 支持，参阅 [Tor 出站](/configuration/outbound/tor/)。 |
 | `with_tailscale`                   | ✅    | 构建 Tailscale 支持，参阅 [Tailscale 端点](/configuration/endpoint/tailscale/)。 |
 | `with_naive_outbound`              | ✅    | 构建 NaiveProxy 出站支持，参阅 [NaiveProxy 出站](/configuration/outbound/naive/)。 |
@@ -72,6 +73,16 @@ go build -tags "tag_a tag_b" ./cmd/sing-box
 | `tfogo_checklinkname0`             | ✅    | 表示构建使用 `-checklinkname=0` 链接器标志，需要与 `badlinkname` 一起使用。 |
 
 除非您确实知道您正在添加什么，否则不建议更改默认构建标记列表。
+
+### eBPF
+
+`with_ebpf` 编译标签在 Linux 和 Android 上启用 eBPF 入站。
+嵌入对象由 sing-ebpf 提供，普通构建不需要 cgo、Android NDK、clang 或 libbpf。
+SFL Linux 桌面端打包流程会通过 `cmd/internal/build_boxdd` 自动附加 `with_ebpf`。
+
+原生源码、对象生成和 ABI 维护说明集中在
+[sing-ebpf](https://github.com/CHIZI-0618/sing-ebpf/blob/v0.1.0-beta.8/DEVELOPING.md)。
+部署要求参阅[内核要求](/manual/misc/ebpf-kernel-requirements/)。
 
 ## 链接器标志
 

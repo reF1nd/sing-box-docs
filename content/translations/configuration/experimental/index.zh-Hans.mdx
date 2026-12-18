@@ -16,7 +16,9 @@ title: 实验性
   "experimental": {
     "cache_file": {},
     "clash_api": {},
-    "v2ray_api": {}
+    "observability": {},
+    "v2ray_api": {},
+    "urltest_unified_delay": false
   }
 }
 ```
@@ -27,4 +29,9 @@ title: 实验性
 |--------------|--------------------------|
 | `cache_file` | [缓存文件](/configuration/experimental/cache-file/)     |
 | `clash_api`  | [Clash API](/configuration/experimental/clash-api/) |
+| `observability` | [可观测性](/configuration/experimental/observability/) |
 | `v2ray_api`  | [V2Ray API](/configuration/experimental/v2ray-api/) |
+
+#### urltest_unified_delay
+
+启用后，URL 测试会在同一已建立的连接上发送第二次 HTTP 请求，并以第二次请求的耗时作为延迟结果，从而排除 TCP/TLS 握手建连耗时。

@@ -16,6 +16,7 @@ title: MASQUE Server
   ... // Listen Fields
 
   "version": [],
+  // "h3_congestion_control": "bbr",
   "users": [
     {
       "username": "",
@@ -28,7 +29,10 @@ title: MASQUE Server
   "path": "",
   "address": [],
   "advertise_routes": [],
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // or {}
   "name": "",
   "mtu": 1280,
 
@@ -59,6 +63,22 @@ All versions are used by default.
 
 TLS is required for `3`.
 
+#### h3_congestion_control
+
+Selects the local sender congestion controller for HTTP/3 connections. Applies only to HTTP/3.
+
+Available values: `new_reno`, `cubic`, `bbr`, `none`.
+
+Omitting the field preserves the existing defaults: NewReno on the client and BBR on the server. BBR uses the Standard profile; profile and bandwidth parameters are not exposed. The setting affects only local sending, so the two peers may select different algorithms.
+
+When configured, `version` must include `3`. The default version list includes `3`. Builds without QUIC support reject this setting.
+
+This field does not change version fallback. Client fallback remains controlled by `disable_version_fallback`; the setting has no effect after fallback to HTTP/1 or HTTP/2.
+
+`none` bypasses the outer congestion window and pacing only for QUIC DATAGRAM packets carrying IP traffic. Control streams, the handshake, and reliable capsules retain normal congestion control. Capsule fallback remains available when DATAGRAM is unsupported. Exempt packets retain ACK/loss tracking, path MTU and resource limits, and use Not-ECT.
+
+Before using `none`, ensure tunneled traffic has appropriate congestion control or that the deployment provides suitable traffic management. UDP or KCP alone does not establish this. Lower latency is not guaranteed. Configure both peers to exempt both sending directions.
+
 #### users
 
 HTTP users, verified by the `Authorization` header.
@@ -69,6 +89,62 @@ No authentication required if empty.
 
 List of IP prefixes within [address](#address) reserved for the user.
 
+`users[].address` uses the unified `VPNServerUser` CIDR prefix schema (accepting a single CIDR string or a list of CIDR prefixes). Use `/32` (IPv4) or `/128` (IPv6) to reserve a fixed host address, or a larger masked CIDR prefix (such as `/28`) to reserve a dedicated per-user address pool. Omitting `address` or setting it to `[]` uses the shared dynamic pool.
+
+- Setting `users[].address` requires a non-empty `username`. Multiple entries sharing the same `username` cannot define conflicting `address` lists.
+- Every prefix must be a valid masked network prefix (with host bits cleared) contained within a configured top-level `address` pool of the same IP family, and must include at least one assignable address (excluding the server's own address, network address, and IPv4 broadcast address).
+- Reserved user address pools must not overlap across users.
+- Reserved user prefixes are excluded from the shared dynamic allocator and cannot be claimed or used as source addresses by other sessions (including via `advertise_routes`), even while the owning user is offline.
+- When a user has a reserved pool for an IP family, sessions for that user allocate exclusively from that user's pool; if no address is available across any configured family (for example, a `/32` or `/128` reservation is already occupied by an active session), the new session is rejected with `503 Service Unavailable`. In dual-stack configurations, reserving prefixes for only one IP family retains shared dynamic allocation for the other family.
+- When a client sends an explicit RFC 9484 `ADDRESS_REQUEST` for a host IP (`/32` or `/128`), the server switches the session to that IP if it is assignable within the matching pool, allowed for the user (inside the user's own pool when configured for that family, or outside all other users' reserved pools otherwise), and not currently occupied by another session; otherwise the server rejects the request per RFC 9484 while preserving existing assignments. For dynamic or anonymous sessions, a client-requested IP is released back to the pool when the session closes rather than being permanently reserved.
+- Active address allocations remain bound to their owning session and are only released by that session upon address switch or disconnect.
+
+Field snippet example (add Listen and TLS fields for a runnable configuration):
+
+```json
+{
+  "type": "masque-server",
+  "address": [
+    "10.80.1.1/24",
+    "fd00::1/64"
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "password": "<password>",
+      "address": [
+        "10.80.1.8/32",
+        "fd00::8/128"
+      ]
+    },
+    {
+      "username": "bob",
+      "password": "<password>",
+      "address": [
+        "10.80.1.16/28"
+      ]
+    },
+    {
+      "username": "other",
+      "password": "<password>"
+    }
+  ]
+}
+```
+
+<Callout type="warn" title="Migration from legacy bare IP addresses">
+
+Bare IP strings in `users[].address` are no longer accepted; convert fixed host reservations to `/32` or `/128` CIDR prefixes:
+
+| Legacy value | New CIDR value |
+|---|---|
+| `"10.80.1.8"` | `"10.80.1.8/32"` |
+| `"fd00::8"` | `"fd00::8/128"` |
+| `["10.80.1.8", "fd00::8"]` | `["10.80.1.8/32", "fd00::8/128"]` |
+| Multi-address user pool | Valid, masked CIDR prefix (for example `"10.80.1.16/28"`) |
+
+</Callout>
+
 #### users.allowed_routes
 
 List of IP prefixes the user is allowed to advertise to the server.
@@ -76,6 +152,8 @@ List of IP prefixes the user is allowed to advertise to the server.
 Advertised routes are restricted to these prefixes, excluding the tunnel network.
 
 No advertised routes are accepted by default.
+
+Setting `users[].allowed_routes` requires a non-empty `username`, and multiple entries sharing the same `username` cannot define conflicting non-empty `allowed_routes` lists. Each entry must be a masked network prefix that is not completely contained inside a server `address` pool, and allowed routes must not overlap across different users. Supernet prefixes that contain the tunnel network are accepted, with the tunnel network subtracted from the effective allowed set; the routes actually accepted for a session are the intersection of the client's advertised routes and the user's effective allowed set.
 
 #### tls
 
@@ -105,6 +183,20 @@ Traffic from clients to other destinations is rejected.
 
 All addresses are advertised by default.
 
+#### tcp_congestion_control
+
+Selects the congestion controller for the local sender in this endpoint's internal Go TCP stack.
+
+Available values: `reno`, `cubic`, `bbr`. Omitting the field preserves the default, CUBIC. Empty values and `none` are not supported.
+
+Only affects TCP connections terminated or initiated by this endpoint's internal Go TCP stack. It does not affect kernel TCP, TCP forwarded at L3, UDP, or inner QUIC. Peers may select different algorithms; for example, configure this field on the server to control TCP download data sent by its internal stack to the client.
+
+Allowed with either `system: false` or `system: true`, but only applies to connections handled by the internal Go TCP stack. Enabling the system interface does not make this setting affect kernel TCP.
+
+Applies to HTTP/1, HTTP/2, and HTTP/3, including after version fallback. Does not require a build with QUIC support. This field is independent of `h3_congestion_control`, which controls outer HTTP/3 congestion, and can be combined with its `none` value.
+
+Changing algorithms does not guarantee higher throughput; test on the actual network path.
+
 #### system
 
 Use system interface.
@@ -112,6 +204,32 @@ Use system interface.
 Requires privilege and cannot conflict with existing system interfaces.
 
 If disabled, sing-box uses the internal network stack.
+
+#### gso
+
+<Callout type="info">
+
+Only supported on Linux.
+
+</Callout>
+
+Attempt to enable generic segmentation offload for the system interface.
+
+Enabled by default when `system` is `true`. Set to `false` to disable.
+
+This option has no effect when `system` is `false`.
+
+#### inner_domain_resolver
+
+Set the DNS resolver used for destination domain names when this endpoint is selected as an outbound. Applies to TCP and UDP.
+
+It is also used to resolve unresolved domain destinations when this endpoint is selected for L3 forwarding.
+
+This option uses the same format as [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+When unset, existing DNS routing rules and the default DNS apply. IP destinations do not require domain resolution.
+
+This resolver also resolves domain names in the CONNECT-IP request path's `target`. The resolved addresses remain subject to `advertise_routes`.
 
 #### name
 
@@ -140,3 +258,12 @@ See [QUIC Fields](/configuration/shared/quic/) for details.
 ### UDP NAT Fields
 
 See [UDP NAT Fields](/configuration/shared/udp-nat/) for details.
+
+## Routing (`preferred_by`)
+
+When referenced by a [`preferred_by`](/configuration/route/rule/#preferred_by) route rule:
+
+- Active only after the server endpoint has started.
+- Matches IP addresses currently assigned to online client sessions and active routes advertised by connected clients (honoring TCP, UDP, and ICMP protocol filters; requests with an unknown or unspecified network match wildcard-protocol routes only).
+- Does not match the server's own tunnel addresses or offline reserved `users[].address` prefixes, and removes matches immediately when the client session closes.
+- Does not match domain names.

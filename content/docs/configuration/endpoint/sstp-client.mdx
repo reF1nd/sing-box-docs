@@ -34,7 +34,10 @@ title: SSTP Client
     "client_key_path": ""
   },
   "mppe": false,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // or {}
   "name": "",
   "mtu": 1500,
   "on_demand": false,
@@ -101,6 +104,15 @@ PPP authentication methods in order of preference.
 
 TLS configuration for EAP-TLS and PEAP.
 
+When `eap_tls` is omitted, the inner TLS handshake inherits applicable certificate verification settings from the outer `tls` configuration (including `disable_sni`, `certificate_server_name`, `insecure`, `certificate`, `certificate_path`, `certificate_sha256`, `certificate_public_key_sha256`, and `certificate_pin_sha256`). When `eap_tls` is explicitly set, it uses an independent inner TLS configuration instead.
+
+| Configuration | Effective inner TLS behavior |
+|---|---|
+| `eap_tls` omitted | Inherits applicable certificate verification settings from outer `tls` |
+| Outer `tls.certificate_server_name` set, `eap_tls` omitted | Inherited by inner TLS |
+| Outer `tls.certificate_pin_sha256` set, `eap_tls` omitted | Inherited by inner TLS |
+| `eap_tls` explicitly configured | Uses independent `eap_tls` settings without inheriting outer `tls` |
+
 #### eap_tls.server_name
 
 Server name to verify the inner TLS server certificate.
@@ -143,6 +155,18 @@ The path to client private key, in PEM format.
 
 Request Microsoft Point-to-Point Encryption (MPPE) during PPP negotiation.
 
+#### tcp_congestion_control
+
+Selects the congestion controller for the local sender in this endpoint's internal Go TCP stack.
+
+Available values: `reno`, `cubic`, `bbr`. Omitting the field preserves the default, CUBIC. Empty values and `none` are not supported.
+
+Only affects TCP connections terminated or initiated by this endpoint's internal Go TCP stack. It does not affect kernel TCP, TCP forwarded at L3, UDP, or inner QUIC. Peers may select different algorithms; for example, configure this field on the server to control TCP download data sent by its internal stack to the client.
+
+Allowed with either `system: false` or `system: true`, but only applies to connections handled by the internal Go TCP stack. Enabling the system interface does not make this setting affect kernel TCP.
+
+Changing algorithms does not guarantee higher throughput; test on the actual network path.
+
 #### system
 
 Use system interface.
@@ -150,6 +174,34 @@ Use system interface.
 Requires privilege and cannot conflict with existing system interfaces.
 
 If disabled, sing-box uses the internal network stack.
+
+Traffic targeting the endpoint's own active local tunnel address is handled locally (via loopback/host flow) rather than being sent back through the tunnel, and direct self-dial loops are rejected.
+
+#### gso
+
+<Callout type="info">
+
+Only supported on Linux.
+
+</Callout>
+
+Attempt to enable generic segmentation offload for the system interface.
+
+Enabled by default when `system` is `true`. Set to `false` to disable.
+
+This option has no effect when `system` is `false`.
+
+#### inner_domain_resolver
+
+Set the DNS resolver used for destination domain names when this endpoint is selected as an outbound. Applies to TCP and UDP.
+
+It is also used to resolve unresolved domain destinations when this endpoint is selected for L3 forwarding.
+
+This option uses the same format as [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+When unset, existing DNS routing rules and the default DNS apply. IP destinations do not require domain resolution.
+
+This option does not affect SSTP server address resolution, which continues to use `domain_resolver` from the dial fields.
 
 #### name
 
@@ -167,6 +219,11 @@ Tunnel MTU.
 
 Allow the endpoint to be disconnected when necessary.
 
+- Cold-start outbound dialing (and routed non-local traffic) automatically wakes and establishes the SSTP tunnel before dialing; empty-destination capability probes do not wake a suspended endpoint.
+- Active TCP and UDP connections through the endpoint hold on-demand activity and defer suspension until they close and the endpoint becomes idle.
+- Multiple [SSTP DNS servers](/configuration/dns/server/sstp/) referencing the same endpoint independently hold activity while DNS queries are in flight, and keep-idle policy changes propagate to all attached DNS transports.
+- Self-access targeting the endpoint's own active local tunnel address is handled locally without keeping the remote tunnel awake.
+
 ### UDP NAT Fields
 
 See [UDP NAT Fields](/configuration/shared/udp-nat/) for details.
@@ -174,3 +231,15 @@ See [UDP NAT Fields](/configuration/shared/udp-nat/) for details.
 ### Dial Fields
 
 See [Dial Fields](/configuration/shared/dial/) for details.
+
+## Routing (`preferred_by`)
+
+When referenced by a [`preferred_by`](/configuration/route/rule/#preferred_by) route rule:
+
+- Matches negotiated tunnel routes, peer addresses, advertised DNS server addresses, and advertised search domains once configured.
+- Explicitly excludes the resolved underlay VPN server IP address to prevent routing loops.
+- Clears all matches when the tunnel closes.
+
+## Provider Support
+
+When loaded from a [Provider](/configuration/provider/), `sstp-client` supports [`override_dialer`](/configuration/provider/override_dialer/) and [`override_endpoint.on_demand`](/configuration/provider/override_endpoint/).

@@ -58,6 +58,7 @@ title: Route
     "dhcp_lease_files": [],
     "default_http_client": "",
     "default_domain_resolver": "", // or {}
+    "default_domain_match_strategy": "",
     "default_network_strategy": "",
     "default_network_type": [],
     "default_fallback_network_type": [],
@@ -155,6 +156,12 @@ Enable process path search for logging.
 
 Process path search is enabled automatically when `process_name`, `process_path` or `process_path_regex` rules exist.
 
+On Android CLI, socket UIDs identify application packages first. Logging and package/user rules
+use this identity without forcing a procfs file-descriptor scan for identified applications;
+executable paths may be absent. Rules using `process_name`, `process_path`, or `process_path_regex`
+still resolve full paths when needed for matching. Native processes without a package mapping
+use short-lived snapshots for best-effort path information.
+
 #### find_neighbor
 
 <Callout type="info" title="Since sing-box 1.14.0" />
@@ -187,7 +194,7 @@ Automatically detected from common DHCP servers (dnsmasq, odhcpd, ISC dhcpd, Kea
 
 <Callout type="info" title="Since sing-box 1.14.0" />
 
-Tag of the default [HTTP Client](/configuration/shared/http-client/) used by remote rule-sets.
+Tag of the default [HTTP Client](/configuration/shared/http-client/) used for resource downloads.
 
 If empty and `http_clients` is defined, the first HTTP client is used.
 
@@ -196,6 +203,17 @@ If empty and `http_clients` is defined, the first HTTP client is used.
 See [Dial Fields](/configuration/shared/dial/#domain_resolver) for details.
 
 Can be overridden by `outbound.domain_resolver`.
+
+#### default_domain_match_strategy
+
+Default strategy for selecting the hostname matched by domain route rules (and source rule-sets) when a rule does not set [`domain_match_strategy`](/configuration/route/rule/#domain_match_strategy).
+
+Available values:
+
+- `as_is` / `prefer_sniffhost` (default): Prefer the sniffed hostname, falling back to the original destination domain.
+- `prefer_fqdn`: Prefer the original destination domain, falling back to the sniffed hostname.
+
+`fqdn_only` and `sniffhost_only` are only allowed on individual rules and cannot be used as `default_domain_match_strategy`.
 
 #### default_network_strategy
 

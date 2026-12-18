@@ -5,7 +5,7 @@ title: WireGuard
 <Callout type="info" title="Changes in sing-box 1.15.0">
 
 - ➕ [peers.tag](#peerstag)
-- ⏳ [peers.allowed_ips](#peersallowed_ips)
+- ➕ [peers.allowed_ips](#peersallowed_ips) (retained in reF1nd fork with mixed peer-tag support)
 - ➕ [on_demand](#on_demand)
 - ➕ [Tag Options](#tag-options)
 
@@ -26,24 +26,24 @@ title: WireGuard
   "type": "wireguard",
   "tag": "wg-ep",
   
+  // "tcp_congestion_control": "bbr",
   "system": false,
   "name": "",
+  "gso": false,
   "mtu": 1408,
   "address": [],
   "private_key": "",
   "listen_port": 10000,
   "peers": [
     {
-      "tag": "",
+      "tag": "peer-a",
       "address": "127.0.0.1",
       "port": 10001,
       "public_key": "",
       "pre_shared_key": "",
+      "allowed_ips": ["10.1.0.0/16"],
       "persistent_keepalive_interval": 0,
-      "reserved": [0, 0, 0],
-
-      // Deprecated
-      "allowed_ips": []
+      "reserved": [0, 0, 0]
     }
   ],
 
@@ -51,6 +51,7 @@ title: WireGuard
 
   "workers": 0,
   "on_demand": false,
+  "inner_domain_resolver": "", // or {}
  
   ... // Dial Fields
 }
@@ -64,15 +65,45 @@ You can ignore the JSON Array [] tag when the content is only one item
 
 ### Fields
 
+#### tcp_congestion_control
+
+Selects the congestion controller for the local sender in this endpoint's internal Go TCP stack.
+
+Available values: `reno`, `cubic`, `bbr`. Omitting the field preserves the default, CUBIC. Empty values and `none` are not supported.
+
+Only affects TCP connections terminated or initiated by this endpoint's internal Go TCP stack. It does not affect kernel TCP, TCP forwarded at L3, UDP, or inner QUIC. Peers may select different algorithms. The setting affects only data sent by this endpoint: uploads over TCP connections it initiates through the tunnel and, when peers route traffic through this endpoint, TCP data its internal stack sends back to those peers.
+
+Allowed with either `system: false` or `system: true`, but only applies to connections handled by the internal Go TCP stack. Enabling the system interface does not make this setting affect kernel TCP.
+
+Changing algorithms does not guarantee higher throughput; test on the actual network path.
+
 #### system
 
 Use system interface.
 
 Requires privilege and cannot conflict with exists system interfaces.
 
+For multi-peer L3 networking where peers directly reach services bound to this endpoint's WireGuard interface addresses (preserving each peer's real tunnel source IP), configure explicit `peers[].allowed_ips` for those peers so matched inbound packets are delivered directly to the system interface instead of being redirected to a userspace peer stack.
+
 #### name
 
 Custom interface name for system interface.
+
+#### gso
+
+<Callout type="info">
+
+Only supported on Linux.
+
+</Callout>
+
+Attempt to enable generic segmentation offload for the system interface.
+
+Enabled by default when `system` is `true`. Set to `false` to disable.
+
+This option has no effect when `system` is `false`.
+
+This controls the system interface. For the UDP socket used to reach peers, see `udp_gso` in [Dial Fields](/configuration/shared/dial/#udp_gso).
 
 #### mtu
 
@@ -109,9 +140,9 @@ List of WireGuard peers.
 
 <Callout type="info" title="Since sing-box 1.15.0" />
 
-The tag of the peer.
+The tag of the peer, used by [Tag Options](#tag-options) (`peer`) to explicitly select a peer in outbound references.
 
-Conflict with `allowed_ips`.
+Must be non-empty when present and unique within the endpoint. Can be configured together with [peers.allowed_ips](#peersallowed_ips). In explicit routing mode (when any peer specifies `allowed_ips`), peers omitting `allowed_ips` must configure a non-empty `tag`.
 
 #### peers.address
 
@@ -133,14 +164,17 @@ WireGuard peer pre-shared key.
 
 #### peers.allowed_ips
 
-<Callout type="error" title="Deprecated in sing-box 1.15.0">
+<Callout type="info" title="Retained in reF1nd fork">
 
-`allowed_ips` is deprecated and will be removed in sing-box 1.17.0,
-check [Migration](/migration/#migrate-wireguard-allowed-ips).
+Unlike upstream sing-box 1.15.0 (which deprecates `allowed_ips` for removal in 1.17.0), the reF1nd fork permanently retains `peers[].allowed_ips` with no deprecation warning and supports mixing it with [peers.tag](#peerstag) within the same endpoint. See [WireGuard allowed IPs and peer selection](/migration/#migrate-wireguard-allowed-ips).
 
 </Callout>
 
-WireGuard allowed IPs.
+List of IP prefixes routed to and accepted from this peer (CryptoKey Routing, longest-prefix match).
+
+- **All peers omit `allowed_ips`** (upstream-compatible mode): the first peer automatically receives `0.0.0.0/0` and `::/0`, and subsequent peers use independent userspace peer stacks.
+- **Any peer specifies non-empty `allowed_ips`** (explicit / mixed routing mode): the first peer no longer receives implicit default routes. Peers with `allowed_ips` participate in the primary tunnel routing table (including `system: true` interface delivery and `preferred_by` matching); peers omitting `allowed_ips` must set a non-empty `tag` and act as pure tag-selected outbound peers.
+- A peer may specify both `allowed_ips` and `tag`. Explicit empty arrays (`allowed_ips: []`) or `null` are rejected.
 
 #### peers.persistent_keepalive_interval
 
@@ -163,6 +197,18 @@ CPU count is used by default.
 <Callout type="info" title="Since sing-box 1.15.0" />
 
 Allow the endpoint to be disconnected when necessary.
+
+#### inner_domain_resolver
+
+Set the DNS resolver used for resolving destination domain names of connections passing through the WireGuard tunnel.
+
+It is also used to resolve unresolved domain destinations when this endpoint is selected for L3 forwarding.
+
+This option uses the same format as [domain_resolver](/configuration/shared/dial/#domain_resolver).
+
+When unset, existing DNS routing rules and the default DNS apply.
+
+This option does not affect WireGuard peer address resolution, which continues to use `domain_resolver` from the dial fields.
 
 ### UDP NAT Fields
 
@@ -188,4 +234,44 @@ See [Tag Options](/configuration/shared/tag-options/) for usage.
 
 The tag of the peer to use.
 
-The first peer is used by default.
+When all peers omit `allowed_ips`, omitting `peer` routes through the first peer by default. When explicit `allowed_ips` are configured, plain outbound references route via the endpoint's explicit `allowed_ips` table, while specifying `peer` routes non-local destinations dynamically per resolved destination IP (traffic targeting this endpoint's own active tunnel addresses is still handled locally first):
+
+- Destinations owned by the selected peer in the endpoint's longest-prefix `allowed_ips` table use the primary tunnel device (including `system: true`).
+- Other remote destinations (unmatched or owned by another peer) use that peer's independent userspace stack.
+- For peers that configure both `allowed_ips` and `tag`, their independent userspace stack is restricted to **outbound-only** (created lazily on demand; unsolicited inbound connections from source IPs outside `allowed_ips` are dropped). Peers omitting `allowed_ips` retain upstream bidirectional peer-stack behavior.
+- Unconnected UDP associations route each remote datagram per destination across primary and peer sockets (source ports may differ across stacks or IP families); writing to this endpoint's own local tunnel addresses over an established remote UDP association is rejected.
+
+### Generating a Cloudflare WARP WireGuard configuration
+
+You can register a Cloudflare WARP device and print a ready-to-use `wireguard` endpoint JSON snippet via CLI (explicitly setting `mtu: 1280`, default peer port `2408`, omitting `allowed_ips` to use default routing mode, and decoding `reserved` bytes from `client_id` when provided):
+
+```bash
+sing-box generate warp-wireguard --accept-tos
+```
+
+For IPv6 outer endpoint (`-6`/`--ipv6`), WARP+ license (`--license <key>`), or Cloudflare Zero Trust (`--jwt <token>`, mutually exclusive with `--license`):
+
+```bash
+sing-box generate warp-wireguard -6 --accept-tos
+sing-box generate warp-wireguard --license <warp-plus-license> --accept-tos
+sing-box generate warp-wireguard --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+By default registration is stateless. Pass `--account-file <path>` (`0600` permissions on Unix and an owner-only protected DACL on Windows) to persist credentials for later config refresh, license binding, key rotation/tunnel switching (`--re-enroll`), or cloud device unregistration (`--delete`):
+
+```bash
+# Register and save credentials
+sing-box generate warp-wireguard --account-file warp.json --accept-tos
+
+# Reuse saved account to switch outer endpoint family, bind WARP+, or rename
+sing-box generate warp-wireguard --account-file warp.json -6
+sing-box generate warp-wireguard --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# Rotate WireGuard key (or switch an existing MASQUE account file to WireGuard)
+sing-box generate warp-wireguard --account-file warp.json --re-enroll
+
+# Unregister the device on Cloudflare and delete the local account file
+sing-box generate warp-wireguard --account-file warp.json --delete
+```
+
+`stdout` contains the endpoint private key and `--account-file` additionally contains the Cloudflare management bearer token—keep both confidential. When Cloudflare assigns only IPv4 or only IPv6 local addresses, dialing the unassigned address family on the userspace stack will report a missing local address.

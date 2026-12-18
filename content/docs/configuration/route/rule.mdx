@@ -100,6 +100,7 @@ title: Route Rule
         "domain_regex": [
           "^stun\\..+"
         ],
+        "domain_match_strategy": "",
         "geosite": [
           "cn"
         ],
@@ -157,7 +158,9 @@ title: Route Rule
         "user_id": [
           1000
         ],
-        "clash_mode": "direct",
+        "clash_mode": [
+          "direct"
+        ],
         "network_type": [
           "wifi"
         ],
@@ -220,6 +223,7 @@ title: Route Rule
         "type": "logical",
         "mode": "and",
         "rules": [],
+        "domain_match_strategy": "",
         "invert": false,
         "action": "route",
         "outbound": "direct"
@@ -302,6 +306,18 @@ Match domain using keyword.
 #### domain_regex
 
 Match domain using regular expression.
+
+#### domain_match_strategy
+
+Selects which hostname is matched by domain conditions (`domain`, `domain_suffix`, `domain_keyword`, `domain_regex`, and `preferred_by` domain matching) in this rule. Logical rules pass their strategy to child rules that do not specify one.
+
+Available values:
+
+- `as_is` (default): Inherit [`route.default_domain_match_strategy`](/configuration/route/#default_domain_match_strategy) (or the parent logical rule's strategy).
+- `prefer_sniffhost`: Prefer the sniffed hostname, falling back to the original destination domain.
+- `prefer_fqdn`: Prefer the original destination domain, falling back to the sniffed hostname.
+- `fqdn_only`: Match only the original destination domain.
+- `sniffhost_only`: Match only the sniffed hostname.
 
 #### geosite
 
@@ -433,7 +449,7 @@ Match Clash mode.
 
 <Callout type="info">
 
-Only supported in graphical clients on Android and Apple platforms.
+Only supported in graphical clients on Android and Apple platforms and in the Android core.
 
 </Callout>
 

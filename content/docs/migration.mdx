@@ -126,16 +126,19 @@ and [`tls_fragment`](/configuration/route/rule_action/#tls_fragment).
 - For HTTP/2, copy the value of `stream_receive_window` to `connection_receive_window`, then halve `stream_receive_window`.
 - For QUIC, rename `quic_session_receive_window` to `connection_receive_window`.
 
-### Migrate WireGuard allowed IPs
+### WireGuard allowed IPs and peer selection [#migrate-wireguard-allowed-ips]
 
-Since sing-box 1.15.0, WireGuard peers are selected with the
-[peer](/configuration/endpoint/wireguard/#peer) tag option instead of `allowed_ips`.
+In upstream sing-box 1.15.0, WireGuard peers switch to the
+[peer](/configuration/endpoint/wireguard/#peer) tag option and deprecate `allowed_ips`.
+In the reF1nd fork, **`peers[].allowed_ips` is permanently retained with no deprecation warning** and can be combined with `peers[].tag` in the same endpoint:
 
-Remove `allowed_ips` from peers. To use peers other than the first one,
-set `tag` on them and specify the `peer` tag option.
+- Existing explicit multi-peer `allowed_ips` configurations keep working without migration.
+- Omitting `allowed_ips` on all peers matches upstream sing-box 1.15.0 behavior (first peer gets `0.0.0.0/0` and `::/0`; other peers are selected via `tag`).
+- For multi-peer `system: true` L3 networking (where multiple peers reach services bound to the WireGuard interface address with their real tunnel source IP preserved), keep explicit `allowed_ips` on those peers—migrating to the upstream all-omitted tag mode routes non-first peers through userspace peer stacks instead of the system interface.
+- You can add `tag` directly to peers with `allowed_ips` (whose userspace peer stack is outbound-only) and/or add pure tag-only exit peers omitting `allowed_ips` in the same endpoint.
 
-<Tabs items={["Deprecated", "Migrated"]}>
-<Tab value="Deprecated">
+<Tabs items={["Explicit routes", "Upstream-compatible selection", "Mixed routing"]}>
+<Tab value="Explicit routes">
 
 ```json
 {
@@ -143,14 +146,16 @@ set `tag` on them and specify the `peer` tag option.
     {
       "type": "wireguard",
       "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
       "peers": [
         {
           "public_key": "",
-          "allowed_ips": ["10.1.0.0/16"]
+          "allowed_ips": ["10.77.0.2/32"]
         },
         {
           "public_key": "",
-          "allowed_ips": ["10.2.0.0/16"]
+          "allowed_ips": ["10.77.0.3/32"]
         }
       ]
     }
@@ -158,7 +163,7 @@ set `tag` on them and specify the `peer` tag option.
   "route": {
     "rules": [
       {
-        "ip_cidr": ["10.1.0.0/16", "10.2.0.0/16"],
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
         "outbound": "wg-ep"
       }
     ]
@@ -167,7 +172,7 @@ set `tag` on them and specify the `peer` tag option.
 ```
 
 </Tab>
-<Tab value="Migrated">
+<Tab value="Upstream-compatible selection">
 
 ```json
 {
@@ -197,6 +202,60 @@ set `tag` on them and specify the `peer` tag option.
         "outbound": {
           "tag": "wg-ep",
           "peer": "b"
+        }
+      }
+    ]
+  }
+}
+```
+
+</Tab>
+<Tab value="Mixed routing">
+
+```json
+{
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "wg-ep",
+      "system": true,
+      "address": ["10.77.0.1/24"],
+      "peers": [
+        {
+          "tag": "b",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.2/32"]
+        },
+        {
+          "tag": "c",
+          "public_key": "",
+          "allowed_ips": ["10.77.0.3/32"]
+        },
+        {
+          "tag": "exit",
+          "public_key": ""
+        }
+      ]
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_cidr": ["10.77.0.2/32", "10.77.0.3/32"],
+        "outbound": "wg-ep"
+      },
+      {
+        "domain_suffix": ["example.com"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "b"
+        }
+      },
+      {
+        "domain_suffix": ["example.org"],
+        "outbound": {
+          "tag": "wg-ep",
+          "peer": "exit"
         }
       }
     ]

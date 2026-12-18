@@ -34,7 +34,10 @@ title: SSTP 客户端
     "client_key_path": ""
   },
   "mppe": false,
+  // "tcp_congestion_control": "bbr",
   "system": false,
+  "gso": false,
+  "inner_domain_resolver": "", // 或 {}
   "name": "",
   "mtu": 1500,
   "on_demand": false,
@@ -101,6 +104,15 @@ TLS 配置，参阅 [TLS](/configuration/shared/tls/#出站)。
 
 EAP-TLS 和 PEAP 使用的 TLS 配置。
 
+省略 `eap_tls` 时，内层 TLS 握手会继承外层 `tls` 配置中适用的证书校验设置（包括 `disable_sni`、`certificate_server_name`、`insecure`、`certificate`、`certificate_path`、`certificate_sha256`、`certificate_public_key_sha256` 和 `certificate_pin_sha256`）。显式配置 `eap_tls` 时，则使用独立的内层 TLS 配置，不再继承外层 `tls`。
+
+| 情形 | 内层 TLS 实际行为 |
+|---|---|
+| 未配置 `eap_tls` | 继承外层 `tls` 中适用的证书校验设置 |
+| 外层配置 `certificate_server_name` 且未配置 `eap_tls` | 由内层 TLS 继承 |
+| 外层配置 `certificate_pin_sha256` 且未配置 `eap_tls` | 由内层 TLS 继承 |
+| 显式配置 `eap_tls` | 使用独立的 `eap_tls` 配置，不继承外层 `tls` |
+
 #### eap_tls.server_name
 
 用于验证内层 TLS 服务器证书的服务器名称。
@@ -143,6 +155,18 @@ EAP-TLS 必填。
 
 在 PPP 协商期间请求 Microsoft 点对点加密（MPPE）。
 
+#### tcp_congestion_control
+
+选择此端点内部 Go TCP 栈发送方向的拥塞控制算法。
+
+可选值：`reno`、`cubic`、`bbr`。省略时保留默认值 CUBIC；不支持空值或 `none`。
+
+仅影响由此端点内部 Go TCP 栈终结或发起的 TCP 连接，不影响系统内核 TCP、纯 L3 转发的 TCP、UDP 或内层 QUIC。两端可以选择不同的算法；例如，服务端向客户端发送 TCP 下载数据时，需要配置服务端的此字段。
+
+`system` 为 `false` 或 `true` 时均可配置，但只对经过内部 Go TCP 栈的连接生效。启用系统接口不会使此设置影响内核 TCP。
+
+切换算法不保证提高吞吐量，应结合实际链路测试。
+
 #### system
 
 使用系统接口。
@@ -150,6 +174,34 @@ EAP-TLS 必填。
 需要特权且不能与已有系统接口冲突。
 
 如果禁用，sing-box 将使用内部网络栈。
+
+发往本端点自身当前有效本地隧道地址的流量会在本地处理（经回环或宿主流量路径），不会绕回隧道，同时会拒绝直接自拨号环路。
+
+#### gso
+
+<Callout type="info">
+
+仅支持 Linux。
+
+</Callout>
+
+尝试为系统接口启用通用分段卸载。
+
+当 `system` 为 `true` 时，默认启用。设为 `false` 可禁用。
+
+当 `system` 为 `false` 时，此选项不生效。
+
+#### inner_domain_resolver
+
+指定将此端点用作出站时，解析目标域名所使用的 DNS 解析器。适用于 TCP 和 UDP。
+
+当此端点被选中用于 L3 转发时，也使用此解析器解析尚未解析的目标域名。
+
+此选项使用与 [domain_resolver](/configuration/shared/dial/#domain_resolver) 相同的格式。
+
+未设置时，使用现有 DNS 路由规则及默认 DNS。目标为 IP 地址时不进行域名解析。
+
+此选项不影响 SSTP 服务器地址的解析；服务器地址仍使用拨号字段中的 `domain_resolver`。
 
 #### name
 
@@ -167,6 +219,11 @@ EAP-TLS 必填。
 
 允许该端点在需要时断开连接。
 
+- 冷启动出站拨号（及路由到的非本地流量）会自动唤醒并建立 SSTP 隧道后再发起连接；空目标能力探测不会唤醒处于挂起状态的端点。
+- 经由此端点建立的活跃 TCP 和 UDP 连接会持有按需活跃状态，并延后挂起，直至连接关闭且端点空闲。
+- 多个引用同一端点的 [SSTP DNS 服务器](/configuration/dns/server/sstp/) 会在各自查询进行期间独立持有活跃状态；空闲保活策略变更会同步传播到所有关联的 DNS 传输。
+- 访问本端点自身当前有效本地隧道地址的自访问流量会在本地处理，不会保持远端隧道唤醒。
+
 ### UDP NAT 字段
 
 参阅 [UDP NAT 字段](/configuration/shared/udp-nat/)。
@@ -174,3 +231,15 @@ EAP-TLS 必填。
 ### 拨号字段
 
 参阅 [拨号字段](/configuration/shared/dial/)。
+
+## 路由匹配（`preferred_by`）
+
+当被路由规则的 [`preferred_by`](/configuration/route/rule/#preferred_by) 引用时：
+
+- 在隧道配置完成后，匹配协商得到的路由、对端地址、通告的 DNS 服务器地址及搜索域。
+- 显式排除实际底层 VPN 服务器 IP 地址，避免产生路由环路。
+- 隧道关闭后清除所有匹配。
+
+## Provider 支持
+
+在 [Provider](/configuration/provider/) 中定义时，`sstp-client` 支持 [`override_dialer`](/configuration/provider/override_dialer/) 和 [`override_endpoint.on_demand`](/configuration/provider/override_endpoint/)。

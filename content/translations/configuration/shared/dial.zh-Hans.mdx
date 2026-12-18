@@ -22,6 +22,7 @@ title: 拨号字段
 - ➕ [disable_tcp_keep_alive](#disable_tcp_keep_alive)
 - ➕ [tcp_keep_alive](#tcp_keep_alive)
 - ➕ [tcp_keep_alive_interval](#tcp_keep_alive_interval)
+- ➕ [tcp_keep_alive_count](#tcp_keep_alive_count)
 - ➕ [bind_address_no_port](#bind_address_no_port)
 
 </Callout>
@@ -61,6 +62,8 @@ title: 拨号字段
   "disable_tcp_keep_alive": false,
   "tcp_keep_alive": "",
   "tcp_keep_alive_interval": "",
+  "tcp_keep_alive_count": 0,
+  "udp_gso": true,
   "udp_fragment": false,
 
   "domain_resolver": "", // 或 {}
@@ -93,7 +96,7 @@ title: 拨号字段
 
 上游出站的标签。
 
-启用时，其他拨号字段将被忽略。
+启用时，其他 socket 拨号字段将被忽略。`udp_gso` 仍控制此出站自身的 quic-go 传输、Tailscale `wireguard_dialer` 的 UDP detour，以及 Tailcat 的 UDP socket。
 
 #### bind_interface
 
@@ -202,6 +205,25 @@ TCP 保活初始周期。
 TCP 保活间隔。
 
 默认使用 `75s`。
+
+#### tcp_keep_alive_count
+
+TCP keep-alive 探测次数。
+
+未设置或设置为 `0` 时使用系统默认值。
+
+#### udp_gso
+
+控制此出站发往远端的 UDP 发送是否允许使用 GSO（Generic Segmentation Offload），包括基于 quic-go 的 QUIC 传输、WireGuard 端点、Tailscale 的 `wireguard_dialer` socket，以及 Tailcat 的 UDP socket。
+
+不填写或设为 `true` 时保留自动检测；设为 `false` 时禁止发送分段，普通 UDP 仍保留批量发送和接收。
+此选项不控制接收侧 GRO，也不影响 TUN 的 `gso` 设置；使用其他网络引擎的协议不受此选项控制。
+
+`SING_BOX_DISABLE_GSO=true` 在进程启动时全局禁止 sing UDP、quic-go、WireGuard 和 Tailscale 使用 GSO。
+`QUIC_GO_DISABLE_GSO=true` 继续仅禁止 quic-go 的 GSO。`udp_gso: true` 不能覆盖这些禁用或系统能力限制。
+
+使用 `detour` 时，实际 UDP socket 的 GSO 由创建它的上游出站控制；此出站自身的 quic-go QUIC 传输或 Tailscale `wireguard_dialer` 的 UDP detour 仍可通过此选项禁用 GSO。
+对于 Tailscale 端点，直连对端的 UDP GSO 仅由 `wireguard_dialer.udp_gso` 控制（顶层拨号字段中的 `udp_gso` 不控制数据面）；Tailcat 始终直接创建 UDP socket，因此无论是否设置 `detour`，其顶层 `udp_gso` 都生效。
 
 #### udp_fragment
 

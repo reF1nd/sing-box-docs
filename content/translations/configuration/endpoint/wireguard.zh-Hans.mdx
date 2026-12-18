@@ -5,7 +5,7 @@ title: WireGuard
 <Callout type="info" title="sing-box 1.15.0 中的更改">
 
 - ➕ [peers.tag](#peerstag)
-- ⏳ [peers.allowed_ips](#peersallowed_ips)
+- ➕ [peers.allowed_ips](#peersallowed_ips)（reF1nd 分支长期保留并支持与 `peers.tag` 混用）
 - ➕ [on_demand](#on_demand)
 - ➕ [标签选项](#tag-options)
 
@@ -26,24 +26,24 @@ title: WireGuard
   "type": "wireguard",
   "tag": "wg-ep",
 
+  // "tcp_congestion_control": "bbr",
   "system": false,
   "name": "",
+  "gso": false,
   "mtu": 1408,
   "address": [],
   "private_key": "",
   "listen_port": 10000,
   "peers": [
     {
-      "tag": "",
+      "tag": "peer-a",
       "address": "127.0.0.1",
       "port": 10001,
       "public_key": "",
       "pre_shared_key": "",
+      "allowed_ips": ["10.1.0.0/16"],
       "persistent_keepalive_interval": 0,
-      "reserved": [0, 0, 0],
-
-      // 已废弃
-      "allowed_ips": []
+      "reserved": [0, 0, 0]
     }
   ],
 
@@ -51,6 +51,7 @@ title: WireGuard
 
   "workers": 0,
   "on_demand": false,
+  "inner_domain_resolver": "", // 或 {}
 
   ... // 拨号字段
 }
@@ -64,15 +65,45 @@ title: WireGuard
 
 ### 字段
 
+#### tcp_congestion_control
+
+选择此端点内部 Go TCP 栈发送方向的拥塞控制算法。
+
+可选值：`reno`、`cubic`、`bbr`。省略时保留默认值 CUBIC；不支持空值或 `none`。
+
+仅影响由此端点内部 Go TCP 栈终结或发起的 TCP 连接，不影响系统内核 TCP、纯 L3 转发的 TCP、UDP 或内层 QUIC。两端可以选择不同的算法。配置仅影响此端点发送的数据：包括经隧道发起的 TCP 连接中的上传数据，以及对端经此端点转发流量时，内部栈向对端回传的 TCP 数据。
+
+`system` 为 `false` 或 `true` 时均可配置，但只对经过内部 Go TCP 栈的连接生效。启用系统接口不会使此设置影响内核 TCP。
+
+切换算法不保证提高吞吐量，应结合实际链路测试。
+
 #### system
 
 使用系统接口。
 
 需要特权且不能与已有系统接口冲突。
 
+在多对等方三层组网场景中，若需要多个对等方直接访问绑定在本端点 WireGuard 网卡地址上的服务（并保留各自真实的隧道源 IP），请为这些对等方配置显式 `peers[].allowed_ips`，使匹配到的入站包直接交付给系统接口，而非转入用户态对等方协议栈。
+
 #### name
 
 系统接口的自定义接口名称。
+
+#### gso
+
+<Callout type="info">
+
+仅支持 Linux。
+
+</Callout>
+
+尝试为系统接口启用通用分段卸载。
+
+当 `system` 为 `true` 时，默认启用。设为 `false` 可禁用。
+
+当 `system` 为 `false` 时，此选项不生效。
+
+此选项控制系统接口。连接对端所用 UDP socket 的 GSO 参阅 [拨号字段](/configuration/shared/dial/#udp_gso) 中的 `udp_gso`。
 
 #### mtu
 
@@ -109,9 +140,9 @@ WireGuard 对等方的列表。
 
 <Callout type="info" title="自 sing-box 1.15.0 起" />
 
-对等方的标签。
+对等方的标签，供[标签选项](#tag-options)（`peer`）在出站引用中显式指定对等方。
 
-与 `allowed_ips` 冲突。
+配置时须为非空字符串，且在同一端点内不可重复。支持与 [peers.allowed_ips](#peersallowed_ips) 同时配置；在显式路由模式下（任一对等方配置了 `allowed_ips`），省略 `allowed_ips` 的对等方必须设置非空 `tag`。
 
 #### peers.address
 
@@ -133,14 +164,17 @@ WireGuard 对等方的列表。
 
 #### peers.allowed_ips
 
-<Callout type="error" title="已在 sing-box 1.15.0 废弃">
+<Callout type="info" title="reF1nd 分支长期保留">
 
-`allowed_ips` 已废弃，并将在 sing-box 1.17.0 中被移除，
-参阅[迁移指南](/migration/#migrate-wireguard-allowed-ips)。
+与上游 sing-box 1.15.0 废弃 `allowed_ips`（并计划于 1.17.0 移除）不同，reF1nd 分支长期保留 `peers[].allowed_ips` 且不再输出运行时废弃警告，同时支持在同一端点内与 [peers.tag](#peerstag) 混合使用。参阅[WireGuard 允许的 IP 与对等方选择](/migration/#migrate-wireguard-allowed-ips)。
 
 </Callout>
 
-WireGuard 允许的 IP。
+配置 WireGuard 对等方的三层路由及入站源地址归属（CryptoKey Routing，按最长前缀匹配）。
+
+- **所有对等方均省略 `allowed_ips`**（上游兼容模式）：保持上游默认行为，第一个对等方自动获得 `0.0.0.0/0` 和 `::/0`，其余对等方使用独立用户态协议栈。
+- **任意对等方指定非空 `allowed_ips`**（显式 / 混合路由模式）：不再为第一个对等方自动补入默认路由。配置了 `allowed_ips` 的对等方进入主隧道路由表（支持 `system: true` 系统接口直达交付与 `preferred_by` 精确匹配）；省略 `allowed_ips` 的对等方必须设置非空 `tag`，作为纯标签选路出站对等方使用。
+- 可以在同一对等方上同时配置 `allowed_ips` 和 `tag`。显式空数组（`allowed_ips: []`）或 `null` 会被拒绝。
 
 #### peers.persistent_keepalive_interval
 
@@ -163,6 +197,18 @@ WireGuard worker 数量。
 <Callout type="info" title="自 sing-box 1.15.0 起" />
 
 允许该端点在需要时断开连接。
+
+#### inner_domain_resolver
+
+设置用于解析通过 WireGuard 隧道的连接目标域名的 DNS 解析器。
+
+当此端点被选中用于 L3 转发时，它也用于解析尚未解析的域名目标。
+
+此选项与 [domain_resolver](/configuration/shared/dial/#domain_resolver) 格式相同。
+
+未设置时，使用现有 DNS 路由规则及默认 DNS。
+
+此选项不影响 WireGuard 对端服务器地址的解析；对端地址仍使用拨号字段中的 `domain_resolver`。
 
 ### UDP NAT 字段
 
@@ -188,4 +234,44 @@ WireGuard worker 数量。
 
 要使用的对等方的标签。
 
-默认使用第一个对等方。
+当所有对等方均省略 `allowed_ips` 时，普通出站引用默认走第一个对等方。当配置了显式 `allowed_ips` 时，普通出站引用按端点的 `allowed_ips` 路由表转发，而指定 `peer` 后会对非本端地址按解析后的具体目的 IP 动态选路（目标为本端点自身有效隧道地址的流量仍优先走本地处理）：
+
+- 目的 IP 在端点最长前缀 `allowed_ips` 路由表中归属于该目标对等方时，走主设备（含 `system: true` 系统接口）。
+- 其余远端目的地址（未匹配或归属于其他对等方）通过该目标对等方的独立用户态栈发送。
+- 同时配置了 `allowed_ips` 与 `tag` 的对等方，其独立用户态栈仅限**主动出站及回包**（按需懒加载；非 `allowed_ips` 源 IP 主动发起的入站连接会被丢弃）。省略 `allowed_ips` 的纯 `tag` 对等方保持上游原有双向独立栈行为。
+- 未连接 UDP 会按每个远端数据报的目的 IP 在主设备与独立栈之间动态分流（跨协议栈或跨地址族时实际源端口可能不同）；已建立的远端 UDP 关联向本端点自身有效隧道地址发包会被拒绝。
+
+### 生成 Cloudflare WARP WireGuard 配置
+
+可通过 CLI 注册 Cloudflare WARP 设备并直接输出可粘贴进 `endpoints` 的 `wireguard` JSON 片段（显式设置 `mtu: 1280`、默认对端端口 `2408`、省略 `allowed_ips` 以使用默认路由模式，并在接口返回 `client_id` 时解码写入 `reserved`）：
+
+```bash
+sing-box generate warp-wireguard --accept-tos
+```
+
+支持 IPv6 外层端点（`-6`/`--ipv6`）、绑定 WARP+ 许可证（`--license <key>`）或 Cloudflare Zero Trust（`--jwt <token>`，与 `--license` 互斥）：
+
+```bash
+sing-box generate warp-wireguard -6 --accept-tos
+sing-box generate warp-wireguard --license <warp-plus-license> --accept-tos
+sing-box generate warp-wireguard --jwt <team-jwt> --name MyDevice --accept-tos
+```
+
+默认完全无状态、不落盘凭据。传入 `--account-file <path>`（Unix 上自动以 `0600` 权限保存，Windows 上使用仅限当前用户的受保护 DACL）可复用已有设备刷新配置、换绑 WARP+、轮换/切换密钥（`--re-enroll`）或注销云端设备（`--delete`）：
+
+```bash
+# 首次注册并保存凭据
+sing-box generate warp-wireguard --account-file warp.json --accept-tos
+
+# 复用已有设备切换外层地址族、绑定 WARP+ 许可证或修改设备名
+sing-box generate warp-wireguard --account-file warp.json -6
+sing-box generate warp-wireguard --account-file warp.json --license <warp-plus-license> --name MyDevice
+
+# 轮换 WireGuard 密钥（或将已有 MASQUE 账号文件显式切换为 WireGuard）
+sing-box generate warp-wireguard --account-file warp.json --re-enroll
+
+# 从 Cloudflare 注销该设备并删除本地账号文件
+sing-box generate warp-wireguard --account-file warp.json --delete
+```
+
+`stdout` 包含端点私钥，`--account-file` 额外保存了 Cloudflare 管理 `token`，均须妥善保管。当接口仅分配单栈内网地址时，用户态网络栈拨号未分配地址族会返回缺少本地地址错误。

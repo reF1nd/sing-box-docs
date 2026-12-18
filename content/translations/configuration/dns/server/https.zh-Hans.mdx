@@ -16,6 +16,7 @@ title: DNS over HTTPS (DoH)
         "server_port": 443,
 
         "path": "",
+        "method": "",
         "headers": {},
 
         "tls": {},
@@ -55,6 +56,14 @@ DNS 服务器的端口。
 DNS 服务器的路径。
 
 默认使用 `/dns-query`。
+
+#### method
+
+DNS 服务器的 HTTP 方法。
+
+仅支持 `GET` 和 `POST`。
+
+默认使用 `POST`。
 
 #### headers
 
